@@ -1,7 +1,7 @@
 // src/components/Settings/Settings.jsx
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Building, ShieldCheck, Save, RotateCcw, Loader2, CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { Building, ShieldCheck, FileText, Save, RotateCcw, Loader2, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
@@ -9,6 +9,7 @@ import IdentityTab from './IdentityTab';
 import ContactRegionalTab from './ContactRegionalTab';
 import QuranicPoliciesTab from './QuranicPoliciesTab';
 import DataBackupTab from './DataBackupTab';
+import AcademyDocumentsManager from './AcademyDocumentsManager';
 
 // دالة ذكية لتوليد الـ Slug
 const generateSmartSlug = (names, rawSlug, currentId) => {
@@ -60,6 +61,16 @@ export default function Settings({
 
   const activeAcademy = academy || currentAcademy || {};
   const targetAcademyId = propAcademyId || contextAcademyId || activeAcademy?.id || cachedAcademyId || null;
+  const currentUserRole =
+    academyContext?.userRole ||
+    academyContext?.role ||
+    session?.user?.user_metadata?.role ||
+    session?.user?.app_metadata?.role ||
+    null;
+
+  const canViewAcademyDocuments = ['super_admin', 'admin', 'manager'].includes(
+    String(currentUserRole || '').toLowerCase()
+  );
 
   const currentLang = i18n?.language || 'ar';
   const rtlLanguages = ['ar', 'ur'];
@@ -427,6 +438,15 @@ export default function Settings({
       label: t('settings.systemStep', 'إعدادات النظام'),
       icon: ShieldCheck
     },
+    ...(canViewAcademyDocuments
+      ? [
+          {
+            id: 'documents',
+            label: t('settings.documentsStep', 'مستندات الأكاديمية'),
+            icon: FileText
+          }
+        ]
+      : [])
   ];
 
   if (loadingData && !formData.slug) {
@@ -512,31 +532,46 @@ export default function Settings({
 
         {/* شريط الإجراءات */}
         <div className="flex flex-row items-center justify-between gap-3 pt-5 border-t border-semantic-borderCard w-full">
-          <button
-            type="submit"
-            disabled={saving}
-            className={`bg-semantic-actionPrimary hover:bg-semantic-actionPrimary/90 text-white text-xs px-6 py-3 flex items-center justify-center gap-2 cursor-pointer shadow-md rounded-xl font-bold transition-all ${
-              saving ? 'opacity-50 cursor-not-allowed' : 'hover:scale-[1.01]'
-            }`}
-          >
-            {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-            <span>{saving ? t('common.saving', 'جاري الحفظ...') : t('common.save', 'حفظ')}</span>
-          </button>
+                {/* شريط الإجراءات الخاص بحفظ إعدادات الأكاديمية */}
+        {activeStep !== 'documents' && (
+          <div className="flex flex-row items-center justify-between gap-3 pt-5 border-t border-semantic-borderCard w-full">
+            <button
+              type="submit"
+              disabled={saving}
+              className={`bg-semantic-actionPrimary hover:bg-semantic-actionPrimary/90 text-white text-xs px-6 py-3 flex items-center justify-center gap-2 cursor-pointer shadow-md rounded-xl font-bold transition-all ${
+                saving ? 'opacity-50 cursor-not-allowed' : 'hover:scale-[1.01]'
+              }`}
+            >
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+              <span>{saving ? t('common.saving', 'جاري الحفظ...') : t('common.save', 'حفظ')}</span>
+            </button>
 
-          <div className="min-h-[38px] flex items-center">
-            {isDirty && (
-              <button
-                type="button"
-                onClick={handleDiscardChanges}
-                className="bg-semantic-surfaceInput hover:bg-semantic-surfaceInput/80 text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput text-xs px-4 py-2.5 flex items-center justify-center gap-1.5 cursor-pointer rounded-xl font-medium transition-all animate-in fade-in"
-              >
-                <RotateCcw size={14} />
-                <span>{t('common.discard', 'إلغاء التغييرات')}</span>
-              </button>
-            )}
+            <div className="min-h-[38px] flex items-center">
+              {isDirty && (
+                <button
+                  type="button"
+                  onClick={handleDiscardChanges}
+                  className="bg-semantic-surfaceInput hover:bg-semantic-surfaceInput/80 text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput text-xs px-4 py-2.5 flex items-center justify-center gap-1.5 cursor-pointer rounded-xl font-medium transition-all animate-in fade-in"
+                >
+                  <RotateCcw size={14} />
+                  <span>{t('common.discard', 'إلغاء التغييرات')}</span>
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </form>
+
+      {/* تبويب مستندات الأكاديمية */}
+      {canViewAcademyDocuments && activeStep === 'documents' && (
+        <div className="space-y-6 !overflow-visible">
+          <AcademyDocumentsManager
+            academyId={targetAcademyId}
+            userRole={currentUserRole}
+            onNotify={showToast}
+          />
+        </div>
+      )}
     </div>
   );
 }
