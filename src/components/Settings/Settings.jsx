@@ -530,7 +530,7 @@ export default function Settings({
           />
         </div>
 
-        {/* شريط الإجراءات الخاص بحفظ إعدادات الأكاديمية */}
+                {/* شريط الإجراءات الخاص بحفظ إعدادات الأكاديمية */}
         {activeStep !== 'documents' && (
           <div className="flex flex-row items-center justify-between gap-3 pt-5 border-t border-semantic-borderCard w-full">
             <button
@@ -572,4 +572,4 @@ export default function Settings({
       )}
     </div>
   );
-}
+              }
