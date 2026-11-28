@@ -41,7 +41,8 @@ export default function AcademyDocumentsManager({
     t,
   });
 
-  const [documentType, setDocumentType] = useState('commercial_reg');  const [expiresAt, setExpiresAt] = useState('');
+  const [documentType, setDocumentType] = useState('commercial_reg'); 
+  const [expiresAt, setExpiresAt] = useState('');
   const [notes, setNotes] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
