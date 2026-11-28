@@ -47,6 +47,7 @@
     "status_pending": "قيد المراجعة",
     "status_rejected": "مرفوض",
     "types": {
+      "commercial_reg": "السجل التجاري",
       "commercial_register": "السجل التجاري",
       "license": "الترخيص / الاعتماد",
       "other": "مستند آخر",
