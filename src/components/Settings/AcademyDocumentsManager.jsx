@@ -40,8 +40,7 @@ export default function AcademyDocumentsManager({
     t,
   });
 
-  const [documentType, setDocumentType] = useState('commercial_register');
-  const [expiresAt, setExpiresAt] = useState('');
+  const [documentType, setDocumentType] = useState('commercial_reg');  const [expiresAt, setExpiresAt] = useState('');
   const [notes, setNotes] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -166,8 +165,8 @@ export default function AcademyDocumentsManager({
               onChange={(e) => setDocumentType(e.target.value)}
               className={`${UI.input} dropdown-surface`}
             >
-              <option value="commercial_register">
-                {t('academy_documents.types.commercial_register', 'السجل التجاري')}
+              <option value="commercial_reg">
+                {t('academy_documents.types.commercial_reg', 'السجل التجاري')}
               </option>
               <option value="tax_card">
                 {t('academy_documents.types.tax_card', 'البطاقة الضريبية')}
