@@ -895,6 +895,7 @@
     "calendarType": "calendarType",
     "country": "country",
     "currency": "currency",
+    "documentsStep": "مستندات الأكاديمية",
     "generalStep": "generalStep",
     "logoRemoveError": "logoRemoveError",
     "logoRemoveSuccess": "logoRemoveSuccess",
