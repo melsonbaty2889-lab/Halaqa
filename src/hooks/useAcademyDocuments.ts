@@ -91,8 +91,11 @@ export const useAcademyDocuments = ({
     };
   }, []);
 
-  const isSuperAdmin = userRole === 'super_admin';
-  const hasRoleAccess = Boolean(userRole && ALLOWED_ROLES.includes(userRole));
+  const normalizedRole = String(userRole || '').toLowerCase();
+  const isSuperAdmin = normalizedRole === 'super_admin';
+  const hasRoleAccess = Boolean(
+    normalizedRole && ALLOWED_ROLES.includes(normalizedRole)
+  );
   const hasValidAcademyId = Boolean(
     academyId &&
       academyId !== 'undefined' &&
@@ -220,6 +223,7 @@ export const useAcademyDocuments = ({
             uploaded_by: user?.id || null,
             uploaded_at: nowIso,
             notes: notes?.trim() ? notes.trim() : null,
+            metadata: {},
             expires_at: expiresAt || null,
             status: 'pending',
             updated_at: nowIso,
