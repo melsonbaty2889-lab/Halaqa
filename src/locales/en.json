@@ -7,6 +7,33 @@
     "name": "Academy Name",
     "name_placeholder": "Enter academy name"
   },
+  "academy_documents": {
+    "approve": "قبول",
+    "document_type": "نوع المستند",
+    "empty": "لا توجد مستندات مسجلة حالياً.",
+    "expires_at": "تاريخ الانتهاء",
+    "file_label": "الملف",
+    "file_required": "يرجى اختيار ملف أولاً",
+    "list_title": "المستندات المسجلة",
+    "notes": "ملاحظات (اختياري)",
+    "notes_placeholder": "أضف أي ملاحظات توضيحية للمستند...",
+    "pending_notice": "يتم تسجيل المستندات المرفوعة بحالة قيد المراجعة حتى اعتمادها من السوبر أدمن.",
+    "reject": "رفض",
+    "status_approved": "مقبول",
+    "status_pending": "قيد المراجعة",
+    "status_rejected": "مرفوض",
+    "types": {
+      "commercial_register": "السجل التجاري",
+      "license": "الترخيص / الاعتماد",
+      "other": "مستند آخر",
+      "tax_card": "البطاقة الضريبية"
+    },
+    "upload_btn": "رفع المستند",
+    "upload_error": "حدث خطأ أثناء رفع المستند",
+    "upload_title": "رفع مستند جديد للأكاديمية",
+    "uploading": "جاري الرفع...",
+    "view_file": "عرض"
+  },
   "academyErrorAlert": "Error: Current academy could not be recognized, please log in again.",
   "activate": "Activate",
   "activateHalaqa": "تنشيط الحلقة",
