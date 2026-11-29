@@ -258,6 +258,12 @@ export const AcademyProvider = ({ children }) => {
           return;
         }
 
+        const isRoleConfirmedByUser = currentUser?.user_metadata?.role_selected === true;
+        if (!isRoleConfirmedByUser) {
+          if (isMounted.current) setAppState('ROLE_SELECTION');
+          return;
+        }
+
         let targetAcademy = null;
         const detectedRole = activeProfile.role;
 
