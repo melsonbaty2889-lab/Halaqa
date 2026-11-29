@@ -35,6 +35,7 @@ export interface UploadAcademyDocumentPayload {
   documentType: string;
   notes?: string;
   expiresAt?: string | null;
+  metadata?: Record<string, any>;
 }
 
 export interface OperationResult {
