@@ -178,14 +178,20 @@ export function useLoginForm(onLoginSuccess?: OnLoginSuccessCallback) {
 
       if (isMounted.current) setRedirecting(true);
 
-      // 3. إنشاء أو تحديث سجل البروفايل الخاص به وربطه بالأكاديمية
+      // 3. تحديث حالة الدخول وتأكيد التفعيل دون مسح دور موجود مسبقاً
+      const { data: existingProfile } = await supabase
+        .from('profiles')
+        .select('role, academy_id, full_name')
+        .eq('id', user.id)
+        .maybeSingle();
+
       await supabase
         .from('profiles')
         .upsert({
           id: user.id,
-          role: authData.user?.user_metadata?.role || 'teacher',
-          academy_id: authData.user?.user_metadata?.academy_id || null,
-          full_name: authData.user?.user_metadata?.full_name || null,
+          role: existingProfile?.role || authData.user?.user_metadata?.role || 'teacher',
+          academy_id: existingProfile?.academy_id ?? authData.user?.user_metadata?.academy_id ?? null,
+          full_name: existingProfile?.full_name || authData.user?.user_metadata?.full_name || null,
           is_activated: true,
           last_login_at: new Date().toISOString(),
           is_online: true,
@@ -233,18 +239,12 @@ export function useLoginForm(onLoginSuccess?: OnLoginSuccessCallback) {
       }, 500);
     } catch (err: unknown) {
       console.error('Login Error Detailed:', err);
-      
-      let exactErrorMsg = '';
-      try {
-        exactErrorMsg = JSON.stringify(err, Object.getOwnPropertyNames(err), 2);
-      } catch (e) {
-        exactErrorMsg = String(err);
-      }
+      const userFriendlyMsg = handleAuthError(err, isRtl);
 
       if (isMounted.current) {
         setStatus({
           type: 'error',
-          msg: `خطأ تقني صريح: ${exactErrorMsg}`,
+          msg: userFriendlyMsg,
         });
         setRedirecting(false);
       }
