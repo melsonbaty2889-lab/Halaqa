@@ -133,7 +133,9 @@ export default function App() {
   const view = searchParams.get('view');
 
   const isDirectLinkRoute =
-    location.pathname.startsWith('/verify/') || location.pathname === '/update-password';
+    location.pathname.startsWith('/verify/') ||
+    location.pathname === '/update-password' ||
+    location.pathname.startsWith('/select-role');
 
   const [showSplash, setShowSplash] = useState(() => {
     if (typeof window === 'undefined' || isDirectLinkRoute) return false;
