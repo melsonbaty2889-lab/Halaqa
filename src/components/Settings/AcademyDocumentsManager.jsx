@@ -19,10 +19,7 @@ import LoadingButton from '@/components/UI/LoadingButton';
 import { useAcademyDocuments } from '@/hooks/useAcademyDocuments';
 import { formatGregorianDate, formatHijriDate } from '@/utils/dateUtils';
 
-const FOUNDATIONAL_DOC_TYPES = new Set([
-  'entity_registration',
-  'articles_of_assoc',
-]);
+const FOUNDATIONAL_DOC_TYPES = new Set(['articles_of_assoc']);
 
 const formatDateToInputValue = (dateVal) => {
   if (!dateVal) return '';
@@ -111,38 +108,15 @@ export default function AcademyDocumentsManager({
       },
       {
         value: 'license',
-        label: t(
-          'academy_documents.types.license',
-          'الترخيص التعليمي / الاعتماد'
-        ),
+        label: t('academy_documents.types.license', 'الترخيص'),
       },
       {
         value: 'accreditation',
-        label: t(
-          'academy_documents.types.accreditation',
-          'شهادة الاعتماد / الجودة'
-        ),
-      },
-      {
-        value: 'entity_registration',
-        label: t(
-          'academy_documents.types.entity_registration',
-          'شهادة تسجيل الكيان / الجمعية'
-        ),
+        label: t('academy_documents.types.accreditation', 'شهادة الاعتماد'),
       },
       {
         value: 'articles_of_assoc',
-        label: t(
-          'academy_documents.types.articles_of_assoc',
-          'عقد التأسيس / النظام الأساسي'
-        ),
-      },
-      {
-        value: 'address_proof',
-        label: t(
-          'academy_documents.types.address_proof',
-          'إثبات العنوان / عقد المقر'
-        ),
+        label: t('academy_documents.types.articles_of_assoc', 'عقد التأسيس'),
       },
       {
         value: 'other',
@@ -155,10 +129,7 @@ export default function AcademyDocumentsManager({
   const isFoundationalDoc = FOUNDATIONAL_DOC_TYPES.has(documentType);
 
   const dateFieldLabel = isFoundationalDoc
-    ? t(
-        'academy_documents.issue_date_optional',
-        'تاريخ الإصدار / القيد (اختياري)'
-      )
+    ? t('academy_documents.issue_date_optional', 'تاريخ الإصدار (اختياري)')
     : t('academy_documents.expires_at', 'تاريخ الانتهاء (اختياري)');
 
   useEffect(() => {
