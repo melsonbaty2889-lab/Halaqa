@@ -54,6 +54,9 @@ export default function MainContent() {
   const cachedSlug =
     typeof window !== 'undefined' ? localStorage.getItem('current_academy_slug') : null;
 
+  const hasPendingRoleSelection =
+    typeof window !== 'undefined' && localStorage.getItem('pending_role_selection') === 'true';
+
   const isUpdatePasswordRoute =
     location.pathname === '/update-password' || authView === 'update_password';
 
@@ -120,7 +123,8 @@ export default function MainContent() {
   const isExplicitRoleRoute =
     typeof window !== 'undefined' && window.location.pathname === '/select-role';
   const isNeedsRoleSelection =
-    !activeRole && !!user && (appState === 'ROLE_SELECTION' || isExplicitRoleRoute);
+    !!user &&
+    (hasPendingRoleSelection || !activeRole || appState === 'ROLE_SELECTION' || isExplicitRoleRoute);
 
   return (
     <Suspense
@@ -157,7 +161,14 @@ export default function MainContent() {
           )}
 
           {isNeedsRoleSelection && (
-            <RoleSelectionPage onRoleSelected={() => refreshStatus?.()} />
+            <RoleSelectionPage
+              onRoleSelected={() => {
+                if (typeof window !== 'undefined') {
+                  localStorage.removeItem('pending_role_selection');
+                }
+                refreshStatus?.();
+              }}
+            />
           )}
 
           {appState === 'PENDING_APPROVAL' && !isNeedsRoleSelection && (
