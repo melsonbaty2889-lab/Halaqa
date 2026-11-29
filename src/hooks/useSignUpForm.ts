@@ -176,7 +176,13 @@ export const useSignUpForm = (
             if (onSwitchToLogin) {
               onSwitchToLogin(cleanEmail);
             } else {
-              navigate('/login', { state: { email: cleanEmail, lang: currentLang } });
+              navigate('/login', {
+                state: {
+                  email: cleanEmail,
+                  lang: currentLang,
+                  verificationSent: true,
+                },
+              });
             }
           }
         }, 2500);
