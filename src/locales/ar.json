@@ -7,16 +7,16 @@
     "name": "اسم الأكاديمية",
     "name_placeholder": "أدخل اسم الأكاديمية"
   },
-  "academy_documents": {
+    "academy_documents": {
     "approve": "قبول",
     "document_type": "نوع المستند",
     "empty": "لا توجد مستندات مسجلة حالياً.",
     "empty_desc": "ارفع مستندات الأكاديمية من النموذج بالأعلى ليتم مراجعتها واعتمادها.",
-    "expires_at": "تاريخ الانتهاء",
+    "expires_at": "تاريخ الانتهاء (اختياري)",
     "file_label": "الملف",
     "file_required": "يرجى اختيار ملف أولاً",
     "issue_date": "تاريخ الإصدار",
-    "issue_date_optional": "تاريخ الإصدار / القيد (اختياري)",
+    "issue_date_optional": "تاريخ الإصدار (اختياري)",
     "list_title": "المستندات المسجلة",
     "notes": "ملاحظات (اختياري)",
     "notes_placeholder": "أضف أي ملاحظات توضيحية للمستند...",
@@ -26,13 +26,10 @@
     "status_pending": "قيد المراجعة",
     "status_rejected": "مرفوض",
     "types": {
-      "accreditation": "شهادة الاعتماد / الجودة",
-      "address_proof": "إثبات العنوان / عقد المقر",
-      "articles_of_assoc": "عقد التأسيس / النظام الأساسي",
+      "accreditation": "شهادة الاعتماد",
+      "articles_of_assoc": "عقد التأسيس",
       "commercial_reg": "السجل التجاري",
-      "commercial_register": "السجل التجاري",
-      "entity_registration": "شهادة تسجيل الكيان / الجمعية",
-      "license": "الترخيص / الاعتماد",
+      "license": "الترخيص",
       "other": "مستند آخر",
       "tax_card": "البطاقة الضريبية"
     },
@@ -41,7 +38,7 @@
     "upload_title": "رفع مستند جديد للأكاديمية",
     "uploading": "جاري الرفع...",
     "view_file": "عرض"
-  },
+  }
   "academyErrorAlert": "خطأ: لم يتم التعرف على الأكاديمية الحالية، يرجى إعادة تسجيل الدخول.",
   "activate": "تنشيط",
   "activateHalaqa": "تنشيط الحلقة",
