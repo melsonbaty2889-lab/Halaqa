@@ -163,10 +163,10 @@ export default function CustomDatePicker({
     }
   };
 
-  const handleGregorianDaySelect = (day) => {
+    const handleGregorianDaySelect = (day) => {
     const selected = new Date(gregorianView.year, gregorianView.month, day, 12, 0, 0);
     if (disableFuture && selected > todayNoon) return;
-    onChange(selected);
+    onChange(selected, { calendarMode: 'gregorian' });
     setIsOpen(false);
     setOpenDropdown(null);
   };
@@ -178,7 +178,7 @@ export default function CustomDatePicker({
         const gDate = m.toDate();
         const safeGregorianDate = new Date(gDate.getFullYear(), gDate.getMonth(), gDate.getDate(), 12, 0, 0);
         if (disableFuture && safeGregorianDate > todayNoon) return;
-        onChange(safeGregorianDate);
+        onChange(safeGregorianDate, { calendarMode: 'hijri' });
       }
     } catch (e) {
       console.error('Error parsing hijri date:', e);
@@ -257,8 +257,8 @@ export default function CustomDatePicker({
     return false;
   };
 
-  const handleSelectToday = () => {
-    onChange(getTodayNoon());
+    const handleSelectToday = () => {
+    onChange(getTodayNoon(), { calendarMode });
     setIsOpen(false);
     setOpenDropdown(null);
   };
