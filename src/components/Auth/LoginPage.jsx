@@ -84,13 +84,22 @@ export default function LoginPage({
   } = useLoginForm(onSuccess, currentLangCode);
 
   const [localError, setLocalError] = useState('');
+  const [verificationNotice, setVerificationNotice] = useState('');
 
   useEffect(() => {
     const targetEmail = location?.state?.email || initialEmail || propEmail;
     if (targetEmail) {
       setEmail(targetEmail);
     }
-  }, [location?.state, initialEmail, propEmail, setEmail]);
+    if (location?.state?.verificationSent) {
+      setVerificationNotice(
+        t(
+          'auth.verificationEmailSentNotice',
+          'تم إرسال رابط التفعيل إلى بريدك الإلكتروني. يرجى فتح الرسالة وتأكيد حسابك قبل تسجيل الدخول.'
+        )
+      );
+    }
+  }, [location?.state, initialEmail, propEmail, setEmail, t]);
 
   useEffect(() => {
     document.title = `${t('auth.login', 'تسجيل الدخول')} | ${appSubtitle}`;
@@ -123,6 +132,7 @@ export default function LoginPage({
   const handleSubmitForm = (e) => {
     e.preventDefault();
     setLocalError('');
+    setVerificationNotice('');
 
     if (!email.trim()) {
       const msg = t('auth.emailRequired', 'يرجى إدخال البريد الإلكتروني');
@@ -151,6 +161,8 @@ export default function LoginPage({
   const textSecondaryColor = C.semantic?.textSecondary || C.text?.muted;
   const actionPrimaryColor = C.semantic?.actionPrimary || C.amber?.DEFAULT;
   const dangerColor = C.semantic?.danger || C.error?.DEFAULT;
+  const successColor = C.semantic?.success || C.success?.DEFAULT || actionPrimaryColor;
+  const successBgColor = C.semantic?.successBg || C.surfaceInput || C.inputs?.bg;
   const borderInputColor = C.semantic?.borderInput || C.inputs?.border;
   const surfaceInputColor = C.semantic?.surfaceInput || C.inputs?.bg;
 
@@ -177,6 +189,21 @@ export default function LoginPage({
               {t('auth.loginDesc', 'أهلاً بك مجدداً، أدخل بياناتك للمتابعة إلى حسابك')}
             </p>
           </div>
+
+          {/* تنبيه إرسال رابط التفعيل بعد إنشاء الحساب */}
+          {verificationNotice && !activeError && (
+            <div
+              className="p-3 rounded-xl mb-4 text-xs leading-relaxed flex items-center gap-2 border transition-all"
+              style={{
+                backgroundColor: successBgColor,
+                borderColor: successColor,
+                color: successColor,
+              }}
+            >
+              <AlertCircle size={16} className="shrink-0" />
+              <div>{verificationNotice}</div>
+            </div>
+          )}
 
           {/* صندوق الأخطاء والتنبيهات المباشرة */}
           {activeError && (
@@ -217,6 +244,7 @@ export default function LoginPage({
                 value={email || ''}
                 onChange={(e) => {
                   if (localError) setLocalError('');
+                  if (verificationNotice) setVerificationNotice('');
                   setEmail(e.target.value);
                 }}
                 placeholder={t('auth.emailPlaceholder', 'البريد الإلكتروني')}
