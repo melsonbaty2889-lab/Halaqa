@@ -54,9 +54,6 @@ export default function MainContent() {
   const cachedSlug =
     typeof window !== 'undefined' ? localStorage.getItem('current_academy_slug') : null;
 
-  const hasPendingRoleSelection =
-    typeof window !== 'undefined' && localStorage.getItem('pending_role_selection') === 'true';
-
   const isUpdatePasswordRoute =
     location.pathname === '/update-password' || authView === 'update_password';
 
@@ -122,9 +119,10 @@ export default function MainContent() {
   const activeRole = userRole || profile?.role || user?.user_metadata?.role;
   const isExplicitRoleRoute =
     typeof window !== 'undefined' && window.location.pathname === '/select-role';
+  const pendingFlag =
+    typeof window !== 'undefined' && localStorage.getItem('pending_role_selection') === 'true';
   const isNeedsRoleSelection =
-    !!user &&
-    (hasPendingRoleSelection || !activeRole || appState === 'ROLE_SELECTION' || isExplicitRoleRoute);
+    !!user && (pendingFlag || !activeRole || appState === 'ROLE_SELECTION' || isExplicitRoleRoute);
 
   return (
     <Suspense
