@@ -17,6 +17,12 @@ import Input from '@/components/UI/Input';
 import Btn from '@/components/UI/Btn';
 import LoadingButton from '@/components/UI/LoadingButton';
 import { useAcademyDocuments } from '@/hooks/useAcademyDocuments';
+import { formatGregorianDate, formatHijriDate } from '@/utils/dateUtils';
+
+const FOUNDATIONAL_DOC_TYPES = new Set([
+  'entity_registration',
+  'articles_of_assoc',
+]);
 
 const formatDateToInputValue = (dateVal) => {
   if (!dateVal) return '';
@@ -30,6 +36,28 @@ const formatDateToInputValue = (dateVal) => {
     return `${year}-${month}-${day}`;
   }
   return '';
+};
+
+const formatDocumentDate = (dateStr, mode, lang) => {
+  if (!dateStr) return '';
+  const cleanStr = String(dateStr).split('T')[0];
+  const parts = cleanStr.split('-');
+  const parsed =
+    parts.length === 3
+      ? new Date(
+          parseInt(parts[0], 10),
+          parseInt(parts[1], 10) - 1,
+          parseInt(parts[2], 10),
+          12,
+          0,
+          0
+        )
+      : new Date(dateStr);
+
+  if (isNaN(parsed.getTime())) return cleanStr;
+  return mode === 'hijri'
+    ? formatHijriDate(parsed, lang)
+    : formatGregorianDate(parsed, lang);
 };
 
 export default function AcademyDocumentsManager({
@@ -64,6 +92,7 @@ export default function AcademyDocumentsManager({
 
   const [documentType, setDocumentType] = useState('commercial_reg');
   const [expiresAt, setExpiresAt] = useState('');
+  const [dateCalendarMode, setDateCalendarMode] = useState('gregorian');
   const [notes, setNotes] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -82,7 +111,38 @@ export default function AcademyDocumentsManager({
       },
       {
         value: 'license',
-        label: t('academy_documents.types.license', 'الترخيص / الاعتماد'),
+        label: t(
+          'academy_documents.types.license',
+          'الترخيص التعليمي / الاعتماد'
+        ),
+      },
+      {
+        value: 'accreditation',
+        label: t(
+          'academy_documents.types.accreditation',
+          'شهادة الاعتماد / الجودة'
+        ),
+      },
+      {
+        value: 'entity_registration',
+        label: t(
+          'academy_documents.types.entity_registration',
+          'شهادة تسجيل الكيان / الجمعية'
+        ),
+      },
+      {
+        value: 'articles_of_assoc',
+        label: t(
+          'academy_documents.types.articles_of_assoc',
+          'عقد التأسيس / النظام الأساسي'
+        ),
+      },
+      {
+        value: 'address_proof',
+        label: t(
+          'academy_documents.types.address_proof',
+          'إثبات العنوان / عقد المقر'
+        ),
       },
       {
         value: 'other',
@@ -91,6 +151,15 @@ export default function AcademyDocumentsManager({
     ],
     [t]
   );
+
+  const isFoundationalDoc = FOUNDATIONAL_DOC_TYPES.has(documentType);
+
+  const dateFieldLabel = isFoundationalDoc
+    ? t(
+        'academy_documents.issue_date_optional',
+        'تاريخ الإصدار / القيد (اختياري)'
+      )
+    : t('academy_documents.expires_at', 'تاريخ الانتهاء (اختياري)');
 
   useEffect(() => {
     if (successToast && typeof onNotify === 'function') {
@@ -117,6 +186,10 @@ export default function AcademyDocumentsManager({
       documentType,
       notes,
       expiresAt: expiresAt || null,
+      metadata: {
+        calendar_mode: dateCalendarMode,
+        date_kind: isFoundationalDoc ? 'issue' : 'expiry',
+      },
     });
 
     if (!res.success) {
@@ -131,6 +204,7 @@ export default function AcademyDocumentsManager({
     setSelectedFile(null);
     setNotes('');
     setExpiresAt('');
+    setDateCalendarMode('gregorian');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -223,11 +297,15 @@ export default function AcademyDocumentsManager({
               />
 
               <CustomDatePicker
-                label={t('academy_documents.expires_at', 'تاريخ الانتهاء (اختياري)')}
+                label={dateFieldLabel}
                 value={expiresAt}
-                onChange={(dateVal) =>
-                  setExpiresAt(formatDateToInputValue(dateVal))
-                }
+                futureYearsOffset={25}
+                onChange={(dateVal, meta) => {
+                  setExpiresAt(formatDateToInputValue(dateVal));
+                  if (meta?.calendarMode) {
+                    setDateCalendarMode(meta.calendarMode);
+                  }
+                }}
                 lang={currentLang}
                 t={t}
               />
@@ -304,6 +382,16 @@ export default function AcademyDocumentsManager({
               {documents.map((doc) => {
                 const isBusyStatus = updatingStatusId === doc.id;
                 const isOpening = openingDocId === doc.id;
+                const docCalMode =
+                  doc.metadata?.calendar_mode === 'hijri'
+                    ? 'hijri'
+                    : 'gregorian';
+                const isDocFoundational =
+                  doc.metadata?.date_kind === 'issue' ||
+                  FOUNDATIONAL_DOC_TYPES.has(doc.document_type);
+                const dateLabelText = isDocFoundational
+                  ? t('academy_documents.issue_date', 'تاريخ الإصدار')
+                  : t('academy_documents.expires_at', 'تاريخ الانتهاء');
 
                 return (
                   <div
@@ -331,9 +419,13 @@ export default function AcademyDocumentsManager({
 
                         {doc.expires_at && (
                           <span>
-                            {t('academy_documents.expires_at', 'تاريخ الانتهاء')}:{' '}
+                            {dateLabelText}:{' '}
                             <strong className="text-semantic-textPrimary">
-                              {String(doc.expires_at).slice(0, 10)}
+                              {formatDocumentDate(
+                                doc.expires_at,
+                                docCalMode,
+                                currentLang
+                              )}
                             </strong>
                           </span>
                         )}
