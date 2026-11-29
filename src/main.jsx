@@ -49,6 +49,40 @@ import { DataProvider } from '@/context/DataContext';
 import { AcademyProvider } from '@/context/AcademyContext';
 import { C } from '@/theme/colors';
 
+if (import.meta.env.PROD && typeof window !== 'undefined') {
+  const checkForAppUpdate = async () => {
+    try {
+      const response = await fetch(`/?_update_check=${Date.now()}`, {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache',
+        },
+      });
+      if (!response.ok) return;
+      const htmlText = await response.text();
+      const scriptMatch = htmlText.match(/src="(\/assets\/[^"]+\.js)"/);
+      const latestBundle = scriptMatch ? scriptMatch[1] : null;
+      if (!latestBundle) return;
+
+      const currentScripts = Array.from(document.scripts).map((s) => s.getAttribute('src') || '');
+      const hasLatestBundle = currentScripts.some((src) => src.includes(latestBundle));
+
+      if (!hasLatestBundle) {
+        const reloadKey = `app_updated_${latestBundle}`;
+        if (!sessionStorage.getItem(reloadKey)) {
+          sessionStorage.setItem(reloadKey, 'true');
+          window.location.reload();
+        }
+      }
+    } catch {
+      // تجاهل أخطاء الشبكة بهدوء
+    }
+  };
+
+  window.addEventListener('load', checkForAppUpdate);
+}
+
 window.addEventListener('error', (event) => {
   const errorMsg = event.error?.message || event.message || '';
   if (errorMsg.includes('Dynamically imported module') || errorMsg.includes('Failed to fetch')) {
