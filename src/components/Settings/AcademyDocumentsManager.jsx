@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   FileText,
   Upload,
@@ -7,12 +7,30 @@ import {
   XCircle,
   Clock,
   ExternalLink,
-  Loader2,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { UI } from '@/theme/styles';
 import { Card, Badge, EmptyState } from '@/components/UI';
+import Select from '@/components/UI/Select';
+import CustomDatePicker from '@/components/UI/CustomDatePicker';
+import Input from '@/components/UI/Input';
+import Btn from '@/components/UI/Btn';
+import LoadingButton from '@/components/UI/LoadingButton';
 import { useAcademyDocuments } from '@/hooks/useAcademyDocuments';
+
+const formatDateToInputValue = (dateVal) => {
+  if (!dateVal) return '';
+  if (typeof dateVal === 'string') {
+    return dateVal.split('T')[0];
+  }
+  if (dateVal instanceof Date && !isNaN(dateVal.getTime())) {
+    const year = dateVal.getFullYear();
+    const month = String(dateVal.getMonth() + 1).padStart(2, '0');
+    const day = String(dateVal.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  return '';
+};
 
 export default function AcademyDocumentsManager({
   academyId,
@@ -20,8 +38,9 @@ export default function AcademyDocumentsManager({
   onNotify,
 }) {
   const { t, i18n } = useTranslation();
+  const currentLang = i18n?.language || 'ar';
   const isRtl = ['ar', 'ur'].some((lang) =>
-    (i18n?.language || 'ar').startsWith(lang)
+    currentLang.toLowerCase().startsWith(lang)
   );
 
   const {
@@ -50,6 +69,28 @@ export default function AcademyDocumentsManager({
   const [errorMsg, setErrorMsg] = useState('');
 
   const fileInputRef = useRef(null);
+
+  const documentTypeOptions = useMemo(
+    () => [
+      {
+        value: 'commercial_reg',
+        label: t('academy_documents.types.commercial_reg', 'السجل التجاري'),
+      },
+      {
+        value: 'tax_card',
+        label: t('academy_documents.types.tax_card', 'البطاقة الضريبية'),
+      },
+      {
+        value: 'license',
+        label: t('academy_documents.types.license', 'الترخيص / الاعتماد'),
+      },
+      {
+        value: 'other',
+        label: t('academy_documents.types.other', 'مستند آخر'),
+      },
+    ],
+    [t]
+  );
 
   useEffect(() => {
     if (successToast && typeof onNotify === 'function') {
@@ -171,45 +212,28 @@ export default function AcademyDocumentsManager({
           <Card.Body className="space-y-4">
             {errorMsg && <p className={UI.errorText}>{errorMsg}</p>}
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-semantic-textSecondary">
-                  {t('academy_documents.document_type', 'نوع المستند')}
-                </label>
-                <select
-                  value={documentType}
-                  onChange={(e) => setDocumentType(e.target.value)}
-                  className={`${UI.input} dropdown-surface`}
-                >
-                  <option value="commercial_reg">
-                    {t('academy_documents.types.commercial_reg', 'السجل التجاري')}
-                  </option>
-                  <option value="tax_card">
-                    {t('academy_documents.types.tax_card', 'البطاقة الضريبية')}
-                  </option>
-                  <option value="license">
-                    {t('academy_documents.types.license', 'الترخيص / الاعتماد')}
-                  </option>
-                  <option value="other">
-                    {t('academy_documents.types.other', 'مستند آخر')}
-                  </option>
-                </select>
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+              <Select
+                label={t('academy_documents.document_type', 'نوع المستند')}
+                value={documentType}
+                onChange={(val) => setDocumentType(String(val))}
+                options={documentTypeOptions}
+                searchable={false}
+                t={t}
+              />
+
+              <CustomDatePicker
+                label={t('academy_documents.expires_at', 'تاريخ الانتهاء (اختياري)')}
+                value={expiresAt}
+                onChange={(dateVal) =>
+                  setExpiresAt(formatDateToInputValue(dateVal))
+                }
+                lang={currentLang}
+                t={t}
+              />
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-semantic-textSecondary">
-                  {t('academy_documents.expires_at', 'تاريخ الانتهاء (اختياري)')}
-                </label>
-                <input
-                  type="date"
-                  value={expiresAt}
-                  onChange={(e) => setExpiresAt(e.target.value)}
-                  className={UI.input}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-semantic-textSecondary">
+                <label className="block text-xs font-semibold text-semantic-actionPrimary mb-1.5">
                   {t('academy_documents.file_label', 'الملف')}
                 </label>
                 <input
@@ -221,39 +245,30 @@ export default function AcademyDocumentsManager({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-semantic-textSecondary">
-                {t('academy_documents.notes', 'ملاحظات (اختياري)')}
-              </label>
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={t(
-                  'academy_documents.notes_placeholder',
-                  'أضف أي ملاحظات توضيحية للمستند...'
-                )}
-                className={UI.input}
-              />
-            </div>
+            <Input
+              label={t('academy_documents.notes', 'ملاحظات (اختياري)')}
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder={t(
+                'academy_documents.notes_placeholder',
+                'أضف أي ملاحظات توضيحية للمستند...'
+              )}
+              style={{ marginBottom: 0 }}
+            />
 
             <div className="pt-2">
-              <button
+              <LoadingButton
                 type="submit"
+                variant="primary"
+                isLoading={uploading}
                 disabled={uploading || !academyId}
-                className={UI.btnPrimary}
+                startIcon={<Upload size={16} />}
               >
-                {uploading ? (
-                  <Loader2 size={16} className="animate-spin" />
-                ) : (
-                  <Upload size={16} />
-                )}
-                <span>
-                  {uploading
-                    ? t('academy_documents.uploading', 'جاري الرفع...')
-                    : t('academy_documents.upload_btn', 'رفع المستند')}
-                </span>
-              </button>
+                {uploading
+                  ? t('academy_documents.uploading', 'جاري الرفع...')
+                  : t('academy_documents.upload_btn', 'رفع المستند')}
+              </LoadingButton>
             </div>
           </Card.Body>
         </form>
@@ -272,7 +287,6 @@ export default function AcademyDocumentsManager({
         <Card.Body>
           {loading ? (
             <div className="py-8 flex items-center justify-center gap-2 text-semantic-textSecondary text-xs font-semibold">
-              <Loader2 size={18} className="animate-spin text-semantic-actionPrimary" />
               <span>{t('common.loading', 'جاري التحميل...')}</span>
             </div>
           ) : documents.length === 0 ? (
@@ -334,60 +348,56 @@ export default function AcademyDocumentsManager({
 
                     <div className="flex flex-wrap items-center gap-2">
                       {(doc.file_url || doc.metadata?.storage_path) && (
-                        <button
+                        <Btn
                           type="button"
+                          variant="secondary"
+                          size="sm"
+                          loading={isOpening}
                           disabled={isOpening}
                           onClick={() => onViewDoc(doc)}
-                          className={`${UI.btnSecondary} !w-auto px-3 py-2 text-xs disabled:opacity-50`}
+                          startIcon={<ExternalLink size={14} />}
                         >
-                          {isOpening ? (
-                            <Loader2 size={14} className="animate-spin" />
-                          ) : (
-                            <ExternalLink size={14} />
-                          )}
-                          <span>{t('academy_documents.view_file', 'عرض')}</span>
-                        </button>
+                          {t('academy_documents.view_file', 'عرض')}
+                        </Btn>
                       )}
 
                       {canManageStatus && (
                         <>
-                          <button
+                          <Btn
                             type="button"
+                            variant="emerald"
+                            size="sm"
+                            loading={isBusyStatus}
                             disabled={isBusyStatus || doc.status === 'approved'}
                             onClick={() => onStatusChange(doc.id, 'approved')}
-                            className={`${UI.btnEmerald} !w-auto px-3 py-2 text-xs disabled:opacity-50`}
+                            startIcon={<CheckCircle2 size={14} />}
                           >
-                            {isBusyStatus ? (
-                              <Loader2 size={14} className="animate-spin" />
-                            ) : (
-                              <CheckCircle2 size={14} />
-                            )}
-                            <span>
-                              {t('academy_documents.approve', 'قبول')}
-                            </span>
-                          </button>
+                            {t('academy_documents.approve', 'قبول')}
+                          </Btn>
 
-                          <button
+                          <Btn
                             type="button"
+                            variant="danger"
+                            size="sm"
                             disabled={isBusyStatus || doc.status === 'rejected'}
                             onClick={() => onStatusChange(doc.id, 'rejected')}
-                            className="px-3 py-2 rounded-xl text-xs font-bold bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/40 hover:opacity-90 disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                            startIcon={<XCircle size={14} />}
                           >
-                            <XCircle size={14} />
-                            <span>{t('academy_documents.reject', 'رفض')}</span>
-                          </button>
+                            {t('academy_documents.reject', 'رفض')}
+                          </Btn>
                         </>
                       )}
 
-                      <button
+                      <Btn
                         type="button"
+                        variant="ghost"
+                        size="sm"
                         disabled={isDeleting}
                         onClick={() => onDeleteDoc(doc.id)}
-                        className="px-3 py-2 rounded-xl text-xs font-bold bg-semantic-surfaceSecondary text-semantic-textSecondary hover:text-semantic-danger border border-semantic-borderCard cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                        startIcon={<Trash2 size={14} />}
                       >
-                        <Trash2 size={14} />
-                        <span>{t('common.delete', 'حذف')}</span>
-                      </button>
+                        {t('common.delete', 'حذف')}
+                      </Btn>
                     </div>
                   </div>
                 );
