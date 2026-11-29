@@ -65,6 +65,9 @@ export default function LoginPage({
   const { t, i18n } = useTranslation();
   const { toastState, hideToast } = useToast();
 
+  const currentLangCode = i18n?.resolvedLanguage?.split('-')[0] || i18n?.language?.split('-')[0] || 'ar';
+  const appSubtitle = APP_SUBTITLES?.[currentLangCode] || APP_SUBTITLES?.ar || 'الحلقة الذكية';
+
   const {
     email,
     setEmail,
@@ -78,7 +81,7 @@ export default function LoginPage({
     status,
     handleEmailLogin,
     handleGoogleLogin,
-  } = useLoginForm(onSuccess);
+  } = useLoginForm(onSuccess, currentLangCode);
 
   const [localError, setLocalError] = useState('');
 
@@ -88,9 +91,6 @@ export default function LoginPage({
       setEmail(targetEmail);
     }
   }, [location?.state, initialEmail, propEmail, setEmail]);
-
-  const currentLangCode = i18n?.language?.split('-')[0] || 'ar';
-  const appSubtitle = APP_SUBTITLES?.[currentLangCode] || APP_SUBTITLES?.ar || 'الحلقة الذكية';
 
   useEffect(() => {
     document.title = `${t('auth.login', 'تسجيل الدخول')} | ${appSubtitle}`;
