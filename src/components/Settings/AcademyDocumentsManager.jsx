@@ -126,6 +126,15 @@ export default function AcademyDocumentsManager({
     [t]
   );
 
+  const hasActiveSameTypeDoc = useMemo(() => {
+    if (documentType === 'other') return false;
+    return documents.some(
+      (doc) =>
+        doc.document_type === documentType &&
+        String(doc.status || 'pending').toLowerCase() !== 'rejected'
+    );
+  }, [documents, documentType]);
+
   const isFoundationalDoc = FOUNDATIONAL_DOC_TYPES.has(documentType);
 
   const dateFieldLabel = isFoundationalDoc
@@ -258,14 +267,24 @@ export default function AcademyDocumentsManager({
             {errorMsg && <p className={UI.errorText}>{errorMsg}</p>}
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-              <Select
-                label={t('academy_documents.document_type', 'نوع المستند')}
-                value={documentType}
-                onChange={(val) => setDocumentType(String(val))}
-                options={documentTypeOptions}
-                searchable={false}
-                t={t}
-              />
+              <div className="space-y-1.5">
+                <Select
+                  label={t('academy_documents.document_type', 'نوع المستند')}
+                  value={documentType}
+                  onChange={(val) => setDocumentType(String(val))}
+                  options={documentTypeOptions}
+                  searchable={false}
+                  t={t}
+                />
+                {hasActiveSameTypeDoc && (
+                  <p className="text-xs text-semantic-textSecondary">
+                    {t(
+                      'academy_documents.duplicate_type_notice',
+                      'يوجد بالفعل مستند من هذا النوع مسجل للأكاديمية؛ سيتم حفظ هذا الملف كمستند إضافي أو تجديد.'
+                    )}
+                  </p>
+                )}
+              </div>
 
               <CustomDatePicker
                 label={dateFieldLabel}
