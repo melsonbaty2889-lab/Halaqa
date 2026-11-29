@@ -282,62 +282,67 @@ export default function MainContent() {
             />
           )}
 
-          {appState !== 'NO_ACADEMY' && !isNeedsRoleSelection && (
-            <Routes>
-              <Route
-                path="/select-role"
-                element={
-                  activeRole ? (
-                    <Navigate to={`/${academy?.slug || cachedSlug || 'dashboard'}`} replace />
-                  ) : (
-                    <RoleSelectionPage onRoleSelected={() => refreshStatus?.()} />
-                  )
-                }
-              />
-              <Route
-                path="/subscription"
-                element={
-                  <ProtectedRoute allowedRoles={Object.values(ROLES || {})}>
-                    <SubscriptionPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/:slug/*"
-                element={
-                  <ProtectedRoute allowedRoles={Object.values(ROLES || {})}>
-                    <MainApp
-                      session={user ? { user } : null}
-                      userRole={(activeRole || 'student').toString().toLowerCase().trim()}
-                      setShowEarlyUpgrade={setShowEarlyUpgrade}
-                    />
-                    <InlineUpgradeModal
-                      isOpen={showEarlyUpgrade}
-                      onClose={() => setShowEarlyUpgrade(false)}
-                      academyName={academy?.name}
-                    />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/*"
-                element={
-                  <ProtectedRoute allowedRoles={Object.values(ROLES || {})}>
-                    <MainApp
-                      session={user ? { user } : null}
-                      userRole={(activeRole || 'student').toString().toLowerCase().trim()}
-                      setShowEarlyUpgrade={setShowEarlyUpgrade}
-                    />
-                    <InlineUpgradeModal
-                      isOpen={showEarlyUpgrade}
-                      onClose={() => setShowEarlyUpgrade(false)}
-                      academyName={academy?.name}
-                    />
-                  </ProtectedRoute>
-                }
-              />
-            </Routes>
-          )}
+          {(appState === 'FULLY_ACTIVE' || appState === 'SUPER_ADMIN' || isExplicitRoleRoute) &&
+            !isNeedsRoleSelection && (
+              <Routes>
+                <Route
+                  path="/select-role"
+                  element={
+                    activeRole ? (
+                      <Navigate to={`/${academy?.slug || cachedSlug || 'dashboard'}`} replace />
+                    ) : (
+                      <RoleSelectionPage onRoleSelected={() => refreshStatus?.()} />
+                    )
+                  }
+                />
+                <Route
+                  path="/subscription"
+                  element={
+                    <ProtectedRoute allowedRoles={Object.values(ROLES || {})}>
+                      <SubscriptionPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/:slug/*"
+                  element={
+                    appState === 'FULLY_ACTIVE' || appState === 'SUPER_ADMIN' ? (
+                      <ProtectedRoute allowedRoles={Object.values(ROLES || {})}>
+                        <MainApp
+                          session={user ? { user } : null}
+                          userRole={(activeRole || 'student').toString().toLowerCase().trim()}
+                          setShowEarlyUpgrade={setShowEarlyUpgrade}
+                        />
+                        <InlineUpgradeModal
+                          isOpen={showEarlyUpgrade}
+                          onClose={() => setShowEarlyUpgrade(false)}
+                          academyName={academy?.name}
+                        />
+                      </ProtectedRoute>
+                    ) : null
+                  }
+                />
+                <Route
+                  path="/*"
+                  element={
+                    appState === 'FULLY_ACTIVE' || appState === 'SUPER_ADMIN' ? (
+                      <ProtectedRoute allowedRoles={Object.values(ROLES || {})}>
+                        <MainApp
+                          session={user ? { user } : null}
+                          userRole={(activeRole || 'student').toString().toLowerCase().trim()}
+                          setShowEarlyUpgrade={setShowEarlyUpgrade}
+                        />
+                        <InlineUpgradeModal
+                          isOpen={showEarlyUpgrade}
+                          onClose={() => setShowEarlyUpgrade(false)}
+                          academyName={academy?.name}
+                        />
+                      </ProtectedRoute>
+                    ) : null
+                  }
+                />
+              </Routes>
+            )}
 
           {![
             'LOADING',
