@@ -30,9 +30,11 @@ export default function AcademyDocumentsManager({
     uploading,
     updatingStatusId,
     isDeleting,
+    openingDocId,
     successToast,
     canManageStatus,
     handleUpload,
+    handleViewDocument,
     handleUpdateStatus,
     handleDelete,
   } = useAcademyDocuments({
@@ -41,7 +43,7 @@ export default function AcademyDocumentsManager({
     t,
   });
 
-  const [documentType, setDocumentType] = useState('commercial_reg'); 
+  const [documentType, setDocumentType] = useState('commercial_reg');
   const [expiresAt, setExpiresAt] = useState('');
   const [notes, setNotes] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
@@ -55,7 +57,7 @@ export default function AcademyDocumentsManager({
     }
   }, [successToast, onNotify]);
 
-    const onSubmitUpload = async (e) => {
+  const onSubmitUpload = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -91,6 +93,15 @@ export default function AcademyDocumentsManager({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
+  const onViewDoc = async (doc) => {
+    setErrorMsg('');
+    const res = await handleViewDocument(doc);
+    if (!res.success && res.error) {
+      setErrorMsg(res.error);
+      if (typeof onNotify === 'function') onNotify(res.error, 'error');
+    }
+  };
+
   const onDeleteDoc = async (docId) => {
     setErrorMsg('');
     const res = await handleDelete(docId);
@@ -109,7 +120,7 @@ export default function AcademyDocumentsManager({
     }
   };
 
-    const renderStatusBadge = (status) => {
+  const renderStatusBadge = (status) => {
     const normalized = String(status || 'pending').toLowerCase();
 
     if (normalized === 'approved') {
@@ -136,8 +147,9 @@ export default function AcademyDocumentsManager({
         <span>{t('academy_documents.status_pending', 'قيد المراجعة')}</span>
       </Badge>
     );
-  };             
-    return (
+  };
+
+  return (
     <div className="space-y-6 text-start" dir={isRtl ? 'rtl' : 'ltr'}>
       <Card>
         <form onSubmit={onSubmitUpload} className="space-y-4">
@@ -277,6 +289,7 @@ export default function AcademyDocumentsManager({
             <div className="space-y-3">
               {documents.map((doc) => {
                 const isBusyStatus = updatingStatusId === doc.id;
+                const isOpening = openingDocId === doc.id;
 
                 return (
                   <div
@@ -320,16 +333,20 @@ export default function AcademyDocumentsManager({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      {doc.file_url && (
-                        <a
-                          href={doc.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={`${UI.btnSecondary} !w-auto px-3 py-2 text-xs`}
+                      {(doc.file_url || doc.metadata?.storage_path) && (
+                        <button
+                          type="button"
+                          disabled={isOpening}
+                          onClick={() => onViewDoc(doc)}
+                          className={`${UI.btnSecondary} !w-auto px-3 py-2 text-xs disabled:opacity-50`}
                         >
-                          <ExternalLink size={14} />
+                          {isOpening ? (
+                            <Loader2 size={14} className="animate-spin" />
+                          ) : (
+                            <ExternalLink size={14} />
+                          )}
                           <span>{t('academy_documents.view_file', 'عرض')}</span>
-                        </a>
+                        </button>
                       )}
 
                       {canManageStatus && (
@@ -381,4 +398,4 @@ export default function AcademyDocumentsManager({
       </Card>
     </div>
   );
-                          }
+}
