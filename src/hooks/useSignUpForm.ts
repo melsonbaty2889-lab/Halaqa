@@ -103,13 +103,12 @@ export const useSignUpForm = (
   }, [fullName, email, password, confirmPassword, agreeTerms]);
 
   const handleExistingUserFlow = useCallback(async (cleanEmail: string) => {
-    // 1. تنظيف الذاكرة المحلية فوراً لمنع Navigate في MainContent من استخدام Slug سابق
     if (typeof window !== 'undefined') {
       localStorage.removeItem('current_academy_slug');
+      localStorage.removeItem('pending_role_selection');
       sessionStorage.clear();
     }
 
-    // 2. إنهاء الجلسة فوراً
     await supabase.auth.signOut();
 
     if (isMounted.current) {
@@ -119,7 +118,6 @@ export const useSignUpForm = (
       });
     }
 
-    // 3. التوجيه لصفحة تسجيل الدخول
     if (onSwitchToLogin) {
       onSwitchToLogin(cleanEmail);
     } else {
@@ -163,6 +161,10 @@ export const useSignUpForm = (
           return false;
         }
 
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('pending_role_selection', 'true');
+        }
+
         if (isMounted.current) {
           setStatus({
             type: 'success',
@@ -170,7 +172,6 @@ export const useSignUpForm = (
           });
         }
 
-        // التوجيه التلقائي لصفحة تسجيل الدخول بعد قراءة رسالة النجاح
         setTimeout(() => {
           if (isMounted.current) {
             if (onSwitchToLogin) {
@@ -242,6 +243,9 @@ export const useSignUpForm = (
 
     try {
       if (isMounted.current) setGoogleLoading(true);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('pending_role_selection', 'true');
+      }
       if (supabase?.auth?.signInWithOAuth) {
         const { error } = await supabase.auth.signInWithOAuth({
           provider: 'google',
@@ -257,6 +261,9 @@ export const useSignUpForm = (
       return true;
     } catch (err: any) {
       console.error('Google Auth Error:', err);
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('pending_role_selection');
+      }
       if (isMounted.current) {
         setStatus({
           type: 'error',
