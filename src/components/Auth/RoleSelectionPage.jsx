@@ -21,16 +21,18 @@ import {
   Building2,
   CheckCircle2,
   AlertCircle,
+  LogOut,
 } from 'lucide-react';
 
 export default function RoleSelectionPage({ onRoleSelected }) {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const { toastState, showToast, hideToast } = useToast();
-  const { refreshStatus, academyId } = useAcademy() || {};
+  const { refreshStatus, academyId, logout } = useAcademy() || {};
 
   const [selectedRole, setSelectedRole] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const currentLangCode = i18n?.language?.split('-')[0] || 'ar';
@@ -86,6 +88,24 @@ export default function RoleSelectionPage({ onRoleSelected }) {
     id: roleKey,
     ...roleCardsMap[roleKey],
   }));
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      if (typeof logout === 'function') {
+        await logout();
+      } else {
+        await supabase.auth.signOut();
+      }
+      navigate('/login', { replace: true });
+    } catch (err) {
+      console.error('Logout error:', err);
+      const msg = t('auth.logout_error', 'تعذر تسجيل الخروج، حاول مرة أخرى');
+      showToast(msg, 'error');
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   const handleSaveRole = async () => {
     if (!selectedRole || !isValidSelectableRole(selectedRole)) {
@@ -224,13 +244,31 @@ export default function RoleSelectionPage({ onRoleSelected }) {
           })}
         </div>
 
-        <PrimaryButton
-          onClick={handleSaveRole}
-          loading={loading}
-          disabled={!selectedRole}
-        >
-          {t('common.continue_next_step', 'متابعة إلى الخطوة التالية')}
-        </PrimaryButton>
+        <div className="flex flex-col gap-2.5">
+          <PrimaryButton
+            onClick={handleSaveRole}
+            loading={loading}
+            disabled={!selectedRole || loggingOut}
+          >
+            {t('common.continue_next_step', 'متابعة إلى الخطوة التالية')}
+          </PrimaryButton>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loading || loggingOut}
+            aria-label={t('common.logout', 'تسجيل الخروج')}
+            title={t('common.logout', 'تسجيل الخروج')}
+            className="w-full py-2.5 px-4 rounded-xl border border-semantic-borderCard bg-semantic-surfaceInput text-semantic-textSecondary hover:text-semantic-danger hover:border-semantic-danger text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+          >
+            <LogOut size={15} />
+            <span>
+              {loggingOut
+                ? t('common.logging_out', 'جاري تسجيل الخروج...')
+                : t('common.logout', 'تسجيل الخروج')}
+            </span>
+          </button>
+        </div>
       </div>
 
       <Toast
