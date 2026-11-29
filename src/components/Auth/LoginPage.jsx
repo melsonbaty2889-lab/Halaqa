@@ -11,6 +11,48 @@ import { useToast } from '@/hooks/useToast';
 import { C } from '@/theme/colors';
 import { Mail, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
 
+const sanitizeLoginErrorMessage = (rawMsg, t) => {
+  if (!rawMsg) return '';
+  const text = String(rawMsg).trim();
+  const lower = text.toLowerCase();
+
+  if (lower.includes('email_not_confirmed') || lower.includes('email not confirmed')) {
+    return t(
+      'auth.emailNotConfirmed',
+      'يرجى تأكيد بريدك الإلكتروني أولاً عبر الرسالة المرسلة إليك قبل تسجيل الدخول.'
+    );
+  }
+
+  if (
+    lower.includes('invalid_credentials') ||
+    lower.includes('invalid login credentials') ||
+    text === 'login' ||
+    text === 'error'
+  ) {
+    return t(
+      'auth.invalidCredentials',
+      'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+    );
+  }
+
+  const looksTechnical =
+    lower.includes('authapierror') ||
+    lower.includes('"status"') ||
+    lower.includes('"code"') ||
+    lower.includes('خطأ تقني') ||
+    text.startsWith('{') ||
+    /\b(400|401|403|404|422|429|500)\b/.test(text);
+
+  if (looksTechnical) {
+    return t(
+      'auth.loginGenericError',
+      'تعذر إتمام تسجيل الدخول حالياً، يرجى التحقق من بياناتك والمحاولة مرة أخرى.'
+    );
+  }
+
+  return text;
+};
+
 export default function LoginPage({ 
   initialEmail,
   email: propEmail,
@@ -97,10 +139,13 @@ export default function LoginPage({
     handleEmailLogin(e);
   };
 
-  let activeError = localError || (status?.type === 'error' ? status?.msg : null) || fieldErrors?.email || fieldErrors?.password;
-  if (activeError === 'login' || activeError === 'error') {
-    activeError = t('auth.invalidCredentials', 'البريد الإلكتروني أو كلمة المرور غير صحيحة.');
-  }
+  const rawActiveError =
+    localError ||
+    (status?.type === 'error' ? status?.msg : null) ||
+    fieldErrors?.email ||
+    fieldErrors?.password;
+
+  const activeError = sanitizeLoginErrorMessage(rawActiveError, t);
 
   const textPrimaryColor = C.semantic?.textPrimary || C.text?.title;
   const textSecondaryColor = C.semantic?.textSecondary || C.text?.muted;
