@@ -15,6 +15,8 @@
     "expires_at": "تاريخ الانتهاء",
     "file_label": "الملف",
     "file_required": "يرجى اختيار ملف أولاً",
+    "issue_date": "تاريخ الإصدار",
+    "issue_date_optional": "تاريخ الإصدار / القيد (اختياري)",
     "list_title": "المستندات المسجلة",
     "notes": "ملاحظات (اختياري)",
     "notes_placeholder": "أضف أي ملاحظات توضيحية للمستند...",
@@ -24,8 +26,12 @@
     "status_pending": "قيد المراجعة",
     "status_rejected": "مرفوض",
     "types": {
+      "accreditation": "شهادة الاعتماد / الجودة",
+      "address_proof": "إثبات العنوان / عقد المقر",
+      "articles_of_assoc": "عقد التأسيس / النظام الأساسي",
       "commercial_reg": "السجل التجاري",
       "commercial_register": "السجل التجاري",
+      "entity_registration": "شهادة تسجيل الكيان / الجمعية",
       "license": "الترخيص / الاعتماد",
       "other": "مستند آخر",
       "tax_card": "البطاقة الضريبية"
