@@ -5,6 +5,20 @@ import { supabase } from '@/lib/supabase';
 
 const AcademyContext = createContext(null);
 
+const hasAuthCallbackParams = () => {
+  if (typeof window === 'undefined') return false;
+  const search = window.location.search || '';
+  const hash = window.location.hash || '';
+  return (
+    search.includes('code=') ||
+    search.includes('token_hash=') ||
+    search.includes('type=') ||
+    hash.includes('access_token=') ||
+    hash.includes('refresh_token=') ||
+    hash.includes('type=')
+  );
+};
+
 const extractAcademyName = (nameData, lang = 'ar') => {
   if (!nameData) return '';
 
@@ -133,6 +147,7 @@ export const AcademyProvider = ({ children }) => {
 
   const isMounted = useRef(true);
   const isFetchingRef = useRef(false);
+  const pendingUserRef = useRef(null);
 
   useEffect(() => {
     isMounted.current = true;
@@ -198,11 +213,16 @@ export const AcademyProvider = ({ children }) => {
   const fetchUserStatus = useCallback(
     async (currentUser) => {
       if (!currentUser) {
-        clearAuthState();
+        if (!hasAuthCallbackParams()) {
+          clearAuthState();
+        }
         return;
       }
 
-      if (isFetchingRef.current) return;
+      if (isFetchingRef.current) {
+        pendingUserRef.current = currentUser;
+        return;
+      }
       isFetchingRef.current = true;
 
       try {
@@ -216,7 +236,10 @@ export const AcademyProvider = ({ children }) => {
 
         if (profError || !activeProfile) {
           console.error('🚨 تعذر جلب البروفايل:', profError);
-          clearAuthState();
+          if (isMounted.current) {
+            setUserRole(currentUser?.user_metadata?.role || null);
+            setAppState('ROLE_SELECTION');
+          }
           return;
         }
 
@@ -309,9 +332,16 @@ export const AcademyProvider = ({ children }) => {
         }
       } catch (e) {
         console.error('🚨 خطأ أثناء معالجة الصلاحيات:', e);
-        clearAuthState();
+        if (!hasAuthCallbackParams()) {
+          clearAuthState();
+        }
       } finally {
         isFetchingRef.current = false;
+        const queuedUser = pendingUserRef.current;
+        pendingUserRef.current = null;
+        if (queuedUser && queuedUser.id === currentUser?.id) {
+          fetchUserStatus(queuedUser);
+        }
       }
     },
     [clearAuthState]
@@ -323,7 +353,9 @@ export const AcademyProvider = ({ children }) => {
       await fetchUserStatus(data?.user || null);
     } catch (err) {
       console.error('🚨 خطأ أثناء تحديث الحالة:', err);
-      clearAuthState();
+      if (!hasAuthCallbackParams()) {
+        clearAuthState();
+      }
     }
   }, [fetchUserStatus, clearAuthState]);
 
@@ -333,18 +365,23 @@ export const AcademyProvider = ({ children }) => {
     async function initAuth() {
       try {
         const { data } = await supabase.auth.getSession();
-        if (isSubscribed) {
-          const initUser = data?.session?.user;
-          if (initUser && Array.isArray(initUser.identities) && initUser.identities.length === 0) {
-            await supabase.auth.signOut();
-            clearAuthState();
-            return;
-          }
-          await fetchUserStatus(initUser || null);
+        if (!isSubscribed) return;
+
+        const initUser = data?.session?.user;
+        if (initUser && Array.isArray(initUser.identities) && initUser.identities.length === 0) {
+          await supabase.auth.signOut();
+          clearAuthState();
+          return;
+        }
+
+        if (initUser) {
+          await fetchUserStatus(initUser);
+        } else if (!hasAuthCallbackParams()) {
+          clearAuthState();
         }
       } catch (err) {
         console.error('🚨 خطأ إقلاع المصادقة:', err);
-        if (isSubscribed) clearAuthState();
+        if (isSubscribed && !hasAuthCallbackParams()) clearAuthState();
       }
     }
 
@@ -353,7 +390,9 @@ export const AcademyProvider = ({ children }) => {
     let authListener = null;
     if (supabase?.auth && typeof supabase.auth.onAuthStateChange === 'function') {
       const res = supabase.auth.onAuthStateChange(async (event, session) => {
-        if (event === 'INITIAL_SESSION') return;
+        if (event === 'INITIAL_SESSION' && !session?.user && hasAuthCallbackParams()) {
+          return;
+        }
 
         const currentUser = session?.user;
         const isExistingUserFromSignUp =
@@ -370,17 +409,21 @@ export const AcademyProvider = ({ children }) => {
         }
 
         if (isSubscribed) {
-          fetchUserStatus(currentUser || null);
+          if (currentUser) {
+            fetchUserStatus(currentUser);
+          } else if (event === 'SIGNED_OUT' || !hasAuthCallbackParams()) {
+            clearAuthState();
+          }
         }
       });
       authListener = res?.data?.subscription || res?.subscription || null;
     }
 
     const safetyTimer = setTimeout(() => {
-      if (isMounted.current) {
+      if (isMounted.current && !hasAuthCallbackParams()) {
         setAppState((prev) => (prev === 'LOADING' ? 'UNAUTHENTICATED' : prev));
       }
-    }, 3000);
+    }, 4500);
 
     return () => {
       isSubscribed = false;
