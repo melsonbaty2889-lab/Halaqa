@@ -179,6 +179,7 @@ export const useAcademyDocuments = ({
     documentType,
     notes,
     expiresAt,
+    metadata,
   }: UploadAcademyDocumentPayload): Promise<OperationResult> => {
     if (!hasRoleAccess) {
       return {
@@ -241,7 +242,10 @@ export const useAcademyDocuments = ({
             uploaded_by: user?.id || null,
             uploaded_at: nowIso,
             notes: notes?.trim() ? notes.trim() : null,
-            metadata: { storage_path: filePath },
+            metadata: {
+              ...(metadata || {}),
+              storage_path: filePath,
+            },
             expires_at: expiresAt || null,
             status: 'pending',
             updated_at: nowIso,
