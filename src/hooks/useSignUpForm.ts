@@ -21,6 +21,17 @@ export interface StatusState {
   msg: string;
 }
 
+const SUPPORTED_EMAIL_LANGUAGES = ['ar', 'en', 'fr', 'tr', 'ur', 'id'] as const;
+type SupportedEmailLanguage = typeof SUPPORTED_EMAIL_LANGUAGES[number];
+
+const resolveSupportedLanguage = (lang?: string): SupportedEmailLanguage => {
+  const normalized = (lang || 'ar').split('-')[0].toLowerCase();
+  if ((SUPPORTED_EMAIL_LANGUAGES as readonly string[]).includes(normalized)) {
+    return normalized as SupportedEmailLanguage;
+  }
+  return 'en';
+};
+
 export const useSignUpForm = (
   onSignUpSuccess?: () => void,
   onSwitchToLogin?: (email?: string) => void
@@ -28,6 +39,9 @@ export const useSignUpForm = (
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const isRtl = i18n.dir ? i18n.dir() === 'rtl' : true;
+  const currentLang: SupportedEmailLanguage = resolveSupportedLanguage(
+    i18n?.resolvedLanguage || i18n?.language
+  );
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -109,9 +123,9 @@ export const useSignUpForm = (
     if (onSwitchToLogin) {
       onSwitchToLogin(cleanEmail);
     } else {
-      navigate('/login', { state: { email: cleanEmail } });
+      navigate('/login', { state: { email: cleanEmail, lang: currentLang } });
     }
-  }, [onSwitchToLogin, navigate, t]);
+  }, [onSwitchToLogin, navigate, t, currentLang]);
 
   const handleSignUp = useCallback(
     async (e?: FormEvent) => {
@@ -130,9 +144,11 @@ export const useSignUpForm = (
           email: cleanEmail,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/select-role`,
+            emailRedirectTo: `${window.location.origin}/select-role?lang=${currentLang}`,
             data: {
               full_name: fullName.trim(),
+              preferred_language: currentLang,
+              locale: currentLang,
             },
           },
         });
@@ -160,7 +176,7 @@ export const useSignUpForm = (
             if (onSwitchToLogin) {
               onSwitchToLogin(cleanEmail);
             } else {
-              navigate('/login', { state: { email: cleanEmail } });
+              navigate('/login', { state: { email: cleanEmail, lang: currentLang } });
             }
           }
         }, 2500);
@@ -197,7 +213,18 @@ export const useSignUpForm = (
         if (isMounted.current) setLoading(false);
       }
     },
-    [email, password, fullName, validateFormDirectly, onSignUpSuccess, handleExistingUserFlow, t, navigate, onSwitchToLogin]
+    [
+      email,
+      password,
+      fullName,
+      validateFormDirectly,
+      onSignUpSuccess,
+      handleExistingUserFlow,
+      t,
+      navigate,
+      onSwitchToLogin,
+      currentLang,
+    ]
   );
 
   const handleGoogleSignUp = useCallback(async () => {
@@ -213,7 +240,7 @@ export const useSignUpForm = (
         const { error } = await supabase.auth.signInWithOAuth({
           provider: 'google',
           options: {
-            redirectTo: `${window.location.origin}/select-role`,
+            redirectTo: `${window.location.origin}/select-role?lang=${currentLang}`,
             queryParams: {
               prompt: 'select_account',
             },
@@ -234,10 +261,11 @@ export const useSignUpForm = (
     } finally {
       if (isMounted.current) setGoogleLoading(false);
     }
-  }, [agreeTerms, t]);
+  }, [agreeTerms, t, currentLang]);
 
   return {
     isRtl,
+    currentLang,
     fullName,
     setFullName,
     email,
