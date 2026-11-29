@@ -41,8 +41,11 @@ export function useLoginForm(onLoginSuccess?: OnLoginSuccessCallback) {
 
   const isMounted = useRef<boolean>(true);
 
-  const currentLangCode = (i18n?.resolvedLanguage || i18n?.language || 'ar').split('-')[0].toLowerCase();
-  
+  const rawLang = (i18n?.resolvedLanguage || i18n?.language || 'ar').split('-')[0].toLowerCase();
+  const currentLangCode: SupportedLanguage = (SUPPORTED_LANGUAGES as readonly string[]).includes(rawLang)
+    ? (rawLang as SupportedLanguage)
+    : 'ar';
+
   const isRtl = useMemo(() => {
     return RTL_LANGUAGES.includes(currentLangCode);
   }, [currentLangCode]);
@@ -150,10 +153,13 @@ export function useLoginForm(onLoginSuccess?: OnLoginSuccessCallback) {
             email: validationResult.data.email,
             password: validationResult.data.password,
             options: {
+              emailRedirectTo: `${window.location.origin}/select-role?lang=${currentLangCode}`,
               data: {
                 role: teacherRecord.metadata?.system_role || 'teacher',
                 full_name: teacherRecord.name,
-                academy_id: teacherRecord.academy_id
+                academy_id: teacherRecord.academy_id,
+                preferred_language: currentLangCode,
+                locale: currentLangCode,
               }
             }
           });
@@ -169,6 +175,8 @@ export function useLoginForm(onLoginSuccess?: OnLoginSuccessCallback) {
       if (authError) {
         if (authError.message === 'Email not confirmed') {
           if (isMounted.current) setShowResend(true);
+        } else {
+          if (isMounted.current) setShowResend(false);
         }
         throw authError;
       }
@@ -239,7 +247,7 @@ export function useLoginForm(onLoginSuccess?: OnLoginSuccessCallback) {
       }, 500);
     } catch (err: unknown) {
       console.error('Login Error Detailed:', err);
-      const userFriendlyMsg = handleAuthError(err, isRtl);
+      const userFriendlyMsg = handleAuthError(err, currentLangCode);
 
       if (isMounted.current) {
         setStatus({
@@ -277,7 +285,7 @@ export function useLoginForm(onLoginSuccess?: OnLoginSuccessCallback) {
         setCooldown(60);
       }
     } catch (error: unknown) {
-      const userFriendlyMsg = handleAuthError(error, isRtl);
+      const userFriendlyMsg = handleAuthError(error, currentLangCode);
       if (isMounted.current) {
         setStatus({ type: 'error', msg: userFriendlyMsg });
       }
@@ -292,13 +300,13 @@ export function useLoginForm(onLoginSuccess?: OnLoginSuccessCallback) {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: window.location.origin,
+          redirectTo: `${window.location.origin}?lang=${currentLangCode}`,
         },
       });
       if (error) throw error;
       return true;
     } catch (err: unknown) {
-      const userFriendlyMsg = handleAuthError(err, isRtl);
+      const userFriendlyMsg = handleAuthError(err, currentLangCode);
       if (isMounted.current) {
         setStatus({ type: 'error', msg: userFriendlyMsg });
       }
