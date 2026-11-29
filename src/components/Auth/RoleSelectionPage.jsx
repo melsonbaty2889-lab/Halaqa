@@ -125,6 +125,10 @@ export default function RoleSelectionPage({ onRoleSelected }) {
         console.warn('Auth metadata sync warning:', metaErr);
       }
 
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('pending_role_selection');
+      }
+
       if (typeof refreshStatus === 'function') {
         await refreshStatus();
       }
