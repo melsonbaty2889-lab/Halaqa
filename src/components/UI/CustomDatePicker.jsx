@@ -6,7 +6,8 @@ import DatePickerHeader from './DatePickerHeader';
 import DatePickerDaysGrid from './DatePickerDaysGrid';
 
 const HIJRI_MIN_YEAR = 1356;
-const HIJRI_MAX_YEAR = 1500;
+const HIJRI_MAX_YEAR = 1530;
+const DEFAULT_FUTURE_YEARS = 25;
 
 const getTodayNoon = () => {
   const d = new Date();
@@ -20,6 +21,7 @@ export default function CustomDatePicker({
   onChange = () => {},
   showAge = false,
   disableFuture = false,
+  futureYearsOffset = DEFAULT_FUTURE_YEARS,
   lang = 'ar',
   label,
   t = (key, fallback) => fallback
@@ -209,28 +211,32 @@ export default function CustomDatePicker({
   }, [hijriView]);
 
   // 8. خيارات السنوات والشهور
-  const gregorianYearsOptions = useMemo(() => {
+    const gregorianYearsOptions = useMemo(() => {
     const currentY = todayNoon.getFullYear();
-    const startYear = disableFuture ? currentY : currentY + 5;
+    const safeOffset = Math.max(5, Number(futureYearsOffset) || DEFAULT_FUTURE_YEARS);
+    const startYear = disableFuture ? currentY : currentY + safeOffset;
     const endYear = disableFuture ? currentY - 100 : currentY - 30;
     const years = [];
     for (let y = startYear; y >= endYear; y--) {
       years.push(y);
     }
     return years;
-  }, [disableFuture, todayNoon]);
+  }, [disableFuture, futureYearsOffset, todayNoon]);
 
   const hijriYearsOptions = useMemo(() => {
     const todayM = moment(todayNoon);
     const currentHY = todayM.isValid() ? todayM.iYear() : 1448;
-    const maxHY = disableFuture ? Math.min(HIJRI_MAX_YEAR, currentHY) : Math.min(HIJRI_MAX_YEAR, currentHY + 5);
+    const safeOffset = Math.max(5, Number(futureYearsOffset) || DEFAULT_FUTURE_YEARS);
+    const maxHY = disableFuture
+      ? Math.min(HIJRI_MAX_YEAR, currentHY)
+      : Math.min(HIJRI_MAX_YEAR, currentHY + safeOffset);
     const minHY = HIJRI_MIN_YEAR;
     const years = [];
     for (let y = maxHY; y >= minHY; y--) {
       years.push(y);
     }
     return years;
-  }, [disableFuture, todayNoon]);
+  }, [disableFuture, futureYearsOffset, todayNoon]);
 
   const isGregorianMonthDisabled = (monthIdx) => {
     if (!disableFuture) return false;
