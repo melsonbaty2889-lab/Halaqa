@@ -50,18 +50,34 @@ const extractStoragePath = (fileUrl?: string | null): string | null => {
 
   try {
     const parsed = new URL(fileUrl);
-    const marker = `/${STORAGE_BUCKET}/`;
-    const idx = parsed.pathname.indexOf(marker);
-    if (idx !== -1) {
-      return decodeURIComponent(parsed.pathname.slice(idx + marker.length));
+    const possibleMarkers = [
+      `/object/public/${STORAGE_BUCKET}/`,
+      `/object/sign/${STORAGE_BUCKET}/`,
+      `/object/authenticated/${STORAGE_BUCKET}/`,
+      `/${STORAGE_BUCKET}/`,
+    ];
+
+    for (const marker of possibleMarkers) {
+      const idx = parsed.pathname.indexOf(marker);
+      if (idx !== -1) {
+        return decodeURIComponent(parsed.pathname.slice(idx + marker.length));
+      }
     }
   } catch {
-    const marker = `/${STORAGE_BUCKET}/`;
-    const idx = fileUrl.indexOf(marker);
-    if (idx !== -1) {
-      return decodeURIComponent(
-        fileUrl.slice(idx + marker.length).split('?')[0]
-      );
+    const fallbackMarkers = [
+      `/object/public/${STORAGE_BUCKET}/`,
+      `/object/sign/${STORAGE_BUCKET}/`,
+      `/object/authenticated/${STORAGE_BUCKET}/`,
+      `/${STORAGE_BUCKET}/`,
+    ];
+
+    for (const marker of fallbackMarkers) {
+      const idx = fileUrl.indexOf(marker);
+      if (idx !== -1) {
+        return decodeURIComponent(
+          fileUrl.slice(idx + marker.length).split('?')[0]
+        );
+      }
     }
   }
 
@@ -78,6 +94,7 @@ export const useAcademyDocuments = ({
   const [uploading, setUploading] = useState<boolean>(false);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
+  const [openingDocId, setOpeningDocId] = useState<string | null>(null);
   const [successToast, setSuccessToast] = useState<string>('');
 
   const isMounted = useRef<boolean>(true);
@@ -223,7 +240,7 @@ export const useAcademyDocuments = ({
             uploaded_by: user?.id || null,
             uploaded_at: nowIso,
             notes: notes?.trim() ? notes.trim() : null,
-            metadata: {},
+            metadata: { storage_path: filePath },
             expires_at: expiresAt || null,
             status: 'pending',
             updated_at: nowIso,
@@ -258,6 +275,60 @@ export const useAcademyDocuments = ({
       };
     } finally {
       if (isMounted.current) setUploading(false);
+    }
+  };
+
+  const handleViewDocument = async (
+    doc: AcademyDocument
+  ): Promise<OperationResult> => {
+    if (!doc) {
+      return {
+        success: false,
+        error: translate('academy_documents.file_not_found', 'المستند غير موجود'),
+      };
+    }
+
+    const storagePath =
+      doc?.metadata?.storage_path || extractStoragePath(doc.file_url);
+
+    if (!storagePath) {
+      if (doc.file_url) {
+        window.open(doc.file_url, '_blank', 'noopener,noreferrer');
+        return { success: true };
+      }
+      return {
+        success: false,
+        error: translate(
+          'academy_documents.invalid_path',
+          'تعذر تحديد مسار الملف في التخزين'
+        ),
+      };
+    }
+
+    if (isMounted.current) setOpeningDocId(doc.id);
+
+    try {
+      const { data, error } = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .createSignedUrl(storagePath, 60);
+
+      if (error) throw error;
+      if (!data?.signedUrl) {
+        throw new Error('لم يتم إنشاء رابط العرض المؤقت');
+      }
+
+      window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+      return { success: true };
+    } catch (err: any) {
+      console.warn('Open academy document error:', err?.message || err);
+      return {
+        success: false,
+        error:
+          err?.message ||
+          translate('academy_documents.view_error', 'حدث خطأ أثناء فتح المستند'),
+      };
+    } finally {
+      if (isMounted.current) setOpeningDocId(null);
     }
   };
 
@@ -326,7 +397,10 @@ export const useAcademyDocuments = ({
     try {
       const targetDoc = documents.find((d) => d.id === docId);
       const resolvedPath =
-        docPath || extractStoragePath(targetDoc?.file_url) || null;
+        docPath ||
+        targetDoc?.metadata?.storage_path ||
+        extractStoragePath(targetDoc?.file_url) ||
+        null;
 
       const { error: dbError } = await supabase
         .from('academy_documents')
@@ -373,9 +447,11 @@ export const useAcademyDocuments = ({
     uploading,
     updatingStatusId,
     isDeleting,
+    openingDocId,
     successToast,
     canManageStatus: isSuperAdmin,
     handleUpload,
+    handleViewDocument,
     handleUpdateStatus,
     handleDelete,
     refetchDocuments: fetchDocuments,
