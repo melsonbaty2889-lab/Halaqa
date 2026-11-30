@@ -3,9 +3,36 @@ import { useTranslation } from 'react-i18next';
 import Select from '@/components/UI/Select.jsx';
 import { RIWAYAT_LIST } from '@/constants/riwayat.js';
 
+const getLocalizedRiwayaLabel = (riwaya, langCode, isRtl, index) => {
+  if (typeof riwaya === 'string') return riwaya;
+
+  const langKey = String(langCode || 'ar').toLowerCase().split('-')[0];
+  const capitalized = langKey.charAt(0).toUpperCase() + langKey.slice(1);
+
+  const byLangField =
+    riwaya?.[`name${capitalized}`] ||
+    riwaya?.names?.[langKey] ||
+    riwaya?.labels?.[langKey];
+
+  if (byLangField) return byLangField;
+
+  if (isRtl) {
+    return riwaya?.nameAr || riwaya?.name || riwaya?.label || `رواية ${index + 1}`;
+  }
+
+  return (
+    riwaya?.nameEn ||
+    riwaya?.name ||
+    riwaya?.label ||
+    riwaya?.nameAr ||
+    `Riwaya ${index + 1}`
+  );
+};
+
 export default function QuranicPoliciesTab({ formData = {}, updateField }) {
   const { t, i18n } = useTranslation();
-  const isRtl = i18n.dir() === 'rtl' || i18n.language === 'ar';
+  const currentLang = i18n?.language || 'ar';
+  const isRtl = i18n.dir() === 'rtl' || currentLang.startsWith('ar');
 
   const handleChange = (field, value) => {
     if (typeof updateField === 'function') {
@@ -13,33 +40,44 @@ export default function QuranicPoliciesTab({ formData = {}, updateField }) {
     }
   };
 
-  // خيارات نمط التعليم
-  const educationModeOptions = useMemo(() => [
-    { label: t('quranic.online', isRtl ? 'عن بُعد' : 'Online'), value: 'online' },
-    { label: t('quranic.onsite', isRtl ? 'حضوري' : 'In-Person'), value: 'onsite' },
-    { label: t('quranic.hybrid', isRtl ? 'مدمج' : 'Hybrid'), value: 'hybrid' },
-  ], [t, isRtl]);
+  const educationModeOptions = useMemo(
+    () => [
+      { label: t('quranic.online', isRtl ? 'عن بُعد' : 'Online'), value: 'online' },
+      { label: t('quranic.onsite', isRtl ? 'حضوري' : 'In-Person'), value: 'onsite' },
+      { label: t('quranic.hybrid', isRtl ? 'مدمج' : 'Hybrid'), value: 'hybrid' }
+    ],
+    [t, isRtl]
+  );
 
-  // خيارات الرواية / القراءة - جلب الاسم حسب اللغة الحالية للواجهة
   const riwayaOptions = useMemo(() => {
     if (!Array.isArray(RIWAYAT_LIST)) return [];
     return RIWAYAT_LIST.map((r, index) => {
       if (typeof r === 'string') return { label: r, value: r };
       const rawValue = r?.id ?? r?.value ?? r?.code ?? r?.nameAr ?? index;
-
-      const label = isRtl 
-        ? (r?.nameAr || r?.name || r?.label || `رواية ${index + 1}`)
-        : (r?.nameEn || r?.name || r?.label || r?.nameAr || `Riwaya ${index + 1}`);
-
+      const label = getLocalizedRiwayaLabel(r, currentLang, isRtl, index);
       return { label, value: rawValue };
     });
-  }, [isRtl, i18n.language]);
+  }, [currentLang, isRtl]);
 
-  // خيارات المنهجية والمدرسة
-  const madrasaOptions = useMemo(() => [
-    { label: t('quranic.madrasaEastern', isRtl ? 'المشرقية (المعتادة)' : 'Mashreqi (Standard)'), value: 'mashreqi' },
-    { label: t('quranic.madrasaMaghrebi', isRtl ? 'المغربية' : 'Maghrebi'), value: 'maghrebi' },
-  ], [t, i18n.language, isRtl]);
+  const madrasaOptions = useMemo(
+    () => [
+      { label: t('quranic.madrasaEastern', isRtl ? 'المشرقية (المعتادة)' : 'Mashreqi (Standard)'), value: 'mashreqi' },
+      { label: t('quranic.madrasaMaghrebi', isRtl ? 'المغربية' : 'Maghrebi'), value: 'maghrebi' }
+    ],
+    [t, isRtl]
+  );
+
+  const handleMaxStudentsChange = (e) => {
+    const raw = e.target.value;
+    if (raw === '') {
+      handleChange('max_students_per_group', '');
+      return;
+    }
+    const parsed = parseInt(raw, 10);
+    if (!Number.isNaN(parsed)) {
+      handleChange('max_students_per_group', Math.max(1, parsed));
+    }
+  };
 
   return (
     <div className="space-y-5 text-start w-full" dir={isRtl ? 'rtl' : 'ltr'}>
@@ -107,7 +145,7 @@ export default function QuranicPoliciesTab({ formData = {}, updateField }) {
               type="number"
               min={1}
               value={formData?.max_students_per_group ?? 25}
-              onChange={(e) => handleChange('max_students_per_group', Number(e.target.value))}
+              onChange={handleMaxStudentsChange}
               className="w-full bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl px-3.5 py-2.5 text-xs text-semantic-textPrimary placeholder:text-semantic-textSecondary/50 outline-none transition-all duration-200 text-start focus:border-semantic-actionPrimary focus:ring-2 focus:ring-semantic-actionPrimary/20"
             />
           </div>
