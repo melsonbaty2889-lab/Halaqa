@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 
 /**
- * توليد Slug مطابق لقيد academies_slug_lowercase_check (حروف صغيرة وأرقام وشرطات فقط)
+ * استخراج الجزء اللاتيني الصالح للرابط (حروف صغيرة وأرقام وشرطات فقط)
  */
-function generateSafeSlug(nameText) {
-  const latinPart = String(nameText || '')
+export function extractLatinSlugPart(nameText: string): string {
+  return String(nameText || '')
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, '')
@@ -14,7 +14,13 @@ function generateSafeSlug(nameText) {
     .replace(/-+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 30);
+}
 
+/**
+ * توليد Slug مطابق لقيد academies_slug_lowercase_check
+ */
+export function generateSafeSlug(nameText: string): string {
+  const latinPart = extractLatinSlugPart(nameText);
   const suffix = Date.now().toString().slice(-5);
 
   if (!latinPart) {
@@ -24,7 +30,7 @@ function generateSafeSlug(nameText) {
   return `${latinPart}-${suffix}`;
 }
 
-export function useCreateAcademy(onSubmitAcademy = null) {
+export function useCreateAcademy(onSubmitAcademy: ((payload: Record<string, any>) => any) | null = null) {
   const { t } = useTranslation();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -38,7 +44,7 @@ export function useCreateAcademy(onSubmitAcademy = null) {
   }, []);
 
   const handleSubmit = useCallback(
-    async (eOrData, maybeData) => {
+    async (eOrData?: any, maybeData?: Record<string, any>) => {
       if (eOrData && typeof eOrData.preventDefault === 'function') {
         eOrData.preventDefault();
       }
@@ -80,14 +86,15 @@ export function useCreateAcademy(onSubmitAcademy = null) {
 
         if (typeof onSubmitAcademy === 'function') {
           await onSubmitAcademy({
-            ...data,
             ...rawInput,
+            ...(data && typeof data === 'object' ? data : {}),
+            name: academyName,
             slug: safeSlug,
           });
         }
 
         return data;
-      } catch (error) {
+      } catch (error: any) {
         console.error('Create academy error:', error);
 
         const isDuplicate =
