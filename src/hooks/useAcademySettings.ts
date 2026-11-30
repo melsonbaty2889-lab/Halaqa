@@ -85,7 +85,7 @@ export const INITIAL_ACADEMY_FORM: AcademyFormData = {
   logo_url: '',
   tagline: '',
   description: '',
-  brand_color: '#D97706',
+  brand_color: '',
 
   contact_email: '',
   contact_phone: '',
@@ -99,7 +99,7 @@ export const INITIAL_ACADEMY_FORM: AcademyFormData = {
   weekend_days: ['friday', 'saturday'],
 
   learning_type: 'online',
-  default_qiraat: 'hafs',
+  default_qiraat: 'hafs_an_asem',
   teaching_methodology: 'mashreqi',
 
   allow_self_registration: true,
@@ -126,6 +126,7 @@ export function useAcademySettings(
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isValidAcademyId = Boolean(
     currentAcademyId &&
@@ -137,8 +138,19 @@ export function useAcademySettings(
   const isDirty = JSON.stringify(formData) !== JSON.stringify(initialData);
 
   const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
     setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
+    toastTimeoutRef.current = setTimeout(() => setToast(null), 4000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current) {
+        clearTimeout(toastTimeoutRef.current);
+      }
+    };
   }, []);
 
   const fetchAcademySettings = useCallback(async () => {
@@ -182,7 +194,7 @@ export function useAcademySettings(
 
         const rawMax = academyData.max_students_per_group;
         const parsedMax =
-          rawMax === null || rawMax === undefined || rawMax === ''
+          rawMax === null || rawMax === undefined || String(rawMax).trim() === ''
             ? null
             : Number.isNaN(Number(rawMax))
               ? null
@@ -194,7 +206,7 @@ export function useAcademySettings(
           logo_url: academyData.logo_url || '',
           tagline: academyData.tagline || '',
           description: academyData.description || '',
-          brand_color: academyData.brand_color || '#D97706',
+          brand_color: academyData.brand_color || '',
 
           contact_email: academyData.contact_email || '',
           contact_phone: academyData.contact_phone || '',
@@ -208,7 +220,7 @@ export function useAcademySettings(
           weekend_days: Array.isArray(academyData.weekend_days) ? academyData.weekend_days : ['friday', 'saturday'],
 
           learning_type: academyData.learning_type || 'online',
-          default_qiraat: academyData.default_qiraat || 'hafs',
+          default_qiraat: academyData.default_qiraat || 'hafs_an_asem',
           teaching_methodology: academyData.teaching_methodology || 'mashreqi',
 
           allow_self_registration: academyData.allow_self_registration ?? true,
@@ -245,14 +257,18 @@ export function useAcademySettings(
       .replace(/\s+/g, '-')
       .replace(/[^\w\-]+/g, '');
 
-    setFormData((prev) => ({
-      ...prev,
-      names: {
+    setFormData((prev) => {
+      const updatedNames = {
         ...prev.names,
         [lang]: value,
-      },
-      slug: prev.slug === '' || prev.slug === initialData.slug ? generatedSlug : prev.slug,
-    }));
+      };
+      const hasCustomSlug = prev.slug && !prev.slug.startsWith('academy-') && prev.slug !== initialData.slug;
+      return {
+        ...prev,
+        names: updatedNames,
+        slug: hasCustomSlug ? prev.slug : generatedSlug || prev.slug,
+      };
+    });
   };
 
   const handleLogoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -376,7 +392,7 @@ export function useAcademySettings(
         logo_url: formData.logo_url || null,
         tagline: formData.tagline || null,
         description: formData.description || null,
-        brand_color: formData.brand_color,
+        brand_color: formData.brand_color || null,
 
         contact_email: formData.contact_email || null,
         contact_phone: formData.contact_phone || null,
