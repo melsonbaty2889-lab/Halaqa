@@ -886,9 +886,11 @@
     "reports": "التقارير الذكية"
   },
   "identity": {
+    "confirmRemoveLogo": "هل أنت متأكد من حذف شعار الأكاديمية؟",
     "description": "",
     "descriptionPlaceholder": "",
     "logoAlt": "شعار الأكاديمية",
+    "logoHint": "يُفضّل شعار مربع واضح (حد أقصى 2MB)",
     "logoLabel": "",
     "nameAr": "اسم الأكاديمية (بالعربية)",
     "nameArPlaceholder": "اكتب اسم الأكاديمية بالعربية...",
