@@ -148,7 +148,7 @@ export default function AcademyDocumentsManager({
     }
   }, [successToast, onNotify]);
 
-    const onSubmitUpload = async (e) => {
+  const onSubmitUpload = async (e) => {
     e.preventDefault();
     if (uploading) return;
     setErrorMsg('');
@@ -331,14 +331,14 @@ export default function AcademyDocumentsManager({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-semantic-borderInput bg-semantic-surfaceInput hover:border-semantic-actionPrimary text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer text-start"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-semantic-borderInput bg-semantic-surfaceInput hover:border-semantic-actionPrimary text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer text-start"
                 >
-                  <span className="truncate font-medium text-semantic-textPrimary">
+                  <span className="truncate font-medium text-semantic-textPrimary min-w-0">
                     {selectedFile
                       ? selectedFile.name
                       : t('academy_documents.choose_file', 'اختيار ملف المستند')}
                   </span>
-                  <span className="shrink-0 px-2.5 py-1 rounded-lg bg-semantic-actionPrimary/15 text-semantic-actionPrimary font-bold">
+                  <span className="shrink-0 whitespace-nowrap px-2 py-1 rounded-lg bg-semantic-actionPrimary/15 text-semantic-actionPrimary font-bold">
                     {t('academy_documents.browse', 'استعراض')}
                   </span>
                 </button>
