@@ -919,7 +919,13 @@
     "systemStep": "إعدادات النظام",
     "timezone": "timezone",
     "website": "website",
-    "weekendDays": "weekendDays"
+    "weekendDays": "weekendDays",
+    "weekendDaysCount_zero": "weekendDaysCount",
+    "weekendDaysCount_one": "weekendDaysCount",
+    "weekendDaysCount_two": "weekendDaysCount",
+    "weekendDaysCount_few": "weekendDaysCount",
+    "weekendDaysCount_many": "weekendDaysCount",
+    "weekendDaysCount_other": "weekendDaysCount"
   },
   "sidebar": {
     "academyLogo": "شعار الأكاديمية",

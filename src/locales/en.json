@@ -915,7 +915,9 @@
     "systemStep": "إعدادات النظام",
     "timezone": "",
     "website": "",
-    "weekendDays": ""
+    "weekendDays": "",
+    "weekendDaysCount_one": "",
+    "weekendDaysCount_other": ""
   },
   "sidebar": {
     "academyLogo": "شعار الأكاديمية",

@@ -1140,7 +1140,9 @@
     "systemStep": "",
     "timezone": "المنطقة الزمنية",
     "website": "",
-    "weekendDays": ""
+    "weekendDays": "",
+    "weekendDaysCount_one": "",
+    "weekendDaysCount_other": ""
   },
   "showingResults_one": "عرض {{count}} حلقة",
   "showingResults_other": "عرض {{count}} حلقة",
