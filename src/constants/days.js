@@ -1,56 +1,57 @@
 /* src/constants/days.js */
 
-/**
- * قائمة أيام الأسبوع مع دعم الترجمة الفورية
- * @param {Function} t - دالة الترجمة i18next
- * @returns {Array} مصفوفة خيارات الأيام
- */
-export const getDaysOptions = (t) => [
-  { value: 'Saturday', label: t ? t('days.saturday', 'السبت') : 'السبت', short: t ? t('days.sat', 'سبت') : 'سبت' },
-  { value: 'Sunday', label: t ? t('days.sunday', 'الأحد') : 'الأحد', short: t ? t('days.sun', 'أحد') : 'أحد' },
-  { value: 'Monday', label: t ? t('days.monday', 'الإثنين') : 'الإثنين', short: t ? t('days.mon', 'إثنين') : 'إثنين' },
-  { value: 'Tuesday', label: t ? t('days.tuesday', 'الثلاثاء') : 'الثلاثاء', short: t ? t('days.tue', 'ثلاثاء') : 'ثلاثاء' },
-  { value: 'Wednesday', label: t ? t('days.wednesday', 'الأربعاء') : 'الأربعاء', short: t ? t('days.wed', 'أربعاء') : 'أربعاء' },
-  { value: 'Thursday', label: t ? t('days.thursday', 'الخميس') : 'الخميس', short: t ? t('days.thu', 'خميس') : 'خميس' },
-  { value: 'Friday', label: t ? t('days.friday', 'الجمعة') : 'الجمعة', short: t ? t('days.fri', 'جمعة') : 'جمعة' },
-];
-
-/**
- * دالة مساعدة لتوحيد أي صيغة يوم إلى القيمة المعيارية الإنجليزية (PascalCase)
- * @param {String} dayStr - صيغة اليوم أياً كانت (mon, Monday, الإثنين, sat... إلخ)
- * @returns {String} القيمة المعيارية الموحدة (مثل 'Monday')
- */
-export const normalizeDayValue = (dayStr) => {
-  if (!dayStr) return '';
-  const safe = String(dayStr).trim().toLowerCase();
-
-  if (['sat', 'saturday', 'السبت', 'سبت'].includes(safe)) return 'Saturday';
-  if (['sun', 'sunday', 'الأحد', 'الاحد', 'أحد', 'احد'].includes(safe)) return 'Sunday';
-  if (['mon', 'monday', 'الإثنين', 'الاثنين', 'إثنين', 'اثنين'].includes(safe)) return 'Monday';
-  if (['tue', 'tuesday', 'الثلاثاء', 'ثلاثاء'].includes(safe)) return 'Tuesday';
-  if (['wed', 'wednesday', 'الأربعاء', 'الاربعاء', 'أربعاء', 'اربعاء'].includes(safe)) return 'Wednesday';
-  if (['thu', 'thursday', 'الخميس', 'خميس'].includes(safe)) return 'Thursday';
-  if (['fri', 'friday', 'الجمعة', 'جمعة'].includes(safe)) return 'Friday';
-
-  return dayStr;
+const DAY_ALIASES = {
+  Saturday: [
+    'sat', 'saturday', 'السبت', 'الاحد', 'سبت',
+    'samedi', 'sam',
+    'cumartesi', 'cmt',
+    'ہفتہ', 'ہفتہ وار',
+    'sabtu', 'sab'
+  ],
+  Sunday: [
+    'sun', 'sunday', 'الأحد', 'الاحد', 'أحد', 'احد',
+    'dimanche', 'dim',
+    'pazar', 'paz',
+    'اتوار',
+    'minggu', 'min', 'ahad'
+  ],
+  Monday: [
+    'mon', 'monday', 'الإثنين', 'الاثنين', 'إثنين', 'اثنين',
+    'lundi', 'lun',
+    'pazartesi', 'pts',
+    'پیر', 'سوموار',
+    'senin', 'sen'
+  ],
+  Tuesday: [
+    'tue', 'tuesday', 'الثلاثاء', 'ثلاثاء',
+    'mardi', 'mar',
+    'salı', 'sali', 'sal',
+    'منگل',
+    'selasa', 'sel'
+  ],
+  Wednesday: [
+    'wed', 'wednesday', 'الأربعاء', 'الاربعاء', 'أربعاء', 'اربعاء',
+    'mercredi', 'mer',
+    'çarşamba', 'carsamba', 'çar',
+    'بدھ',
+    'rabu', 'rab'
+  ],
+  Thursday: [
+    'thu', 'thursday', 'الخميس', 'خميس',
+    'jeudi', 'jeu',
+    'perşembe', 'persembe', 'per',
+    'جمعرات', 'جمعہ رات',
+    'kamis', 'kam'
+  ],
+  Friday: [
+    'fri', 'friday', 'الجمعة', 'جمعة',
+    'vendredi', 'ven',
+    'cuma', 'cum',
+    'جمعہ',
+    'jumat', 'jum\'at', 'jum'
+  ]
 };
 
-/**
- * دالة مساعدة لجلب اسم اليوم المترجم بناءً على قيمته (Value)
- * @param {String} dayValue - قيمة اليوم باللغة الإنجليزية (مثل 'Saturday')
- * @param {Function} t - دالة الترجمة i18next
- * @returns {String} اسم اليوم المترجم
- */
-export const getDayLabel = (dayValue, t) => {
-  const normalizedValue = normalizeDayValue(dayValue);
-  const options = getDaysOptions(t);
-  const found = options.find(d => d.value.toLowerCase() === String(normalizedValue || '').toLowerCase());
-  return found ? found.label : dayValue;
-};
-
-/**
- * خريطة سريعة (Dictionary) للأيام للوصول المباشر
- */
 export const DAYS_ENUM = {
   SATURDAY: 'Saturday',
   SUNDAY: 'Sunday',
@@ -58,5 +59,65 @@ export const DAYS_ENUM = {
   TUESDAY: 'Tuesday',
   WEDNESDAY: 'Wednesday',
   THURSDAY: 'Thursday',
-  FRIDAY: 'Friday',
+  FRIDAY: 'Friday'
+};
+
+export const getDaysOptions = (t) => [
+  {
+    value: DAYS_ENUM.SATURDAY,
+    label: typeof t === 'function' ? t('days.saturday', 'السبت') : 'السبت',
+    short: typeof t === 'function' ? t('days.sat', 'سبت') : 'سبت'
+  },
+  {
+    value: DAYS_ENUM.SUNDAY,
+    label: typeof t === 'function' ? t('days.sunday', 'الأحد') : 'الأحد',
+    short: typeof t === 'function' ? t('days.sun', 'أحد') : 'أحد'
+  },
+  {
+    value: DAYS_ENUM.MONDAY,
+    label: typeof t === 'function' ? t('days.monday', 'الإثنين') : 'الإثنين',
+    short: typeof t === 'function' ? t('days.mon', 'إثنين') : 'إثنين'
+  },
+  {
+    value: DAYS_ENUM.TUESDAY,
+    label: typeof t === 'function' ? t('days.tuesday', 'الثلاثاء') : 'الثلاثاء',
+    short: typeof t === 'function' ? t('days.tue', 'ثلاثاء') : 'ثلاثاء'
+  },
+  {
+    value: DAYS_ENUM.WEDNESDAY,
+    label: typeof t === 'function' ? t('days.wednesday', 'الأربعاء') : 'الأربعاء',
+    short: typeof t === 'function' ? t('days.wed', 'أربعاء') : 'أربعاء'
+  },
+  {
+    value: DAYS_ENUM.THURSDAY,
+    label: typeof t === 'function' ? t('days.thursday', 'الخميس') : 'الخميس',
+    short: typeof t === 'function' ? t('days.thu', 'خميس') : 'خميس'
+  },
+  {
+    value: DAYS_ENUM.FRIDAY,
+    label: typeof t === 'function' ? t('days.friday', 'الجمعة') : 'الجمعة',
+    short: typeof t === 'function' ? t('days.fri', 'جمعة') : 'جمعة'
+  }
+];
+
+export const normalizeDayValue = (dayStr) => {
+  if (!dayStr) return '';
+  const safe = String(dayStr).trim().toLowerCase();
+
+  for (const [canonical, aliases] of Object.entries(DAY_ALIASES)) {
+    if (canonical.toLowerCase() === safe || aliases.includes(safe)) {
+      return canonical;
+    }
+  }
+
+  return String(dayStr).trim();
+};
+
+export const getDayLabel = (dayValue, t) => {
+  const normalizedValue = normalizeDayValue(dayValue);
+  const options = getDaysOptions(t);
+  const found = options.find(
+    (d) => d.value.toLowerCase() === String(normalizedValue || '').toLowerCase()
+  );
+  return found ? found.label : dayValue;
 };
