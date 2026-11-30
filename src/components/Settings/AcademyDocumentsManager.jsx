@@ -93,6 +93,7 @@ export default function AcademyDocumentsManager({
   const [notes, setNotes] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const [deletingDocId, setDeletingDocId] = useState(null);
 
   const fileInputRef = useRef(null);
 
@@ -198,12 +199,29 @@ export default function AcademyDocumentsManager({
     }
   };
 
-  const onDeleteDoc = async (docId) => {
+  const onDeleteDoc = async (doc) => {
+    if (!doc?.id || deletingDocId) return;
+
+    const confirmText = t(
+      'academy_documents.confirm_delete',
+      'هل أنت متأكد من حذف المستند "{{name}}"؟',
+      { name: doc.file_name || doc.document_type }
+    );
+
+    if (typeof window !== 'undefined' && !window.confirm(confirmText)) {
+      return;
+    }
+
     setErrorMsg('');
-    const res = await handleDelete(docId);
-    if (!res.success && res.error) {
-      setErrorMsg(res.error);
-      if (typeof onNotify === 'function') onNotify(res.error, 'error');
+    setDeletingDocId(doc.id);
+    try {
+      const res = await handleDelete(doc.id);
+      if (!res.success && res.error) {
+        setErrorMsg(res.error);
+        if (typeof onNotify === 'function') onNotify(res.error, 'error');
+      }
+    } finally {
+      setDeletingDocId(null);
     }
   };
 
@@ -309,8 +327,22 @@ export default function AcademyDocumentsManager({
                   ref={fileInputRef}
                   type="file"
                   onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                  className={UI.input}
+                  className="hidden"
                 />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-semantic-borderInput bg-semantic-surfaceInput hover:border-semantic-actionPrimary text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer text-start"
+                >
+                  <span className="truncate font-medium text-semantic-textPrimary">
+                    {selectedFile
+                      ? selectedFile.name
+                      : t('academy_documents.choose_file', 'اختيار ملف المستند')}
+                  </span>
+                  <span className="shrink-0 px-2.5 py-1 rounded-lg bg-semantic-actionPrimary/15 text-semantic-actionPrimary font-bold">
+                    {t('academy_documents.browse', 'استعراض')}
+                  </span>
+                </button>
               </div>
             </div>
 
@@ -373,6 +405,9 @@ export default function AcademyDocumentsManager({
               {documents.map((doc) => {
                 const isBusyStatus = updatingStatusId === doc.id;
                 const isOpening = openingDocId === doc.id;
+                const isRowDeleting =
+                  deletingDocId === doc.id ||
+                  (isDeleting && deletingDocId === doc.id);
                 const docCalMode =
                   doc.metadata?.calendar_mode === 'hijri'
                     ? 'hijri'
@@ -475,8 +510,9 @@ export default function AcademyDocumentsManager({
                         type="button"
                         variant="ghost"
                         size="sm"
-                        disabled={isDeleting}
-                        onClick={() => onDeleteDoc(doc.id)}
+                        loading={isRowDeleting}
+                        disabled={isRowDeleting}
+                        onClick={() => onDeleteDoc(doc)}
                         startIcon={<Trash2 size={14} />}
                       >
                         {t('common.delete', 'حذف')}
