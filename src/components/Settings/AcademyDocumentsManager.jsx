@@ -148,7 +148,7 @@ export default function AcademyDocumentsManager({
     }
   }, [successToast, onNotify]);
 
-  const onSubmitUpload = async (e) => {
+    const onSubmitUpload = async (e) => {
     e.preventDefault();
     if (uploading) return;
     setErrorMsg('');
@@ -158,7 +158,6 @@ export default function AcademyDocumentsManager({
         'academy_documents.file_required',
         'يرجى اختيار ملف أولاً'
       );
-      setErrorMsg(msg);
       if (typeof onNotify === 'function') onNotify(msg, 'error');
       return;
     }
