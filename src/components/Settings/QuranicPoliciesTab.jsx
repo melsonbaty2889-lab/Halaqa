@@ -31,8 +31,11 @@ const getLocalizedRiwayaLabel = (riwaya, langCode, isRtl, index) => {
 
 export default function QuranicPoliciesTab({ formData = {}, updateField }) {
   const { t, i18n } = useTranslation();
-  const currentLang = i18n?.language || 'ar';
-  const isRtl = i18n.dir() === 'rtl' || currentLang.startsWith('ar');
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
+  const isRtl =
+    (typeof i18n?.dir === 'function' && i18n.dir() === 'rtl') ||
+    currentLang.startsWith('ar') ||
+    currentLang.startsWith('ur');
 
   const handleChange = (field, value) => {
     if (typeof updateField === 'function') {
@@ -42,11 +45,11 @@ export default function QuranicPoliciesTab({ formData = {}, updateField }) {
 
   const educationModeOptions = useMemo(
     () => [
-      { label: t('quranic.online', isRtl ? 'عن بُعد' : 'Online'), value: 'online' },
-      { label: t('quranic.onsite', isRtl ? 'حضوري' : 'In-Person'), value: 'onsite' },
-      { label: t('quranic.hybrid', isRtl ? 'مدمج' : 'Hybrid'), value: 'hybrid' }
+      { label: t('quranic.online', 'عن بُعد'), value: 'online' },
+      { label: t('quranic.onsite', 'حضوري'), value: 'onsite' },
+      { label: t('quranic.hybrid', 'مدمج'), value: 'hybrid' }
     ],
-    [t, isRtl]
+    [t]
   );
 
   const riwayaOptions = useMemo(() => {
@@ -61,10 +64,10 @@ export default function QuranicPoliciesTab({ formData = {}, updateField }) {
 
   const madrasaOptions = useMemo(
     () => [
-      { label: t('quranic.madrasaEastern', isRtl ? 'المشرقية (المعتادة)' : 'Mashreqi (Standard)'), value: 'mashreqi' },
-      { label: t('quranic.madrasaMaghrebi', isRtl ? 'المغربية' : 'Maghrebi'), value: 'maghrebi' }
+      { label: t('quranic.madrasaEastern', 'المشرقية (المعتادة)'), value: 'mashreqi' },
+      { label: t('quranic.madrasaMaghrebi', 'المغربية'), value: 'maghrebi' }
     ],
-    [t, isRtl]
+    [t]
   );
 
   const handleMaxStudentsChange = (e) => {
@@ -83,13 +86,13 @@ export default function QuranicPoliciesTab({ formData = {}, updateField }) {
     <div className="space-y-5 text-start w-full" dir={isRtl ? 'rtl' : 'ltr'}>
       <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 shadow-sm space-y-4 !overflow-visible w-full">
         <h3 className="text-xs font-bold text-semantic-actionPrimary pb-2 border-b border-semantic-borderInput">
-          {t('quranic.title', isRtl ? 'الإعدادات القرآنية والتعليمية' : 'Quranic & Educational Settings')}
+          {t('quranic.title', 'الإعدادات القرآنية والتعليمية')}
         </h3>
 
         <div className="space-y-3.5">
           {/* نمط التعليم */}
           <Select
-            label={t('quranic.mode', isRtl ? 'نمط التعليم' : 'Learning Mode')}
+            label={t('quranic.mode', 'نمط التعليم')}
             value={formData?.learning_type ?? 'online'}
             onChange={(val) => handleChange('learning_type', val)}
             options={educationModeOptions}
@@ -97,17 +100,17 @@ export default function QuranicPoliciesTab({ formData = {}, updateField }) {
 
           {/* الرواية الافتراضية */}
           <Select
-            label={t('quranic.riwaya', isRtl ? 'الرواية الافتراضية' : 'Default Recitation / Riwaya')}
+            label={t('quranic.riwaya', 'الرواية الافتراضية')}
             value={formData?.default_qiraat ?? 'hafs_an_asem'}
             onChange={(val) => handleChange('default_qiraat', val)}
             options={riwayaOptions}
             searchable={true}
-            placeholder={t('quranic.selectRiwaya', isRtl ? 'اختر الرواية...' : 'Select Recitation / Riwaya...')}
+            placeholder={t('quranic.selectRiwaya', 'اختر الرواية...')}
           />
 
           {/* المدرسة والمنهجية */}
           <Select
-            label={t('quranic.madrasa', isRtl ? 'المدرسة والمنهجية' : 'Methodology & School')}
+            label={t('quranic.madrasa', 'المدرسة والمنهجية')}
             value={formData?.teaching_methodology ?? 'mashreqi'}
             onChange={(val) => handleChange('teaching_methodology', val)}
             options={madrasaOptions}
@@ -122,7 +125,7 @@ export default function QuranicPoliciesTab({ formData = {}, updateField }) {
                 onChange={(e) => handleChange('allow_self_registration', e.target.checked)}
                 className="w-4 h-4 accent-semantic-actionPrimary rounded cursor-pointer shrink-0"
               />
-              <span>{t('quranic.allowSelfReg', isRtl ? 'السماح للطلاب بالتسجيل الذاتي' : 'Allow Student Self-Registration')}</span>
+              <span>{t('quranic.allowSelfReg', 'السماح للطلاب بالتسجيل الذاتي')}</span>
             </label>
 
             <label className="flex items-center gap-2.5 cursor-pointer text-xs font-bold text-semantic-textPrimary select-none">
@@ -132,14 +135,14 @@ export default function QuranicPoliciesTab({ formData = {}, updateField }) {
                 onChange={(e) => handleChange('require_approval', e.target.checked)}
                 className="w-4 h-4 accent-semantic-actionPrimary rounded cursor-pointer shrink-0"
               />
-              <span>{t('quranic.requireApproval', isRtl ? 'اشتراط موافقة الإدارة على كل طالب جديد' : 'Require Admin Approval for New Students')}</span>
+              <span>{t('quranic.requireApproval', 'اشتراط موافقة الإدارة على كل طالب جديد')}</span>
             </label>
           </div>
 
           {/* الحد الأقصى للطلاب */}
           <div>
             <label className="block text-xs font-bold mb-1.5 text-semantic-textPrimary">
-              {t('quranic.maxStudents', isRtl ? 'الحد الأقصى للطلاب في الحلقة' : 'Max Students per Group')}
+              {t('quranic.maxStudents', 'الحد الأقصى للطلاب في الحلقة')}
             </label>
             <input
               type="number"
