@@ -9,7 +9,8 @@ import { useCreateAcademy } from '@/hooks/useCreateAcademy';
 import { useAcademy } from '@/context/AcademyContext';
 import Select from '@/components/UI/Select.jsx';
 import { COUNTRIES_LIST } from '@/constants/countries.js';
-import { Building2, CheckCircle2, Globe, AlertCircle } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { Building2, CheckCircle2, Globe, AlertCircle, LogOut } from 'lucide-react';
 
 function extractLatinSlugPart(name) {
   return String(name || '')
@@ -38,6 +39,7 @@ export default function CreateAcademy({ onSubmitAcademy }) {
     country_code: 'EG',
   });
   const [nameError, setNameError] = useState('');
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const updateField = (field, value) => {
     setAcademyData((prev) => ({ ...prev, [field]: value }));
@@ -97,6 +99,19 @@ export default function CreateAcademy({ onSubmitAcademy }) {
       ...academyData,
       name: trimmedName,
     });
+  };
+
+  const handleLogout = async () => {
+    if (isLoggingOut || isSubmitting) return;
+    setIsLoggingOut(true);
+    try {
+      await supabase.auth.signOut();
+    } catch (err) {
+      console.error('Logout error:', err);
+      showToast(t('errors.generic', 'حدث خطأ أثناء تسجيل الخروج'), 'error');
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   if (isSuccess) {
@@ -199,6 +214,22 @@ export default function CreateAcademy({ onSubmitAcademy }) {
               {t('academy.finish_setup', 'تأكيد وتأسيس الأكاديمية')}
             </PrimaryButton>
           </div>
+
+          <div className="pt-1 flex justify-center">
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={isSubmitting || isLoggingOut}
+              className="inline-flex items-center gap-1.5 text-xs font-medium py-1.5 px-3 rounded-lg transition-colors text-semantic-textSecondary hover:text-semantic-textPrimary disabled:opacity-50"
+            >
+              <LogOut size={14} />
+              <span>
+                {isLoggingOut
+                  ? t('auth.logging_out', 'جاري تسجيل الخروج...')
+                  : t('auth.logout', 'تسجيل الخروج')}
+              </span>
+            </button>
+          </div>
         </form>
       </div>
 
@@ -210,4 +241,4 @@ export default function CreateAcademy({ onSubmitAcademy }) {
       />
     </AuthLayout>
   );
-}
+                }
