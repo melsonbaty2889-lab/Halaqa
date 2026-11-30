@@ -5,12 +5,10 @@ import LanguageSwitcher from '@/components/UI/LanguageSwitcher';
 import { PrimaryButton } from '@/components/UI/AuthButtons';
 import Toast from '@/components/UI/Toast';
 import { useToast } from '@/hooks/useToast';
-import { C } from '@/theme/colors';
 import { useCreateAcademy } from '@/hooks/useCreateAcademy';
 import { useAcademy } from '@/context/AcademyContext';
 import Select from '@/components/UI/Select.jsx';
 import { COUNTRIES_LIST } from '@/constants/countries.js';
-
 import { Building2, CheckCircle2, Globe, AlertCircle } from 'lucide-react';
 
 export default function CreateAcademy({ onSubmitAcademy }) {
@@ -83,16 +81,16 @@ export default function CreateAcademy({ onSubmitAcademy }) {
     return (
       <AuthLayout langBtn={<LanguageSwitcher />} subtitle={appSubtitle}>
         <div
-          className="flex flex-col items-center justify-center py-6 text-center animate-fadeIn"
+          className="flex flex-col items-center justify-center py-6 text-center"
           dir={isRtl ? 'rtl' : 'ltr'}
         >
-          <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3 border shadow-lg bg-emerald-500/15 border-emerald-500/30 text-emerald-400">
+          <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3 border bg-semantic-successBg border-semantic-successBorder text-semantic-success">
             <CheckCircle2 size={28} />
           </div>
-          <h2 className="text-base font-bold mb-1" style={{ color: C?.text?.title }}>
+          <h2 className="text-base font-bold mb-1 text-semantic-textPrimary">
             {t('academy.created_success', 'تم إنشاء الأكاديمية بنجاح!')}
           </h2>
-          <p className="text-xs font-medium" style={{ color: C?.text?.muted }}>
+          <p className="text-xs font-medium text-semantic-textSecondary">
             {t('common.preparing_dashboard', 'جاري تجهيز لوحة التحكم...')}
           </p>
         </div>
@@ -104,23 +102,18 @@ export default function CreateAcademy({ onSubmitAcademy }) {
     <AuthLayout langBtn={<LanguageSwitcher />} subtitle={appSubtitle}>
       <div className="w-full" dir={isRtl ? 'rtl' : 'ltr'}>
         <div className="flex flex-col items-center mb-4 text-center">
-          <h2 className="text-lg sm:text-xl font-extrabold tracking-tight mb-1" style={{ color: C?.text?.title }}>
+          <h2 className="text-lg sm:text-xl font-extrabold tracking-tight mb-1 text-semantic-textPrimary">
             {t('academy.create_title', 'إنشاء أكاديمية جديدة')}
           </h2>
-          <p className="text-xs font-medium leading-relaxed max-w-xs mx-auto m-0" style={{ color: C?.text?.muted }}>
+          <p className="text-xs font-medium leading-relaxed max-w-xs mx-auto m-0 text-semantic-textSecondary">
             {t('academy.create_subtitle', 'قم بإدخال البيانات الأساسية لتأسيس المقرأة أو الأكاديمية')}
           </p>
         </div>
 
         {errorMsg && (
           <div
-            className="mb-4 p-3 rounded-xl flex items-center gap-2 text-xs border transition-all"
+            className="mb-4 p-3 rounded-xl flex items-center gap-2 text-xs border transition-all bg-semantic-dangerBg border-semantic-danger text-semantic-danger"
             role="alert"
-            style={{
-              backgroundColor: 'rgba(244, 63, 94, 0.1)',
-              borderColor: C?.error?.DEFAULT || '#EF4444',
-              color: C?.error?.DEFAULT || '#EF4444',
-            }}
           >
             <AlertCircle size={16} className="shrink-0" />
             <span>{errorMsg}</span>
@@ -132,12 +125,12 @@ export default function CreateAcademy({ onSubmitAcademy }) {
             e.preventDefault();
             submitHookHandler(e, academyData);
           }}
-          className="space-y-3.5 animate-fadeIn"
+          className="space-y-3.5"
           noValidate
         >
           <div className="space-y-1">
-            <label className="text-xs font-bold flex items-center gap-1.5" style={{ color: C?.text?.body }}>
-              <Building2 size={13} style={{ color: C?.amber?.DEFAULT }} />
+            <label className="text-xs font-bold flex items-center gap-1.5 text-semantic-textPrimary">
+              <Building2 size={13} className="text-semantic-actionPrimary" />
               <span>{t('academy.name', 'اسم الأكاديمية')} *</span>
             </label>
             <input
@@ -145,27 +138,19 @@ export default function CreateAcademy({ onSubmitAcademy }) {
               value={academyData.name}
               onChange={(e) => updateField('name', e.target.value)}
               placeholder={t('academy.name_placeholder', 'أدخل اسم الأكاديمية')}
-              className="w-full px-3.5 min-h-[44px] text-xs rounded-xl border outline-none transition-all text-start"
-              style={{
-                backgroundColor: C?.inputs?.bg,
-                borderColor: C?.inputs?.border,
-                color: C?.text?.title,
-              }}
+              className="w-full px-3.5 min-h-[44px] text-xs rounded-xl border outline-none transition-all text-start bg-semantic-surfaceInput border-semantic-borderInput focus:border-semantic-actionPrimary text-semantic-textPrimary placeholder:text-semantic-textMuted"
               required
               autoFocus
             />
-            <div
-              className="flex items-center gap-1.5 px-1 pt-0.5 text-[10px] font-mono tracking-tight opacity-75"
-              style={{ color: C?.text?.muted }}
-            >
-              <Globe size={11} style={{ color: C?.amber?.DEFAULT }} />
+            <div className="flex items-center gap-1.5 px-1 pt-0.5 text-[10px] font-mono tracking-tight text-semantic-textSecondary">
+              <Globe size={11} className="text-semantic-actionPrimary" />
               <span className="truncate" dir="ltr">
                 {currentHost}/{generateSlugPreview(academyData.name)}
               </span>
             </div>
           </div>
 
-          <div className="!overflow-visible">
+          <div className="overflow-visible">
             <Select
               title={t('settings.country', 'الدولة')}
               value={academyData.country_code}
