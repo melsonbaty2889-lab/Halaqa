@@ -187,17 +187,19 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
         {showAdvanced && (
           <div className="p-4 border-t border-semantic-borderCard space-y-4 !overflow-visible w-full">
             <div>
-              <label className="block text-xs font-bold mb-1.5 text-semantic-textPrimary">
-                {t('settings.website', 'الموقع الإلكتروني')}
-              </label>
-              <input
-                type="url"
-                value={formData?.website ?? ''}
-                onChange={(e) => updateField && updateField('website', e.target.value)}
-                dir="ltr"
-                className="w-full px-3 py-2 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl text-semantic-textPrimary text-xs focus:outline-none focus:border-semantic-actionPrimary transition-colors"
-              />
-            </div>
+  <label className="block text-xs font-bold mb-1.5 text-semantic-textPrimary">
+    {t('settings.website', 'الموقع الإلكتروني')}
+  </label>
+  <input
+    type="text"
+    inputMode="url"
+    placeholder="https://www.example.com"
+    value={formData?.website ?? ''}
+    onChange={(e) => updateField && updateField('website', e.target.value)}
+    dir="ltr"
+    className="w-full px-3 py-2 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl text-semantic-textPrimary text-xs focus:outline-none focus:border-semantic-actionPrimary transition-colors"
+  />
+</div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 !overflow-visible">
               <Select
