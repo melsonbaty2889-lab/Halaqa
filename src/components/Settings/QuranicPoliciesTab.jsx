@@ -73,7 +73,7 @@ export default function QuranicPoliciesTab({ formData = {}, updateField }) {
   const handleMaxStudentsChange = (e) => {
     const raw = e.target.value;
     if (raw === '') {
-      handleChange('max_students_per_group', '');
+      handleChange('max_students_per_group', null);
       return;
     }
     const parsed = parseInt(raw, 10);
@@ -147,7 +147,8 @@ export default function QuranicPoliciesTab({ formData = {}, updateField }) {
             <input
               type="number"
               min={1}
-              value={formData?.max_students_per_group ?? 25}
+              placeholder={t('quranic.maxStudentsPlaceholder', 'أدخل العدد المطلوب...')}
+              value={formData?.max_students_per_group ?? ''}
               onChange={handleMaxStudentsChange}
               className="w-full bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl px-3.5 py-2.5 text-xs text-semantic-textPrimary placeholder:text-semantic-textSecondary/50 outline-none transition-all duration-200 text-start focus:border-semantic-actionPrimary focus:ring-2 focus:ring-semantic-actionPrimary/20"
             />
