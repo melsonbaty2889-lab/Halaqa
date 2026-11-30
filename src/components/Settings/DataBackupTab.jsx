@@ -2,33 +2,57 @@ import React from 'react';
 import { Download, Upload, Database } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+const EXCLUDED_BACKUP_KEYS = new Set(['id', 'created_at', 'updated_at', 'my_referral_code']);
+
+const sanitizeBackupPayload = (data) => {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    return null;
+  }
+
+  const cleaned = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (!EXCLUDED_BACKUP_KEYS.has(key)) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
+};
+
 export default function DataBackupTab({ formData = {}, setFormData, importInputRef, showToast }) {
   const { t, i18n } = useTranslation();
   const isRtl = i18n.dir() === 'rtl' || i18n.language === 'ar';
 
+  const notify = (msg, type = 'success') => {
+    if (typeof showToast === 'function') {
+      showToast(msg, type);
+    }
+  };
+
   const handleExport = () => {
     try {
-      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(formData, null, 2));
+      const exportableData = sanitizeBackupPayload(formData) || {};
+      const jsonString = JSON.stringify(exportableData, null, 2);
+      const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+
       const downloadAnchor = document.createElement('a');
-      downloadAnchor.setAttribute("href", dataStr);
-      downloadAnchor.setAttribute("download", `settings_backup_${Date.now()}.json`);
+      downloadAnchor.href = url;
+      downloadAnchor.download = `academy_settings_backup_${Date.now()}.json`;
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
       downloadAnchor.remove();
 
-      if (showToast) {
-        showToast(
-          t('backup.exportSuccess', isRtl ? 'تم تصدير النسخة الاحتياطية بنجاح' : 'Backup exported successfully'),
-          'success'
-        );
-      }
-    } catch (err) {
-      if (showToast) {
-        showToast(
-          t('backup.exportError', isRtl ? 'حدث خطأ أثناء تصدير البيانات' : 'Error exporting configuration data'),
-          'error'
-        );
-      }
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      notify(
+        t('backup.exportSuccess', isRtl ? 'تم تصدير النسخة الاحتياطية بنجاح' : 'Backup exported successfully'),
+        'success'
+      );
+    } catch {
+      notify(
+        t('backup.exportError', isRtl ? 'حدث خطأ أثناء تصدير البيانات' : 'Error exporting configuration data'),
+        'error'
+      );
     }
   };
 
@@ -39,25 +63,45 @@ export default function DataBackupTab({ formData = {}, setFormData, importInputR
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const parsedData = JSON.parse(event.target.result);
-        if (typeof setFormData === 'function') {
-          setFormData(parsedData);
-          if (showToast) {
-            showToast(
-              t('backup.importSuccess', isRtl ? 'تم استيراد البيانات بنجاح' : 'Configuration imported successfully'),
-              'success'
-            );
-          }
+        const rawText = String(event.target?.result || '');
+        const parsedData = JSON.parse(rawText);
+        const safeImported = sanitizeBackupPayload(parsedData);
+
+        if (!safeImported || Object.keys(safeImported).length === 0) {
+          throw new Error('INVALID_BACKUP_STRUCTURE');
         }
-      } catch (err) {
-        if (showToast) {
-          showToast(
-            t('backup.importError', isRtl ? 'ملف النسخة الاحتياطية غير صالحة' : 'Invalid backup JSON file'),
-            'error'
+
+        if (typeof setFormData === 'function') {
+          setFormData((prev) => ({
+            ...(prev && typeof prev === 'object' ? prev : {}),
+            ...safeImported
+          }));
+
+          notify(
+            t(
+              'backup.importSuccess',
+              isRtl
+                ? 'تم استيراد الإعدادات بنجاح؛ اضغط "حفظ" لتثبيتها في المنظومة'
+                : 'Configuration imported successfully; click "Save" to persist changes'
+            ),
+            'success'
           );
         }
+      } catch {
+        notify(
+          t('backup.importError', isRtl ? 'ملف النسخة الاحتياطية غير صالحة' : 'Invalid backup JSON file'),
+          'error'
+        );
       }
     };
+
+    reader.onerror = () => {
+      notify(
+        t('backup.importError', isRtl ? 'ملف النسخة الاحتياطية غير صالحة' : 'Invalid backup JSON file'),
+        'error'
+      );
+    };
+
     reader.readAsText(file);
     e.target.value = '';
   };
@@ -73,9 +117,12 @@ export default function DataBackupTab({ formData = {}, setFormData, importInputR
         </div>
 
         <p className="text-xs text-semantic-textSecondary leading-relaxed">
-          {t('backup.description', isRtl 
-            ? 'تصدير إعدادات المنظومة لحفظها احتياطياً أو استيرادها في أكاديمية أخرى بنقرة واحدة.' 
-            : 'Export system settings for backup or import them into another academy in one click.')}
+          {t(
+            'backup.description',
+            isRtl
+              ? 'تصدير إعدادات المنظومة لحفظها احتياطياً أو استيرادها في أكاديمية أخرى بنقرة واحدة.'
+              : 'Export system settings for backup or import them into another academy in one click.'
+          )}
         </p>
 
         <div className="flex flex-col sm:flex-row gap-3 pt-2">
@@ -92,7 +139,7 @@ export default function DataBackupTab({ formData = {}, setFormData, importInputR
             type="file"
             ref={importInputRef}
             onChange={handleImport}
-            accept=".json"
+            accept=".json,application/json"
             className="hidden"
           />
 
