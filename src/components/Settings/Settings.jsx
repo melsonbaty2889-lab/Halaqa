@@ -4,11 +4,36 @@ import { Building, ShieldCheck, FileText, Save, RotateCcw, Loader2, CheckCircle2
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
+import { normalizeDayValue } from '@/constants/days';
 import IdentityTab from './IdentityTab';
 import ContactRegionalTab from './ContactRegionalTab';
 import QuranicPoliciesTab from './QuranicPoliciesTab';
 import DataBackupTab from './DataBackupTab';
 import AcademyDocumentsManager from './AcademyDocumentsManager';
+
+const normalizeWeekendArray = (input, fallback = ['friday', 'saturday']) => {
+  let raw = [];
+  if (Array.isArray(input)) {
+    raw = input;
+  } else if (typeof input === 'string') {
+    try {
+      const parsed = JSON.parse(input);
+      raw = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      raw = [];
+    }
+  }
+
+  const normalized = Array.from(
+    new Set(
+      raw
+        .map((item) => normalizeDayValue(item).toLowerCase())
+        .filter(Boolean)
+    )
+  );
+
+  return normalized.length > 0 ? normalized : fallback;
+};
 
 // دالة ذكية لتوليد الـ Slug
 const generateSmartSlug = (names, rawSlug, currentId) => {
@@ -49,13 +74,13 @@ export default function Settings({
   onAcademyUpdate
 }) {
   const { t, i18n } = useTranslation();
-  
+
   // 🛡️ استخراج الـ Context مع حماية كاملة واسترجاع احتياطي فوراً من الـ LocalStorage
   const academyContext = useAcademy() || {};
   const { academy, currentAcademy, academyId: contextAcademyId, updateAcademyState } = academyContext;
-  
-  const cachedAcademyId = typeof window !== 'undefined' 
-    ? (localStorage.getItem('active_academy_id') || localStorage.getItem('academy_id')) 
+
+  const cachedAcademyId = typeof window !== 'undefined'
+    ? (localStorage.getItem('active_academy_id') || localStorage.getItem('academy_id'))
     : null;
 
   const activeAcademy = academy || currentAcademy || {};
@@ -71,23 +96,38 @@ export default function Settings({
     String(currentUserRole || '').toLowerCase()
   );
 
-  const currentLang = i18n?.language || 'ar';
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
   const rtlLanguages = ['ar', 'ur'];
-  const isRtl = rtlLanguages.some(lang => currentLang.startsWith(lang));
+  const isRtl =
+    (typeof i18n?.dir === 'function' && i18n.dir() === 'rtl') ||
+    rtlLanguages.some((lang) => currentLang.startsWith(lang));
 
   const [activeStep, setActiveStep] = useState('general');
   const [toastMessage, setToastMessage] = useState(null);
+  const toastTimeoutRef = useRef(null);
 
   const showToast = (text, type = 'success') => {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+    }
     setToastMessage({ text, type });
-    setTimeout(() => {
+    toastTimeoutRef.current = setTimeout(() => {
       setToastMessage(null);
     }, 4000);
   };
 
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current) {
+        clearTimeout(toastTimeoutRef.current);
+      }
+    };
+  }, []);
+
   const fileInputRef = useRef(null);
   const importInputRef = useRef(null);
   const isDirtyRef = useRef(false);
+  const initialDataRef = useRef({});
 
   // حالة البيانات الأساسية مع تحصين القيم
   const [formData, setFormData] = useState({
@@ -118,6 +158,21 @@ export default function Settings({
   const [saving, setSaving] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
 
+  const syncDirtyState = (nextFormData) => {
+    const hasChanged = JSON.stringify(nextFormData) !== JSON.stringify(initialDataRef.current);
+    isDirtyRef.current = hasChanged;
+    setIsDirty(hasChanged);
+  };
+
+  // تغليف setFormData لضمان تحديث حالة isDirty عند الاستيراد المباشر
+  const handleSetFormData = (updater) => {
+    setFormData((prev) => {
+      const nextValue = typeof updater === 'function' ? updater(prev) : updater;
+      syncDirtyState(nextValue);
+      return nextValue;
+    });
+  };
+
   // جلب البيانات من قاعدة البيانات بأمان
   useEffect(() => {
     let isSubscribed = true;
@@ -141,7 +196,7 @@ export default function Settings({
 
         if (data && isSubscribed) {
           let parsedName = { ar: '', en: '', tr: '', fr: '', ur: '', id: '' };
-          
+
           if (typeof data.name === 'object' && data.name !== null) {
             parsedName = { ...parsedName, ...data.name };
           } else if (typeof data.name === 'string') {
@@ -159,16 +214,7 @@ export default function Settings({
             }
           }
 
-          let loadedWeekendDays = ['friday', 'saturday'];
-          if (Array.isArray(data.weekend_days)) {
-            loadedWeekendDays = data.weekend_days;
-          } else if (typeof data.weekend_days === 'string') {
-            try {
-              loadedWeekendDays = JSON.parse(data.weekend_days);
-            } catch {
-              loadedWeekendDays = ['friday', 'saturday'];
-            }
-          }
+          const loadedWeekendDays = normalizeWeekendArray(data.weekend_days, ['friday', 'saturday']);
 
           const loaded = {
             ...data,
@@ -196,6 +242,7 @@ export default function Settings({
           if (!isDirtyRef.current) {
             setFormData(loaded);
             setInitialData(loaded);
+            initialDataRef.current = loaded;
           }
         }
       } catch (err) {
@@ -216,11 +263,7 @@ export default function Settings({
   const updateField = (field, value) => {
     setFormData((prev) => {
       const updated = { ...prev, [field]: value };
-      const hasChanged = JSON.stringify(updated) !== JSON.stringify(initialData);
-      
-      isDirtyRef.current = hasChanged;
-      setIsDirty(hasChanged);
-      
+      syncDirtyState(updated);
       return updated;
     });
 
@@ -238,18 +281,14 @@ export default function Settings({
     setFormData((prev) => {
       const currentName = prev.name || {};
       const updatedName = { ...currentName, [lang]: value };
-      
+
       let newSlug = prev.slug;
       if (!prev.slug || prev.slug.startsWith('academy-')) {
         newSlug = generateSmartSlug(updatedName, '', targetAcademyId);
       }
 
       const updated = { ...prev, name: updatedName, slug: newSlug };
-      const hasChanged = JSON.stringify(updated) !== JSON.stringify(initialData);
-      
-      isDirtyRef.current = hasChanged;
-      setIsDirty(hasChanged);
-      
+      syncDirtyState(updated);
       return updated;
     });
   };
@@ -267,7 +306,7 @@ export default function Settings({
         .list('logos', { search: `logo-${targetAcademyId}` });
 
       if (existingFiles && existingFiles.length > 0) {
-        const filesToRemove = existingFiles.map(f => `logos/${f.name}`);
+        const filesToRemove = existingFiles.map((f) => `logos/${f.name}`);
         await supabase.storage.from('avatars').remove(filesToRemove);
       }
 
@@ -294,8 +333,16 @@ export default function Settings({
 
       if (dbError) throw dbError;
 
-      setFormData(prev => ({ ...prev, logo_url: newLogoUrl }));
-      setInitialData(prev => ({ ...prev, logo_url: newLogoUrl }));
+      setFormData((prev) => {
+        const next = { ...prev, logo_url: newLogoUrl };
+        syncDirtyState(next);
+        return next;
+      });
+      setInitialData((prev) => {
+        const nextInitial = { ...prev, logo_url: newLogoUrl };
+        initialDataRef.current = nextInitial;
+        return nextInitial;
+      });
 
       if (typeof updateAcademyState === 'function') {
         updateAcademyState({ id: targetAcademyId, logo_url: newLogoUrl });
@@ -325,7 +372,7 @@ export default function Settings({
         .list('logos', { search: `logo-${targetAcademyId}` });
 
       if (existingFiles && existingFiles.length > 0) {
-        const filesToRemove = existingFiles.map(f => `logos/${f.name}`);
+        const filesToRemove = existingFiles.map((f) => `logos/${f.name}`);
         await supabase.storage.from('avatars').remove(filesToRemove);
       }
 
@@ -334,8 +381,16 @@ export default function Settings({
         .update({ logo_url: null })
         .eq('id', targetAcademyId);
 
-      setFormData(prev => ({ ...prev, logo_url: '' }));
-      setInitialData(prev => ({ ...prev, logo_url: '' }));
+      setFormData((prev) => {
+        const next = { ...prev, logo_url: '' };
+        syncDirtyState(next);
+        return next;
+      });
+      setInitialData((prev) => {
+        const nextInitial = { ...prev, logo_url: '' };
+        initialDataRef.current = nextInitial;
+        return nextInitial;
+      });
 
       if (typeof updateAcademyState === 'function') {
         updateAcademyState({ id: targetAcademyId, logo_url: null });
@@ -353,9 +408,11 @@ export default function Settings({
   // حفظ التغييرات
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!targetAcademyId) return;
+    if (!targetAcademyId || saving) return;
 
-    const hasAnyName = Object.values(formData.name || {}).some(n => n && typeof n === 'string' && n.trim() !== '');
+    const hasAnyName = Object.values(formData.name || {}).some(
+      (n) => n && typeof n === 'string' && n.trim() !== ''
+    );
 
     if (!hasAnyName) {
       showToast(t('settings.nameRequired', 'اسم الأكاديمية مطلوب'), 'error');
@@ -366,6 +423,8 @@ export default function Settings({
       setSaving(true);
 
       const cleanSlug = generateSmartSlug(formData.name, formData.slug, targetAcademyId);
+      const normalizedWeekend = normalizeWeekendArray(formData.weekend_days, ['friday', 'saturday']);
+      const parsedMaxStudents = Math.max(1, Number(formData.max_students_per_group) || 25);
 
       const updatePayload = {
         name: formData.name,
@@ -379,11 +438,11 @@ export default function Settings({
         contact_email: formData.contact_email,
         contact_phone: formData.contact_phone,
         website: formData.website,
-        weekend_days: Array.isArray(formData.weekend_days) ? formData.weekend_days : ['friday', 'saturday'],
+        weekend_days: normalizedWeekend,
         default_qiraat: formData.default_qiraat || 'hafs_an_asem',
         teaching_methodology: formData.teaching_methodology,
         learning_type: formData.learning_type,
-        max_students_per_group: Number(formData.max_students_per_group) || 25,
+        max_students_per_group: parsedMaxStudents,
         allow_self_registration: Boolean(formData.allow_self_registration),
         require_approval: Boolean(formData.require_approval)
       };
@@ -395,8 +454,14 @@ export default function Settings({
 
       if (error) throw error;
 
-      setFormData(prev => ({ ...prev, slug: cleanSlug }));
-      setInitialData({ ...formData, slug: cleanSlug });
+      const committedFormData = {
+        ...formData,
+        ...updatePayload
+      };
+
+      setFormData(committedFormData);
+      setInitialData(committedFormData);
+      initialDataRef.current = committedFormData;
       isDirtyRef.current = false;
       setIsDirty(false);
 
@@ -418,10 +483,13 @@ export default function Settings({
   };
 
   const handleDiscardChanges = () => {
-    if (initialData.timezone && typeof onTimezoneChange === 'function') {
-      onTimezoneChange(initialData.timezone);
+    if (initialDataRef.current?.timezone && typeof onTimezoneChange === 'function') {
+      onTimezoneChange(initialDataRef.current.timezone);
     }
-    setFormData(initialData);
+    if (initialDataRef.current?.currency && typeof onCurrencyChange === 'function') {
+      onCurrencyChange(initialDataRef.current.currency);
+    }
+    setFormData(initialDataRef.current);
     isDirtyRef.current = false;
     setIsDirty(false);
   };
@@ -458,7 +526,10 @@ export default function Settings({
   }
 
   return (
-    <div className="w-full max-w-5xl mx-auto space-y-6 text-start px-2 sm:px-4 text-semantic-textPrimary" dir={isRtl ? 'rtl' : 'ltr'}>
+    <div
+      className="w-full max-w-5xl mx-auto space-y-6 text-start px-2 sm:px-4 text-semantic-textPrimary"
+      dir={isRtl ? 'rtl' : 'ltr'}
+    >
       {/* شريط التبويبات */}
       <div className="flex border-b border-semantic-borderCard gap-2 overflow-x-auto custom-scrollbar scroll-smooth">
         {steps.map((step) => {
@@ -485,11 +556,13 @@ export default function Settings({
       <form onSubmit={handleSubmit} className="space-y-6 !overflow-visible">
         {/* التنبيهات */}
         {toastMessage && (
-          <div className={`p-4 rounded-xl text-xs font-bold flex items-center justify-between transition-all shadow-md animate-in fade-in slide-in-from-top-2 ${
-            toastMessage.type === 'success'
-              ? 'bg-semantic-success/10 border border-semantic-success/30 text-semantic-success'
-              : 'bg-semantic-error/10 border border-semantic-error/30 text-semantic-error'
-          }`}>
+          <div
+            className={`p-4 rounded-xl text-xs font-bold flex items-center justify-between transition-all shadow-md animate-in fade-in slide-in-from-top-2 ${
+              toastMessage.type === 'success'
+                ? 'bg-semantic-success/10 border border-semantic-success/30 text-semantic-success'
+                : 'bg-semantic-error/10 border border-semantic-error/30 text-semantic-error'
+            }`}
+          >
             <div className="flex items-center gap-2">
               {toastMessage.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
               <span>{toastMessage.text}</span>
@@ -523,13 +596,13 @@ export default function Settings({
           <QuranicPoliciesTab formData={formData} updateField={updateField} />
           <DataBackupTab
             formData={formData}
-            setFormData={setFormData}
+            setFormData={handleSetFormData}
             importInputRef={importInputRef}
             showToast={showToast}
           />
         </div>
 
-                {/* شريط الإجراءات الخاص بحفظ إعدادات الأكاديمية */}
+        {/* شريط الإجراءات الخاص بحفظ إعدادات الأكاديمية */}
         {activeStep !== 'documents' && (
           <div className="flex flex-row items-center justify-between gap-3 pt-5 border-t border-semantic-borderCard w-full">
             <button
@@ -571,4 +644,4 @@ export default function Settings({
       )}
     </div>
   );
-              }
+}
