@@ -5,23 +5,12 @@ import LanguageSwitcher from '@/components/UI/LanguageSwitcher';
 import { PrimaryButton } from '@/components/UI/AuthButtons';
 import Toast from '@/components/UI/Toast';
 import { useToast } from '@/hooks/useToast';
-import { useCreateAcademy } from '@/hooks/useCreateAcademy';
+import { useCreateAcademy, extractLatinSlugPart } from '@/hooks/useCreateAcademy';
 import { useAcademy } from '@/context/AcademyContext';
 import Select from '@/components/UI/Select.jsx';
 import { COUNTRIES_LIST } from '@/constants/countries.js';
 import { supabase } from '@/lib/supabase';
 import { Building2, CheckCircle2, Globe, AlertCircle, LogOut } from 'lucide-react';
-
-function extractLatinSlugPart(name) {
-  return String(name || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 30);
-}
 
 export default function CreateAcademy({ onSubmitAcademy }) {
   const { t, i18n } = useTranslation();
@@ -53,16 +42,13 @@ export default function CreateAcademy({ onSubmitAcademy }) {
     isSuccess,
     errorMsg,
     handleSubmit: submitHookHandler,
-  } = useCreateAcademy(async (data) => {
+  } = useCreateAcademy(async (payload) => {
     if (typeof refreshStatus === 'function') {
       await refreshStatus();
     }
 
     if (typeof onSubmitAcademy === 'function') {
-      await onSubmitAcademy({
-        ...data,
-        ...academyData,
-      });
+      await onSubmitAcademy(payload);
     }
   });
 
@@ -241,4 +227,4 @@ export default function CreateAcademy({ onSubmitAcademy }) {
       />
     </AuthLayout>
   );
-                }
+}
