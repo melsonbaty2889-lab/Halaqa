@@ -350,6 +350,8 @@
     "close": "إغلاق",
     "confirm": "تأكيد",
     "continue_next_step": "متابعة إلى الخطوة التالية",
+    "copied": "تم النسخ",
+    "copy": "نسخ",
     "date": "التاريخ",
     "days": "يوم",
     "defaultHalaqaName": "حلقة قرآنية",
@@ -695,6 +697,7 @@
   "identity": {
     "description": "description",
     "descriptionPlaceholder": "descriptionPlaceholder",
+    "logoAlt": "شعار الأكاديمية",
     "logoLabel": "logoLabel",
     "nameAr": "اسم الأكاديمية (بالعربية)",
     "nameArPlaceholder": "اكتب اسم الأكاديمية بالعربية...",

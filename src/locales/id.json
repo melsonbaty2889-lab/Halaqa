@@ -419,6 +419,8 @@
     "confirm": "تأكيد",
     "contact": "تواصل",
     "continue_next_step": "متابعة إلى الخطوة التالية",
+    "copied": "تم النسخ",
+    "copy": "نسخ",
     "currentTime": "الوقت الحالي",
     "date": "التاريخ",
     "days": "يوم",
@@ -885,6 +887,7 @@
   "identity": {
     "description": "",
     "descriptionPlaceholder": "",
+    "logoAlt": "شعار الأكاديمية",
     "logoLabel": "",
     "nameAr": "اسم الأكاديمية (بالعربية)",
     "nameArPlaceholder": "اكتب اسم الأكاديمية بالعربية...",
