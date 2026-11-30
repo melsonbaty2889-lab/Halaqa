@@ -147,7 +147,7 @@ export default function Settings({
     default_qiraat: 'hafs_an_asem',
     teaching_methodology: 'mashreqi',
     learning_type: 'online',
-    max_students_per_group: 25,
+    max_students_per_group: null,
     allow_self_registration: true,
     require_approval: true
   });
@@ -234,7 +234,7 @@ export default function Settings({
             default_qiraat: data.default_qiraat || 'hafs_an_asem',
             teaching_methodology: data.teaching_methodology || 'mashreqi',
             learning_type: data.learning_type || 'online',
-            max_students_per_group: data.max_students_per_group ?? 25,
+            max_students_per_group: data.max_students_per_group ?? null,
             allow_self_registration: data.allow_self_registration ?? true,
             require_approval: data.require_approval ?? true
           };
@@ -424,7 +424,11 @@ export default function Settings({
 
       const cleanSlug = generateSmartSlug(formData.name, formData.slug, targetAcademyId);
       const normalizedWeekend = normalizeWeekendArray(formData.weekend_days, ['friday', 'saturday']);
-      const parsedMaxStudents = Math.max(1, Number(formData.max_students_per_group) || 25);
+      const rawMax = formData.max_students_per_group;
+      const parsedMaxStudents =
+        rawMax === '' || rawMax === null || rawMax === undefined
+          ? null
+          : Math.max(1, Number(rawMax));
 
       const updatePayload = {
         name: formData.name,
