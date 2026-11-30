@@ -380,6 +380,13 @@ export function useAcademySettings(
         formattedSlug = `academy-${String(currentAcademyId).slice(0, 8)}`;
       }
 
+      const rawWebsite = formData.website?.trim() || '';
+      const websitePayload = !rawWebsite
+        ? null
+        : /^https?:\/\//i.test(rawWebsite)
+          ? rawWebsite
+          : `https://${rawWebsite}`;
+
       const rawMaxSave = formData.max_students_per_group;
       const maxStudentsPayload =
         rawMaxSave === null || rawMaxSave === undefined || String(rawMaxSave).trim() === ''
@@ -396,7 +403,7 @@ export function useAcademySettings(
 
         contact_email: formData.contact_email || null,
         contact_phone: formData.contact_phone || null,
-        website: formData.website || null,
+        website: websitePayload,
         country_code: formData.country_code,
 
         currency: formData.currency,
@@ -423,7 +430,14 @@ export function useAcademySettings(
 
       if (error) throw error;
 
-      setInitialData({ ...formData, max_students_per_group: maxStudentsPayload });
+      const updatedInitial: AcademyFormData = {
+        ...formData,
+        website: websitePayload || '',
+        max_students_per_group: maxStudentsPayload,
+      };
+
+      setFormData(updatedInitial);
+      setInitialData(updatedInitial);
 
       if (refreshStatus) await refreshStatus();
 
