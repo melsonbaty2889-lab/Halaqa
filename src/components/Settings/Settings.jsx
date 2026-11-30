@@ -1,5 +1,4 @@
 // src/components/Settings/Settings.jsx
-
 import React, { useState, useEffect, useRef } from 'react';
 import { Building, ShieldCheck, FileText, Save, RotateCcw, Loader2, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
