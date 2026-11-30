@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Upload, Trash2, Image as ImageIcon, Link as LinkIcon, Copy, Check, Share2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -20,12 +20,17 @@ export default function IdentityTab({
 }) {
   const { t, i18n } = useTranslation();
   const [copied, setCopied] = useState(false);
+  const [logoLoadError, setLogoLoadError] = useState(false);
 
   const currentLang = String(i18n?.language || 'ar').toLowerCase();
   const isRtl =
     (typeof i18n?.dir === 'function' && i18n.dir() === 'rtl') ||
     currentLang.startsWith('ar') ||
     currentLang.startsWith('ur');
+
+  useEffect(() => {
+    setLogoLoadError(false);
+  }, [formData?.logo_url]);
 
   const handleChange = (field, value) => {
     if (typeof updateField === 'function') {
@@ -71,6 +76,8 @@ export default function IdentityTab({
     return formData.name.en || '';
   };
 
+  const showLogoImage = Boolean(formData?.logo_url) && !logoLoadError;
+
   return (
     <div className="space-y-5 text-start w-full" dir={isRtl ? 'rtl' : 'ltr'}>
       {/* 1. قسم الشعار */}
@@ -81,10 +88,11 @@ export default function IdentityTab({
 
         <div className="flex items-center gap-4">
           <div className="w-16 h-16 rounded-xl border border-semantic-borderInput bg-semantic-surfaceInput flex items-center justify-center overflow-hidden shrink-0">
-            {formData?.logo_url ? (
+            {showLogoImage ? (
               <img
                 src={formData.logo_url}
                 alt={t('identity.logoAlt', 'شعار الأكاديمية')}
+                onError={() => setLogoLoadError(true)}
                 className="w-full h-full object-cover"
               />
             ) : (
