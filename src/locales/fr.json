@@ -1147,7 +1147,8 @@
     "weekendDays": "",
     "weekendDaysCount_one": "",
     "weekendDaysCount_many": "",
-    "weekendDaysCount_other": ""
+    "weekendDaysCount_other": "",
+    "weekendDaysShort": "أيام عطلة"
   },
   "showingResults_one": "عرض {{count}} حلقة",
   "showingResults_many": "عرض {{count}} حلقة",

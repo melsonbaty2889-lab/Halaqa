@@ -1143,7 +1143,8 @@
     "timezone": "المنطقة الزمنية",
     "website": "",
     "weekendDays": "",
-    "weekendDaysCount_other": ""
+    "weekendDaysCount_other": "",
+    "weekendDaysShort": "أيام عطلة"
   },
   "showingResults_other": "عرض {{count}} حلقة",
   "sidebar": {

@@ -928,7 +928,8 @@
     "weekendDaysCount_two": "weekendDaysCount",
     "weekendDaysCount_few": "weekendDaysCount",
     "weekendDaysCount_many": "weekendDaysCount",
-    "weekendDaysCount_other": "weekendDaysCount"
+    "weekendDaysCount_other": "weekendDaysCount",
+    "weekendDaysShort": "أيام عطلة"
   },
   "sidebar": {
     "academyLogo": "شعار الأكاديمية",

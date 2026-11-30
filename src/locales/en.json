@@ -920,7 +920,8 @@
     "website": "",
     "weekendDays": "",
     "weekendDaysCount_one": "",
-    "weekendDaysCount_other": ""
+    "weekendDaysCount_other": "",
+    "weekendDaysShort": "أيام عطلة"
   },
   "sidebar": {
     "academyLogo": "شعار الأكاديمية",
