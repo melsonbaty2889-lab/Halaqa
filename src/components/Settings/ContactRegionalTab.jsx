@@ -13,8 +13,12 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
   const { t, i18n } = useTranslation();
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const isRtl = i18n.dir() === 'rtl' || i18n.language === 'ar';
-  const isAr = i18n.language === 'ar';
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
+  const isRtl =
+    (typeof i18n?.dir === 'function' && i18n.dir() === 'rtl') ||
+    currentLang.startsWith('ar') ||
+    currentLang.startsWith('ur');
+  const isAr = currentLang.startsWith('ar');
 
   const countryOptions = useMemo(() => {
     return (COUNTRIES_LIST || []).map((country) => ({
@@ -40,10 +44,10 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
 
   const calendarOptions = useMemo(
     () => [
-      { label: t('calendar.gregorian', isRtl ? 'ميلادي' : 'Gregorian'), value: 'gregorian' },
-      { label: t('calendar.hijri', isRtl ? 'هجري' : 'Hijri'), value: 'hijri' }
+      { label: t('calendar.gregorian', 'ميلادي'), value: 'gregorian' },
+      { label: t('calendar.hijri', 'هجري'), value: 'hijri' }
     ],
-    [t, isRtl]
+    [t]
   );
 
   const daysList = useMemo(() => {
@@ -114,7 +118,7 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
             <label className="block text-xs font-bold mb-1.5 text-semantic-textPrimary">
-              {t('settings.officialEmail', isRtl ? 'البريد الإلكتروني الرسمي' : 'Official Email')}
+              {t('settings.officialEmail', 'البريد الإلكتروني الرسمي')}
             </label>
             <input
               type="email"
@@ -127,7 +131,7 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
 
           <div>
             <label className="block text-xs font-bold mb-1.5 text-semantic-textPrimary">
-              {t('settings.phoneWhatsapp', isRtl ? 'الهاتف / الواتساب' : 'Phone / WhatsApp')}
+              {t('settings.phoneWhatsapp', 'الهاتف / الواتساب')}
             </label>
             <input
               type="text"
@@ -141,7 +145,7 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 !overflow-visible">
           <Select
-            label={t('settings.country', isRtl ? 'الدولة' : 'Country')}
+            label={t('settings.country', 'الدولة')}
             value={formData?.country_code ?? 'EG'}
             onChange={handleCountryChange}
             options={countryOptions}
@@ -149,7 +153,7 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
           />
 
           <Select
-            label={t('settings.currency', isRtl ? 'العملة الرسمية' : 'Official Currency')}
+            label={t('settings.currency', 'العملة الرسمية')}
             value={formData?.currency ?? 'EGP'}
             onChange={(val) => updateField && updateField('currency', val)}
             options={currencyOptions}
@@ -166,10 +170,13 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
           className="w-full p-4 bg-transparent hover:bg-semantic-surfaceInput transition-colors flex items-center justify-between text-xs font-bold text-semantic-textSecondary border-none cursor-pointer rounded-xl"
         >
           <div className="flex items-center gap-2">
-            <span>{t('settings.advancedRegional', isRtl ? 'إعدادات إقليمية متقدمة' : 'Advanced Regional Settings')}</span>
+            <span>{t('settings.advancedRegional', 'إعدادات إقليمية متقدمة')}</span>
             {selectedWeekendDays.length > 0 && (
               <span className="text-[10px] bg-semantic-actionPrimary/10 text-semantic-actionPrimary px-2 py-0.5 rounded-full font-bold">
-                {selectedWeekendDays.length} {isRtl ? 'أيام عطلة' : 'weekend days'}
+                {t('settings.weekendDaysCount', {
+                  count: selectedWeekendDays.length,
+                  defaultValue: `${selectedWeekendDays.length} أيام عطلة`
+                })}
               </span>
             )}
           </div>
@@ -180,7 +187,7 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
           <div className="p-4 border-t border-semantic-borderCard space-y-4 !overflow-visible w-full">
             <div>
               <label className="block text-xs font-bold mb-1.5 text-semantic-textPrimary">
-                {t('settings.website', isRtl ? 'الموقع الإلكتروني' : 'Website')}
+                {t('settings.website', 'الموقع الإلكتروني')}
               </label>
               <input
                 type="url"
@@ -193,7 +200,7 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 !overflow-visible">
               <Select
-                label={t('settings.timezone', isRtl ? 'المنطقة الزمنية' : 'Timezone')}
+                label={t('settings.timezone', 'المنطقة الزمنية')}
                 value={formData?.timezone ?? 'Africa/Cairo'}
                 onChange={(val) => updateField && updateField('timezone', val)}
                 options={timezoneOptions}
@@ -201,7 +208,7 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
               />
 
               <Select
-                label={t('settings.calendarType', isRtl ? 'نوع التقويم' : 'Calendar Type')}
+                label={t('settings.calendarType', 'نوع التقويم')}
                 value={formData?.calendar_type ?? 'gregorian'}
                 onChange={handleCalendarChange}
                 options={calendarOptions}
@@ -210,7 +217,7 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
 
             <div>
               <label className="block text-xs font-bold mb-2 text-semantic-textPrimary">
-                {t('settings.weekendDays', isRtl ? 'أيام العطلة الأسبوعية' : 'Weekend Days')}
+                {t('settings.weekendDays', 'أيام العطلة الأسبوعية')}
               </label>
               <div className="flex flex-wrap gap-2">
                 {daysList.map((day) => {
