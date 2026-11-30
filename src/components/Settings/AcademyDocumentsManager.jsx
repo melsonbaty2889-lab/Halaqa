@@ -149,6 +149,7 @@ export default function AcademyDocumentsManager({
 
   const onSubmitUpload = async (e) => {
     e.preventDefault();
+    if (uploading) return;
     setErrorMsg('');
 
     if (!selectedFile) {
@@ -222,7 +223,7 @@ export default function AcademyDocumentsManager({
       return (
         <Badge variant="success">
           <CheckCircle2 size={13} />
-          <span>{t('academy_documents.status_approved', 'مقبول')}</span>
+          <span>{t('academy_documents.status_approved', 'معتمد')}</span>
         </Badge>
       );
     }
@@ -258,7 +259,7 @@ export default function AcademyDocumentsManager({
             <p className={UI.subtitle}>
               {t(
                 'academy_documents.pending_notice',
-                'يتم تسجيل المستندات المرفوعة بحالة قيد المراجعة حتى اعتمادها من السوبر أدمن.'
+                'يتم تسجيل المستندات المرفوعة بحالة قيد المراجعة حتى اعتمادها من الإدارة.'
               )}
             </p>
           </Card.Header>
@@ -280,7 +281,7 @@ export default function AcademyDocumentsManager({
                   <p className="text-xs text-semantic-textSecondary">
                     {t(
                       'academy_documents.duplicate_type_notice',
-                      'يوجد بالفعل مستند من هذا النوع مسجل للأكاديمية؛ سيتم حفظ هذا الملف كمستند إضافي أو تجديد.'
+                      'يوجد مستند مسجل من نفس النوع مسبقاً؛ سيتم حفظ الملف كمستند إضافي أو تجديد.'
                     )}
                   </p>
                 )}
@@ -302,7 +303,7 @@ export default function AcademyDocumentsManager({
 
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-semantic-actionPrimary mb-1.5">
-                  {t('academy_documents.file_label', 'الملف')}
+                  {t('academy_documents.file_label', 'الملف المرفق')}
                 </label>
                 <input
                   ref={fileInputRef}
@@ -454,7 +455,7 @@ export default function AcademyDocumentsManager({
                             onClick={() => onStatusChange(doc.id, 'approved')}
                             startIcon={<CheckCircle2 size={14} />}
                           >
-                            {t('academy_documents.approve', 'قبول')}
+                            {t('academy_documents.approve', 'اعتماد')}
                           </Btn>
 
                           <Btn
