@@ -167,20 +167,21 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
         <button
           type="button"
           onClick={() => setShowAdvanced(!showAdvanced)}
-          className="w-full p-4 bg-transparent hover:bg-semantic-surfaceInput transition-colors flex items-center justify-between text-xs font-bold text-semantic-textSecondary border-none cursor-pointer rounded-xl"
+          className="w-full p-4 bg-transparent hover:bg-semantic-surfaceInput transition-colors flex items-center justify-between gap-2 text-xs font-bold text-semantic-textSecondary border-none cursor-pointer rounded-xl"
         >
-          <div className="flex items-center gap-2">
-            <span>{t('settings.advancedRegional', 'إعدادات إقليمية متقدمة')}</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="truncate">{t('settings.advancedRegional', 'إعدادات إقليمية متقدمة')}</span>
             {selectedWeekendDays.length > 0 && (
-              <span className="text-[10px] bg-semantic-actionPrimary/10 text-semantic-actionPrimary px-2 py-0.5 rounded-full font-bold">
-                {t('settings.weekendDaysCount', {
-                  count: selectedWeekendDays.length,
-                  defaultValue: `${selectedWeekendDays.length} أيام عطلة`
-                })}
+              <span className="text-[10px] bg-semantic-actionPrimary/10 text-semantic-actionPrimary px-2 py-0.5 rounded-full font-bold shrink-0">
+                {`${selectedWeekendDays.length} ${t('settings.weekendDaysShort', 'أيام عطلة')}`}
               </span>
             )}
           </div>
-          {showAdvanced ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          {showAdvanced ? (
+            <ChevronUp size={16} className="shrink-0" />
+          ) : (
+            <ChevronDown size={16} className="shrink-0" />
+          )}
         </button>
 
         {showAdvanced && (
