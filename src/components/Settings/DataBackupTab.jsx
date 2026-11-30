@@ -20,7 +20,11 @@ const sanitizeBackupPayload = (data) => {
 
 export default function DataBackupTab({ formData = {}, setFormData, importInputRef, showToast }) {
   const { t, i18n } = useTranslation();
-  const isRtl = i18n.dir() === 'rtl' || i18n.language === 'ar';
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
+  const isRtl =
+    (typeof i18n?.dir === 'function' && i18n.dir() === 'rtl') ||
+    currentLang.startsWith('ar') ||
+    currentLang.startsWith('ur');
 
   const notify = (msg, type = 'success') => {
     if (typeof showToast === 'function') {
@@ -45,12 +49,12 @@ export default function DataBackupTab({ formData = {}, setFormData, importInputR
       setTimeout(() => URL.revokeObjectURL(url), 1000);
 
       notify(
-        t('backup.exportSuccess', isRtl ? 'تم تصدير النسخة الاحتياطية بنجاح' : 'Backup exported successfully'),
+        t('backup.exportSuccess', 'تم تصدير النسخة الاحتياطية بنجاح'),
         'success'
       );
     } catch {
       notify(
-        t('backup.exportError', isRtl ? 'حدث خطأ أثناء تصدير البيانات' : 'Error exporting configuration data'),
+        t('backup.exportError', 'حدث خطأ أثناء تصدير البيانات'),
         'error'
       );
     }
@@ -80,16 +84,14 @@ export default function DataBackupTab({ formData = {}, setFormData, importInputR
           notify(
             t(
               'backup.importSuccess',
-              isRtl
-                ? 'تم استيراد الإعدادات بنجاح؛ اضغط "حفظ" لتثبيتها في المنظومة'
-                : 'Configuration imported successfully; click "Save" to persist changes'
+              'تم استيراد الإعدادات بنجاح؛ اضغط "حفظ" لتثبيتها في المنظومة'
             ),
             'success'
           );
         }
       } catch {
         notify(
-          t('backup.importError', isRtl ? 'ملف النسخة الاحتياطية غير صالحة' : 'Invalid backup JSON file'),
+          t('backup.importError', 'ملف النسخة الاحتياطية غير صالحة'),
           'error'
         );
       }
@@ -97,7 +99,7 @@ export default function DataBackupTab({ formData = {}, setFormData, importInputR
 
     reader.onerror = () => {
       notify(
-        t('backup.importError', isRtl ? 'ملف النسخة الاحتياطية غير صالحة' : 'Invalid backup JSON file'),
+        t('backup.importError', 'ملف النسخة الاحتياطية غير صالحة'),
         'error'
       );
     };
@@ -112,16 +114,14 @@ export default function DataBackupTab({ formData = {}, setFormData, importInputR
         <div className="flex items-center gap-2 text-semantic-actionPrimary pb-2 border-b border-semantic-borderInput">
           <Database size={18} />
           <h3 className="text-xs font-bold text-semantic-textPrimary">
-            {t('backup.title', isRtl ? 'النسخ الاحتياطي واستعادة البيانات' : 'Data Backup & Export')}
+            {t('backup.title', 'النسخ الاحتياطي واستعادة البيانات')}
           </h3>
         </div>
 
         <p className="text-xs text-semantic-textSecondary leading-relaxed">
           {t(
             'backup.description',
-            isRtl
-              ? 'تصدير إعدادات المنظومة لحفظها احتياطياً أو استيرادها في أكاديمية أخرى بنقرة واحدة.'
-              : 'Export system settings for backup or import them into another academy in one click.'
+            'تصدير إعدادات المنظومة لحفظها احتياطياً أو استيرادها في أكاديمية أخرى بنقرة واحدة.'
           )}
         </p>
 
@@ -132,7 +132,7 @@ export default function DataBackupTab({ formData = {}, setFormData, importInputR
             className="bg-semantic-surfaceInput hover:bg-semantic-surfaceInput/80 text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput text-xs py-2.5 px-4 flex items-center justify-center gap-2 w-full cursor-pointer rounded-xl font-bold transition-all"
           >
             <Download size={15} />
-            <span>{t('backup.exportBtn', isRtl ? 'تصدير الإعدادات (JSON)' : 'Export Configuration (.json)')}</span>
+            <span>{t('backup.exportBtn', 'تصدير الإعدادات (JSON)')}</span>
           </button>
 
           <input
@@ -149,7 +149,7 @@ export default function DataBackupTab({ formData = {}, setFormData, importInputR
             className="bg-semantic-surfaceInput hover:bg-semantic-surfaceInput/80 text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput text-xs py-2.5 px-4 flex items-center justify-center gap-2 w-full cursor-pointer rounded-xl font-bold transition-all"
           >
             <Upload size={15} />
-            <span>{t('backup.importBtn', isRtl ? 'استيراد الإعدادات (JSON)' : 'Import Configuration (.json)')}</span>
+            <span>{t('backup.importBtn', 'استيراد الإعدادات (JSON)')}</span>
           </button>
         </div>
       </div>
