@@ -11,6 +11,17 @@ import Select from '@/components/UI/Select.jsx';
 import { COUNTRIES_LIST } from '@/constants/countries.js';
 import { Building2, CheckCircle2, Globe, AlertCircle } from 'lucide-react';
 
+function extractLatinSlugPart(name) {
+  return String(name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 30);
+}
+
 export default function CreateAcademy({ onSubmitAcademy }) {
   const { t, i18n } = useTranslation();
   const { toastState, showToast, hideToast } = useToast();
@@ -26,9 +37,13 @@ export default function CreateAcademy({ onSubmitAcademy }) {
     name: '',
     country_code: 'EG',
   });
+  const [nameError, setNameError] = useState('');
 
   const updateField = (field, value) => {
     setAcademyData((prev) => ({ ...prev, [field]: value }));
+    if (field === 'name' && nameError) {
+      setNameError('');
+    }
   };
 
   const {
@@ -62,20 +77,27 @@ export default function CreateAcademy({ onSubmitAcademy }) {
     }));
   }, [isAr]);
 
-  const generateSlugPreview = (name) => {
-    const latinPart = String(name || '')
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, '')
-      .replace(/\s+/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 30);
-
-    return latinPart ? `${latinPart}-xxxxx` : 'academy-xxxxx';
-  };
+  const trimmedName = academyData.name.trim();
+  const latinSlugPart = useMemo(() => extractLatinSlugPart(trimmedName), [trimmedName]);
+  const slugPreview = latinSlugPart ? `${latinSlugPart}-xxxxx` : 'academy-xxxxx';
+  const hasNonLatinOnlySlug = trimmedName.length > 0 && !latinSlugPart;
 
   const currentHost = typeof window !== 'undefined' ? window.location.host : 'localhost';
+
+  const handleFormSubmit = (e) => {
+    e.preventDefault();
+    if (trimmedName.length < 3) {
+      setNameError(
+        t('academy.name_min_length', 'يرجى إدخال اسم للأكاديمية لا يقل عن 3 أحرف')
+      );
+      return;
+    }
+    setNameError('');
+    submitHookHandler(e, {
+      ...academyData,
+      name: trimmedName,
+    });
+  };
 
   if (isSuccess) {
     return (
@@ -120,14 +142,7 @@ export default function CreateAcademy({ onSubmitAcademy }) {
           </div>
         )}
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitHookHandler(e, academyData);
-          }}
-          className="space-y-3.5"
-          noValidate
-        >
+        <form onSubmit={handleFormSubmit} className="space-y-3.5" noValidate>
           <div className="space-y-1">
             <label className="text-xs font-bold flex items-center gap-1.5 text-semantic-textPrimary">
               <Building2 size={13} className="text-semantic-actionPrimary" />
@@ -138,16 +153,36 @@ export default function CreateAcademy({ onSubmitAcademy }) {
               value={academyData.name}
               onChange={(e) => updateField('name', e.target.value)}
               placeholder={t('academy.name_placeholder', 'أدخل اسم الأكاديمية')}
-              className="w-full px-3.5 min-h-[44px] text-xs rounded-xl border outline-none transition-all text-start bg-semantic-surfaceInput border-semantic-borderInput focus:border-semantic-actionPrimary text-semantic-textPrimary placeholder:text-semantic-textMuted"
+              className={`w-full px-3.5 min-h-[44px] text-xs rounded-xl border outline-none transition-all text-start bg-semantic-surfaceInput text-semantic-textPrimary placeholder:text-semantic-textMuted ${
+                nameError
+                  ? 'border-semantic-danger focus:border-semantic-danger'
+                  : 'border-semantic-borderInput focus:border-semantic-actionPrimary'
+              }`}
               required
               autoFocus
             />
+
+            {nameError && (
+              <p className="text-[11px] font-medium pt-0.5 text-semantic-danger" role="alert">
+                {nameError}
+              </p>
+            )}
+
             <div className="flex items-center gap-1.5 px-1 pt-0.5 text-[10px] font-mono tracking-tight text-semantic-textSecondary">
-              <Globe size={11} className="text-semantic-actionPrimary" />
+              <Globe size={11} className="text-semantic-actionPrimary shrink-0" />
               <span className="truncate" dir="ltr">
-                {currentHost}/{generateSlugPreview(academyData.name)}
+                {currentHost}/{slugPreview}
               </span>
             </div>
+
+            {hasNonLatinOnlySlug && (
+              <p className="text-[10px] px-1 text-semantic-textMuted">
+                {t(
+                  'academy.auto_slug_note',
+                  'سيتم توليد رابط إنجليزي تلقائي لعدم وجود أحرف لاتينية في الاسم'
+                )}
+              </p>
+            )}
           </div>
 
           <div className="overflow-visible">
@@ -160,7 +195,7 @@ export default function CreateAcademy({ onSubmitAcademy }) {
           </div>
 
           <div className="pt-2">
-            <PrimaryButton loading={isSubmitting} disabled={!academyData.name.trim()}>
+            <PrimaryButton loading={isSubmitting} disabled={!trimmedName}>
               {t('academy.finish_setup', 'تأكيد وتأسيس الأكاديمية')}
             </PrimaryButton>
           </div>
