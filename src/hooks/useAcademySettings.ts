@@ -296,7 +296,7 @@ export function useAcademySettings(
     try {
       setUploadingLogo(true);
       const fileExt = file.name.split('.').pop();
-      const fileName = `logo-${currentAcademyId}-${Date.now()}.${fileExt}`;
+      const fileName = `logos/logo-${currentAcademyId}-${Date.now()}.${fileExt}`;
 
       const { error: uploadError } = await supabase.storage
         .from('avatars')
