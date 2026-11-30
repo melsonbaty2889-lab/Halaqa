@@ -20,25 +20,25 @@ export interface AcademyFormData {
   tagline: string;
   description: string;
   brand_color: string;
-  
+
   contact_email: string;
   contact_phone: string;
   website: string;
   country_code: string;
-  
+
   currency: string;
   timezone: string;
   language_code: string;
   calendar_type: string;
   weekend_days: string[];
-  
+
   learning_type: string;
   default_qiraat: string;
   teaching_methodology: string;
-  
+
   allow_self_registration: boolean;
   require_approval: boolean;
-  max_students_per_group: number;
+  max_students_per_group: number | null;
 }
 
 export interface ToastState {
@@ -86,25 +86,25 @@ export const INITIAL_ACADEMY_FORM: AcademyFormData = {
   tagline: '',
   description: '',
   brand_color: '#D97706',
-  
+
   contact_email: '',
   contact_phone: '',
   website: '',
   country_code: 'EG',
-  
+
   currency: 'EGP',
   timezone: 'Africa/Cairo',
   language_code: 'ar',
   calendar_type: 'gregorian',
   weekend_days: ['friday', 'saturday'],
-  
+
   learning_type: 'online',
   default_qiraat: 'hafs',
   teaching_methodology: 'mashreqi',
-  
+
   allow_self_registration: true,
   require_approval: true,
-  max_students_per_group: 25,
+  max_students_per_group: null,
 };
 
 // ── Main Hook ───────────────────────────────────────────────────
@@ -118,7 +118,7 @@ export function useAcademySettings(
   const [formData, setFormData] = useState<AcademyFormData>(INITIAL_ACADEMY_FORM);
   const [initialData, setInitialData] = useState<AcademyFormData>(INITIAL_ACADEMY_FORM);
   const [rawAcademyData, setRawAcademyData] = useState<RawAcademyData | null>(null);
-  
+
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [uploadingLogo, setUploadingLogo] = useState<boolean>(false);
@@ -128,8 +128,8 @@ export function useAcademySettings(
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const isValidAcademyId = Boolean(
-    currentAcademyId && 
-    currentAcademyId !== 'undefined' && 
+    currentAcademyId &&
+    currentAcademyId !== 'undefined' &&
     typeof currentAcademyId === 'string' &&
     currentAcademyId.trim() !== ''
   );
@@ -160,7 +160,7 @@ export function useAcademySettings(
       if (data) {
         const academyData = data as RawAcademyData;
         setRawAcademyData(academyData);
-        
+
         let parsedNames: AcademyNames = { ar: '', en: '', tr: '', fr: '', ur: '', id: '' };
 
         if (typeof academyData.name === 'object' && academyData.name !== null) {
@@ -180,6 +180,14 @@ export function useAcademySettings(
           }
         }
 
+        const rawMax = academyData.max_students_per_group;
+        const parsedMax =
+          rawMax === null || rawMax === undefined || rawMax === ''
+            ? null
+            : Number.isNaN(Number(rawMax))
+              ? null
+              : Number(rawMax);
+
         const fetched: AcademyFormData = {
           names: parsedNames,
           slug: academyData.slug || '',
@@ -187,25 +195,25 @@ export function useAcademySettings(
           tagline: academyData.tagline || '',
           description: academyData.description || '',
           brand_color: academyData.brand_color || '#D97706',
-          
+
           contact_email: academyData.contact_email || '',
           contact_phone: academyData.contact_phone || '',
           website: academyData.website || '',
           country_code: academyData.country_code || 'EG',
-          
+
           currency: academyData.currency || 'EGP',
           timezone: academyData.timezone || 'Africa/Cairo',
           language_code: academyData.language_code || 'ar',
           calendar_type: academyData.calendar_type || 'gregorian',
           weekend_days: Array.isArray(academyData.weekend_days) ? academyData.weekend_days : ['friday', 'saturday'],
-          
+
           learning_type: academyData.learning_type || 'online',
           default_qiraat: academyData.default_qiraat || 'hafs',
           teaching_methodology: academyData.teaching_methodology || 'mashreqi',
-          
+
           allow_self_registration: academyData.allow_self_registration ?? true,
           require_approval: academyData.require_approval ?? true,
-          max_students_per_group: Number(academyData.max_students_per_group) || 25,
+          max_students_per_group: parsedMax,
         };
 
         setFormData(fetched);
@@ -356,6 +364,12 @@ export function useAcademySettings(
         formattedSlug = `academy-${String(currentAcademyId).slice(0, 8)}`;
       }
 
+      const rawMaxSave = formData.max_students_per_group;
+      const maxStudentsPayload =
+        rawMaxSave === null || rawMaxSave === undefined || String(rawMaxSave).trim() === ''
+          ? null
+          : Math.max(1, Number(rawMaxSave));
+
       const updatePayload = {
         name: namePayload,
         slug: formattedSlug,
@@ -363,26 +377,26 @@ export function useAcademySettings(
         tagline: formData.tagline || null,
         description: formData.description || null,
         brand_color: formData.brand_color,
-        
+
         contact_email: formData.contact_email || null,
         contact_phone: formData.contact_phone || null,
         website: formData.website || null,
         country_code: formData.country_code,
-        
+
         currency: formData.currency,
         timezone: formData.timezone,
         language_code: formData.language_code,
         calendar_type: formData.calendar_type,
         weekend_days: formData.weekend_days,
-        
+
         learning_type: formData.learning_type,
         default_qiraat: formData.default_qiraat,
         teaching_methodology: formData.teaching_methodology,
-        
+
         allow_self_registration: formData.allow_self_registration,
         require_approval: formData.require_approval,
-        max_students_per_group: Number(formData.max_students_per_group) || 25,
-        
+        max_students_per_group: maxStudentsPayload,
+
         updated_at: new Date().toISOString(),
       };
 
@@ -393,7 +407,7 @@ export function useAcademySettings(
 
       if (error) throw error;
 
-      setInitialData(formData);
+      setInitialData({ ...formData, max_students_per_group: maxStudentsPayload });
 
       if (refreshStatus) await refreshStatus();
 
