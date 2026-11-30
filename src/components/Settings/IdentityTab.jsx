@@ -82,58 +82,78 @@ export default function IdentityTab({
     <div className="space-y-5 text-start w-full" dir={isRtl ? 'rtl' : 'ltr'}>
       {/* 1. قسم الشعار */}
       <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 shadow-sm space-y-4 w-full">
-        <label className="block text-xs font-bold text-semantic-textPrimary">
-          {t('identity.logoLabel', 'شعار الأكاديمية')}
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label className="block text-xs font-bold text-semantic-textPrimary">
+            {t('identity.logoLabel', 'شعار الأكاديمية')}
+          </label>
+          <span className="text-[10px] text-semantic-textSecondary">
+            {t('identity.logoHint', 'يُفضّل شعار مربع واضح (حد أقصى 2MB)')}
+          </span>
+        </div>
 
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-xl border border-semantic-borderInput bg-semantic-surfaceInput flex items-center justify-center overflow-hidden shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="w-24 h-24 rounded-2xl border border-semantic-borderInput bg-semantic-surfaceInput flex items-center justify-center overflow-hidden shrink-0 p-1.5">
             {showLogoImage ? (
               <img
                 src={formData.logo_url}
                 alt={t('identity.logoAlt', 'شعار الأكاديمية')}
                 onError={() => setLogoLoadError(true)}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain rounded-xl"
               />
             ) : (
-              <ImageIcon className="text-semantic-textSecondary" size={24} />
+              <ImageIcon className="text-semantic-textSecondary" size={28} />
             )}
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleLogoUpload}
-              accept="image/*"
-              className="hidden"
-            />
+          <div className="flex flex-col gap-2.5 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleLogoUpload}
+                accept="image/*"
+                className="hidden"
+              />
 
-            <button
-              type="button"
-              disabled={uploadingLogo}
-              onClick={triggerFileInput}
-              className="bg-semantic-surfaceInput hover:bg-semantic-surfaceInput/80 text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer font-medium transition-colors disabled:opacity-50"
-            >
-              <Upload size={14} />
-              <span>
-                {uploadingLogo
-                  ? t('common.uploading', 'جاري الرفع...')
-                  : t('identity.uploadBtn', 'تغيير الشعار')}
-              </span>
-            </button>
-
-            {formData?.logo_url && (
               <button
                 type="button"
                 disabled={uploadingLogo}
-                onClick={handleRemoveLogo}
-                className="text-xs px-3 py-2 rounded-xl text-semantic-error hover:bg-semantic-error/10 transition-colors flex items-center gap-1.5 cursor-pointer font-medium disabled:opacity-50"
+                onClick={triggerFileInput}
+                className="bg-semantic-surfaceInput hover:bg-semantic-surfaceInput/80 text-semantic-textPrimary border border-semantic-borderInput text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer font-medium transition-colors disabled:opacity-50"
               >
-                <Trash2 size={14} />
-                <span>{t('common.remove', 'حذف')}</span>
+                <Upload size={14} />
+                <span>
+                  {uploadingLogo
+                    ? t('common.uploading', 'جاري الرفع...')
+                    : t('identity.uploadBtn', 'تغيير الشعار')}
+                </span>
               </button>
-            )}
+
+              {formData?.logo_url && (
+                <button
+                  type="button"
+                  disabled={uploadingLogo}
+                  onClick={() => {
+                    const confirmed =
+                      typeof window !== 'undefined'
+                        ? window.confirm(
+                            t(
+                              'identity.confirmRemoveLogo',
+                              'هل أنت متأكد من حذف شعار الأكاديمية؟'
+                            )
+                          )
+                        : true;
+                    if (confirmed && typeof handleRemoveLogo === 'function') {
+                      handleRemoveLogo();
+                    }
+                  }}
+                  className="text-xs px-3.5 py-2 rounded-xl border border-semantic-error/30 text-semantic-error hover:bg-semantic-error/10 transition-colors flex items-center gap-1.5 cursor-pointer font-medium disabled:opacity-50"
+                >
+                  <Trash2 size={14} />
+                  <span>{t('common.remove', 'حذف')}</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
