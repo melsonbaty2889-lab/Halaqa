@@ -14,6 +14,29 @@ import { getCurrencies } from '@/constants/currencies';
 import { getIjazatOptions } from '@/constants/ijazat';
 import { getStaffTitles } from '@/constants/staffTitles';
 
+const ALLOWED_SPECIALIZATIONS = [
+  'quran_teacher',
+  'sanad_teacher',
+  'nouraniyah_teacher',
+  'islamic_studies_teacher',
+  'admin'
+];
+
+const ALLOWED_IJAZAS = [
+  'hafs_asim',
+  'warsh_nafi',
+  'qalun_nafi',
+  'duri_abi_amr',
+  'qiraat_sab',
+  'qiraat_ashr_sughra',
+  'qiraat_ashr_kubra',
+  'jazariyyah',
+  'tuhfat_atfal',
+  'shatibiyyah',
+  'other_riwayat',
+  'general_sanad'
+];
+
 export default function AddStaffModal({ 
   isOpen, 
   open,
@@ -143,10 +166,31 @@ export default function AddStaffModal({
       if (submitCallback) {
         await submitCallback(formData);
       } else {
-        const dbEmploymentType = formData.compensationType === 'hourly' ? 'hourly' : 'salary';
-        const parsedHourly = formData.compensationType === 'hourly' ? Math.max(0, parseFloat(formData.hourlyRate) || 0) : 0;
-        const parsedMonthly = formData.compensationType === 'monthly' ? Math.max(0, parseFloat(formData.monthlySalary || formData.hourlyRate) || 0) : 0;
-        const fullPhoneNumber = formData.phone ? `${formData.countryCode || ''}${formData.phone}`.trim() : null;
+        const allowedEmploymentTypes = ['volunteer', 'hourly', 'monthly'];
+        const dbEmploymentType = allowedEmploymentTypes.includes(formData.compensationType)
+          ? formData.compensationType
+          : 'monthly';
+
+        const parsedHourly = dbEmploymentType === 'hourly'
+          ? Math.max(0, parseFloat(formData.hourlyRate) || 0)
+          : 0;
+
+        const parsedMonthly = dbEmploymentType === 'monthly'
+          ? Math.max(0, parseFloat(formData.monthlySalary || formData.hourlyRate) || 0)
+          : 0;
+
+        const fullPhoneNumber = formData.phone
+          ? `${formData.countryCode || ''}${formData.phone}`.trim()
+          : null;
+
+        const rawTitle = formData.title || (formData.role === 'admin' ? 'admin' : 'quran_teacher');
+        const validSpecialization = ALLOWED_SPECIALIZATIONS.includes(rawTitle)
+          ? rawTitle
+          : 'quran_teacher';
+
+        const validIjazas = formData.isTeaching
+          ? (formData.ijazat || []).filter((item) => ALLOWED_IJAZAS.includes(item))
+          : [];
 
         const { data: teacherData, error: teacherError } = await supabase
           .from('teachers')
@@ -155,19 +199,19 @@ export default function AddStaffModal({
               name: formData.name.trim(),
               email: formData.email.trim() || null,
               phone: fullPhoneNumber,
-              title: formData.title || 'quran_teacher',
-              is_teaching: formData.isTeaching,
+              specialization: validSpecialization,
+              is_teaching: Boolean(formData.isTeaching),
               country: formData.country || null,
-              timezone: formData.timezone || 'Africa/Cairo',
-              ijazas: formData.isTeaching ? formData.ijazat : [],
+              timezone: formData.timezone || 'UTC',
+              ijazas: validIjazas,
               employment_type: dbEmploymentType,
-              salary_system: formData.compensationType || 'volunteer',
               hourly_rate: parsedHourly,
               monthly_salary: parsedMonthly,
               academy_id: academyId || null,
               metadata: {
                 currency: formData.currency || null,
-                system_role: formData.role || 'teacher'
+                system_role: formData.role || 'teacher',
+                selected_title: formData.title || null
               }
             }
           ])
@@ -179,25 +223,26 @@ export default function AddStaffModal({
         if (teacherData && academyId) {
           const { error: relError } = await supabase
             .from('academy_teachers')
-            .insert([
-              {
-                academy_id: academyId,
-                teacher_id: teacherData.id,
-                is_active: true
-              }
-            ]);
+            .upsert(
+              [
+                {
+                  academy_id: academyId,
+                  teacher_id: teacherData.id,
+                  is_active: true
+                }
+              ],
+              { onConflict: 'academy_id,teacher_id' }
+            );
 
-          if (relError) console.warn("Notice: Rel insertion logged:", relError.message);
+          if (relError) throw relError;
         }
       }
 
-      // إظهار رسالة النجاح في الواجهة
       setFeedback({ 
         type: 'success', 
         message: t('staff.success.saved', 'تمت إضافة البيانات بنجاح!') 
       });
 
-      // إعطاء مهلة للمستخدم لرؤية الرسالة قبل الإغلاق وتحديث القائمة
       setTimeout(() => {
         if (onSuccess) onSuccess();
         onClose();
