@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Select from '@/components/UI/Select';
+import PhoneInput from '@/components/UI/PhoneInput';
 import { COUNTRIES_LIST } from '@/constants/countries';
 import { getCurrencies } from '@/constants/currencies';
 import { getDaysOptions, normalizeDayValue } from '@/constants/days';
@@ -94,6 +95,15 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
     }
   };
 
+  const handlePhoneValueChange = (valOrEvent) => {
+    if (typeof updateField !== 'function') return;
+    const nextValue =
+      valOrEvent && typeof valOrEvent === 'object' && 'target' in valOrEvent
+        ? valOrEvent.target?.value ?? ''
+        : valOrEvent ?? '';
+    updateField('contact_phone', nextValue);
+  };
+
   const handleCalendarChange = (val) => {
     if (typeof updateField === 'function') {
       updateField('calendar_type', val);
@@ -129,16 +139,19 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
             />
           </div>
 
-          <div>
+          <div className="!overflow-visible">
             <label className="block text-xs font-bold mb-1.5 text-semantic-textPrimary">
               {t('settings.phoneWhatsapp', 'الهاتف / الواتساب')}
             </label>
-            <input
-              type="text"
-              value={formData?.contact_phone ?? ''}
-              onChange={(e) => updateField && updateField('contact_phone', e.target.value)}
-              dir="ltr"
-              className="w-full px-3 py-2 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl text-semantic-textPrimary text-xs focus:outline-none focus:border-semantic-actionPrimary transition-colors"
+            <PhoneInput
+              countryCode={formData?.country_code ?? 'EG'}
+              phone={formData?.contact_phone ?? ''}
+              onCountryChange={handleCountryChange}
+              onPhoneChange={handlePhoneValueChange}
+              lang={currentLang}
+              isRtl={isRtl}
+              isArabic={isAr}
+              t={t}
             />
           </div>
         </div>
@@ -187,19 +200,19 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
         {showAdvanced && (
           <div className="p-4 border-t border-semantic-borderCard space-y-4 !overflow-visible w-full">
             <div>
-  <label className="block text-xs font-bold mb-1.5 text-semantic-textPrimary">
-    {t('settings.website', 'الموقع الإلكتروني')}
-  </label>
-  <input
-    type="text"
-    inputMode="url"
-    placeholder="https://www.example.com"
-    value={formData?.website ?? ''}
-    onChange={(e) => updateField && updateField('website', e.target.value)}
-    dir="ltr"
-    className="w-full px-3 py-2 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl text-semantic-textPrimary text-xs focus:outline-none focus:border-semantic-actionPrimary transition-colors"
-  />
-</div>
+              <label className="block text-xs font-bold mb-1.5 text-semantic-textPrimary">
+                {t('settings.website', 'الموقع الإلكتروني')}
+              </label>
+              <input
+                type="text"
+                inputMode="url"
+                placeholder="https://www.example.com"
+                value={formData?.website ?? ''}
+                onChange={(e) => updateField && updateField('website', e.target.value)}
+                dir="ltr"
+                className="w-full px-3 py-2 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl text-semantic-textPrimary text-xs focus:outline-none focus:border-semantic-actionPrimary transition-colors"
+              />
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 !overflow-visible">
               <Select
