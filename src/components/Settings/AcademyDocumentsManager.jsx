@@ -16,6 +16,7 @@ import CustomDatePicker from '@/components/UI/CustomDatePicker';
 import Input from '@/components/UI/Input';
 import Btn from '@/components/UI/Btn';
 import LoadingButton from '@/components/UI/LoadingButton';
+import ConfirmModal from '@/components/UI/ConfirmModal';
 import { useAcademyDocuments } from '@/hooks/useAcademyDocuments';
 import { formatGregorianDate, formatHijriDate } from '@/utils/dateUtils';
 
@@ -94,6 +95,7 @@ export default function AcademyDocumentsManager({
   const [selectedFile, setSelectedFile] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [deletingDocId, setDeletingDocId] = useState(null);
+  const [pendingDeleteDoc, setPendingDeleteDoc] = useState(null);
 
   const fileInputRef = useRef(null);
 
@@ -198,18 +200,14 @@ export default function AcademyDocumentsManager({
     }
   };
 
-  const onDeleteDoc = async (doc) => {
+  const onDeleteDoc = (doc) => {
+    if (!doc?.id || deletingDocId || pendingDeleteDoc) return;
+    setPendingDeleteDoc(doc);
+  };
+
+  const onConfirmDelete = async () => {
+    const doc = pendingDeleteDoc;
     if (!doc?.id || deletingDocId) return;
-
-    const confirmText = t(
-      'academy_documents.confirm_delete',
-      'هل أنت متأكد من حذف المستند "{{name}}"؟',
-      { name: doc.file_name || doc.document_type }
-    );
-
-    if (typeof window !== 'undefined' && !window.confirm(confirmText)) {
-      return;
-    }
 
     setErrorMsg('');
     setDeletingDocId(doc.id);
@@ -221,6 +219,7 @@ export default function AcademyDocumentsManager({
       }
     } finally {
       setDeletingDocId(null);
+      setPendingDeleteDoc(null);
     }
   };
 
@@ -524,6 +523,30 @@ export default function AcademyDocumentsManager({
           )}
         </Card.Body>
       </Card>
+
+      <ConfirmModal
+        isOpen={Boolean(pendingDeleteDoc)}
+        onClose={() => {
+          if (!deletingDocId && !isDeleting) {
+            setPendingDeleteDoc(null);
+          }
+        }}
+        onConfirm={onConfirmDelete}
+        variant="danger"
+        isLoading={Boolean(deletingDocId) || isDeleting}
+        message={
+          pendingDeleteDoc
+            ? t(
+                'academy_documents.confirm_delete',
+                'هل أنت متأكد من حذف المستند "{{name}}"؟',
+                { name: pendingDeleteDoc.file_name || pendingDeleteDoc.document_type }
+              )
+            : ''
+        }
+        t={t}
+        lang={currentLang}
+        isArabic={isRtl}
+      />
     </div>
   );
 }
