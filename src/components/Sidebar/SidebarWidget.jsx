@@ -7,7 +7,6 @@ import { formatHijriDate, formatGregorianDate, formatTimeString, toArNums, toUrN
 export default function SidebarWidget({
   academyTime,
   setActiveTab,
-  setShowEarlyUpgrade,
   isMobile,
   setSidebarOpen,
   isRtl,
@@ -91,7 +90,6 @@ export default function SidebarWidget({
           type="button"
           onClick={() => {
             if (typeof setActiveTab === 'function') setActiveTab('subscriptions');
-            if (typeof setShowEarlyUpgrade === 'function') setShowEarlyUpgrade(false);
             if (isMobile && typeof setSidebarOpen === 'function') setSidebarOpen(false);
           }}
           aria-label={translate('common.upgrade', isRtl ? 'ترقية الحساب' : 'Upgrade Account')}
