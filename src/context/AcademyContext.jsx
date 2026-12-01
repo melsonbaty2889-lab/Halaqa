@@ -198,6 +198,22 @@ export const AcademyProvider = ({ children }) => {
       localStorage.removeItem('current_academy_slug');
       localStorage.removeItem('active_academy_id');
       localStorage.removeItem('academy_id');
+      try {
+        Object.keys(localStorage).forEach((key) => {
+          if (key === 'smart_halaqa_tab' || key.startsWith('smart_halaqa_tab:')) {
+            localStorage.removeItem(key);
+          }
+        });
+      } catch {
+        // Ignored
+      }
+      if (window.location.pathname !== '/') {
+        try {
+          window.history.replaceState({}, '', '/');
+        } catch {
+          // Ignored
+        }
+      }
       sessionStorage.clear();
     }
     if (isMounted.current) {
