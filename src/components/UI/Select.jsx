@@ -1,5 +1,4 @@
 /* src/components/UI/Select.jsx */
-
 import React, { useState, useRef, useEffect, useCallback, forwardRef, useId, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -115,10 +114,23 @@ export const Select = forwardRef(({
 
   useEffect(() => {
     if (isOpen && isMobile) {
-      const originalOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
+      const body = document.body;
+      const html = document.documentElement;
+      const prevBodyOverflow = body.style.overflow;
+      const prevBodyOverscroll = body.style.overscrollBehavior;
+      const prevHtmlOverflow = html.style.overflow;
+      const prevHtmlOverscroll = html.style.overscrollBehavior;
+
+      body.style.overflow = 'hidden';
+      body.style.overscrollBehavior = 'none';
+      html.style.overflow = 'hidden';
+      html.style.overscrollBehavior = 'none';
+
       return () => {
-        document.body.style.overflow = originalOverflow;
+        body.style.overflow = prevBodyOverflow;
+        body.style.overscrollBehavior = prevBodyOverscroll;
+        html.style.overflow = prevHtmlOverflow;
+        html.style.overscrollBehavior = prevHtmlOverscroll;
       };
     }
   }, [isOpen, isMobile]);
@@ -225,12 +237,12 @@ export const Select = forwardRef(({
       {isOpen && typeof window !== 'undefined' && createPortal(
         isMobile ? (
           <div 
-            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm touch-none overscroll-none animate-in fade-in duration-150"
             onClick={() => setIsOpen(false)}
             dir={dir}
           >
             <div 
-              className="w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary"
+              className="w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary touch-pan-y"
               onClick={(e) => e.stopPropagation()}
               dir={dir}
             >
@@ -263,7 +275,7 @@ export const Select = forwardRef(({
                 </div>
               )}
 
-              <div className="overflow-y-auto p-2 space-y-1 max-h-[50vh] overscroll-contain">
+              <div className="overflow-y-auto p-2 space-y-1 max-h-[50vh] overscroll-contain touch-pan-y">
                 {filteredOptions.length === 0 ? (
                   <div className="p-6 text-center text-xs text-semantic-textSecondary">
                     {noOptionsMessage || t('common.noOptions', 'لا توجد خيارات متاحة')}
