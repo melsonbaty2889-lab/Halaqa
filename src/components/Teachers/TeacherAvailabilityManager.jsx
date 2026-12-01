@@ -1,5 +1,4 @@
 /* src/components/Teachers/TeacherAvailabilityManager.jsx */
-
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Calendar, Clock, Plus, Save, Trash2, CheckCircle2, AlertCircle, Power } from 'lucide-react';
@@ -63,6 +62,7 @@ export default function TeacherAvailabilityManager({ teacherId }) {
         .from('teacher_availability')
         .select('*')
         .eq('teacher_id', tId)
+        .eq('is_archived', false)
         .order('day_of_week', { ascending: true });
 
       if (error) throw error;
@@ -98,7 +98,7 @@ export default function TeacherAvailabilityManager({ teacherId }) {
             day_of_week: dayOfWeek,
             start_time: startTime,
             end_time: endTime,
-            is_available: true,
+            is_active: true,
             created_at: new Date().toISOString()
           }
         ]);
@@ -119,7 +119,7 @@ export default function TeacherAvailabilityManager({ teacherId }) {
     try {
       const { error } = await supabase
         .from('teacher_availability')
-        .update({ is_available: !currentStatus })
+        .update({ is_active: !currentStatus })
         .eq('id', id);
 
       if (error) throw error;
@@ -134,7 +134,10 @@ export default function TeacherAvailabilityManager({ teacherId }) {
     try {
       const { error } = await supabase
         .from('teacher_availability')
-        .delete()
+        .update({
+          is_archived: true,
+          archived_at: new Date().toISOString()
+        })
         .eq('id', id);
 
       if (error) throw error;
@@ -245,11 +248,11 @@ export default function TeacherAvailabilityManager({ teacherId }) {
               <div 
                 key={item.id} 
                 className={`p-3.5 bg-semantic-surfaceCard rounded-xl border border-semantic-borderCard flex items-center justify-between transition-opacity ${
-                  item.is_available === false ? 'opacity-60' : 'opacity-100'
+                  item.is_active === false ? 'opacity-60' : 'opacity-100'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-lg ${item.is_available !== false ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary' : 'bg-semantic-surfaceInput text-semantic-textSecondary'}`}>
+                  <div className={`p-2 rounded-lg ${item.is_active !== false ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary' : 'bg-semantic-surfaceInput text-semantic-textSecondary'}`}>
                     <Clock className="w-4 h-4" />
                   </div>
                   <div className="flex flex-col gap-0.5">
@@ -265,13 +268,13 @@ export default function TeacherAvailabilityManager({ teacherId }) {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => handleToggleSlotStatus(item.id, item.is_available)}
+                    onClick={() => handleToggleSlotStatus(item.id, item.is_active)}
                     className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                      item.is_available !== false 
+                      item.is_active !== false 
                         ? 'bg-semantic-successBg text-semantic-success hover:bg-semantic-success/20' 
                         : 'bg-semantic-surfaceInput text-semantic-textSecondary hover:bg-semantic-borderCard'
                     }`}
-                    title={item.is_available !== false ? t('common.active', 'نشط') : t('common.inactive', 'غير نشط')}
+                    title={item.is_active !== false ? t('common.active', 'نشط') : t('common.inactive', 'غير نشط')}
                   >
                     <Power className="w-4 h-4" />
                   </button>
