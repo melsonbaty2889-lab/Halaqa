@@ -26,9 +26,9 @@ export const Select = forwardRef(({
   value, 
   onChange, 
   options = [], 
-  placeholder = "اختر...", 
-  searchPlaceholder = "بحث...", 
-  noOptionsMessage = "لا توجد خيارات متاحة", 
+  placeholder, 
+  searchPlaceholder, 
+  noOptionsMessage, 
   errorText = "", 
   error = null,
   searchable = true, 
@@ -48,6 +48,10 @@ export const Select = forwardRef(({
   // تحديد اتجاه اللغة ديناميكياً (افتراضاً RTL للعربية والأوردو و LTR لباقي اللغات)
   const isRtl = ['ar', 'ur'].includes(currentLang);
   const dir = customDir || (isRtl ? 'rtl' : 'ltr');
+
+  const resolvedPlaceholder = placeholder ?? t('common.select', 'اختر...');
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t('common.search', 'بحث...');
+  const resolvedNoOptionsMessage = noOptionsMessage ?? t('common.noOptions', 'لا توجد خيارات متاحة');
 
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -215,7 +219,7 @@ export const Select = forwardRef(({
         {...props}
       >
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "start", flex: 1 }}>
-          {selectedOption?.label || placeholder || t('common.select', 'اختر...')}
+          {selectedOption?.label || resolvedPlaceholder}
         </span>
         <ChevronDown 
           size={16} 
@@ -265,7 +269,7 @@ export const Select = forwardRef(({
                   <div className="relative">
                     <input
                       type="text"
-                      placeholder={searchPlaceholder || t('common.search', 'بحث...')}
+                      placeholder={resolvedSearchPlaceholder}
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       className={`w-full py-2 px-9 border border-semantic-borderInput bg-semantic-surfaceInput text-semantic-textPrimary rounded-xl text-xs outline-none transition focus:border-semantic-actionPrimary text-start`}
@@ -279,7 +283,7 @@ export const Select = forwardRef(({
               <div className="overflow-y-auto p-2 space-y-1 flex-1 min-h-0 overscroll-contain touch-pan-y">
                 {filteredOptions.length === 0 ? (
                   <div className="p-6 text-center text-xs text-semantic-textSecondary">
-                    {noOptionsMessage || t('common.noOptions', 'لا توجد خيارات متاحة')}
+                    {resolvedNoOptionsMessage}
                   </div>
                 ) : (
                   filteredOptions.map((option) => {
@@ -335,7 +339,7 @@ export const Select = forwardRef(({
                 <div style={{ padding: "6px 10px", borderBottom: `1px solid ${getBorder()}` }}>
                   <input
                     type="text"
-                    placeholder={searchPlaceholder || t('common.search', 'بحث...')}
+                    placeholder={resolvedSearchPlaceholder}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     autoFocus
@@ -368,7 +372,7 @@ export const Select = forwardRef(({
               >
                 {filteredOptions.length === 0 ? (
                   <li style={{ padding: "12px 14px", fontSize: "0.8rem", color: getTextSub(), textAlign: "center" }}>
-                    {noOptionsMessage || t('common.noOptions', 'لا توجد خيارات متاحة')}
+                    {resolvedNoOptionsMessage}
                   </li>
                 ) : (
                   filteredOptions.map((o) => {
