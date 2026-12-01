@@ -174,6 +174,13 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
 
   const academyId = academy?.id || session?.user?.user_metadata?.academy_id || cachedAcademyId || null;
   const isAcademyActive = academy?.is_active ?? true;
+  const userId = session?.user?.id || 'guest';
+  const normalizedRole = (userRole || 'admin').toString().toLowerCase().trim();
+
+  // عزل مفتاح التبويب حسب المستخدم والأكاديمية والدور لمنع تسرب التبويب بين الجلسات المختلفة
+  const tabStorageKey = useMemo(() => {
+    return `smart_halaqa_tab:${userId}:${academyId || 'none'}:${normalizedRole}`;
+  }, [userId, academyId, normalizedRole]);
 
   // 🛡️ استدعاء الهوك بالتوقيع الصحيح (كائن خيارات) مع قيم افتراضية آمنة
   const halaqasHook = useHalaqas({ academyId }) || {};
@@ -202,21 +209,41 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
     }
   }, []);
 
-  const [activeTab, setActiveTab] = useState(() => {
+  const readTabForContext = useCallback((storageKey, role) => {
     if (typeof window !== 'undefined') {
-      const savedTab = localStorage.getItem('smart_halaqa_tab');
-      if (savedTab) return savedTab;
+      try {
+        localStorage.removeItem('smart_halaqa_tab');
+        const savedTab = localStorage.getItem(storageKey);
+        if (savedTab) return savedTab;
+      } catch {
+        // Ignored
+      }
     }
-    return getDefaultTabForRole(userRole);
-  });
+    return getDefaultTabForRole(role);
+  }, [getDefaultTabForRole]);
+
+  const [activeTab, setActiveTab] = useState(() => readTabForContext(tabStorageKey, normalizedRole));
 
   const [selectedHalaqaId, setSelectedHalaqaId] = useState(null);
+  const prevContextKeyRef = useRef(tabStorageKey);
+
+  useEffect(() => {
+    if (prevContextKeyRef.current !== tabStorageKey) {
+      prevContextKeyRef.current = tabStorageKey;
+      setSelectedHalaqaId(null);
+      setActiveTab(readTabForContext(tabStorageKey, normalizedRole));
+    }
+  }, [tabStorageKey, normalizedRole, readTabForContext]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      localStorage.setItem('smart_halaqa_tab', activeTab);
+      try {
+        localStorage.setItem(tabStorageKey, activeTab);
+      } catch {
+        // Ignored
+      }
     }
-  }, [activeTab]); 
+  }, [tabStorageKey, activeTab]); 
 
   const [sidebarOpen, setSidebarOpen] = useState(false); 
   const [students, setStudents] = useState([]);
