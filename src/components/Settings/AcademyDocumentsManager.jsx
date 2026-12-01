@@ -160,6 +160,7 @@ export default function AcademyDocumentsManager({
         'academy_documents.file_required',
         'يرجى اختيار ملف أولاً'
       );
+      setErrorMsg(msg);
       if (typeof onNotify === 'function') onNotify(msg, 'error');
       return;
     }
@@ -281,8 +282,6 @@ export default function AcademyDocumentsManager({
           </Card.Header>
 
           <Card.Body className="space-y-4">
-            {errorMsg && <p className={UI.errorText}>{errorMsg}</p>}
-
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
               <div className="space-y-1.5">
                 <Select
@@ -324,7 +323,10 @@ export default function AcademyDocumentsManager({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                  onChange={(e) => {
+                    setSelectedFile(e.target.files?.[0] || null);
+                    if (errorMsg) setErrorMsg('');
+                  }}
                   className="hidden"
                 />
                 <button
@@ -355,6 +357,8 @@ export default function AcademyDocumentsManager({
               )}
               style={{ marginBottom: 0 }}
             />
+
+            {errorMsg && <p className={UI.errorText}>{errorMsg}</p>}
 
             <div className="pt-2">
               <LoadingButton
