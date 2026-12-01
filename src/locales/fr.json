@@ -888,6 +888,7 @@
   },
   "identity": {
     "confirmRemoveLogo": "هل أنت متأكد من حذف شعار الأكاديمية؟",
+    "confirmRemoveLogoTitle": "تأكيد حذف الشعار",
     "description": "",
     "descriptionPlaceholder": "",
     "logoAlt": "شعار الأكاديمية",
