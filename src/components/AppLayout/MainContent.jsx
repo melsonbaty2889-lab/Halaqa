@@ -9,7 +9,6 @@ import { useAcademy } from '@/context/AcademyContext';
 import { ROLES } from '@/constants/roles';
 
 import ProtectedRoute from './ProtectedRoute';
-import InlineUpgradeModal from './InlineUpgradeModal';
 
 const LoginPage = lazy(() => import('@/components/Auth/LoginPage'));
 const SignUpPage = lazy(() => import('@/components/Auth/SignUpPage'));
@@ -49,7 +48,6 @@ export default function MainContent() {
   const [authView, setAuthView] = useState('login');
   const [prefilledEmail, setPrefilledEmail] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [showEarlyUpgrade, setShowEarlyUpgrade] = useState(false);
 
   const cachedSlug =
     typeof window !== 'undefined' ? localStorage.getItem('current_academy_slug') : null;
@@ -320,12 +318,6 @@ export default function MainContent() {
                         <MainApp
                           session={user ? { user } : null}
                           userRole={(activeRole || 'student').toString().toLowerCase().trim()}
-                          setShowEarlyUpgrade={setShowEarlyUpgrade}
-                        />
-                        <InlineUpgradeModal
-                          isOpen={showEarlyUpgrade}
-                          onClose={() => setShowEarlyUpgrade(false)}
-                          academyName={academy?.name}
                         />
                       </ProtectedRoute>
                     ) : null
@@ -339,12 +331,6 @@ export default function MainContent() {
                         <MainApp
                           session={user ? { user } : null}
                           userRole={(activeRole || 'student').toString().toLowerCase().trim()}
-                          setShowEarlyUpgrade={setShowEarlyUpgrade}
-                        />
-                        <InlineUpgradeModal
-                          isOpen={showEarlyUpgrade}
-                          onClose={() => setShowEarlyUpgrade(false)}
-                          academyName={academy?.name}
                         />
                       </ProtectedRoute>
                     ) : null
