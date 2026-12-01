@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Upload, Trash2, Image as ImageIcon, Link as LinkIcon, Copy, Check, Share2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import ConfirmModal from '../UI/ConfirmModal';
 
 const sanitizeSlugInput = (rawValue = '') =>
   String(rawValue)
@@ -21,6 +22,7 @@ export default function IdentityTab({
   const { t, i18n } = useTranslation();
   const [copied, setCopied] = useState(false);
   const [logoLoadError, setLogoLoadError] = useState(false);
+  const [isRemoveModalOpen, setIsRemoveModalOpen] = useState(false);
 
   const currentLang = String(i18n?.language || 'ar').toLowerCase();
   const isRtl =
@@ -48,6 +50,13 @@ export default function IdentityTab({
     if (fileInputRef && fileInputRef.current) {
       fileInputRef.current.value = '';
       fileInputRef.current.click();
+    }
+  };
+
+  const handleConfirmRemoveLogo = async () => {
+    setIsRemoveModalOpen(false);
+    if (typeof handleRemoveLogo === 'function') {
+      await handleRemoveLogo();
     }
   };
 
@@ -133,20 +142,7 @@ export default function IdentityTab({
                 <button
                   type="button"
                   disabled={uploadingLogo}
-                  onClick={() => {
-                    const confirmed =
-                      typeof window !== 'undefined'
-                        ? window.confirm(
-                            t(
-                              'identity.confirmRemoveLogo',
-                              'هل أنت متأكد من حذف شعار الأكاديمية؟'
-                            )
-                          )
-                        : true;
-                    if (confirmed && typeof handleRemoveLogo === 'function') {
-                      handleRemoveLogo();
-                    }
-                  }}
+                  onClick={() => setIsRemoveModalOpen(true)}
                   className="text-xs px-3.5 py-2 rounded-xl border border-semantic-error/30 text-semantic-error hover:bg-semantic-error/10 transition-colors flex items-center gap-1.5 cursor-pointer font-medium disabled:opacity-50"
                 >
                   <Trash2 size={14} />
@@ -301,6 +297,22 @@ export default function IdentityTab({
           />
         </div>
       </div>
+
+      {/* نافذة تأكيد حذف الشعار */}
+      <ConfirmModal
+        isOpen={isRemoveModalOpen}
+        onClose={() => setIsRemoveModalOpen(false)}
+        onConfirm={handleConfirmRemoveLogo}
+        variant="danger"
+        title={t('identity.confirmRemoveLogoTitle', 'تأكيد حذف الشعار')}
+        message={t('identity.confirmRemoveLogo', 'هل أنت متأكد من حذف شعار الأكاديمية؟')}
+        confirmText={t('common.delete', 'حذف')}
+        cancelText={t('common.cancel', 'إلغاء')}
+        isLoading={uploadingLogo}
+        t={t}
+        lang={currentLang}
+        isArabic={isRtl}
+      />
     </div>
   );
 }
