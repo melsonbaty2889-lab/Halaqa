@@ -1,4 +1,5 @@
 /* src/components/UI/Select.jsx */
+
 import React, { useState, useRef, useEffect, useCallback, forwardRef, useId, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -242,7 +243,7 @@ export const Select = forwardRef(({
             dir={dir}
           >
             <div 
-              className="w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[80vh] border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary touch-pan-y"
+              className="w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh] border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary touch-pan-y"
               onClick={(e) => e.stopPropagation()}
               dir={dir}
             >
@@ -275,7 +276,7 @@ export const Select = forwardRef(({
                 </div>
               )}
 
-              <div className="overflow-y-auto p-2 space-y-1 max-h-[50vh] overscroll-contain touch-pan-y">
+              <div className="overflow-y-auto p-2 space-y-1 flex-1 min-h-0 overscroll-contain touch-pan-y">
                 {filteredOptions.length === 0 ? (
                   <div className="p-6 text-center text-xs text-semantic-textSecondary">
                     {noOptionsMessage || t('common.noOptions', 'لا توجد خيارات متاحة')}
