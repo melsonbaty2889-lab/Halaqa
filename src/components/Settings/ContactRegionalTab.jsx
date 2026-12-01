@@ -1,6 +1,5 @@
 /* src/components/Settings/ContactRegionalTab.jsx */
-
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Select from '@/components/UI/Select';
@@ -20,6 +19,20 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
     currentLang.startsWith('ar') ||
     currentLang.startsWith('ur');
   const isAr = currentLang.startsWith('ar');
+
+  const initialAcademyCountry = formData?.country_code ?? 'EG';
+
+  // كود دولة الهاتف مستقل عن دولة الأكاديمية للسماح برقم بلد مختلف عن بلد الأكاديمية
+  const [phoneCountryCode, setPhoneCountryCode] = useState(initialAcademyCountry);
+  const [isPhoneCountryManuallySet, setIsPhoneCountryManuallySet] = useState(false);
+
+  // تزامن أولي فقط طالما المستخدم لم يحدد كود هاتف مستقلاً ولم يدخل رقماً يبدأ بـ +
+  useEffect(() => {
+    const rawPhone = String(formData?.contact_phone ?? '').trim();
+    if (!isPhoneCountryManuallySet && !rawPhone.startsWith('+') && formData?.country_code) {
+      setPhoneCountryCode(formData.country_code);
+    }
+  }, [formData?.country_code, formData?.contact_phone, isPhoneCountryManuallySet]);
 
   const countryOptions = useMemo(() => {
     return (COUNTRIES_LIST || []).map((country) => ({
@@ -79,30 +92,44 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
     );
   }, [formData?.weekend_days]);
 
-  const handleCountryChange = (countryCode) => {
-    if (typeof updateField !== 'function') return;
+  // تغيير دولة الأكاديمية (والعملة والمنطقة الزمنية التابعة لها) دون إجبار تغيير كود الهاتف
+  const handleCountryChange = useCallback(
+    (countryCode) => {
+      if (typeof updateField !== 'function') return;
 
-    updateField('country_code', countryCode);
+      updateField('country_code', countryCode);
 
-    const matchedCountry = (COUNTRIES_LIST || []).find((c) => c.code === countryCode);
-    if (matchedCountry?.timezone) {
-      updateField('timezone', matchedCountry.timezone);
-    }
+      const matchedCountry = (COUNTRIES_LIST || []).find((c) => c.code === countryCode);
+      if (matchedCountry?.timezone) {
+        updateField('timezone', matchedCountry.timezone);
+      }
 
-    const matchedCurrency = (currenciesList || []).find((c) => c.countryCode === countryCode);
-    if (matchedCurrency?.code) {
-      updateField('currency', matchedCurrency.code);
-    }
-  };
+      const matchedCurrency = (currenciesList || []).find((c) => c.countryCode === countryCode);
+      if (matchedCurrency?.code) {
+        updateField('currency', matchedCurrency.code);
+      }
+    },
+    [updateField, currenciesList]
+  );
 
-  const handlePhoneValueChange = (valOrEvent) => {
-    if (typeof updateField !== 'function') return;
-    const nextValue =
-      valOrEvent && typeof valOrEvent === 'object' && 'target' in valOrEvent
-        ? valOrEvent.target?.value ?? ''
-        : valOrEvent ?? '';
-    updateField('contact_phone', nextValue);
-  };
+  // تغيير كود دولة الهاتف فقط دون التأثير على دولة الأكاديمية أو عملتها
+  const handlePhoneCountryChange = useCallback((nextPhoneCountryCode) => {
+    if (!nextPhoneCountryCode) return;
+    setIsPhoneCountryManuallySet(true);
+    setPhoneCountryCode(nextPhoneCountryCode);
+  }, []);
+
+  const handlePhoneValueChange = useCallback(
+    (valOrEvent) => {
+      if (typeof updateField !== 'function') return;
+      const nextValue =
+        valOrEvent && typeof valOrEvent === 'object' && 'target' in valOrEvent
+          ? valOrEvent.target?.value ?? ''
+          : valOrEvent ?? '';
+      updateField('contact_phone', nextValue);
+    },
+    [updateField]
+  );
 
   const handleCalendarChange = (val) => {
     if (typeof updateField === 'function') {
@@ -144,9 +171,9 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
               {t('settings.phoneWhatsapp', 'الهاتف / الواتساب')}
             </label>
             <PhoneInput
-              countryCode={formData?.country_code ?? 'EG'}
+              countryCode={phoneCountryCode}
               phone={formData?.contact_phone ?? ''}
-              onCountryChange={handleCountryChange}
+              onCountryChange={handlePhoneCountryChange}
               onPhoneChange={handlePhoneValueChange}
               lang={currentLang}
               isRtl={isRtl}
