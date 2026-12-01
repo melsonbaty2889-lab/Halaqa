@@ -1,8 +1,22 @@
 /* vite.config.js */
+import fs from 'fs';
+import path from 'path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-import path from 'path';
+
+function getDesignSystemBgColor() {
+  try {
+    const cssPath = path.resolve(__dirname, './src/index.css');
+    const cssContent = fs.readFileSync(cssPath, 'utf8');
+    const match = cssContent.match(/--bg-dark\s*:\s*([^;]+);/);
+    return match ? match[1].trim() : '#070B11';
+  } catch {
+    return '#070B11';
+  }
+}
+
+const appBgColor = getDesignSystemBgColor();
 
 export default defineConfig({
   resolve: {
@@ -50,14 +64,14 @@ export default defineConfig({
         ]
       },
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'robots.txt'],
-        manifest: {
+      manifest: {
         name: 'Smart Halaqa | الحلقة الذكية',
         short_name: 'SmartHalaqa',
         description: 'منصة عالمية متطورة لإدارة حلقات وأكاديميات تحفيظ القرآن الكريم',
         start_url: '/',
         scope: '/',
-        theme_color: '#090F17',
-        background_color: '#090F17',
+        theme_color: appBgColor,
+        background_color: appBgColor,
         display: 'standalone',
         orientation: 'portrait',
         dir: 'rtl',
