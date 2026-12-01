@@ -2,27 +2,83 @@ import React, { Component } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { C } from '@/theme/colors';
 
+const CHUNK_RELOAD_KEY = 'smart_halaqa_chunk_reloaded';
+
+const isChunkLoadError = (error) => {
+  const message = String(error?.message || error || '');
+  return (
+    /Failed to fetch dynamically imported module/i.test(message) ||
+    /Importing a module script failed/i.test(message) ||
+    /ChunkLoadError/i.test(message) ||
+    /Loading chunk [\d]+ failed/i.test(message)
+  );
+};
+
+const clearBrowserCachesAndReload = () => {
+  if (typeof window === 'undefined') return;
+
+  const finishReload = () => {
+    window.location.reload();
+  };
+
+  if ('caches' in window && typeof caches.keys === 'function') {
+    caches
+      .keys()
+      .then((names) => Promise.all(names.map((name) => caches.delete(name))))
+      .catch(() => {})
+      .finally(finishReload);
+  } else {
+    finishReload();
+  }
+};
+
 export default class GlobalErrorBoundary extends Component {
-  // أضفنا errorInfo للحالة هنا
   state = { hasError: false, error: null, errorInfo: null };
 
-  static getDerivedStateFromError(error) { 
-    return { hasError: true, error }; 
+  static getDerivedStateFromError(error) {
+    if (typeof window !== 'undefined' && isChunkLoadError(error)) {
+      try {
+        const alreadyReloaded = sessionStorage.getItem(CHUNK_RELOAD_KEY);
+        if (!alreadyReloaded) {
+          sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+          clearBrowserCachesAndReload();
+          return { hasError: false, error: null, errorInfo: null };
+        }
+      } catch {
+        // Ignored
+      }
+    }
+    return { hasError: true, error };
   }
 
   componentDidCatch(error, errorInfo) {
-    // حفظنا تفاصيل ومسار الملفات هنا
+    if (isChunkLoadError(error)) {
+      console.warn('🔄 Detected stale chunk after deployment, attempting recovery:', error);
+      return;
+    }
     this.setState({ errorInfo });
     console.error("🚨 Global App Crash:", error, errorInfo);
   }
 
-  handleReload = () => {
-    if (typeof window !== 'undefined' && 'caches' in window) {
-      caches.keys().then((names) => {
-        for (let name of names) caches.delete(name);
-      });
+  componentDidMount() {
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      } catch {
+        // Ignored
+      }
     }
-    window.location.reload();
+  }
+
+  handleReload = () => {
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      } catch {
+        // Ignored
+      }
+    }
+    clearBrowserCachesAndReload();
   };
 
   render() {
