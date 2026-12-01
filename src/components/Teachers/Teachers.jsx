@@ -34,7 +34,28 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
 
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('teachers').select('*').eq('academy_id', academyId);
+      const { data: relations, error: relError } = await supabase
+        .from('academy_teachers')
+        .select('teacher_id, is_active')
+        .eq('academy_id', academyId);
+
+      if (relError) throw relError;
+
+      const teacherIds = Array.from(
+        new Set((relations || []).map((r) => r.teacher_id).filter(Boolean))
+      );
+
+      if (teacherIds.length === 0) {
+        if (setTeachers) setTeachers([]);
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('teachers')
+        .select('*')
+        .in('id', teacherIds)
+        .eq('is_archived', false);
+
       if (error) throw error;
       if (setTeachers) setTeachers(data || []);
     } catch (err) {
@@ -49,11 +70,25 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
   }, [academyId, teachers.length, setTeachers, fetchStaff]);
 
   const toggleStatus = async (teacherId, currentStatus) => {
+    const nextStatus = !currentStatus;
     try {
-      const { error } = await supabase.from('teachers').update({ is_active: !currentStatus }).eq('id', teacherId);
+      const { error } = await supabase
+        .from('teachers')
+        .update({ is_active: nextStatus })
+        .eq('id', teacherId);
       if (error) throw error;
+
+      if (academyId) {
+        const { error: relError } = await supabase
+          .from('academy_teachers')
+          .update({ is_active: nextStatus })
+          .eq('academy_id', academyId)
+          .eq('teacher_id', teacherId);
+        if (relError) throw relError;
+      }
+
       if (setTeachers) {
-        setTeachers(prev => prev.map(item => item.id === teacherId ? { ...item, is_active: !currentStatus } : item));
+        setTeachers(prev => prev.map(item => item.id === teacherId ? { ...item, is_active: nextStatus } : item));
       }
     } catch (err) {
       console.error('🚨 Error updating status:', err);
