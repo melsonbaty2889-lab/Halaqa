@@ -158,7 +158,7 @@ const CommunicationsAndReportsHub = ({ academyId, isRtl, students, countryCode }
   );
 };
 
-export default function MainApp({ session, userRole, trialDaysLeft, isTrial = true, isActivated, setShowEarlyUpgrade, onLogout }) {
+export default function MainApp({ session, userRole, trialDaysLeft, isTrial = true, isActivated, onLogout }) {
   const { t, i18n } = useTranslation(); 
   const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : true;
   const currentLang = i18n?.language || 'ar';
@@ -167,7 +167,6 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
   const { academy = null, academiesList = [], setAcademy = () => {} } = academyContext;
   const isMobile = useIsMobile(1024);
 
-  // 🛡️ استخراج معرّف الأكاديمية مع دعم التخزين المؤقت لمنع الـ null لحظة الإقلاع
   const cachedAcademyId = typeof window !== 'undefined' 
     ? (localStorage.getItem('active_academy_id') || localStorage.getItem('academy_id')) 
     : null;
@@ -177,12 +176,10 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
   const userId = session?.user?.id || 'guest';
   const normalizedRole = (userRole || 'admin').toString().toLowerCase().trim();
 
-  // عزل مفتاح التبويب حسب المستخدم والأكاديمية والدور لمنع تسرب التبويب بين الجلسات المختلفة
   const tabStorageKey = useMemo(() => {
     return `smart_halaqa_tab:${userId}:${academyId || 'none'}:${normalizedRole}`;
   }, [userId, academyId, normalizedRole]);
 
-  // 🛡️ استدعاء الهوك بالتوقيع الصحيح (كائن خيارات) مع قيم افتراضية آمنة
   const halaqasHook = useHalaqas({ academyId }) || {};
   const { 
     createHalaqa = async () => ({ success: false }), 
@@ -362,7 +359,6 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       if (academy.country_code) setCountryCode(academy.country_code);
     }
 
-    // 🛡️ صمام أمان لإلغاء حالة التحميل بعد 1.5 ثانية كحد أقصى لمنع تعليق الشاشة
     const safetyTimer = setTimeout(() => {
       setLoadingData(false);
     }, 1500);
@@ -657,7 +653,6 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
         trialDaysLeft={trialDaysLeft} 
         isTrial={isTrial}
         accountActivated={isAcademyActive} 
-        setShowEarlyUpgrade={setShowEarlyUpgrade} 
         numberFormatter={numberFormatter}
         timezone={timezone} 
         academyTime={academyTime}
@@ -699,4 +694,4 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       />
     </div>
   );
-}
+}[span_1](start_span)[span_1](end_span)
