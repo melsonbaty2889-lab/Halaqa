@@ -50,10 +50,12 @@ export default defineConfig({
         ]
       },
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'robots.txt'],
-      manifest: {
+        manifest: {
         name: 'Smart Halaqa | الحلقة الذكية',
         short_name: 'SmartHalaqa',
         description: 'منصة عالمية متطورة لإدارة حلقات وأكاديميات تحفيظ القرآن الكريم',
+        start_url: '/',
+        scope: '/',
         theme_color: '#090F17',
         background_color: '#090F17',
         display: 'standalone',
@@ -61,20 +63,22 @@ export default defineConfig({
         dir: 'rtl',
         icons: [
           {
-            src: 'pwa-192x192.png',
+            src: '/pwa-192x192.png',
             sizes: '192x192',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any'
           },
           {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png'
-          },
-          {
-            src: 'pwa-512x512.png',
+            src: '/pwa-512x512.png',
             sizes: '512x512',
             type: 'image/png',
-            purpose: 'any maskable'
+            purpose: 'any'
+          },
+          {
+            src: '/pwa-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable'
           }
         ]
       }
