@@ -26,7 +26,6 @@ export default function Sidebar({
   isRtl,
   t,
   trialDaysLeft = 0,
-  setShowEarlyUpgrade,
   academyTime,
   userRole = 'admin'
 }) {
@@ -342,7 +341,6 @@ export default function Sidebar({
           <SidebarWidget
             academyTime={academyTime}
             setActiveTab={setActiveTab}
-            setShowEarlyUpgrade={setShowEarlyUpgrade}
             isMobile={isMobile}
             setSidebarOpen={setSidebarOpen}
             isRtl={isRtl}
