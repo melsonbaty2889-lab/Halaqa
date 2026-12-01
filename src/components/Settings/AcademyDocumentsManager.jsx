@@ -161,7 +161,6 @@ export default function AcademyDocumentsManager({
         'يرجى اختيار ملف أولاً'
       );
       setErrorMsg(msg);
-      if (typeof onNotify === 'function') onNotify(msg, 'error');
       return;
     }
 
