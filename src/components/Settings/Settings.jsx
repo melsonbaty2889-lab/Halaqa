@@ -139,6 +139,7 @@ export default function Settings({
     currency: currentCurrency || 'EGP',
     timezone: currentTimezone || 'Africa/Cairo',
     country_code: currentCountryCode || 'EG',
+    phone_country_code: currentCountryCode || 'EG',
     calendar_type: 'gregorian',
     contact_email: '',
     contact_phone: '',
@@ -226,6 +227,8 @@ export default function Settings({
             currency: data.currency || currentCurrency || 'EGP',
             timezone: data.timezone || currentTimezone || 'Africa/Cairo',
             country_code: data.country_code || currentCountryCode || 'EG',
+            phone_country_code:
+              data.phone_country_code || data.country_code || currentCountryCode || 'EG',
             calendar_type: data.calendar_type || 'gregorian',
             contact_email: data.contact_email || '',
             contact_phone: data.contact_phone || '',
@@ -438,6 +441,9 @@ export default function Settings({
         currency: formData.currency,
         timezone: formData.timezone,
         country_code: formData.country_code ? formData.country_code.toUpperCase() : null,
+        phone_country_code: formData.phone_country_code
+          ? String(formData.phone_country_code).toUpperCase()
+          : null,
         calendar_type: formData.calendar_type || 'gregorian',
         contact_email: formData.contact_email,
         contact_phone: formData.contact_phone,
