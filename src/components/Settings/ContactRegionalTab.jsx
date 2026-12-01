@@ -9,6 +9,8 @@ import { getCurrencies } from '@/constants/currencies';
 import { getDaysOptions, normalizeDayValue } from '@/constants/days';
 import { getTimezoneOptions } from '@/constants/timezones';
 
+const PHONE_COUNTRY_STORAGE_KEY = 'smart_halaqa_contact_phone_country';
+
 export default function ContactRegionalTab({ formData = {}, updateField }) {
   const { t, i18n } = useTranslation();
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -22,17 +24,61 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
 
   const initialAcademyCountry = formData?.country_code ?? 'EG';
 
-  // كود دولة الهاتف مستقل عن دولة الأكاديمية للسماح برقم بلد مختلف عن بلد الأكاديمية
-  const [phoneCountryCode, setPhoneCountryCode] = useState(initialAcademyCountry);
-  const [isPhoneCountryManuallySet, setIsPhoneCountryManuallySet] = useState(false);
+  const getSavedPhoneCountry = () => {
+    if (typeof window === 'undefined') return null;
+    try {
+      return localStorage.getItem(PHONE_COUNTRY_STORAGE_KEY) || null;
+    } catch {
+      return null;
+    }
+  };
 
-  // تزامن أولي فقط طالما المستخدم لم يحدد كود هاتف مستقلاً ولم يدخل رقماً يبدأ بـ +
+  const dbPhoneCountry = formData?.phone_country_code
+    ? String(formData.phone_country_code).toUpperCase()
+    : '';
+  const savedPhoneCountry = getSavedPhoneCountry();
+
+  const [phoneCountryCode, setPhoneCountryCode] = useState(
+    dbPhoneCountry || savedPhoneCountry || initialAcademyCountry
+  );
+  const [isPhoneCountryManuallySet, setIsPhoneCountryManuallySet] = useState(
+    Boolean(dbPhoneCountry || savedPhoneCountry)
+  );
+
+  // كود دولة الهاتف مستقل عن دولة الأكاديمية ومرتبط بـ phone_country_code في قاعدة البيانات
   useEffect(() => {
     const rawPhone = String(formData?.contact_phone ?? '').trim();
+    const nextDbCode = formData?.phone_country_code
+      ? String(formData.phone_country_code).toUpperCase()
+      : '';
+
+    if (nextDbCode) {
+      setPhoneCountryCode(nextDbCode);
+      setIsPhoneCountryManuallySet(true);
+      try {
+        localStorage.setItem(PHONE_COUNTRY_STORAGE_KEY, nextDbCode);
+      } catch {
+        // تجاهل أخطاء التخزين المحلي
+      }
+      return;
+    }
+
+    const persisted = getSavedPhoneCountry();
+    if (persisted) {
+      setPhoneCountryCode(persisted);
+      setIsPhoneCountryManuallySet(true);
+      return;
+    }
+
     if (!isPhoneCountryManuallySet && !rawPhone.startsWith('+') && formData?.country_code) {
       setPhoneCountryCode(formData.country_code);
     }
-  }, [formData?.country_code, formData?.contact_phone, isPhoneCountryManuallySet]);
+  }, [
+    formData?.phone_country_code,
+    formData?.country_code,
+    formData?.contact_phone,
+    isPhoneCountryManuallySet
+  ]);
 
   const countryOptions = useMemo(() => {
     return (COUNTRIES_LIST || []).map((country) => ({
@@ -112,12 +158,26 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
     [updateField, currenciesList]
   );
 
-  // تغيير كود دولة الهاتف فقط دون التأثير على دولة الأكاديمية أو عملتها
-  const handlePhoneCountryChange = useCallback((nextPhoneCountryCode) => {
-    if (!nextPhoneCountryCode) return;
-    setIsPhoneCountryManuallySet(true);
-    setPhoneCountryCode(nextPhoneCountryCode);
-  }, []);
+  // تغيير كود دولة الهاتف فقط وحفظه في phone_country_code و localStorage دون التأثير على دولة الأكاديمية
+  const handlePhoneCountryChange = useCallback(
+    (nextPhoneCountryCode) => {
+      if (!nextPhoneCountryCode) return;
+      const normalizedCode = String(nextPhoneCountryCode).toUpperCase();
+      setIsPhoneCountryManuallySet(true);
+      setPhoneCountryCode(normalizedCode);
+
+      if (typeof updateField === 'function') {
+        updateField('phone_country_code', normalizedCode);
+      }
+
+      try {
+        localStorage.setItem(PHONE_COUNTRY_STORAGE_KEY, normalizedCode);
+      } catch {
+        // تجاهل أخطاء التخزين المحلي
+      }
+    },
+    [updateField]
+  );
 
   const handlePhoneValueChange = useCallback(
     (valOrEvent) => {
