@@ -52,6 +52,26 @@ export function minutesToClockString(totalMinutes) {
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 }
 
+export function formatClockDuration(startTime, endTime, lang = 'ar') {
+  const startMins = parseClockMinutes(startTime);
+  const endMins = parseClockMinutes(endTime);
+  if (startMins === null || endMins === null || endMins <= startMins) return '';
+
+  const diff = endMins - startMins;
+  const hours = Math.floor(diff / 60);
+  const mins = diff % 60;
+  const cleanLang = String(lang || 'ar').toLowerCase().split('-')[0];
+  const isArOrUr = ['ar', 'ur'].includes(cleanLang);
+
+  if (hours > 0 && mins > 0) {
+    return formatDigits(isArOrUr ? `${hours} س و ${mins} د` : `${hours}h ${mins}m`);
+  }
+  if (hours > 0) {
+    return formatDigits(isArOrUr ? `${hours} ساعة` : `${hours}h`);
+  }
+  return formatDigits(isArOrUr ? `${mins} دقيقة` : `${mins}m`);
+}
+
 export function formatTimeWithFormat(timeStr, timeFormat = '12h', lang = 'ar') {
   const totalMinutes = parseClockMinutes(timeStr);
   if (totalMinutes === null) return formatDigits(timeStr || '');
