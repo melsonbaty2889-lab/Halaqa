@@ -1468,6 +1468,7 @@
     "phoneLabel": "رقم الهاتف / تطبيق المحادثة",
     "phonePlaceholder": "+XX XXXXXXXXXX",
     "registeredSlots": "جدول المواعيد المسجلة",
+    "requiredTimeRange": "يرجى تحديد وقت البداية والنهاية لجميع الفترات.",
     "roleAdmin": "مدير أكاديمية (إدارة + تدريس)",
     "roles": {
       "admin": "مدير أكاديمية",
