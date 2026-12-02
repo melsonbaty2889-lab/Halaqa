@@ -145,6 +145,10 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     { label: t('teachers.inactive_accounts', 'غير النشطين'), value: 'inactive' },
   ];
 
+  const selectedTeacherObj = (teachers || []).find(
+    (person) => person.id === selectedTeacherForAvailability
+  );
+
   const closeAvailabilityModal = () => setSelectedTeacherForAvailability(null);
 
   return (
@@ -216,12 +220,17 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
       <Modal
         open={Boolean(selectedTeacherForAvailability)}
         onClose={closeAvailabilityModal}
-        title={t('teachers.availabilityManagerTitle', 'إدارة مواعيد توفر المعلمين')}
+        title={
+          selectedTeacherObj?.name
+            ? `${t('teachers.availabilityManagerTitle', 'إدارة مواعيد توفر المعلمين')} — ${selectedTeacherObj.name}`
+            : t('teachers.availabilityManagerTitle', 'إدارة مواعيد توفر المعلمين')
+        }
       >
         {selectedTeacherForAvailability && (
           <TeacherAvailabilityManager
             academyId={academyId}
             teacherId={selectedTeacherForAvailability}
+            teacherName={selectedTeacherObj?.name || ''}
           />
         )}
       </Modal>
