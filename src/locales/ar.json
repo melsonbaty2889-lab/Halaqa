@@ -1144,11 +1144,13 @@
     "activeTeaching": "المعلمون المباشرون",
     "addAnotherSlot": "إضافة فترة أخرى",
     "addNewSlot": "إضافة فترات توفر جديدة",
+    "addSlot": "إضافة فترة",
     "addStaff": "إضافة كادر جديد",
     "allIjazat": "جميع الإجازات",
     "allTitles": "جميع المسميات",
     "availabilityAddedSuccess": "تم إضافة الموعد بنجاح!",
     "availabilityManagerTitle": "إدارة مواعيد توفر المعلمين",
+    "availabilityUpdatedSuccess": "تم تحديث الموعد بنجاح.",
     "day": "اليوم",
     "dayScheduleTitle": "مواعيد يوم",
     "fields": {

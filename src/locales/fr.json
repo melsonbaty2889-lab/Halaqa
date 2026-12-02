@@ -1404,6 +1404,7 @@
     "activeTeaching": "المعلمون المباشرون للحلقات",
     "addAnotherSlot": "إضافة فترة أخرى",
     "addNewSlot": "إضافة فترات توفر جديدة",
+    "addSlot": "إضافة فترة",
     "addStaff": "إضافة كادر جديد",
     "addStaffTitle": "إضافة كادر تعليمي / إداري",
     "allIjazat": "كل الإجازات",
@@ -1412,6 +1413,7 @@
     "amountPlaceholder": "القيمة المالية",
     "availabilityAddedSuccess": "تم إضافة الموعد بنجاح!",
     "availabilityManagerTitle": "إدارة مواعيد توفر المعلمين",
+    "availabilityUpdatedSuccess": "تم تحديث الموعد بنجاح.",
     "compensation": {
       "hourly": "أجر بالساعة",
       "monthly": "راتب شهري ثابت",

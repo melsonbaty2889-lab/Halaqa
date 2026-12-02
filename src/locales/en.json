@@ -1144,11 +1144,13 @@
     "activeTeaching": "Active Teachers",
     "addAnotherSlot": "إضافة فترة أخرى",
     "addNewSlot": "Add Availability Slots",
+    "addSlot": "إضافة فترة",
     "addStaff": "Add New Staff",
     "allIjazat": "All Ijazat",
     "allTitles": "All Titles",
     "availabilityAddedSuccess": "Availability slot added successfully!",
     "availabilityManagerTitle": "Manage Teachers Availability",
+    "availabilityUpdatedSuccess": "تم تحديث الموعد بنجاح.",
     "day": "Day",
     "dayScheduleTitle": "مواعيد يوم",
     "fields": {
