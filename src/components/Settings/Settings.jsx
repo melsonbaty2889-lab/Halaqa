@@ -35,6 +35,10 @@ const normalizeWeekendArray = (input, fallback = ['friday', 'saturday']) => {
   return normalized.length > 0 ? normalized : fallback;
 };
 
+const normalizeTimeFormat = (input, fallback = '12h') => {
+  return input === '24h' ? '24h' : fallback === '24h' ? '24h' : '12h';
+};
+
 // دالة ذكية لتوليد الـ Slug
 const generateSmartSlug = (names, rawSlug, currentId) => {
   if (rawSlug && !rawSlug.startsWith('academy-')) {
@@ -141,6 +145,7 @@ export default function Settings({
     country_code: currentCountryCode || 'EG',
     phone_country_code: currentCountryCode || 'EG',
     calendar_type: 'gregorian',
+    time_format: '12h',
     contact_email: '',
     contact_phone: '',
     website: '',
@@ -187,13 +192,24 @@ export default function Settings({
       try {
         if (isSubscribed) setLoadingData(true);
 
-        const { data, error } = await supabase
-          .from('academies')
-          .select('*')
-          .eq('id', targetAcademyId)
-          .maybeSingle();
+        const [academyRes, timeFormatRes] = await Promise.all([
+          supabase
+            .from('academies')
+            .select('*')
+            .eq('id', targetAcademyId)
+            .maybeSingle(),
+          supabase
+            .from('settings')
+            .select('value')
+            .eq('academy_id', targetAcademyId)
+            .eq('key', 'time_format')
+            .maybeSingle()
+        ]);
 
-        if (error) throw error;
+        if (academyRes.error) throw academyRes.error;
+        if (timeFormatRes.error) throw timeFormatRes.error;
+
+        const data = academyRes.data;
 
         if (data && isSubscribed) {
           let parsedName = { ar: '', en: '', tr: '', fr: '', ur: '', id: '' };
@@ -216,6 +232,7 @@ export default function Settings({
           }
 
           const loadedWeekendDays = normalizeWeekendArray(data.weekend_days, ['friday', 'saturday']);
+          const loadedTimeFormat = normalizeTimeFormat(timeFormatRes.data?.value, '12h');
 
           const loaded = {
             ...data,
@@ -230,6 +247,7 @@ export default function Settings({
             phone_country_code:
               data.phone_country_code || data.country_code || currentCountryCode || 'EG',
             calendar_type: data.calendar_type || 'gregorian',
+            time_format: loadedTimeFormat,
             contact_email: data.contact_email || '',
             contact_phone: data.contact_phone || '',
             website: data.website || '',
@@ -427,6 +445,7 @@ export default function Settings({
 
       const cleanSlug = generateSmartSlug(formData.name, formData.slug, targetAcademyId);
       const normalizedWeekend = normalizeWeekendArray(formData.weekend_days, ['friday', 'saturday']);
+      const normalizedTimeFormat = normalizeTimeFormat(formData.time_format, '12h');
       const rawMax = formData.max_students_per_group;
       const parsedMaxStudents =
         rawMax === '' || rawMax === null || rawMax === undefined
@@ -464,9 +483,25 @@ export default function Settings({
 
       if (error) throw error;
 
+      const { error: settingsError } = await supabase
+        .from('settings')
+        .upsert(
+          {
+            academy_id: targetAcademyId,
+            key: 'time_format',
+            value: normalizedTimeFormat,
+            value_type: 'string',
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: 'academy_id,key' }
+        );
+
+      if (settingsError) throw settingsError;
+
       const committedFormData = {
         ...formData,
-        ...updatePayload
+        ...updatePayload,
+        time_format: normalizedTimeFormat
       };
 
       setFormData(committedFormData);
@@ -478,11 +513,11 @@ export default function Settings({
       showToast(t('settings.saveSuccess', 'تم حفظ الإعدادات بنجاح'), 'success');
 
       if (typeof updateAcademyState === 'function') {
-        updateAcademyState({ ...updatePayload, id: targetAcademyId });
+        updateAcademyState({ ...updatePayload, time_format: normalizedTimeFormat, id: targetAcademyId });
       }
 
       if (typeof onAcademyUpdate === 'function') {
-        onAcademyUpdate({ ...updatePayload, id: targetAcademyId });
+        onAcademyUpdate({ ...updatePayload, time_format: normalizedTimeFormat, id: targetAcademyId });
       }
     } catch (error) {
       console.error('Error saving settings:', error);
