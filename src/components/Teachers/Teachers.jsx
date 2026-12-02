@@ -1,10 +1,10 @@
 // src/components/Teachers/Teachers.jsx
-
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import PageLayout from '@/components/UI/PageLayout';
+import Modal from '@/components/UI/Modal';
 import Select from '@/components/UI/Select';
 
 import TeacherStats from './TeacherStats';
@@ -130,13 +130,14 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     ...ijazatOptions.map(item => ({ value: item.id, label: item.label }))
   ];
 
-  // موحدة ومضبوطة بوضوح
-    const statusOptions = [
+  const statusOptions = [
     { label: t('teachers.filter_status_all', 'جميع الحالات'), value: 'all' },
     { label: t('teachers.active_accounts', 'حسابات نشطة'), value: 'active' },
     { label: t('teachers.activeTeaching', 'معلمون مباشرون'), value: 'teaching' },
     { label: t('teachers.inactive_accounts', 'غير النشطين'), value: 'inactive' }
   ];
+
+  const closeAvailabilityModal = () => setSelectedTeacherForAvailability(null);
 
   return (
     <>
@@ -192,19 +193,6 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         isRtl={isRtl}
         t={t}
       >
-        {/* قسم إدارة أوقات التفرغ */}
-        {selectedTeacherForAvailability && (
-          <div className="bg-semantic-surfaceCard border border-semantic-actionPrimary/40 rounded-2xl p-4 relative animate-fade-in mb-4">
-            <button 
-              onClick={() => setSelectedTeacherForAvailability(null)}
-              className="absolute top-4 end-4 text-xs font-bold text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer bg-semantic-surfaceInput px-2.5 py-1 rounded-lg border border-semantic-borderCard"
-            >
-              ✕ {t('common.close', 'إغلاق')}
-            </button>
-            <TeacherAvailabilityManager teacherId={selectedTeacherForAvailability} />
-          </div>
-        )}
-
         {/* شبكة عرض البطاقات */}
         <TeacherGrid 
           teachers={filteredTeachers}
@@ -215,6 +203,17 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
           t={t}
         />
       </PageLayout>
+
+      {/* مودال إدارة أوقات التفرغ */}
+      <Modal
+        open={Boolean(selectedTeacherForAvailability)}
+        onClose={closeAvailabilityModal}
+        title={t('teachers.availabilityManagerTitle', 'إدارة مواعيد توفر المعلمين')}
+      >
+        {selectedTeacherForAvailability && (
+          <TeacherAvailabilityManager teacherId={selectedTeacherForAvailability} />
+        )}
+      </Modal>
 
       {/* نافذة إضافة كادر جديد */}
       {isAddModalOpen && (
@@ -227,4 +226,3 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
       )}
     </>
   );
-}
