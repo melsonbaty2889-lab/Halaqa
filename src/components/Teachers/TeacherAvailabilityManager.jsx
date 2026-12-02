@@ -15,7 +15,7 @@ const createEmptySlot = (defaultDay = 'Saturday') => ({
   end_time: '18:00'
 });
 
-export default function TeacherAvailabilityManager({ teacherId }) {
+export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
   const isRtl = ['ar', 'ur'].includes(currentLang);
@@ -44,11 +44,17 @@ export default function TeacherAvailabilityManager({ teacherId }) {
 
   const fetchTeachers = async () => {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('teachers')
         .select('id, name')
         .eq('is_archived', false)
         .order('name', { ascending: true });
+
+      if (academyId) {
+        query = query.eq('academy_id', academyId);
+      }
+
+      const { data, error } = await query;
       if (error) throw error;
       if (data && data.length > 0) {
         setTeachers(data);
@@ -61,13 +67,19 @@ export default function TeacherAvailabilityManager({ teacherId }) {
 
   const fetchAvailability = async (tId) => {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('teacher_availability')
         .select('*')
         .eq('teacher_id', tId)
         .eq('is_archived', false)
         .order('day_of_week', { ascending: true })
         .order('start_time', { ascending: true });
+
+      if (academyId) {
+        query = query.eq('academy_id', academyId);
+      }
+
+      const { data, error } = await query;
 
       if (error) throw error;
       setAvailabilityList(data || []);
@@ -118,6 +130,11 @@ export default function TeacherAvailabilityManager({ teacherId }) {
       return;
     }
 
+    if (!academyId) {
+      setMessage({ type: 'error', text: t('teachers.missingAcademyId', 'تعذر تحديد الأكاديمية الحالية للحفظ.') });
+      return;
+    }
+
     const hasInvalidRange = draftSlots.some((slot) => slot.start_time >= slot.end_time);
     if (hasInvalidRange) {
       setMessage({ type: 'error', text: t('teachers.invalidTimeRange', 'وقت النهاية يجب أن يكون بعد وقت البداية في جميع الفترات.') });
@@ -134,6 +151,7 @@ export default function TeacherAvailabilityManager({ teacherId }) {
 
     try {
       const rowsToInsert = draftSlots.map((slot) => ({
+        academy_id: academyId,
         teacher_id: targetTeacher,
         day_of_week: slot.day_of_week,
         start_time: slot.start_time,
