@@ -1428,6 +1428,7 @@
     "filter_status_all": "جميع الحالات",
     "financialSystem": "التعاقد والماليات",
     "financialSystemLabel": "نظام التعاقد والمستحقات",
+    "fromPrefix": "من",
     "fromTime": "من الساعة",
     "fullName": "الاسم الكامل *",
     "fullNameLabel": "الاسم الكامل",
@@ -1483,6 +1484,7 @@
       "supervisor": "مشرف تعليمي",
       "teacher": "معلّم / مقرئ"
     },
+    "toPrefix": "إلى",
     "totalStaff": "إجمالي الكادر",
     "toTime": "إلى الساعة",
     "volunteer": "احتساب / تطوع",

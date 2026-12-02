@@ -1154,6 +1154,7 @@
       "title": "Title"
     },
     "filter_status_all": "All Statuses",
+    "fromPrefix": "من",
     "fromTime": "From",
     "ijaza_filter_title": "Ijazat",
     "ijazatTitle": "Ijazah",
@@ -1173,6 +1174,7 @@
     "subtitle": "Manage and organize teachers and supervisors data",
     "title": "Teaching & Admin Staff",
     "title_filter_title": "Job Title",
+    "toPrefix": "إلى",
     "totalStaff": "Total Staff",
     "toTime": "To"
   },

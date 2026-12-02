@@ -1154,6 +1154,7 @@
       "title": "المسمى"
     },
     "filter_status_all": "جميع الحالات",
+    "fromPrefix": "من",
     "fromTime": "من الساعة",
     "ijaza_filter_title": "الإجازات",
     "ijazatTitle": "الإجازة",
@@ -1173,6 +1174,7 @@
     "subtitle": "إدارة وتنظيم بيانات المعلمين والمشرفين",
     "title": "الكادر التعليمي والإداري",
     "title_filter_title": "المسمى الوظيفي",
+    "toPrefix": "إلى",
     "totalStaff": "إجمالي الكادر",
     "toTime": "إلى الساعة"
   },
