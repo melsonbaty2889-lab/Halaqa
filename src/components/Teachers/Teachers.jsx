@@ -24,7 +24,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
   const [statusFilter, setStatusFilter] = useState('all');
   const [titleFilter, setTitleFilter] = useState('all');
   const [ijazaFilter, setIjazaFilter] = useState('all');
-  
+
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [selectedTeacherForAvailability, setSelectedTeacherForAvailability] = useState(null);
 
@@ -88,23 +88,27 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
       }
 
       if (setTeachers) {
-        setTeachers(prev => prev.map(item => item.id === teacherId ? { ...item, is_active: nextStatus } : item));
+        setTeachers((prev) =>
+          prev.map((item) => (item.id === teacherId ? { ...item, is_active: nextStatus } : item))
+        );
       }
     } catch (err) {
       console.error('🚨 Error updating status:', err);
     }
   };
 
-  const filteredTeachers = (teachers || []).filter(person => {
-    const matchesSearch = (person.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          (person.phone || '').includes(searchQuery);
+  const filteredTeachers = (teachers || []).filter((person) => {
+    const matchesSearch =
+      (person.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (person.phone || '').includes(searchQuery);
     let matchesStatus = true;
     if (statusFilter === 'active') matchesStatus = person.is_active === true;
     if (statusFilter === 'teaching') matchesStatus = person.is_teaching === true;
     if (statusFilter === 'inactive') matchesStatus = person.is_active === false;
 
     const matchesTitle = titleFilter === 'all' || person.title === titleFilter;
-    const matchesIjaza = ijazaFilter === 'all' || (person.ijazas && person.ijazas.includes(ijazaFilter));
+    const matchesIjaza =
+      ijazaFilter === 'all' || (person.ijazas && person.ijazas.includes(ijazaFilter));
 
     return matchesSearch && matchesStatus && matchesTitle && matchesIjaza;
   });
@@ -116,25 +120,29 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     setIjazaFilter('all');
   };
 
-  const hasActiveFilters = searchQuery.trim() !== '' || statusFilter !== 'all' || titleFilter !== 'all' || ijazaFilter !== 'all';
+  const hasActiveFilters =
+    searchQuery.trim() !== '' ||
+    statusFilter !== 'all' ||
+    titleFilter !== 'all' ||
+    ijazaFilter !== 'all';
 
   const titlesList = getStaffTitles(t);
   const titleOptions = [
     { label: t('teachers.allTitles', 'جميع المسميات'), value: 'all' },
-    ...titlesList.map(item => ({ value: item.value, label: item.label }))
+    ...titlesList.map((item) => ({ value: item.value, label: item.label })),
   ];
 
   const ijazatOptions = getIjazatOptions(t);
   const ijazaOptions = [
     { label: t('teachers.allIjazat', 'جميع الإجازات'), value: 'all' },
-    ...ijazatOptions.map(item => ({ value: item.id, label: item.label }))
+    ...ijazatOptions.map((item) => ({ value: item.id, label: item.label })),
   ];
 
   const statusOptions = [
     { label: t('teachers.filter_status_all', 'جميع الحالات'), value: 'all' },
     { label: t('teachers.active_accounts', 'حسابات نشطة'), value: 'active' },
     { label: t('teachers.activeTeaching', 'معلمون مباشرون'), value: 'teaching' },
-    { label: t('teachers.inactive_accounts', 'غير النشطين'), value: 'inactive' }
+    { label: t('teachers.inactive_accounts', 'غير النشطين'), value: 'inactive' },
   ];
 
   const closeAvailabilityModal = () => setSelectedTeacherForAvailability(null);
@@ -148,11 +156,11 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         actionButtonText={t('teachers.addStaff', 'إضافة كادر جديد')}
         onActionButtonClick={() => setIsAddModalOpen(true)}
         statsGrid={
-          <TeacherStats 
-            teachers={teachers} 
-            statusFilter={statusFilter} 
-            setStatusFilter={setStatusFilter} 
-            t={t} 
+          <TeacherStats
+            teachers={teachers}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+            t={t}
           />
         }
         searchQuery={searchQuery}
@@ -160,26 +168,26 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         searchPlaceholder={t('teachers.searchPlaceholder', 'البحث بالاسم، الهاتف...')}
         filtersChildren={
           <>
-            <Select 
+            <Select
               title={t('teachers.status_title', 'حالة الحساب')}
-              value={statusFilter} 
-              onChange={setStatusFilter} 
-              options={statusOptions} 
-              placeholder={t('teachers.filter_status_all', 'جميع الحالات')} 
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={statusOptions}
+              placeholder={t('teachers.filter_status_all', 'جميع الحالات')}
             />
-            <Select 
+            <Select
               title={t('teachers.title_filter_title', 'المسمى الوظيفي')}
-              value={titleFilter} 
-              onChange={setTitleFilter} 
-              options={titleOptions} 
-              placeholder={t('teachers.allTitles', 'جميع المسميات')} 
+              value={titleFilter}
+              onChange={setTitleFilter}
+              options={titleOptions}
+              placeholder={t('teachers.allTitles', 'جميع المسميات')}
             />
-            <Select 
+            <Select
               title={t('teachers.ijaza_filter_title', 'الإجازات')}
-              value={ijazaFilter} 
-              onChange={setIjazaFilter} 
-              options={ijazaOptions} 
-              placeholder={t('teachers.allIjazat', 'جميع الإجازات')} 
+              value={ijazaFilter}
+              onChange={setIjazaFilter}
+              options={ijazaOptions}
+              placeholder={t('teachers.allIjazat', 'جميع الإجازات')}
             />
           </>
         }
@@ -194,7 +202,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         t={t}
       >
         {/* شبكة عرض البطاقات */}
-        <TeacherGrid 
+        <TeacherGrid
           teachers={filteredTeachers}
           loading={loading}
           onToggleStatus={toggleStatus}
@@ -211,7 +219,10 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         title={t('teachers.availabilityManagerTitle', 'إدارة مواعيد توفر المعلمين')}
       >
         {selectedTeacherForAvailability && (
-          <TeacherAvailabilityManager teacherId={selectedTeacherForAvailability} />
+          <TeacherAvailabilityManager
+            academyId={academyId}
+            teacherId={selectedTeacherForAvailability}
+          />
         )}
       </Modal>
 
