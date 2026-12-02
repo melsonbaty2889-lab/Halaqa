@@ -270,6 +270,11 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     label: item.name
   }));
 
+  const timeFormatLabel =
+    academyTimeFormat === '24h'
+      ? t('settings.timeFormat24h', '24 ساعة')
+      : t('settings.timeFormat12h', '12 ساعة (ص / م)');
+
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
@@ -394,16 +399,16 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       </form>
 
       <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
           <h3 className="text-xs font-bold text-semantic-textSecondary">
             {t('teachers.registeredSlots', 'جدول المواعيد المسجلة')} (<bdi>{availabilityList.length}</bdi>)
           </h3>
           {(academyTimezone || academyTimeFormat) && (
-            <span className="text-[11px] text-semantic-textMuted">
-              {academyTimezone ? <bdi>{academyTimezone}</bdi> : null}
-              {academyTimezone && academyTimeFormat ? ' • ' : ''}
-              <span>{academyTimeFormat === '24h' ? t('settings.timeFormat24h', '24 ساعة') : t('settings.timeFormat12h', '12 ساعة')}</span>
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-semantic-textMuted">
+              {academyTimezone && <bdi>{academyTimezone}</bdi>}
+              {academyTimezone && academyTimeFormat && <span>•</span>}
+              <bdi>{timeFormatLabel}</bdi>
+            </div>
           )}
         </div>
 
@@ -416,7 +421,11 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
             availabilityList.map((item) => {
               const startFormatted = formatTimeDisplay(item.start_time, academyTimeFormat, isAr);
               const endFormatted = formatTimeDisplay(item.end_time, academyTimeFormat, isAr);
-              const slotTimezone = item.timezone || academyTimezone;
+              const effectiveTimezone = academyTimezone || item.timezone;
+              const hasDifferentSavedTimezone =
+                Boolean(item.timezone) &&
+                Boolean(academyTimezone) &&
+                item.timezone !== academyTimezone;
 
               return (
                 <div
@@ -436,9 +445,17 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                       <span className="text-[11px] text-semantic-textSecondary">
                         {t('teachers.fromPrefix', 'من')} <bdi>{startFormatted}</bdi> {t('teachers.toPrefix', 'إلى')} <bdi>{endFormatted}</bdi>
                       </span>
-                      {slotTimezone && (
+                      {effectiveTimezone && (
                         <span className="text-[10px] text-semantic-textMuted">
-                          <bdi>{slotTimezone}</bdi>
+                          <bdi>{effectiveTimezone}</bdi>
+                          {hasDifferentSavedTimezone && (
+                            <>
+                              {' • '}
+                              <bdi>
+                                {t('teachers.savedTimezone', 'مسجل:')} {item.timezone}
+                              </bdi>
+                            </>
+                          )}
                         </span>
                       )}
                     </div>
