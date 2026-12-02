@@ -222,8 +222,8 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         onClose={closeAvailabilityModal}
         title={
           selectedTeacherObj?.name
-            ? `${t('teachers.availabilityManagerTitle', 'إدارة مواعيد توفر المعلمين')} — ${selectedTeacherObj.name}`
-            : t('teachers.availabilityManagerTitle', 'إدارة مواعيد توفر المعلمين')
+            ? `${t('teachers.availabilityShortTitle', 'مواعيد المعلم')} — ${selectedTeacherObj.name}`
+            : t('teachers.availabilityShortTitle', 'مواعيد المعلم')
         }
       >
         {selectedTeacherForAvailability && (
