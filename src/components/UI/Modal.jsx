@@ -16,14 +16,14 @@ let originalBodyOverflow = '';
 let originalBodyTouchAction = '';
 const modalStack = [];
 
-export const Modal = ({ 
-  open, 
-  onClose, 
-  title, 
-  children, 
-  className = "", 
+export const Modal = ({
+  open,
+  onClose,
+  title,
+  children,
+  className = '',
   style = {},
-  closeOnBackdropClick = true 
+  closeOnBackdropClick = true
 }) => {
   const { t, i18n } = useTranslation();
   const titleId = useId();
@@ -75,7 +75,7 @@ export const Modal = ({
         const focusableElements = modalRef.current.querySelectorAll(
           'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]):not([tabindex="-1"]), input:not([disabled]):not([tabindex="-1"]), select:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])'
         );
-        
+
         if (focusableElements.length === 0) {
           e.preventDefault();
           return;
@@ -110,7 +110,7 @@ export const Modal = ({
       }
 
       activeModalsCount--;
-      
+
       if (activeModalsCount <= 0) {
         activeModalsCount = 0;
         document.body.style.overflow = originalBodyOverflow;
@@ -134,96 +134,110 @@ export const Modal = ({
   };
 
   const isRtl = i18n.dir ? i18n.dir() === 'rtl' : true;
+  const isCompactViewport = typeof window !== 'undefined' && window.innerWidth < 640;
 
   return createPortal(
-    <div 
+    <div
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? titleId : undefined}
       dir={isRtl ? 'rtl' : 'ltr'}
-      style={{ 
-        position: "fixed", 
-        inset: 0, 
-        background: getOverlayBg(), 
-        backdropFilter: "blur(6px)", 
-        display: "flex", 
-        alignItems: "center", 
-        justifyContent: "center", 
-        zIndex: 9999, 
-        padding: "16px 10px",
-        touchAction: "none"
-      }} 
+      style={{
+        position: 'fixed',
+        inset: 0,
+        background: getOverlayBg(),
+        backdropFilter: 'blur(6px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 9999,
+        padding: isCompactViewport ? '10px 8px' : '16px 12px',
+        touchAction: 'none'
+      }}
       onClick={handleBackdropClick}
     >
-      <div 
+      <div
         ref={modalRef}
         tabIndex={-1}
         className={`ui-modal outline-none ${className}`}
-        style={{ 
-          background: getCardBg(), 
-          border: `1px solid ${getBorder()}`, 
-          borderRadius: 18, 
-          padding: "20px 22px", 
-          width: "min(95vw, 680px)", // تم توسيع العرض ليناسب أجهزة الكمبيوتر والشاشات الكبيرة بشكل مريح ومثالي
-          maxHeight: "88vh", 
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden", 
-          overscrollBehavior: "contain", 
-          touchAction: "pan-y", 
-          boxSizing: "border-box", 
-          boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.6)",
-          textAlign: "start",
+        style={{
+          background: getCardBg(),
+          border: `1px solid ${getBorder()}`,
+          borderRadius: isCompactViewport ? 14 : 18,
+          padding: isCompactViewport ? '14px 12px' : '20px 22px',
+          width: isCompactViewport ? '96vw' : 'min(95vw, 680px)',
+          maxHeight: isCompactViewport ? '92vh' : '88vh',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          overscrollBehavior: 'contain',
+          touchAction: 'pan-y',
+          boxSizing: 'border-box',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.6)',
+          textAlign: 'start',
           color: getTextTitle(),
-          ...style 
+          ...style
         }}
       >
-        {/* Header بتنظيم وتباعد متناسق */}
-        <div style={{ 
-          display: "flex", 
-          justifyContent: "space-between", 
-          alignItems: "center", 
-          marginBottom: 14, 
-          flexShrink: 0, 
-          paddingBottom: 10, 
-          borderBottom: `1px solid ${getBorder()}` 
-        }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: isCompactViewport ? 10 : 14,
+            flexShrink: 0,
+            paddingBottom: 8,
+            borderBottom: `1px solid ${getBorder()}`
+          }}
+        >
           {title && (
-            <h3 id={titleId} style={{ fontWeight: 700, color: getPrimary(), fontSize: "1.15rem", margin: 0, lineHeight: 1.2 }}>
+            <h3
+              id={titleId}
+              style={{
+                fontWeight: 700,
+                color: getPrimary(),
+                fontSize: isCompactViewport ? '0.98rem' : '1.15rem',
+                margin: 0,
+                lineHeight: 1.35,
+                flex: 1,
+                minWidth: 0
+              }}
+            >
               {title}
             </h3>
           )}
-          <button 
+          <button
             type="button"
-            onClick={() => onCloseRef.current?.()} 
+            onClick={() => onCloseRef.current?.()}
             aria-label={t('common.close', 'إغلاق')}
-            style={{ 
-              background: "none", 
-              border: "none", 
-              color: getTextSub(), 
-              cursor: "pointer", 
-              padding: 4, 
+            style={{
+              background: 'none',
+              border: 'none',
+              color: getTextSub(),
+              cursor: 'pointer',
+              padding: 4,
               lineHeight: 1,
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: "6px"
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '6px',
+              flexShrink: 0
             }}
           >
             <X size={20} />
           </button>
         </div>
 
-        {/* الحاوية الداخلية للمحتوى مجهزة للحفاظ على هوامش ممتازة أثناء التمرير */}
-        <div 
-          style={{ 
-            flex: 1, 
-            minHeight: 0, 
-            display: "flex", 
-            flexDirection: "column",
-            overflowY: "auto",
-            overscrollBehavior: "contain",
-            padding: "2px 4px 2px 2px"
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            overflowY: 'auto',
+            overscrollBehavior: 'contain',
+            paddingInlineEnd: isCompactViewport ? 2 : 6
           }}
         >
           {children}
