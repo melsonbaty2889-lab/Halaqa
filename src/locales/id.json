@@ -1439,6 +1439,7 @@
     "jobTitle": "المسمى الوظيفي",
     "jobTitleLabel": "المسمى الوظيفي",
     "manageAvailability": "إدارة المواعيد",
+    "missingAcademyId": "تعذر تحديد الأكاديمية الحالية للحفظ.",
     "mode_both": "هجين (حضوري وعن بُعد)",
     "mode_online": "عن بُعد",
     "mode_onsite": "حضوري",

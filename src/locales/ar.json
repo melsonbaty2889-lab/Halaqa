@@ -1157,6 +1157,7 @@
     "inactive_accounts": "غير النشطين",
     "inactiveAccounts": "غير النشطين",
     "invalidTimeRange": "وقت النهاية يجب أن يكون بعد وقت البداية.",
+    "missingAcademyId": "تعذر تحديد الأكاديمية الحالية للحفظ.",
     "noSlotsFound": "لا توجد مواعيد توفر مسجلة لهذا المعلم.",
     "overlappingSlotsError": "يوجد تداخل بين فترتين في نفس اليوم ضمن القائمة المضافة.",
     "registeredSlots": "جدول المواعيد المسجلة",
