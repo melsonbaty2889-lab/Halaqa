@@ -6,44 +6,17 @@ import { useTranslation } from 'react-i18next';
 import { UI } from '@/theme/styles';
 import { Select } from '@/components/UI';
 import CustomTimePicker from '@/components/UI/CustomTimePicker';
-import { getDaysOptions } from '@/constants/days';
-import { DEFAULT_TIMEZONE, formatTimeWithFormat, parseClockMinutes } from '@/utils/timeUtils';
-import { formatDigits } from '@/utils/formatters';
+import { DAYS_ENUM, getDaysOptions, normalizeDayValue } from '@/constants/days';
+import { DEFAULT_TIMEZONE, formatClockDuration, formatTimeWithFormat } from '@/utils/timeUtils';
 
-const WEEK_ORDER = [
-  'Saturday',
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday'
-];
-
-const createEmptySlot = (defaultDay = 'Saturday', start_time = '16:00', end_time = '18:00') => ({
+const createEmptySlot = (defaultDay = DAYS_ENUM.SATURDAY, start_time = '16:00', end_time = '18:00') => ({
   tempId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   day_of_week: defaultDay,
   start_time,
   end_time
 });
 
-function formatSlotDuration(startTime, endTime, isRtl) {
-  const startMins = parseClockMinutes(startTime);
-  const endMins = parseClockMinutes(endTime);
-  if (startMins === null || endMins === null || endMins <= startMins) return '';
-
-  const diff = endMins - startMins;
-  const hours = Math.floor(diff / 60);
-  const mins = diff % 60;
-
-  if (hours > 0 && mins > 0) {
-    return formatDigits(isRtl ? `${hours} س و ${mins} د` : `${hours}h ${mins}m`);
-  }
-  if (hours > 0) {
-    return formatDigits(isRtl ? `${hours} ساعة` : `${hours}h`);
-  }
-  return formatDigits(isRtl ? `${mins} دقيقة` : `${mins}m`);
-}
+const hasTimeOverlap = (startA, endA, startB, endB) => startA < endB && startB < endA;
 
 export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const { t, i18n } = useTranslation();
@@ -53,11 +26,11 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const [teachers, setTeachers] = useState([]);
   const [selectedTeacher, setSelectedTeacher] = useState(teacherId || '');
   const [availabilityList, setAvailabilityList] = useState([]);
-  const [selectedDayTab, setSelectedDayTab] = useState('Saturday');
-  const [draftSlots, setDraftSlots] = useState([createEmptySlot('Saturday')]);
+  const [selectedDayTab, setSelectedDayTab] = useState(DAYS_ENUM.SATURDAY);
+  const [draftSlots, setDraftSlots] = useState([createEmptySlot(DAYS_ENUM.SATURDAY)]);
   const [editingSlotId, setEditingSlotId] = useState(null);
   const [editDraft, setEditDraft] = useState({
-    day_of_week: 'Saturday',
+    day_of_week: DAYS_ENUM.SATURDAY,
     start_time: '16:00',
     end_time: '18:00'
   });
@@ -68,40 +41,22 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
 
   const activeTeacherId = teacherId || selectedTeacher;
   const activeTimezone = academyTimezone || DEFAULT_TIMEZONE;
-  const daysOptions = getDaysOptions(t);
-
-  const orderedDays = useMemo(() => {
-    const map = Object.fromEntries(daysOptions.map((d) => [d.value, d.label]));
-    const ordered = WEEK_ORDER.filter((key) => Boolean(map[key])).map((key) => ({
-      value: key,
-      label: map[key]
-    }));
-    daysOptions.forEach((d) => {
-      if (!ordered.some((item) => item.value === d.value)) {
-        ordered.push(d);
-      }
-    });
-    return ordered;
-  }, [daysOptions]);
+  const daysOptions = useMemo(() => getDaysOptions(t), [t]);
 
   const daysMap = useMemo(
-    () => Object.fromEntries(orderedDays.map((d) => [d.value, d.label])),
-    [orderedDays]
+    () => Object.fromEntries(daysOptions.map((d) => [d.value, d.label])),
+    [daysOptions]
   );
 
   const slotsByDay = useMemo(() => {
-    const grouped = {};
-    orderedDays.forEach((d) => {
-      grouped[d.value] = [];
-    });
+    const grouped = Object.fromEntries(daysOptions.map((d) => [d.value, []]));
     availabilityList.forEach((slot) => {
-      if (!grouped[slot.day_of_week]) {
-        grouped[slot.day_of_week] = [];
-      }
-      grouped[slot.day_of_week].push(slot);
+      const key = normalizeDayValue(slot.day_of_week) || slot.day_of_week;
+      if (!grouped[key]) grouped[key] = [];
+      grouped[key].push(slot);
     });
     return grouped;
-  }, [orderedDays, availabilityList]);
+  }, [daysOptions, availabilityList]);
 
   const visibleDaySlots = useMemo(
     () => slotsByDay[selectedDayTab] || [],
@@ -210,9 +165,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const handleSelectDayTab = (dayKey) => {
     setSelectedDayTab(dayKey);
     setDraftSlots((prev) =>
-      prev.length === 1
-        ? [{ ...prev[0], day_of_week: dayKey }]
-        : prev
+      prev.length === 1 ? [{ ...prev[0], day_of_week: dayKey }] : prev
     );
   };
 
@@ -221,7 +174,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     setDraftSlots((prev) => [
       ...prev,
       createEmptySlot(
-        lastSlot?.day_of_week || selectedDayTab || 'Saturday',
+        lastSlot?.day_of_week || selectedDayTab || DAYS_ENUM.SATURDAY,
         lastSlot?.start_time || '16:00',
         lastSlot?.end_time || '18:00'
       )
@@ -232,11 +185,8 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     setDraftSlots((prev) =>
       prev.map((slot) => {
         if (slot.tempId !== tempId) return slot;
-        const updated = { ...slot, [field]: value };
-        if (field === 'day_of_week') {
-          setSelectedDayTab(value);
-        }
-        return updated;
+        if (field === 'day_of_week') setSelectedDayTab(value);
+        return { ...slot, [field]: value };
       })
     );
   };
@@ -251,8 +201,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       for (let j = i + 1; j < slots.length; j += 1) {
         if (
           slots[i].day_of_week === slots[j].day_of_week &&
-          slots[i].start_time < slots[j].end_time &&
-          slots[j].start_time < slots[i].end_time
+          hasTimeOverlap(slots[i].start_time, slots[i].end_time, slots[j].start_time, slots[j].end_time)
         ) {
           return true;
         }
@@ -281,38 +230,27 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     setMessage(null);
     setEditingSlotId(item.id);
     setEditDraft({
-      day_of_week: item.day_of_week || selectedDayTab || 'Saturday',
+      day_of_week: normalizeDayValue(item.day_of_week) || selectedDayTab || DAYS_ENUM.SATURDAY,
       start_time: item.start_time || '16:00',
       end_time: item.end_time || '18:00'
     });
   };
 
-  const cancelEditingSlot = () => {
-    setEditingSlotId(null);
-  };
-
   const handleSaveEditedSlot = async (id) => {
     if (editDraft.start_time >= editDraft.end_time) {
-      setMessage({
-        type: 'error',
-        text: t('teachers.invalidTimeRange', 'وقت النهاية يجب أن يكون بعد وقت البداية.')
-      });
+      setMessage({ type: 'error', text: t('teachers.invalidTimeRange', 'وقت النهاية يجب أن يكون بعد وقت البداية.') });
       return;
     }
 
     const overlapsExisting = availabilityList.some(
       (item) =>
         item.id !== id &&
-        item.day_of_week === editDraft.day_of_week &&
-        editDraft.start_time < item.end_time &&
-        item.start_time < editDraft.end_time
+        (normalizeDayValue(item.day_of_week) || item.day_of_week) === editDraft.day_of_week &&
+        hasTimeOverlap(editDraft.start_time, editDraft.end_time, item.start_time, item.end_time)
     );
 
     if (overlapsExisting) {
-      setMessage({
-        type: 'error',
-        text: t('teachers.overlappingSlotsError', 'يوجد تداخل مع فترة أخرى في نفس اليوم.')
-      });
+      setMessage({ type: 'error', text: t('teachers.overlappingSlotsError', 'يوجد تداخل مع فترة أخرى في نفس اليوم.') });
       return;
     }
 
@@ -334,18 +272,12 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
 
       setEditingSlotId(null);
       setSelectedDayTab(editDraft.day_of_week);
-      setMessage({
-        type: 'success',
-        text: t('teachers.availabilityUpdatedSuccess', 'تم تحديث الموعد بنجاح.')
-      });
+      setMessage({ type: 'success', text: t('teachers.availabilityUpdatedSuccess', 'تم تحديث الموعد بنجاح.') });
       if (activeTeacherId) {
         fetchAvailability(activeTeacherId);
       }
     } catch (err) {
-      setMessage({
-        type: 'error',
-        text: t('common.errorOccurred', 'حدث خطأ أثناء التحديث: ') + err.message
-      });
+      setMessage({ type: 'error', text: t('common.errorOccurred', 'حدث خطأ أثناء التحديث: ') + err.message });
     } finally {
       setLoading(false);
     }
@@ -378,7 +310,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     setMessage(null);
 
     try {
-      const firstDay = draftSlots[0]?.day_of_week || selectedDayTab || 'Saturday';
+      const firstDay = draftSlots[0]?.day_of_week || selectedDayTab || DAYS_ENUM.SATURDAY;
       const rowsToInsert = draftSlots.map((slot) => ({
         academy_id: academyId,
         teacher_id: activeTeacherId,
@@ -462,7 +394,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       )}
 
       <div className="flex gap-1.5 overflow-x-auto pb-1">
-        {orderedDays.map((day) => {
+        {daysOptions.map((day) => {
           const dayCount = (slotsByDay[day.value] || []).length;
           const isSelected = selectedDayTab === day.value;
 
@@ -511,7 +443,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
             {visibleDaySlots.map((item) => {
               const startFormatted = formatTimeWithFormat(item.start_time, academyTimeFormat, currentLang);
               const endFormatted = formatTimeWithFormat(item.end_time, academyTimeFormat, currentLang);
-              const durationText = formatSlotDuration(item.start_time, item.end_time, isRtl);
+              const durationText = formatClockDuration(item.start_time, item.end_time, currentLang);
               const hasDifferentSavedTimezone = Boolean(item.timezone) && item.timezone !== activeTimezone;
               const isSlotActive = item.is_active !== false;
               const isEditing = editingSlotId === item.id;
@@ -557,7 +489,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                     <div className="flex items-center justify-end gap-1.5">
                       <button
                         type="button"
-                        onClick={cancelEditingSlot}
+                        onClick={() => setEditingSlotId(null)}
                         className="px-2.5 py-1 rounded-lg text-xs font-bold bg-semantic-surfaceInput text-semantic-textSecondary hover:bg-semantic-borderCard cursor-pointer flex items-center gap-1"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -685,7 +617,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
 
         <div className="space-y-2">
           {draftSlots.map((slot, index) => {
-            const durationText = formatSlotDuration(slot.start_time, slot.end_time, isRtl);
+            const durationText = formatClockDuration(slot.start_time, slot.end_time, currentLang);
 
             return (
               <div
