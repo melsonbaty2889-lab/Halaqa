@@ -1150,6 +1150,7 @@
     "availabilityAddedSuccess": "Availability slot added successfully!",
     "availabilityManagerTitle": "Manage Teachers Availability",
     "day": "Day",
+    "dayScheduleTitle": "مواعيد يوم",
     "fields": {
       "title": "Title"
     },
@@ -1163,6 +1164,7 @@
     "invalidTimeRange": "End time must be after start time.",
     "legacyTimezoneHint": "بعض المواعيد القديمة محفوظة بتوقيت مختلف؛ يظهر التوقيت الأصلي المحفوظ أسفل كل فترة.",
     "missingAcademyId": "تعذر تحديد الأكاديمية الحالية للحفظ.",
+    "noSlotsForDay": "لا توجد فترات مسجلة في هذا اليوم.",
     "noSlotsFound": "No availability slots recorded for this teacher.",
     "overlappingSlotsError": "يوجد تداخل بين فترتين في نفس اليوم ضمن القائمة المضافة.",
     "registeredSlots": "Registered Schedule",
@@ -1173,6 +1175,7 @@
     "selectTeacherFirst": "Please select a teacher first.",
     "slotDurationLabel": "المدة",
     "slotNumber": "الفترة",
+    "slotsWord": "فترات",
     "status_title": "Account Status",
     "subtitle": "Manage and organize teachers and supervisors data",
     "title": "Teaching & Admin Staff",

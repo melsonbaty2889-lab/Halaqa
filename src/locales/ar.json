@@ -1150,6 +1150,7 @@
     "availabilityAddedSuccess": "تم إضافة الموعد بنجاح!",
     "availabilityManagerTitle": "إدارة مواعيد توفر المعلمين",
     "day": "اليوم",
+    "dayScheduleTitle": "مواعيد يوم",
     "fields": {
       "title": "المسمى"
     },
@@ -1163,6 +1164,7 @@
     "invalidTimeRange": "وقت النهاية يجب أن يكون بعد وقت البداية.",
     "legacyTimezoneHint": "بعض المواعيد القديمة محفوظة بتوقيت مختلف؛ يظهر التوقيت الأصلي المحفوظ أسفل كل فترة.",
     "missingAcademyId": "تعذر تحديد الأكاديمية الحالية للحفظ.",
+    "noSlotsForDay": "لا توجد فترات مسجلة في هذا اليوم.",
     "noSlotsFound": "لا توجد مواعيد توفر مسجلة لهذا المعلم.",
     "overlappingSlotsError": "يوجد تداخل بين فترتين في نفس اليوم ضمن القائمة المضافة.",
     "registeredSlots": "جدول المواعيد المسجلة",
@@ -1173,6 +1175,7 @@
     "selectTeacherFirst": "يرجى اختيار المعلم أولاً.",
     "slotDurationLabel": "المدة",
     "slotNumber": "الفترة",
+    "slotsWord": "فترات",
     "status_title": "حالة الحساب",
     "subtitle": "إدارة وتنظيم بيانات المعلمين والمشرفين",
     "title": "الكادر التعليمي والإداري",
