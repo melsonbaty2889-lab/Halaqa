@@ -1413,6 +1413,7 @@
     "amountPlaceholder": "القيمة المالية",
     "availabilityAddedSuccess": "تم إضافة الموعد بنجاح!",
     "availabilityManagerTitle": "إدارة مواعيد توفر المعلمين",
+    "availabilityShortTitle": "مواعيد المعلم",
     "availabilityUpdatedSuccess": "تم تحديث الموعد بنجاح.",
     "compensation": {
       "hourly": "أجر بالساعة",
