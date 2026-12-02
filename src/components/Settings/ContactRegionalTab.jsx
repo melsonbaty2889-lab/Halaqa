@@ -110,6 +110,14 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
     [t]
   );
 
+  const timeFormatOptions = useMemo(
+    () => [
+      { label: t('settings.timeFormat12h', '12 ساعة (ص / م)'), value: '12h' },
+      { label: t('settings.timeFormat24h', '24 ساعة'), value: '24h' }
+    ],
+    [t]
+  );
+
   const daysList = useMemo(() => {
     return getDaysOptions(t).map((day) => ({
       key: normalizeDayValue(day.value).toLowerCase(),
@@ -194,6 +202,12 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
   const handleCalendarChange = (val) => {
     if (typeof updateField === 'function') {
       updateField('calendar_type', val);
+    }
+  };
+
+  const handleTimeFormatChange = (val) => {
+    if (typeof updateField === 'function') {
+      updateField('time_format', val);
     }
   };
 
@@ -301,7 +315,7 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 !overflow-visible">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 !overflow-visible">
               <Select
                 label={t('settings.timezone', 'المنطقة الزمنية')}
                 value={formData?.timezone ?? 'Africa/Cairo'}
@@ -315,6 +329,13 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
                 value={formData?.calendar_type ?? 'gregorian'}
                 onChange={handleCalendarChange}
                 options={calendarOptions}
+              />
+
+              <Select
+                label={t('settings.timeFormat', 'صيغة الوقت')}
+                value={formData?.time_format ?? '12h'}
+                onChange={handleTimeFormatChange}
+                options={timeFormatOptions}
               />
             </div>
 
