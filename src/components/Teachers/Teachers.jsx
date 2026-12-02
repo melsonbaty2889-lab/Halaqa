@@ -226,3 +226,4 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
       )}
     </>
   );
+}
