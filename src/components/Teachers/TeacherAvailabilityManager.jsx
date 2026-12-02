@@ -8,6 +8,8 @@ import { Select } from '@/components/UI';
 import CustomTimePicker from '@/components/UI/CustomTimePicker';
 import { getDaysOptions } from '@/constants/days';
 
+const DEFAULT_TIMEZONE = 'Africa/Cairo';
+
 const createEmptySlot = (defaultDay = 'Saturday') => ({
   tempId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   day_of_week: defaultDay,
@@ -44,7 +46,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const [availabilityList, setAvailabilityList] = useState([]);
   const [draftSlots, setDraftSlots] = useState([createEmptySlot('Saturday')]);
   const [academyTimeFormat, setAcademyTimeFormat] = useState('12h');
-  const [academyTimezone, setAcademyTimezone] = useState('');
+  const [academyTimezone, setAcademyTimezone] = useState(DEFAULT_TIMEZONE);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
 
@@ -206,13 +208,14 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     setMessage(null);
 
     try {
+      const targetTimezone = academyTimezone || DEFAULT_TIMEZONE;
       const rowsToInsert = draftSlots.map((slot) => ({
         academy_id: academyId,
         teacher_id: targetTeacher,
         day_of_week: slot.day_of_week,
         start_time: slot.start_time,
         end_time: slot.end_time,
-        timezone: academyTimezone || 'UTC',
+        timezone: targetTimezone,
         is_active: true
       }));
 
@@ -312,10 +315,10 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       )}
 
       <form onSubmit={handleAddAvailability} className="bg-semantic-surfaceInput/40 p-3.5 rounded-xl border border-semantic-borderCard space-y-3.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-semantic-actionPrimary">
-            <Plus className="w-4 h-4" />
-            <span>{t('teachers.addNewSlot', 'إضافة فترات توفر جديدة')}</span>
+            <Plus className="w-4 h-4 shrink-0" />
+            <bdi>{t('teachers.addNewSlot', 'إضافة فترات توفر جديدة')}</bdi>
           </div>
 
           <button
@@ -323,8 +326,8 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
             onClick={handleAddDraftSlot}
             className="text-xs font-bold px-3 py-1.5 rounded-lg bg-semantic-actionPrimary/15 text-semantic-actionPrimary border border-semantic-actionPrimary/30 hover:bg-semantic-actionPrimary/25 transition-colors flex items-center gap-1 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t('teachers.addAnotherSlot', 'إضافة فترة أخرى')}</span>
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <bdi>{t('teachers.addAnotherSlot', 'إضافة فترة أخرى')}</bdi>
           </button>
         </div>
 
@@ -403,13 +406,11 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
           <h3 className="text-xs font-bold text-semantic-textSecondary">
             {t('teachers.registeredSlots', 'جدول المواعيد المسجلة')} (<bdi>{availabilityList.length}</bdi>)
           </h3>
-          {(academyTimezone || academyTimeFormat) && (
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-semantic-textMuted">
-              {academyTimezone && <bdi>{academyTimezone}</bdi>}
-              {academyTimezone && academyTimeFormat && <span>•</span>}
-              <bdi>{timeFormatLabel}</bdi>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-semantic-textMuted">
+            <bdi>{academyTimezone || DEFAULT_TIMEZONE}</bdi>
+            <span>•</span>
+            <bdi>{timeFormatLabel}</bdi>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -421,11 +422,10 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
             availabilityList.map((item) => {
               const startFormatted = formatTimeDisplay(item.start_time, academyTimeFormat, isAr);
               const endFormatted = formatTimeDisplay(item.end_time, academyTimeFormat, isAr);
-              const effectiveTimezone = academyTimezone || item.timezone;
+              const effectiveTimezone = academyTimezone || DEFAULT_TIMEZONE;
               const hasDifferentSavedTimezone =
                 Boolean(item.timezone) &&
-                Boolean(academyTimezone) &&
-                item.timezone !== academyTimezone;
+                item.timezone !== effectiveTimezone;
 
               return (
                 <div
@@ -445,19 +445,17 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                       <span className="text-[11px] text-semantic-textSecondary">
                         {t('teachers.fromPrefix', 'من')} <bdi>{startFormatted}</bdi> {t('teachers.toPrefix', 'إلى')} <bdi>{endFormatted}</bdi>
                       </span>
-                      {effectiveTimezone && (
-                        <span className="text-[10px] text-semantic-textMuted">
-                          <bdi>{effectiveTimezone}</bdi>
-                          {hasDifferentSavedTimezone && (
-                            <>
-                              {' • '}
-                              <bdi>
-                                {t('teachers.savedTimezone', 'مسجل:')} {item.timezone}
-                              </bdi>
-                            </>
-                          )}
-                        </span>
-                      )}
+                      <span className="text-[10px] text-semantic-textMuted">
+                        <bdi>{effectiveTimezone}</bdi>
+                        {hasDifferentSavedTimezone && (
+                          <>
+                            {' • '}
+                            <bdi>
+                              {t('teachers.savedTimezone', 'مسجل:')} {item.timezone}
+                            </bdi>
+                          </>
+                        )}
+                      </span>
                     </div>
                   </div>
 
