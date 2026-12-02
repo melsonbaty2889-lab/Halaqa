@@ -1,10 +1,9 @@
 /* src/components/Teachers/TeacherGrid.jsx */
-
 import React from 'react';
 import { Users, FilterX } from 'lucide-react';
 import TeacherCard from './TeacherCard';
 
-export default function TeacherGrid({ teachers = [], loading, onSelectTeacher, onToggleStatus, onResetFilters, t }) {
+export default function TeacherGrid({ teachers = [], loading, onSelectTeacher, onManageAvailability, onToggleStatus, onResetFilters, t }) {
   if (loading) {
     return (
       <div className="text-center py-12 text-sm text-semantic-textSecondary">
@@ -31,13 +30,22 @@ export default function TeacherGrid({ teachers = [], loading, onSelectTeacher, o
     );
   }
 
+  const handleCardSelect = (person) => {
+    if (onManageAvailability && person?.id) {
+      onManageAvailability(person.id);
+    }
+    if (onSelectTeacher) {
+      onSelectTeacher(person);
+    }
+  };
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 relative z-0">
       {teachers.map((person) => (
         <TeacherCard
           key={person.id}
           person={person}
-          onClick={onSelectTeacher}
+          onClick={handleCardSelect}
           onToggleStatus={onToggleStatus}
         />
       ))}
