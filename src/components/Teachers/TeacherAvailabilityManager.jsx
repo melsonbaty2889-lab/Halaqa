@@ -9,7 +9,7 @@ import CustomTimePicker from '@/components/UI/CustomTimePicker';
 import { DAYS_ENUM, getDaysOptions, normalizeDayValue } from '@/constants/days';
 import { DEFAULT_TIMEZONE, formatClockDuration, formatTimeWithFormat } from '@/utils/timeUtils';
 
-const createEmptySlot = (defaultDay = DAYS_ENUM.SATURDAY, start_time = '16:00', end_time = '18:00') => ({
+const createEmptySlot = (defaultDay = DAYS_ENUM.SATURDAY, start_time = '', end_time = '') => ({
   tempId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   day_of_week: defaultDay,
   start_time,
@@ -31,8 +31,8 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const [editingSlotId, setEditingSlotId] = useState(null);
   const [editDraft, setEditDraft] = useState({
     day_of_week: DAYS_ENUM.SATURDAY,
-    start_time: '16:00',
-    end_time: '18:00'
+    start_time: '',
+    end_time: ''
   });
   const [academyTimeFormat, setAcademyTimeFormat] = useState('12h');
   const [academyTimezone, setAcademyTimezone] = useState(DEFAULT_TIMEZONE);
@@ -175,8 +175,8 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       ...prev,
       createEmptySlot(
         lastSlot?.day_of_week || selectedDayTab || DAYS_ENUM.SATURDAY,
-        lastSlot?.start_time || '16:00',
-        lastSlot?.end_time || '18:00'
+        lastSlot?.start_time || '',
+        lastSlot?.end_time || ''
       )
     ]);
   };
@@ -231,12 +231,17 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     setEditingSlotId(item.id);
     setEditDraft({
       day_of_week: normalizeDayValue(item.day_of_week) || selectedDayTab || DAYS_ENUM.SATURDAY,
-      start_time: item.start_time || '16:00',
-      end_time: item.end_time || '18:00'
+      start_time: item.start_time || '',
+      end_time: item.end_time || ''
     });
   };
 
   const handleSaveEditedSlot = async (id) => {
+    if (!editDraft.start_time || !editDraft.end_time) {
+      setMessage({ type: 'error', text: t('teachers.requiredTimeRange', 'يرجى تحديد وقت البداية والنهاية.') });
+      return;
+    }
+
     if (editDraft.start_time >= editDraft.end_time) {
       setMessage({ type: 'error', text: t('teachers.invalidTimeRange', 'وقت النهاية يجب أن يكون بعد وقت البداية.') });
       return;
@@ -293,6 +298,11 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
 
     if (!academyId) {
       setMessage({ type: 'error', text: t('teachers.missingAcademyId', 'تعذر تحديد الأكاديمية الحالية للحفظ.') });
+      return;
+    }
+
+    if (draftSlots.some((slot) => !slot.start_time || !slot.end_time)) {
+      setMessage({ type: 'error', text: t('teachers.requiredTimeRange', 'يرجى تحديد وقت البداية والنهاية لجميع الفترات.') });
       return;
     }
 
@@ -600,11 +610,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
         onSubmit={handleAddAvailability}
         className="bg-semantic-surfaceInput/35 p-3 rounded-xl border border-semantic-borderCard space-y-2.5"
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-semantic-textPrimary whitespace-nowrap">
-            {t('teachers.addSlot', 'إضافة فترة')}
-          </span>
-
+        <div className="flex items-center justify-end">
           <button
             type="button"
             onClick={handleAddDraftSlot}
