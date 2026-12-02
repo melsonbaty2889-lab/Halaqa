@@ -7,8 +7,7 @@ import { UI } from '@/theme/styles';
 import { Select } from '@/components/UI';
 import CustomTimePicker from '@/components/UI/CustomTimePicker';
 import { getDaysOptions } from '@/constants/days';
-
-const DEFAULT_TIMEZONE = 'Africa/Cairo';
+import { DEFAULT_TIMEZONE, formatTimeWithFormat } from '@/utils/timeUtils';
 
 const createEmptySlot = (defaultDay = 'Saturday') => ({
   tempId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -17,29 +16,10 @@ const createEmptySlot = (defaultDay = 'Saturday') => ({
   end_time: '18:00'
 });
 
-const formatTimeDisplay = (timeStr, timeFormat = '12h', isAr = true) => {
-  if (!timeStr || typeof timeStr !== 'string') return '';
-  const parts = timeStr.split(':');
-  if (parts.length < 2) return timeStr;
-
-  const hours24 = Number(parts[0]);
-  const minutes = String(parts[1]).padStart(2, '0');
-  if (Number.isNaN(hours24)) return timeStr;
-
-  if (timeFormat === '24h') {
-    return `${String(hours24).padStart(2, '0')}:${minutes}`;
-  }
-
-  const period = hours24 >= 12 ? (isAr ? 'م' : 'PM') : (isAr ? 'ص' : 'AM');
-  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
-  return `${String(hours12).padStart(2, '0')}:${minutes} ${period}`;
-};
-
 export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const { t, i18n } = useTranslation();
   const currentLang = String(i18n?.language || 'ar').toLowerCase();
   const isRtl = ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
-  const isAr = currentLang.startsWith('ar');
 
   const [teachers, setTeachers] = useState([]);
   const [selectedTeacher, setSelectedTeacher] = useState(teacherId || '');
@@ -420,8 +400,8 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
             </p>
           ) : (
             availabilityList.map((item) => {
-              const startFormatted = formatTimeDisplay(item.start_time, academyTimeFormat, isAr);
-              const endFormatted = formatTimeDisplay(item.end_time, academyTimeFormat, isAr);
+              const startFormatted = formatTimeWithFormat(item.start_time, academyTimeFormat, currentLang);
+              const endFormatted = formatTimeWithFormat(item.end_time, academyTimeFormat, currentLang);
               const effectiveTimezone = academyTimezone || DEFAULT_TIMEZONE;
               const hasDifferentSavedTimezone =
                 Boolean(item.timezone) &&
