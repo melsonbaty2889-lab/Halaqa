@@ -20,12 +20,6 @@ const WEEK_ORDER = [
   'Friday'
 ];
 
-const QUICK_TIME_PRESETS = [
-  { id: 'afternoon', labelAr: 'فترة العصر (16:00 - 18:00)', labelEn: 'Afternoon (16:00 - 18:00)', start: '16:00', end: '18:00' },
-  { id: 'evening', labelAr: 'فترة المساء (19:00 - 21:00)', labelEn: 'Evening (19:00 - 21:00)', start: '19:00', end: '21:00' },
-  { id: 'morning', labelAr: 'فترة الصباح (09:00 - 11:00)', labelEn: 'Morning (09:00 - 11:00)', start: '09:00', end: '11:00' }
-];
-
 const createEmptySlot = (defaultDay = 'Saturday', start_time = '16:00', end_time = '18:00') => ({
   tempId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   day_of_week: defaultDay,
@@ -220,21 +214,15 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     );
   };
 
-  const handleApplyPreset = (preset) => {
-    setDraftSlots((prev) => {
-      const targetDay = prev[prev.length - 1]?.day_of_week || selectedDayTab || 'Saturday';
-      return [
-        ...prev,
-        createEmptySlot(targetDay, preset.start, preset.end)
-      ];
-    });
-  };
-
   const handleAddDraftSlot = () => {
     const lastSlot = draftSlots[draftSlots.length - 1];
     setDraftSlots((prev) => [
       ...prev,
-      createEmptySlot(lastSlot?.day_of_week || selectedDayTab || 'Saturday')
+      createEmptySlot(
+        lastSlot?.day_of_week || selectedDayTab || 'Saturday',
+        lastSlot?.start_time || '16:00',
+        lastSlot?.end_time || '18:00'
+      )
     ]);
   };
 
@@ -542,7 +530,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
         )}
       </div>
 
-      {/* إضافة فترات جديدة مع قوالب وقت سريعة */}
+      {/* إضافة فترات جديدة */}
       <form
         onSubmit={handleAddAvailability}
         className="bg-semantic-surfaceInput/40 p-3.5 rounded-xl border border-semantic-borderCard space-y-3"
@@ -560,19 +548,6 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
             <Plus className="w-3.5 h-3.5 shrink-0" />
             <bdi>{t('teachers.addAnotherSlot', 'إضافة فترة')}</bdi>
           </button>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {QUICK_TIME_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => handleApplyPreset(preset)}
-              className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-semantic-surfaceCard text-semantic-textSecondary border border-semantic-borderCard hover:border-semantic-actionPrimary/40 hover:text-semantic-actionPrimary transition-colors cursor-pointer"
-            >
-              <bdi>{isRtl ? preset.labelAr : preset.labelEn}</bdi>
-            </button>
-          ))}
         </div>
 
         <div className="space-y-2.5">
