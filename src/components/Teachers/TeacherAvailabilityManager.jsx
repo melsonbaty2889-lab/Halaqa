@@ -1,5 +1,5 @@
 /* src/components/Teachers/TeacherAvailabilityManager.jsx */
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Calendar, Clock, Plus, Save, Trash2, CheckCircle2, AlertCircle, Power, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -30,7 +30,19 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
 
+  const activeTeacherId = teacherId || selectedTeacher;
+  const activeTimezone = academyTimezone || DEFAULT_TIMEZONE;
   const daysOptions = getDaysOptions(t);
+
+  const daysMap = useMemo(
+    () => Object.fromEntries(daysOptions.map((d) => [d.value, d.label])),
+    [daysOptions]
+  );
+
+  const teacherSelectOptions = useMemo(
+    () => teachers.map((item) => ({ value: item.id, label: item.name })),
+    [teachers]
+  );
 
   const fetchAcademyDisplaySettings = useCallback(async () => {
     if (!academyId) return;
@@ -74,7 +86,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
 
       const { data, error } = await query;
       if (error) throw error;
-      if (data && data.length > 0) {
+      if (data?.length > 0) {
         setTeachers(data);
         setSelectedTeacher((prev) => prev || (!teacherId ? data[0].id : prev));
       }
@@ -85,6 +97,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
 
   const fetchAvailability = useCallback(
     async (tId) => {
+      if (!tId) return;
       try {
         let query = supabase
           .from('teacher_availability')
@@ -99,7 +112,6 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
         }
 
         const { data, error } = await query;
-
         if (error) throw error;
         setAvailabilityList(data || []);
       } catch (err) {
@@ -120,11 +132,10 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   }, [teacherId, fetchTeachers]);
 
   useEffect(() => {
-    const targetId = teacherId || selectedTeacher;
-    if (targetId) {
-      fetchAvailability(targetId);
+    if (activeTeacherId) {
+      fetchAvailability(activeTeacherId);
     }
-  }, [teacherId, selectedTeacher, fetchAvailability]);
+  }, [activeTeacherId, fetchAvailability]);
 
   const handleAddDraftSlot = () => {
     const lastSlot = draftSlots[draftSlots.length - 1];
@@ -148,22 +159,38 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const hasInternalOverlap = (slots) => {
     for (let i = 0; i < slots.length; i += 1) {
       for (let j = i + 1; j < slots.length; j += 1) {
-        if (slots[i].day_of_week === slots[j].day_of_week) {
-          const isOverlapping =
-            slots[i].start_time < slots[j].end_time &&
-            slots[j].start_time < slots[i].end_time;
-          if (isOverlapping) return true;
+        if (
+          slots[i].day_of_week === slots[j].day_of_week &&
+          slots[i].start_time < slots[j].end_time &&
+          slots[j].start_time < slots[i].end_time
+        ) {
+          return true;
         }
       }
     }
     return false;
   };
 
+  const updateSlotRecord = async (id, updates, errorLabel) => {
+    try {
+      const { error } = await supabase
+        .from('teacher_availability')
+        .update(updates)
+        .eq('id', id);
+
+      if (error) throw error;
+      if (activeTeacherId) {
+        fetchAvailability(activeTeacherId);
+      }
+    } catch (err) {
+      console.error(errorLabel, err.message);
+    }
+  };
+
   const handleAddAvailability = async (e) => {
     e.preventDefault();
-    const targetTeacher = teacherId || selectedTeacher;
 
-    if (!targetTeacher) {
+    if (!activeTeacherId) {
       setMessage({ type: 'error', text: t('teachers.selectTeacherFirst', 'يرجى اختيار المعلم أولاً.') });
       return;
     }
@@ -173,8 +200,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       return;
     }
 
-    const hasInvalidRange = draftSlots.some((slot) => slot.start_time >= slot.end_time);
-    if (hasInvalidRange) {
+    if (draftSlots.some((slot) => slot.start_time >= slot.end_time)) {
       setMessage({ type: 'error', text: t('teachers.invalidTimeRange', 'وقت النهاية يجب أن يكون بعد وقت البداية في جميع الفترات.') });
       return;
     }
@@ -188,14 +214,13 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     setMessage(null);
 
     try {
-      const targetTimezone = academyTimezone || DEFAULT_TIMEZONE;
       const rowsToInsert = draftSlots.map((slot) => ({
         academy_id: academyId,
-        teacher_id: targetTeacher,
+        teacher_id: activeTeacherId,
         day_of_week: slot.day_of_week,
         start_time: slot.start_time,
         end_time: slot.end_time,
-        timezone: targetTimezone,
+        timezone: activeTimezone,
         is_active: true
       }));
 
@@ -207,7 +232,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
 
       setMessage({ type: 'success', text: t('teachers.availabilityAddedSuccess', 'تم حفظ مواعيد التوفر بنجاح!') });
       setDraftSlots([createEmptySlot('Saturday')]);
-      fetchAvailability(targetTeacher);
+      fetchAvailability(activeTeacherId);
     } catch (err) {
       setMessage({ type: 'error', text: t('common.errorOccurred', 'حدث خطأ أثناء الحفظ: ') + err.message });
     } finally {
@@ -215,54 +240,13 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     }
   };
 
-  const handleToggleSlotStatus = async (id, currentStatus) => {
-    const targetTeacher = teacherId || selectedTeacher;
-    try {
-      const { error } = await supabase
-        .from('teacher_availability')
-        .update({ is_active: !currentStatus })
-        .eq('id', id);
-
-      if (error) throw error;
-      fetchAvailability(targetTeacher);
-    } catch (err) {
-      console.error('خطأ في تحديث حالة الموعد:', err.message);
-    }
-  };
-
-  const handleDelete = async (id) => {
-    const targetTeacher = teacherId || selectedTeacher;
-    try {
-      const { error } = await supabase
-        .from('teacher_availability')
-        .update({
-          is_archived: true,
-          archived_at: new Date().toISOString()
-        })
-        .eq('id', id);
-
-      if (error) throw error;
-      fetchAvailability(targetTeacher);
-    } catch (err) {
-      console.error('خطأ في الحذف:', err.message);
-    }
-  };
-
-  const teacherSelectOptions = teachers.map((item) => ({
-    value: item.id,
-    label: item.name
-  }));
-
   const timeFormatLabel =
     academyTimeFormat === '24h'
       ? t('settings.timeFormat24h', '24 ساعة')
       : t('settings.timeFormat12h', '12 ساعة (ص / م)');
 
   return (
-    <div
-      dir={isRtl ? 'rtl' : 'ltr'}
-      className="w-full flex flex-col gap-5"
-    >
+    <div dir={isRtl ? 'rtl' : 'ltr'} className="w-full flex flex-col gap-4">
       {!teacherId && teachers.length > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-semantic-borderCard pb-3">
           <div className="flex items-center gap-2">
@@ -276,7 +260,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
               title={t('teachers.selectTeacher', 'اختر المعلم')}
               placeholder={t('teachers.selectTeacher', 'اختر المعلم')}
               value={selectedTeacher}
-              onChange={(v) => setSelectedTeacher(v)}
+              onChange={setSelectedTeacher}
               options={teacherSelectOptions}
             />
           </div>
@@ -284,22 +268,30 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       )}
 
       {message && (
-        <div className={`p-3 rounded-xl flex items-center gap-2 text-xs font-bold ${
-          message.type === 'success'
-            ? 'bg-semantic-successBg text-semantic-success border border-semantic-successBorder/30'
-            : 'bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/30'
-        }`}>
-          {message.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+        <div
+          className={`p-3 rounded-xl flex items-center gap-2 text-xs font-bold ${
+            message.type === 'success'
+              ? 'bg-semantic-successBg text-semantic-success border border-semantic-successBorder/30'
+              : 'bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/30'
+          }`}
+        >
+          {message.type === 'success' ? (
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 shrink-0" />
+          )}
           <span>{message.text}</span>
         </div>
       )}
 
-      <form onSubmit={handleAddAvailability} className="bg-semantic-surfaceInput/40 p-3.5 rounded-xl border border-semantic-borderCard space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-semantic-actionPrimary">
-            <Plus className="w-4 h-4 shrink-0" />
-            <bdi>{t('teachers.addNewSlot', 'إضافة فترات توفر جديدة')}</bdi>
-          </div>
+      <form
+        onSubmit={handleAddAvailability}
+        className="bg-semantic-surfaceInput/40 p-3.5 rounded-xl border border-semantic-borderCard space-y-3"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs sm:text-sm font-bold text-semantic-textPrimary">
+            {t('teachers.addNewSlot', 'إضافة فترة توفر')}
+          </span>
 
           <button
             type="button"
@@ -307,21 +299,21 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
             className="text-xs font-bold px-3 py-1.5 rounded-lg bg-semantic-actionPrimary/15 text-semantic-actionPrimary border border-semantic-actionPrimary/30 hover:bg-semantic-actionPrimary/25 transition-colors flex items-center gap-1 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" />
-            <bdi>{t('teachers.addAnotherSlot', 'إضافة فترة أخرى')}</bdi>
+            <bdi>{t('teachers.addAnotherSlot', 'إضافة فترة')}</bdi>
           </button>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {draftSlots.map((slot, index) => (
             <div
               key={slot.tempId}
               className="p-3 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard space-y-2.5"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-semantic-textSecondary">
-                  {t('teachers.slotNumber', 'الفترة')} #<bdi>{index + 1}</bdi>
-                </span>
-                {draftSlots.length > 1 && (
+              {draftSlots.length > 1 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-semantic-textSecondary">
+                    {t('teachers.slotNumber', 'الفترة')} #<bdi>{index + 1}</bdi>
+                  </span>
                   <button
                     type="button"
                     onClick={() => handleRemoveDraftSlot(slot.tempId)}
@@ -330,8 +322,8 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
-                )}
-              </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
@@ -381,19 +373,19 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
         </button>
       </form>
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2.5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
           <h3 className="text-xs font-bold text-semantic-textSecondary">
             {t('teachers.registeredSlots', 'جدول المواعيد المسجلة')} (<bdi>{availabilityList.length}</bdi>)
           </h3>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-semantic-textMuted">
-            <bdi>{academyTimezone || DEFAULT_TIMEZONE}</bdi>
+            <bdi>{activeTimezone}</bdi>
             <span>•</span>
             <bdi>{timeFormatLabel}</bdi>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           {availabilityList.length === 0 ? (
             <p className="text-xs text-semantic-textMuted py-6 col-span-2 text-center bg-semantic-surfaceCard rounded-xl border border-semantic-borderCard">
               {t('teachers.noSlotsFound', 'لا توجد مواعيد توفر مسجلة لهذا المعلم.')}
@@ -402,60 +394,73 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
             availabilityList.map((item) => {
               const startFormatted = formatTimeWithFormat(item.start_time, academyTimeFormat, currentLang);
               const endFormatted = formatTimeWithFormat(item.end_time, academyTimeFormat, currentLang);
-              const effectiveTimezone = academyTimezone || DEFAULT_TIMEZONE;
-              const hasDifferentSavedTimezone =
-                Boolean(item.timezone) &&
-                item.timezone !== effectiveTimezone;
+              const hasDifferentSavedTimezone = Boolean(item.timezone) && item.timezone !== activeTimezone;
+              const isSlotActive = item.is_active !== false;
 
               return (
                 <div
                   key={item.id}
-                  className={`p-3.5 bg-semantic-surfaceCard rounded-xl border border-semantic-borderCard flex items-center justify-between transition-opacity ${
-                    item.is_active === false ? 'opacity-60' : 'opacity-100'
+                  className={`p-3 bg-semantic-surfaceCard rounded-xl border border-semantic-borderCard flex items-center justify-between gap-2 transition-opacity ${
+                    isSlotActive ? 'opacity-100' : 'opacity-60'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className={`p-2 rounded-lg ${item.is_active !== false ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary' : 'bg-semantic-surfaceInput text-semantic-textSecondary'}`}>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className={`p-2 rounded-lg shrink-0 ${
+                        isSlotActive
+                          ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary'
+                          : 'bg-semantic-surfaceInput text-semantic-textSecondary'
+                      }`}
+                    >
                       <Clock className="w-4 h-4" />
                     </div>
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-xs font-bold text-semantic-textPrimary">
-                        {daysOptions.find((d) => d.value === item.day_of_week)?.label || item.day_of_week}
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="text-xs font-bold text-semantic-textPrimary truncate">
+                        {daysMap[item.day_of_week] || item.day_of_week}
                       </span>
                       <span className="text-[11px] text-semantic-textSecondary">
-                        {t('teachers.fromPrefix', 'من')} <bdi>{startFormatted}</bdi> {t('teachers.toPrefix', 'إلى')} <bdi>{endFormatted}</bdi>
+                        {t('teachers.fromPrefix', 'من')} <bdi>{startFormatted}</bdi>{' '}
+                        {t('teachers.toPrefix', 'إلى')} <bdi>{endFormatted}</bdi>
                       </span>
-                      <span className="text-[10px] text-semantic-textMuted">
-                        <bdi>{effectiveTimezone}</bdi>
-                        {hasDifferentSavedTimezone && (
-                          <>
-                            {' • '}
-                            <bdi>
-                              {t('teachers.savedTimezone', 'مسجل:')} {item.timezone}
-                            </bdi>
-                          </>
-                        )}
-                      </span>
+                      {hasDifferentSavedTimezone && (
+                        <span className="text-[10px] text-semantic-textMuted">
+                          <bdi>
+                            {t('teachers.savedTimezone', 'مسجل:')} {item.timezone}
+                          </bdi>
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
-                      onClick={() => handleToggleSlotStatus(item.id, item.is_active)}
+                      onClick={() =>
+                        updateSlotRecord(
+                          item.id,
+                          { is_active: !isSlotActive },
+                          'خطأ في تحديث حالة الموعد:'
+                        )
+                      }
                       className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                        item.is_active !== false
+                        isSlotActive
                           ? 'bg-semantic-successBg text-semantic-success hover:bg-semantic-success/20'
                           : 'bg-semantic-surfaceInput text-semantic-textSecondary hover:bg-semantic-borderCard'
                       }`}
-                      title={item.is_active !== false ? t('common.active', 'نشط') : t('common.inactive', 'غير نشط')}
+                      title={isSlotActive ? t('common.active', 'نشط') : t('common.inactive', 'غير نشط')}
                     >
                       <Power className="w-4 h-4" />
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => handleDelete(item.id)}
+                      onClick={() =>
+                        updateSlotRecord(
+                          item.id,
+                          { is_archived: true, archived_at: new Date().toISOString() },
+                          'خطأ في الحذف:'
+                        )
+                      }
                       className="p-1.5 rounded-lg bg-semantic-dangerBg text-semantic-danger hover:bg-semantic-danger/20 transition-colors cursor-pointer"
                       title={t('common.delete', 'حذف')}
                     >
