@@ -155,3 +155,37 @@ export function convertTimeBetweenZones(
     toTimezone: safeTo
   };
 }
+
+export function formatConvertedSlotRange({
+  startTime,
+  endTime,
+  fromTimezone = DEFAULT_TIMEZONE,
+  toTimezone = DEFAULT_TIMEZONE,
+  timeFormat = '12h',
+  lang = 'ar',
+  referenceDate = new Date()
+}) {
+  const startConverted = convertTimeBetweenZones(
+    startTime,
+    fromTimezone,
+    toTimezone,
+    referenceDate
+  );
+  const endConverted = convertTimeBetweenZones(
+    endTime,
+    fromTimezone,
+    toTimezone,
+    referenceDate
+  );
+
+  return {
+    startTime: startConverted.time,
+    endTime: endConverted.time,
+    startFormatted: formatTimeWithFormat(startConverted.time, timeFormat, lang),
+    endFormatted: formatTimeWithFormat(endConverted.time, timeFormat, lang),
+    dayShift: startConverted.dayShift,
+    endDayShift: endConverted.dayShift,
+    fromTimezone: startConverted.fromTimezone,
+    toTimezone: startConverted.toTimezone
+  };
+}
