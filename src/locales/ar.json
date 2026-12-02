@@ -1165,6 +1165,7 @@
     "noSlotsFound": "لا توجد مواعيد توفر مسجلة لهذا المعلم.",
     "overlappingSlotsError": "يوجد تداخل بين فترتين في نفس اليوم ضمن القائمة المضافة.",
     "registeredSlots": "جدول المواعيد المسجلة",
+    "savedTimezone": "مسجل:",
     "saveSlot": "حفظ موعد التوفر",
     "searchPlaceholder": "البحث بالاسم، الهاتف...",
     "selectTeacher": "اختر المعلم",

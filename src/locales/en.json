@@ -1165,6 +1165,7 @@
     "noSlotsFound": "No availability slots recorded for this teacher.",
     "overlappingSlotsError": "يوجد تداخل بين فترتين في نفس اليوم ضمن القائمة المضافة.",
     "registeredSlots": "Registered Schedule",
+    "savedTimezone": "مسجل:",
     "saveSlot": "Save Availability Slot",
     "searchPlaceholder": "Search by name, phone...",
     "selectTeacher": "Select Teacher",
