@@ -12,8 +12,7 @@ import {
   X,
   Pencil,
   Check,
-  RotateCcw,
-  Archive
+  RotateCcw
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { UI } from '@/theme/styles';
@@ -86,6 +85,72 @@ const hasTimeOverlap = (startA, endA, startB, endB) => {
   const a = getSlotRange(startA, endA);
   const b = getSlotRange(startB, endB);
   return Boolean(a && b && a.startMins < b.endMins && b.startMins < a.endMins);
+};
+
+const convertClockTimeBetweenZones = (
+  timeStr,
+  sourceTz,
+  targetTz,
+  timeFormat = '12h',
+  locale = 'ar',
+  referenceDate = new Date()
+) => {
+  if (!timeStr || !sourceTz || !targetTz || sourceTz === targetTz) {
+    return formatTimeWithFormat(timeStr, timeFormat, locale);
+  }
+
+  const parts = String(timeStr).trim().split(':');
+  const hour = parseInt(parts[0], 10);
+  const minute = parseInt(parts[1], 10);
+  if (Number.isNaN(hour) || Number.isNaN(minute)) {
+    return formatTimeWithFormat(timeStr, timeFormat, locale);
+  }
+
+  try {
+    const y = referenceDate.getUTCFullYear();
+    const m = String(referenceDate.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(referenceDate.getUTCDate()).padStart(2, '0');
+    const hh = String(hour).padStart(2, '0');
+    const mm = String(minute).padStart(2, '0');
+
+    const sourceFormatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: sourceTz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    });
+
+    const guessUtc = new Date(`${y}-${m}-${d}T${hh}:${mm}:00Z`);
+    const partsMap = Object.fromEntries(
+      sourceFormatter.formatToParts(guessUtc).map((p) => [p.type, p.value])
+    );
+
+    const actualInSource = Date.UTC(
+      Number(partsMap.year),
+      Number(partsMap.month) - 1,
+      Number(partsMap.day),
+      Number(partsMap.hour === '24' ? '00' : partsMap.hour),
+      Number(partsMap.minute),
+      Number(partsMap.second || '0')
+    );
+    const desiredInSource = Date.UTC(y, referenceDate.getUTCMonth(), referenceDate.getUTCDate(), hour, minute, 0);
+    const adjustedUtc = new Date(guessUtc.getTime() + (desiredInSource - actualInSource));
+
+    const targetFormatter = new Intl.DateTimeFormat(locale.startsWith('ar') ? 'ar-SA' : locale, {
+      timeZone: targetTz,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: timeFormat !== '24h'
+    });
+
+    return targetFormatter.format(adjustedUtc);
+  } catch {
+    return formatTimeWithFormat(timeStr, timeFormat, locale);
+  }
 };
 
 const formatSlotsCountText = (count, t, isArabic) => {
@@ -512,7 +577,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                 : 'bg-semantic-surfaceCard text-semantic-textSecondary border-semantic-borderCard hover:bg-semantic-surfaceInput'
             }`}
           >
-            <Archive className="w-3 h-3" />
+            <RotateCcw className="w-3 h-3" />
             <span>{t('teachers.archivedSlots', 'الأرشيف')}</span>
             <bdi>({archivedList.length})</bdi>
           </button>
@@ -560,8 +625,24 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {archivedList.map((item) => {
-                const startFormatted = formatTimeWithFormat(item.start_time, academyTimeFormat, currentLang);
-                const endFormatted = formatTimeWithFormat(item.end_time, academyTimeFormat, currentLang);
+                const sourceTz = item.timezone || activeTimezone;
+                const hasDifferentSavedTimezone = Boolean(item.timezone) && item.timezone !== activeTimezone;
+                const displayStart = convertClockTimeBetweenZones(
+                  item.start_time,
+                  sourceTz,
+                  activeTimezone,
+                  academyTimeFormat,
+                  currentLang
+                );
+                const displayEnd = convertClockTimeBetweenZones(
+                  item.end_time,
+                  sourceTz,
+                  activeTimezone,
+                  academyTimeFormat,
+                  currentLang
+                );
+                const originalStart = formatTimeWithFormat(item.start_time, academyTimeFormat, currentLang);
+                const originalEnd = formatTimeWithFormat(item.end_time, academyTimeFormat, currentLang);
                 const durationText = formatClockDuration(item.start_time, item.end_time, currentLang);
                 const dayKey = normalizeDayValue(item.day_of_week) || item.day_of_week;
 
@@ -579,20 +660,26 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                         className="inline-flex flex-row items-center gap-1.5 text-xs font-bold text-semantic-textPrimary w-fit whitespace-nowrap [unicode-bidi:isolate]"
                       >
                         <bdi dir="ltr" className="whitespace-nowrap [unicode-bidi:isolate]">
-                          {`\u200E${startFormatted}\u200E`}
+                          {`\u200E${displayStart}\u200E`}
                         </bdi>
                         <span dir="ltr" className="text-semantic-textMuted [unicode-bidi:isolate]">
                           {'\u200E-\u200E'}
                         </span>
                         <bdi dir="ltr" className="whitespace-nowrap [unicode-bidi:isolate]">
-                          {`\u200E${endFormatted}\u200E`}
+                          {`\u200E${displayEnd}\u200E`}
                         </bdi>
                       </span>
-                      {durationText && (
-                        <span className="text-[10px] text-semantic-textMuted">
-                          <bdi>{durationText}</bdi>
-                        </span>
-                      )}
+                      <span className="text-[10px] text-semantic-textMuted">
+                        {durationText ? <bdi>{durationText}</bdi> : ''}
+                        {hasDifferentSavedTimezone && (
+                          <>
+                            {durationText ? ' • ' : ''}
+                            <bdi>
+                              {`${t('teachers.originalTime', 'الأصل')}: ${originalStart} - ${originalEnd} (${formatTimezoneLabel(sourceTz)})`}
+                            </bdi>
+                          </>
+                        )}
+                      </span>
                     </div>
 
                     <button
@@ -658,10 +745,25 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {visibleDaySlots.map((item) => {
-                  const startFormatted = formatTimeWithFormat(item.start_time, academyTimeFormat, currentLang);
-                  const endFormatted = formatTimeWithFormat(item.end_time, academyTimeFormat, currentLang);
-                  const durationText = formatClockDuration(item.start_time, item.end_time, currentLang);
+                  const sourceTz = item.timezone || activeTimezone;
                   const hasDifferentSavedTimezone = Boolean(item.timezone) && item.timezone !== activeTimezone;
+                  const displayStart = convertClockTimeBetweenZones(
+                    item.start_time,
+                    sourceTz,
+                    activeTimezone,
+                    academyTimeFormat,
+                    currentLang
+                  );
+                  const displayEnd = convertClockTimeBetweenZones(
+                    item.end_time,
+                    sourceTz,
+                    activeTimezone,
+                    academyTimeFormat,
+                    currentLang
+                  );
+                  const originalStart = formatTimeWithFormat(item.start_time, academyTimeFormat, currentLang);
+                  const originalEnd = formatTimeWithFormat(item.end_time, academyTimeFormat, currentLang);
+                  const durationText = formatClockDuration(item.start_time, item.end_time, currentLang);
                   const isSlotActive = item.is_active !== false;
 
                   if (editingSlotId === item.id) {
@@ -753,13 +855,13 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                             className="inline-flex flex-row items-center gap-1.5 text-xs font-bold text-semantic-textPrimary w-fit whitespace-nowrap [unicode-bidi:isolate]"
                           >
                             <bdi dir="ltr" className="whitespace-nowrap [unicode-bidi:isolate]">
-                              {`\u200E${startFormatted}\u200E`}
+                              {`\u200E${displayStart}\u200E`}
                             </bdi>
                             <span dir="ltr" className="text-semantic-textMuted [unicode-bidi:isolate]">
                               {'\u200E-\u200E'}
                             </span>
                             <bdi dir="ltr" className="whitespace-nowrap [unicode-bidi:isolate]">
-                              {`\u200E${endFormatted}\u200E`}
+                              {`\u200E${displayEnd}\u200E`}
                             </bdi>
                           </span>
                           <span className="text-[10px] text-semantic-textSecondary">
@@ -767,7 +869,9 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                             {hasDifferentSavedTimezone && (
                               <>
                                 {durationText ? ' • ' : ''}
-                                <bdi>{formatTimezoneLabel(item.timezone)}</bdi>
+                                <bdi>
+                                  {`${t('teachers.originalTime', 'الأصل')}: ${originalStart} - ${originalEnd} (${formatTimezoneLabel(sourceTz)})`}
+                                </bdi>
                               </>
                             )}
                           </span>
