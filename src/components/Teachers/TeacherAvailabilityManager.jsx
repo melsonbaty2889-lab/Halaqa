@@ -17,7 +17,79 @@ const createEmptySlot = (defaultDay = DAYS_ENUM.SATURDAY, start_time = '', end_t
   end_time
 });
 
-const hasTimeOverlap = (startA, endA, startB, endB) => startA < endB && startB < endA;
+const parseSlotMinutes = (timeStr, { isEndTime = false, startMinutes = null } = {}) => {
+  if (!timeStr || typeof timeStr !== 'string') return null;
+  const trimmed = timeStr.trim().toLowerCase();
+
+  // صيغة 12 ساعة مثل 09:00 م أو 12:00 ص أو 9:00 pm
+  const match12 = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(ص|م|am|pm)$/i);
+  if (match12) {
+    let hour = parseInt(match12[1], 10);
+    const minute = parseInt(match12[2], 10);
+    if (hour < 1 || hour > 12 || minute < 0 || minute > 59) return null;
+
+    const period = match12[3].toLowerCase();
+    const isAm = period === 'ص' || period === 'am';
+    const isPm = period === 'م' || period === 'pm';
+
+    if (isAm) {
+      if (hour === 12) {
+        // 12:00 ص كنهاية يوم (منتصف الليل) إذا جاءت بعد وقت مساءً
+        if (isEndTime && startMinutes !== null && startMinutes >= 12 * 60) {
+          return 24 * 60;
+        }
+        return minute;
+      }
+      return hour * 60 + minute;
+    }
+
+    if (isPm) {
+      const pmHour = hour === 12 ? 12 : hour + 12;
+      return pmHour * 60 + minute;
+    }
+  }
+
+  // صيغة 24 ساعة مثل 09:00 أو 21:00 أو 00:00
+  const match24 = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (match24) {
+    const hour = parseInt(match24[1], 10);
+    const minute = parseInt(match24[2], 10);
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+
+    let total = hour * 60 + minute;
+    if (isEndTime && hour === 0 && minute === 0 && startMinutes !== null && startMinutes > 0) {
+      total = 24 * 60;
+    }
+    return total;
+  }
+
+  return null;
+};
+
+const isValidSlotRange = (startTime, endTime) => {
+  const startMins = parseSlotMinutes(startTime, { isEndTime: false });
+  if (startMins === null) return false;
+  const endMins = parseSlotMinutes(endTime, { isEndTime: true, startMinutes: startMins });
+  if (endMins === null) return false;
+  return endMins > startMins;
+};
+
+const getSlotComparableRange = (startTime, endTime) => {
+  const startMins = parseSlotMinutes(startTime, { isEndTime: false });
+  if (startMins === null) return null;
+  const endMins = parseSlotMinutes(endTime, { isEndTime: true, startMinutes: startMins });
+  if (endMins === null || endMins <= startMins) return null;
+  return { startMins, endMins };
+};
+
+const hasTimeOverlap = (startA, endA, startB, endB) => {
+  const rangeA = getSlotComparableRange(startA, endA);
+  const rangeB = getSlotComparableRange(startB, endB);
+  if (rangeA && rangeB) {
+    return rangeA.startMins < rangeB.endMins && rangeB.startMins < rangeA.endMins;
+  }
+  return startA < endB && startB < endA;
+};
 
 const formatSlotsCountText = (count, t, isArabic) => {
   const n = Number(count) || 0;
@@ -294,7 +366,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       return;
     }
 
-    if (editDraft.start_time >= editDraft.end_time) {
+    if (!isValidSlotRange(editDraft.start_time, editDraft.end_time)) {
       setMessage({ type: 'error', text: t('teachers.invalidTimeRange', 'وقت النهاية يجب أن يكون بعد وقت البداية.') });
       return;
     }
@@ -365,7 +437,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       return;
     }
 
-    if (draftSlots.some((slot) => slot.start_time >= slot.end_time)) {
+    if (draftSlots.some((slot) => !isValidSlotRange(slot.start_time, slot.end_time))) {
       setMessage({ type: 'error', text: t('teachers.invalidTimeRange', 'وقت النهاية يجب أن يكون بعد وقت البداية في جميع الفترات.') });
       return;
     }
@@ -444,7 +516,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-semantic-surfaceInput/40 border border-semantic-borderCard text-[11px] text-semantic-textMuted">
-        <span className="font-bold text-semantic-textSecondary">
+        <span className="font-bold text-semantic-textSecondary shrink-0">
           <bdi>{formatSlotsCountText(availabilityList.length, t, isArabic)}</bdi>
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -612,7 +684,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                     <div className="flex flex-col gap-0.5 min-w-0 text-start">
                       <span
                         dir="ltr"
-                        className="inline-flex flex-wrap items-center gap-1 text-xs font-bold text-semantic-textPrimary w-fit"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-semantic-textPrimary w-fit whitespace-nowrap"
                       >
                         <bdi dir="ltr" className="whitespace-nowrap">{startFormatted}</bdi>
                         <span>-</span>
