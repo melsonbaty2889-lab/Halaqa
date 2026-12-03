@@ -83,12 +83,12 @@ export function formatTimeWithFormat(timeStr, timeFormat = '12h', lang = 'ar') {
   const isArOrUr = ['ar', 'ur'].includes(cleanLang);
 
   if (format === '24h') {
-    return formatDigits(`${String(hours24).padStart(2, '0')}:${minutes}`);
+    return `\u200E${formatDigits(`${String(hours24).padStart(2, '0')}:${minutes}`)}\u200E`;
   }
 
   const period = hours24 >= 12 ? (isArOrUr ? 'م' : 'PM') : (isArOrUr ? 'ص' : 'AM');
   const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
-  return formatDigits(`${String(hours12).padStart(2, '0')}:${minutes} ${period}`);
+  return `\u200E${formatDigits(`${String(hours12).padStart(2, '0')}:${minutes} ${period}`)}\u200E`;
 }
 
 function getTimezoneOffsetMinutes(timeZone, referenceDate = new Date()) {
