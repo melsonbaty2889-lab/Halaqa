@@ -13,29 +13,6 @@ import { getCurrencies } from '@/constants/currencies';
 import { getIjazatOptions } from '@/constants/ijazat';
 import { getStaffTitles } from '@/constants/staffTitles';
 
-const ALLOWED_SPECIALIZATIONS = [
-  'quran_teacher',
-  'sanad_teacher',
-  'nouraniyah_teacher',
-  'islamic_studies_teacher',
-  'admin'
-];
-
-const ALLOWED_IJAZAS = [
-  'hafs_asim',
-  'warsh_nafi',
-  'qalun_nafi',
-  'duri_abi_amr',
-  'qiraat_sab',
-  'qiraat_ashr_sughra',
-  'qiraat_ashr_kubra',
-  'jazariyyah',
-  'tuhfat_atfal',
-  'shatibiyyah',
-  'other_riwayat',
-  'general_sanad'
-];
-
 const INITIAL_FORM_DATA = {
   name: '',
   email: '',
@@ -75,15 +52,28 @@ export default function AddStaffModal({
   const isModalVisible = Boolean(isOpen || open);
 
   useEffect(() => {
-    if (isModalVisible) {
-      setFeedback({ type: '', message: '' });
-      setFormData(INITIAL_FORM_DATA);
-    }
+    if (!isModalVisible) return;
+    setFeedback({ type: '', message: '' });
+    setFormData(INITIAL_FORM_DATA);
   }, [isModalVisible]);
 
   const titlesList = useMemo(() => getStaffTitles(t), [t]);
+  const allowedSpecializations = useMemo(() => titlesList.map((item) => item.value), [titlesList]);
   const timezoneOptions = useMemo(() => getTimezoneOptions(t), [t]);
   const ijazatOptions = useMemo(() => getIjazatOptions(t), [t]);
+  const allowedIjazaIds = useMemo(() => new Set(ijazatOptions.map((item) => item.id)), [ijazatOptions]);
+  const currenciesList = useMemo(() => getCurrencies(t), [t]);
+
+  const currencyByCountry = useMemo(
+    () =>
+      currenciesList.reduce((acc, curr) => {
+        if (curr.countryCode && !acc[curr.countryCode]) {
+          acc[curr.countryCode] = curr.code;
+        }
+        return acc;
+      }, {}),
+    [currenciesList]
+  );
 
   const roleOptions = useMemo(
     () => [
@@ -113,11 +103,11 @@ export default function AddStaffModal({
 
   const currencyOptions = useMemo(
     () =>
-      getCurrencies(t).map((c) => ({
+      currenciesList.map((c) => ({
         value: c.code,
         label: `${c.code} (${c.symbol}) - ${c.name}`
       })),
-    [t]
+    [currenciesList]
   );
 
   const handleChange = (field, val) => {
@@ -128,9 +118,8 @@ export default function AddStaffModal({
       if (field === 'country') {
         const countryData = COUNTRIES_MAP[value];
         if (countryData?.timezone) updated.timezone = countryData.timezone;
-        if (value === 'EG') updated.currency = 'EGP';
-        else if (value === 'SA') updated.currency = 'SAR';
-        else if (value === 'TR') updated.currency = 'TRY';
+        const matchedCurrency = currencyByCountry[value] || (value === 'TR' ? 'TRY' : '');
+        if (matchedCurrency) updated.currency = matchedCurrency;
       }
 
       if (field === 'compensationType' && value === 'volunteer') {
@@ -184,13 +173,14 @@ export default function AddStaffModal({
           ? `${formData.countryCode || ''}${formData.phone}`.trim()
           : null;
 
-        const rawTitle = formData.title || (formData.role === 'admin' ? 'admin' : 'quran_teacher');
-        const validSpecialization = ALLOWED_SPECIALIZATIONS.includes(rawTitle)
+        const fallbackSpecialization = allowedSpecializations[0] || 'quran_teacher';
+        const rawTitle = formData.title || (formData.role === 'admin' ? 'admin' : fallbackSpecialization);
+        const validSpecialization = allowedSpecializations.includes(rawTitle)
           ? rawTitle
-          : 'quran_teacher';
+          : fallbackSpecialization;
 
         const validIjazas = formData.isTeaching
-          ? (formData.ijazat || []).filter((item) => ALLOWED_IJAZAS.includes(item))
+          ? (formData.ijazat || []).filter((item) => allowedIjazaIds.has(item))
           : [];
 
         const { data: teacherData, error: teacherError } = await supabase
