@@ -61,6 +61,14 @@ const getSlotRange = (startTime, endTime) => {
   return { startMins, endMins };
 };
 
+const normalizeDbEndTime = (startTime, endTime) => {
+  const range = getSlotRange(startTime, endTime);
+  if (range && range.endMins === 24 * 60) {
+    return '23:59:59';
+  }
+  return endTime;
+};
+
 const hasTimeOverlap = (startA, endA, startB, endB) => {
   const a = getSlotRange(startA, endA);
   const b = getSlotRange(startB, endB);
@@ -78,10 +86,13 @@ const formatSlotsCountText = (count, t, isArabic) => {
   return `${n} ${t('teachers.slotSingularUnit', 'فترة')}`;
 };
 
-const formatFriendlySaveError = (rawMessage, fallbackPrefix, overlapText) => {
+const formatFriendlySaveError = (rawMessage, fallbackPrefix, overlapText, timeOrderText) => {
   const cleanMsg = String(rawMessage || '').trim();
   if (/overlap_error/i.test(cleanMsg)) {
     return cleanMsg.replace(/^.*?overlap_error\s*:\s*/i, '').trim() || overlapText;
+  }
+  if (/chk_teacher_availability_time_order/i.test(cleanMsg)) {
+    return timeOrderText;
   }
   return `${fallbackPrefix}${cleanMsg}`;
 };
@@ -253,7 +264,8 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       text: formatFriendlySaveError(
         err?.message,
         fallbackPrefix,
-        t('teachers.overlappingSlotsError', 'يوجد تعارض في المواعيد لنفس المعلم في هذا اليوم والوقت.')
+        t('teachers.overlappingSlotsError', 'يوجد تعارض في المواعيد لنفس المعلم في هذا اليوم والوقت.'),
+        t('teachers.invalidTimeRange', 'وقت النهاية يجب أن يكون بعد وقت البداية ضمن نفس اليوم.')
       )
     });
   };
@@ -323,7 +335,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
         .update({
           day_of_week: editDraft.day_of_week,
           start_time: editDraft.start_time,
-          end_time: editDraft.end_time,
+          end_time: normalizeDbEndTime(editDraft.start_time, editDraft.end_time),
           timezone: activeTimezone
         })
         .eq('id', id);
@@ -370,7 +382,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
         teacher_id: activeTeacherId,
         day_of_week: slot.day_of_week,
         start_time: slot.start_time,
-        end_time: slot.end_time,
+        end_time: normalizeDbEndTime(slot.start_time, slot.end_time),
         timezone: activeTimezone,
         is_active: true
       }));
