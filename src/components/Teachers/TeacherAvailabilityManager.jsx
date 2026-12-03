@@ -45,6 +45,14 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const daysOptions = useMemo(() => getDaysOptions(t), [t]);
   const timezoneOptions = useMemo(() => getTimezoneOptions(t), [t]);
 
+  const getSlotsWord = useCallback(
+    (count) =>
+      Number(count) === 1
+        ? t('teachers.slotWordSingular', 'فترة')
+        : t('teachers.slotsWord', 'فترات'),
+    [t]
+  );
+
   const timezoneMap = useMemo(() => {
     const map = {};
     timezoneOptions.forEach((tz) => {
@@ -398,7 +406,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-semantic-surfaceInput/40 border border-semantic-borderCard text-[11px] text-semantic-textMuted">
         <span>
-          <bdi>{availabilityList.length}</bdi> {t('teachers.slotsWord', 'فترات')}
+          <bdi>{availabilityList.length}</bdi> {getSlotsWord(availabilityList.length)}
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
           {timezoneLabel && <bdi>{timezoneLabel}</bdi>}
@@ -461,7 +469,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
             {daysMap[selectedDayTab] || selectedDayTab}
           </span>
           <span className="text-[11px] text-semantic-textMuted">
-            <bdi>{visibleDaySlots.length}</bdi> {t('teachers.slotsWord', 'فترات')}
+            <bdi>{visibleDaySlots.length}</bdi> {getSlotsWord(visibleDaySlots.length)}
           </span>
         </div>
 
@@ -565,9 +573,9 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                         dir="ltr"
                         className="inline-flex items-center gap-1 text-xs font-bold text-semantic-textPrimary w-fit"
                       >
-                        <bdi>{startFormatted}</bdi>
+                        <bdi dir="ltr">{startFormatted}</bdi>
                         <span>-</span>
-                        <bdi>{endFormatted}</bdi>
+                        <bdi dir="ltr">{endFormatted}</bdi>
                       </span>
                       <span className="text-[10px] text-semantic-textSecondary">
                         {durationText ? <bdi>{durationText}</bdi> : ''}
