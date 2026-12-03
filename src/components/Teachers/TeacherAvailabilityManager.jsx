@@ -596,11 +596,11 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                     <div className="flex flex-col gap-0.5 min-w-0 text-start">
                       <span
                         dir="ltr"
-                        className="inline-flex items-center gap-1 text-xs font-bold text-semantic-textPrimary w-fit whitespace-nowrap"
+                        className="inline-flex items-center text-xs font-bold text-semantic-textPrimary w-fit whitespace-nowrap"
                       >
-                        <bdi dir="ltr" className="whitespace-nowrap">{startFormatted}</bdi>
-                        <span>-</span>
-                        <bdi dir="ltr" className="whitespace-nowrap">{endFormatted}</bdi>
+                        <bdi dir="ltr" className="whitespace-nowrap">
+                          {`${startFormatted} - ${endFormatted}`}
+                        </bdi>
                       </span>
                       <span className="text-[10px] text-semantic-textSecondary">
                         {durationText ? <bdi>{durationText}</bdi> : ''}
