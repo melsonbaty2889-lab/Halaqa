@@ -596,14 +596,16 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                     <div className="flex flex-col gap-0.5 min-w-0 text-start">
                       <span
                         dir="ltr"
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary w-fit whitespace-nowrap [unicode-bidi:isolate]"
+                        className="inline-flex flex-row items-center gap-1.5 text-xs font-bold text-semantic-textPrimary w-fit whitespace-nowrap [unicode-bidi:isolate]"
                       >
                         <bdi dir="ltr" className="whitespace-nowrap [unicode-bidi:isolate]">
-                          {startFormatted}
+                          {`\u200E${startFormatted}\u200E`}
                         </bdi>
-                        <span className="text-semantic-textMuted">-</span>
+                        <span dir="ltr" className="text-semantic-textMuted [unicode-bidi:isolate]">
+                          {'\u200E-\u200E'}
+                        </span>
                         <bdi dir="ltr" className="whitespace-nowrap [unicode-bidi:isolate]">
-                          {endFormatted}
+                          {`\u200E${endFormatted}\u200E`}
                         </bdi>
                       </span>
                       <span className="text-[10px] text-semantic-textSecondary">
