@@ -966,6 +966,11 @@
       "save": "Save Data"
     },
     "addTitle": "Add New Teaching / Admin Staff",
+    "compensation": {
+      "hourly": "أجر بالساعة / الحصة",
+      "monthly": "راتب شهري ثابت",
+      "volunteer": "تطوعي (بدون مقابل مالي)"
+    },
     "errors": {
       "nameRequired": "Please enter the full staff name"
     },
@@ -979,7 +984,12 @@
       "title": "Role / Academic Title"
     },
     "financial": {
-      "currency": "Transaction Currency"
+      "currency": "Transaction Currency",
+      "hourlyAmount": "المبلغ المستحق عن كل ساعة / حصة",
+      "hourlyPlaceholder": "أدخل الأجر بالساعة (مثال: 50)",
+      "monthlyAmount": "قيمة الراتب الشهري الثابت",
+      "monthlyPlaceholder": "أدخل المبلغ (مثال: 3000)",
+      "title": "المستحقات المالية"
     },
     "ijazat": {
       "title": "Ijazat & Quranic Sanad"
