@@ -21,60 +21,39 @@ const parseSlotMinutes = (timeStr, { isEndTime = false, startMinutes = null } = 
   if (!timeStr || typeof timeStr !== 'string') return null;
   const trimmed = timeStr.trim().toLowerCase();
 
-  // صيغة 12 ساعة مثل 09:00 م أو 12:00 ص أو 9:00 pm
   const match12 = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(ص|م|am|pm)$/i);
   if (match12) {
-    let hour = parseInt(match12[1], 10);
+    const hour = parseInt(match12[1], 10);
     const minute = parseInt(match12[2], 10);
     if (hour < 1 || hour > 12 || minute < 0 || minute > 59) return null;
 
-    const period = match12[3].toLowerCase();
-    const isAm = period === 'ص' || period === 'am';
-    const isPm = period === 'م' || period === 'pm';
-
+    const isAm = match12[3].toLowerCase() === 'ص' || match12[3].toLowerCase() === 'am';
     if (isAm) {
       if (hour === 12) {
-        // 12:00 ص كنهاية يوم (منتصف الليل) إذا جاءت بعد وقت مساءً
-        if (isEndTime && startMinutes !== null && startMinutes >= 12 * 60) {
-          return 24 * 60;
-        }
-        return minute;
+        return isEndTime && startMinutes !== null && startMinutes >= 12 * 60 ? 24 * 60 : minute;
       }
       return hour * 60 + minute;
     }
 
-    if (isPm) {
-      const pmHour = hour === 12 ? 12 : hour + 12;
-      return pmHour * 60 + minute;
-    }
+    return (hour === 12 ? 12 : hour + 12) * 60 + minute;
   }
 
-  // صيغة 24 ساعة مثل 09:00 أو 21:00 أو 00:00
   const match24 = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
   if (match24) {
     const hour = parseInt(match24[1], 10);
     const minute = parseInt(match24[2], 10);
     if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
 
-    let total = hour * 60 + minute;
-    if (isEndTime && hour === 0 && minute === 0 && startMinutes !== null && startMinutes > 0) {
-      total = 24 * 60;
-    }
-    return total;
+    const total = hour * 60 + minute;
+    return isEndTime && hour === 0 && minute === 0 && startMinutes !== null && startMinutes > 0
+      ? 24 * 60
+      : total;
   }
 
   return null;
 };
 
-const isValidSlotRange = (startTime, endTime) => {
-  const startMins = parseSlotMinutes(startTime, { isEndTime: false });
-  if (startMins === null) return false;
-  const endMins = parseSlotMinutes(endTime, { isEndTime: true, startMinutes: startMins });
-  if (endMins === null) return false;
-  return endMins > startMins;
-};
-
-const getSlotComparableRange = (startTime, endTime) => {
+const getSlotRange = (startTime, endTime) => {
   const startMins = parseSlotMinutes(startTime, { isEndTime: false });
   if (startMins === null) return null;
   const endMins = parseSlotMinutes(endTime, { isEndTime: true, startMinutes: startMins });
@@ -83,12 +62,9 @@ const getSlotComparableRange = (startTime, endTime) => {
 };
 
 const hasTimeOverlap = (startA, endA, startB, endB) => {
-  const rangeA = getSlotComparableRange(startA, endA);
-  const rangeB = getSlotComparableRange(startB, endB);
-  if (rangeA && rangeB) {
-    return rangeA.startMins < rangeB.endMins && rangeB.startMins < rangeA.endMins;
-  }
-  return startA < endB && startB < endA;
+  const a = getSlotRange(startA, endA);
+  const b = getSlotRange(startB, endB);
+  return Boolean(a && b && a.startMins < b.endMins && b.startMins < a.endMins);
 };
 
 const formatSlotsCountText = (count, t, isArabic) => {
@@ -105,8 +81,7 @@ const formatSlotsCountText = (count, t, isArabic) => {
 const formatFriendlySaveError = (rawMessage, fallbackPrefix, overlapText) => {
   const cleanMsg = String(rawMessage || '').trim();
   if (/overlap_error/i.test(cleanMsg)) {
-    const afterCode = cleanMsg.replace(/^.*?overlap_error\s*:\s*/i, '').trim();
-    return afterCode || overlapText;
+    return cleanMsg.replace(/^.*?overlap_error\s*:\s*/i, '').trim() || overlapText;
   }
   return `${fallbackPrefix}${cleanMsg}`;
 };
@@ -133,11 +108,6 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
 
-  const activeTeacherId = teacherId || selectedTeacher;
-  const activeTimezone = academyTimezone || DEFAULT_TIMEZONE;
-  const daysOptions = useMemo(() => getDaysOptions(t), [t]);
-  const timezoneOptions = useMemo(() => getTimezoneOptions(t), [t]);
-
   useEffect(() => {
     if (!message || message.type !== 'success') return undefined;
     const timer = setTimeout(() => {
@@ -146,27 +116,25 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     return () => clearTimeout(timer);
   }, [message]);
 
+  const activeTeacherId = teacherId || selectedTeacher;
+  const activeTimezone = academyTimezone || DEFAULT_TIMEZONE;
+  const daysOptions = useMemo(() => getDaysOptions(t), [t]);
+  const timezoneOptions = useMemo(() => getTimezoneOptions(t), [t]);
+
   const timezoneMap = useMemo(() => {
     const map = {};
     timezoneOptions.forEach((tz) => {
-      const cleanLabel = String(tz.label || '').replace(/\s*\(UTC[^)]*\)\s*$/i, '').trim();
-      map[tz.value] = cleanLabel || tz.value;
+      map[tz.value] = String(tz.label || '').replace(/\s*\(UTC[^)]*\)\s*$/i, '').trim() || tz.value;
     });
     return map;
   }, [timezoneOptions]);
 
   const formatTimezoneLabel = useCallback(
-    (tzValue) => {
-      if (!tzValue) return '';
-      return timezoneMap[tzValue] || tzValue;
-    },
+    (tzValue) => (tzValue ? timezoneMap[tzValue] || tzValue : ''),
     [timezoneMap]
   );
 
-  const daysMap = useMemo(
-    () => Object.fromEntries(daysOptions.map((d) => [d.value, d.label])),
-    [daysOptions]
-  );
+  const daysMap = useMemo(() => Object.fromEntries(daysOptions.map((d) => [d.value, d.label])), [daysOptions]);
 
   const slotsByDay = useMemo(() => {
     const grouped = Object.fromEntries(daysOptions.map((d) => [d.value, []]));
@@ -178,10 +146,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     return grouped;
   }, [daysOptions, availabilityList]);
 
-  const visibleDaySlots = useMemo(
-    () => slotsByDay[selectedDayTab] || [],
-    [slotsByDay, selectedDayTab]
-  );
+  const visibleDaySlots = useMemo(() => slotsByDay[selectedDayTab] || [], [slotsByDay, selectedDayTab]);
 
   const teacherSelectOptions = useMemo(
     () => teachers.map((item) => ({ value: item.id, label: item.name })),
@@ -192,17 +157,8 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     if (!academyId) return;
     try {
       const [settingsRes, academyRes] = await Promise.all([
-        supabase
-          .from('settings')
-          .select('value')
-          .eq('academy_id', academyId)
-          .eq('key', 'time_format')
-          .maybeSingle(),
-        supabase
-          .from('academies')
-          .select('timezone')
-          .eq('id', academyId)
-          .maybeSingle()
+        supabase.from('settings').select('value').eq('academy_id', academyId).eq('key', 'time_format').maybeSingle(),
+        supabase.from('academies').select('timezone').eq('id', academyId).maybeSingle()
       ]);
 
       if (!settingsRes.error && settingsRes.data?.value) {
@@ -218,15 +174,8 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
 
   const fetchTeachers = useCallback(async () => {
     try {
-      let query = supabase
-        .from('teachers')
-        .select('id, name')
-        .eq('is_archived', false)
-        .order('name', { ascending: true });
-
-      if (academyId) {
-        query = query.eq('academy_id', academyId);
-      }
+      let query = supabase.from('teachers').select('id, name').eq('is_archived', false).order('name', { ascending: true });
+      if (academyId) query = query.eq('academy_id', academyId);
 
       const { data, error } = await query;
       if (error) throw error;
@@ -251,9 +200,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
           .order('day_of_week', { ascending: true })
           .order('start_time', { ascending: true });
 
-        if (academyId) {
-          query = query.eq('academy_id', academyId);
-        }
+        if (academyId) query = query.eq('academy_id', academyId);
 
         const { data, error } = await query;
         if (error) throw error;
@@ -270,9 +217,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   }, [fetchAcademyDisplaySettings]);
 
   useEffect(() => {
-    if (!teacherId) {
-      fetchTeachers();
-    }
+    if (!teacherId) fetchTeachers();
   }, [teacherId, fetchTeachers]);
 
   useEffect(() => {
@@ -282,12 +227,41 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     }
   }, [activeTeacherId, fetchAvailability]);
 
+  const validateSlotsList = (slots) => {
+    if (slots.some((slot) => !slot.start_time || !slot.end_time)) {
+      return t('teachers.requiredTimeRange', 'يرجى تحديد وقت البداية والنهاية لجميع الفترات.');
+    }
+    if (slots.some((slot) => !getSlotRange(slot.start_time, slot.end_time))) {
+      return t('teachers.invalidTimeRange', 'وقت النهاية يجب أن يكون بعد وقت البداية في جميع الفترات.');
+    }
+    for (let i = 0; i < slots.length; i += 1) {
+      for (let j = i + 1; j < slots.length; j += 1) {
+        if (
+          slots[i].day_of_week === slots[j].day_of_week &&
+          hasTimeOverlap(slots[i].start_time, slots[i].end_time, slots[j].start_time, slots[j].end_time)
+        ) {
+          return t('teachers.overlappingSlotsError', 'يوجد تداخل بين فترتين في نفس اليوم ضمن القائمة المضافة.');
+        }
+      }
+    }
+    return null;
+  };
+
+  const setSaveError = (err, fallbackPrefix) => {
+    setMessage({
+      type: 'error',
+      text: formatFriendlySaveError(
+        err?.message,
+        fallbackPrefix,
+        t('teachers.overlappingSlotsError', 'يوجد تعارض في المواعيد لنفس المعلم في هذا اليوم والوقت.')
+      )
+    });
+  };
+
   const handleSelectDayTab = (dayKey) => {
     setMessage(null);
     setSelectedDayTab(dayKey);
-    setDraftSlots((prev) =>
-      prev.length === 1 ? [{ ...prev[0], day_of_week: dayKey }] : prev
-    );
+    setDraftSlots((prev) => (prev.length === 1 ? [{ ...prev[0], day_of_week: dayKey }] : prev));
   };
 
   const handleAddDraftSlot = () => {
@@ -320,31 +294,11 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     setDraftSlots((prev) => prev.filter((slot) => slot.tempId !== tempId));
   };
 
-  const hasInternalOverlap = (slots) => {
-    for (let i = 0; i < slots.length; i += 1) {
-      for (let j = i + 1; j < slots.length; j += 1) {
-        if (
-          slots[i].day_of_week === slots[j].day_of_week &&
-          hasTimeOverlap(slots[i].start_time, slots[i].end_time, slots[j].start_time, slots[j].end_time)
-        ) {
-          return true;
-        }
-      }
-    }
-    return false;
-  };
-
   const updateSlotRecord = async (id, updates, errorLabel) => {
     try {
-      const { error } = await supabase
-        .from('teacher_availability')
-        .update(updates)
-        .eq('id', id);
-
+      const { error } = await supabase.from('teacher_availability').update(updates).eq('id', id);
       if (error) throw error;
-      if (activeTeacherId) {
-        fetchAvailability(activeTeacherId);
-      }
+      if (activeTeacherId) fetchAvailability(activeTeacherId);
     } catch (err) {
       console.error(errorLabel, err.message);
     }
@@ -361,13 +315,9 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   };
 
   const handleSaveEditedSlot = async (id) => {
-    if (!editDraft.start_time || !editDraft.end_time) {
-      setMessage({ type: 'error', text: t('teachers.requiredTimeRange', 'يرجى تحديد وقت البداية والنهاية.') });
-      return;
-    }
-
-    if (!isValidSlotRange(editDraft.start_time, editDraft.end_time)) {
-      setMessage({ type: 'error', text: t('teachers.invalidTimeRange', 'وقت النهاية يجب أن يكون بعد وقت البداية.') });
+    const validationError = validateSlotsList([editDraft]);
+    if (validationError) {
+      setMessage({ type: 'error', text: validationError });
       return;
     }
 
@@ -402,18 +352,9 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       setEditingSlotId(null);
       setSelectedDayTab(editDraft.day_of_week);
       setMessage({ type: 'success', text: t('teachers.availabilityUpdatedSuccess', 'تم تحديث الموعد بنجاح.') });
-      if (activeTeacherId) {
-        fetchAvailability(activeTeacherId);
-      }
+      if (activeTeacherId) fetchAvailability(activeTeacherId);
     } catch (err) {
-      setMessage({
-        type: 'error',
-        text: formatFriendlySaveError(
-          err.message,
-          t('common.errorOccurred', 'حدث خطأ أثناء التحديث: '),
-          t('teachers.overlappingSlotsError', 'يوجد تعارض في المواعيد لنفس المعلم في هذا اليوم والوقت.')
-        )
-      });
+      setSaveError(err, t('common.errorOccurred', 'حدث خطأ أثناء التحديث: '));
     } finally {
       setLoading(false);
     }
@@ -432,18 +373,9 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       return;
     }
 
-    if (draftSlots.some((slot) => !slot.start_time || !slot.end_time)) {
-      setMessage({ type: 'error', text: t('teachers.requiredTimeRange', 'يرجى تحديد وقت البداية والنهاية لجميع الفترات.') });
-      return;
-    }
-
-    if (draftSlots.some((slot) => !isValidSlotRange(slot.start_time, slot.end_time))) {
-      setMessage({ type: 'error', text: t('teachers.invalidTimeRange', 'وقت النهاية يجب أن يكون بعد وقت البداية في جميع الفترات.') });
-      return;
-    }
-
-    if (hasInternalOverlap(draftSlots)) {
-      setMessage({ type: 'error', text: t('teachers.overlappingSlotsError', 'يوجد تداخل بين فترتين في نفس اليوم ضمن القائمة المضافة.') });
+    const validationError = validateSlotsList(draftSlots);
+    if (validationError) {
+      setMessage({ type: 'error', text: validationError });
       return;
     }
 
@@ -462,10 +394,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
         is_active: true
       }));
 
-      const { error } = await supabase
-        .from('teacher_availability')
-        .insert(rowsToInsert);
-
+      const { error } = await supabase.from('teacher_availability').insert(rowsToInsert);
       if (error) throw error;
 
       setMessage({ type: 'success', text: t('teachers.availabilityAddedSuccess', 'تم حفظ مواعيد التوفر بنجاح!') });
@@ -473,14 +402,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       setDraftSlots([createEmptySlot(firstDay)]);
       fetchAvailability(activeTeacherId);
     } catch (err) {
-      setMessage({
-        type: 'error',
-        text: formatFriendlySaveError(
-          err.message,
-          t('common.errorOccurred', 'حدث خطأ أثناء الحفظ: '),
-          t('teachers.overlappingSlotsError', 'يوجد تعارض في المواعيد لنفس المعلم في هذا اليوم والوقت.')
-        )
-      });
+      setSaveError(err, t('common.errorOccurred', 'حدث خطأ أثناء الحفظ: '));
     } finally {
       setLoading(false);
     }
@@ -562,9 +484,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
               <span>{day.label}</span>
               <span
                 className={`px-1.5 py-0.5 rounded text-[10px] ${
-                  isSelected
-                    ? 'bg-white/20 text-white'
-                    : 'bg-semantic-surfaceInput text-semantic-textSecondary'
+                  isSelected ? 'bg-white/20 text-white' : 'bg-semantic-surfaceInput text-semantic-textSecondary'
                 }`}
               >
                 <bdi>{dayCount}</bdi>
@@ -596,9 +516,8 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
               const durationText = formatClockDuration(item.start_time, item.end_time, currentLang);
               const hasDifferentSavedTimezone = Boolean(item.timezone) && item.timezone !== activeTimezone;
               const isSlotActive = item.is_active !== false;
-              const isEditing = editingSlotId === item.id;
 
-              if (isEditing) {
+              if (editingSlotId === item.id) {
                 return (
                   <div
                     key={item.id}
@@ -715,11 +634,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                     <button
                       type="button"
                       onClick={() =>
-                        updateSlotRecord(
-                          item.id,
-                          { is_active: !isSlotActive },
-                          'خطأ في تحديث حالة الموعد:'
-                        )
+                        updateSlotRecord(item.id, { is_active: !isSlotActive }, 'خطأ في تحديث حالة الموعد:')
                       }
                       className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                         isSlotActive
