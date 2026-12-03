@@ -1212,6 +1212,8 @@
   "timeCheckError": "Start time must be before end time",
   "timeRequiredError": "Please specify start time and end time for the halaqa",
   "timezones": {
+    "endsNextDayLabel": "ينتهي اليوم التالي",
+    "endsPrevDayLabel": "ينتهي اليوم السابق",
     "nextDayLabel": "اليوم التالي",
     "nextDayShort": "(+1 يوم)",
     "prevDayLabel": "اليوم السابق",

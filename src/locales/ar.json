@@ -1212,6 +1212,8 @@
   "timeCheckError": "وقت البدء يجب أن يكون قبل وقت الانتهاء",
   "timeRequiredError": "يرجى تحديد وقت البدء ووقت الانتهاء للحلقة",
   "timezones": {
+    "endsNextDayLabel": "ينتهي اليوم التالي",
+    "endsPrevDayLabel": "ينتهي اليوم السابق",
     "nextDayLabel": "اليوم التالي",
     "nextDayShort": "(+1 يوم)",
     "prevDayLabel": "اليوم السابق",
