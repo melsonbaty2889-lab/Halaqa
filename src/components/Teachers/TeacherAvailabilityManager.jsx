@@ -387,7 +387,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const timezoneLabel = formatTimezoneLabel(activeTimezone);
 
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} className="w-full flex flex-col gap-2.5 text-start">
+    <div dir={isRtl ? 'rtl' : 'ltr'} className="w-full flex flex-col gap-2 text-start">
       {!teacherId && teachers.length > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-semantic-borderCard pb-2">
           <div className="flex items-center gap-2">
@@ -409,7 +409,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-semantic-surfaceInput/40 border border-semantic-borderCard text-[11px] text-semantic-textMuted">
-        <span>
+        <span className="font-bold text-semantic-textSecondary">
           <bdi>{formatSlotsCountText(availabilityList.length, t, isArabic)}</bdi>
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -436,7 +436,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
         </div>
       )}
 
-      <div className="flex gap-1.5 overflow-x-auto px-0.5 pb-1">
+      <div className="flex gap-1.5 overflow-x-auto px-0.5 pb-0.5">
         {daysOptions.map((day) => {
           const dayCount = (slotsByDay[day.value] || []).length;
           const isSelected = selectedDayTab === day.value;
@@ -467,7 +467,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
         })}
       </div>
 
-      <div className="bg-semantic-surfaceCard p-3 rounded-xl border border-semantic-borderCard space-y-2">
+      <div className="bg-semantic-surfaceCard p-2.5 rounded-xl border border-semantic-borderCard space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-semantic-textPrimary">
             {daysMap[selectedDayTab] || selectedDayTab}
@@ -478,8 +478,8 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
         </div>
 
         {visibleDaySlots.length === 0 ? (
-          <p className="text-xs text-semantic-textMuted py-3 text-center rounded-lg bg-semantic-surfaceInput/30">
-            {t('teachers.noSlotsForDay', 'لا توجد فترات في هذا اليوم.')}
+          <p className="text-xs text-semantic-textMuted py-2 px-3 text-center rounded-lg bg-semantic-surfaceInput/30">
+            {t('teachers.noSlotsForDay', 'لا توجد فترات مسجلة في هذا اليوم.')}
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -515,6 +515,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                         </label>
                         <CustomTimePicker
                           value={editDraft.start_time}
+                          timeFormat={academyTimeFormat}
                           onChange={(v) => setEditDraft((prev) => ({ ...prev, start_time: v }))}
                         />
                       </div>
@@ -524,6 +525,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                         </label>
                         <CustomTimePicker
                           value={editDraft.end_time}
+                          timeFormat={academyTimeFormat}
                           onChange={(v) => setEditDraft((prev) => ({ ...prev, end_time: v }))}
                         />
                       </div>
@@ -647,7 +649,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       {!editingSlotId && (
         <form
           onSubmit={handleAddAvailability}
-          className="bg-semantic-surfaceInput/35 p-3 rounded-xl border border-semantic-borderCard space-y-2.5"
+          className="bg-semantic-surfaceInput/35 p-2.5 rounded-xl border border-semantic-borderCard space-y-2"
         >
           <div className="flex items-center justify-end">
             <button
@@ -694,7 +696,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     <div>
                       <label className="block text-[11px] text-semantic-textSecondary mb-1">
                         {t('teachers.day', 'اليوم')}
@@ -714,6 +716,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                       </label>
                       <CustomTimePicker
                         value={slot.start_time}
+                        timeFormat={academyTimeFormat}
                         onChange={(v) => handleUpdateDraftSlot(slot.tempId, 'start_time', v)}
                       />
                     </div>
@@ -724,6 +727,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                       </label>
                       <CustomTimePicker
                         value={slot.end_time}
+                        timeFormat={academyTimeFormat}
                         onChange={(v) => handleUpdateDraftSlot(slot.tempId, 'end_time', v)}
                       />
                     </div>
