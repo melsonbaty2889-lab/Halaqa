@@ -1411,9 +1411,12 @@
     "allTitles": "كل المسميات",
     "amount": "المبلغ",
     "amountPlaceholder": "القيمة المالية",
+    "archivedSlots": "الأرشيف",
+    "archivedSlotsTitle": "الفترات المؤرشفة",
     "availabilityAddedSuccess": "تم إضافة الموعد بنجاح!",
     "availabilityArchivedSuccess": "تم أرشفة الفترة بنجاح.",
     "availabilityManagerTitle": "إدارة مواعيد توفر المعلمين",
+    "availabilityRestoredSuccess": "تم استرجاع الفترة إلى المواعيد بنجاح.",
     "availabilityShortTitle": "مواعيد المعلم",
     "availabilityUpdatedSuccess": "تم تحديث الموعد بنجاح.",
     "compensation": {
@@ -1463,6 +1466,7 @@
     "mode_onsite": "حضوري",
     "monthly": "راتب شهري",
     "namePlaceholder": "اسم المعلم أو الإداري",
+    "noArchivedSlots": "لا توجد فترات مؤرشفة لهذا المعلم.",
     "noSlotsForDay": "لا توجد فترات مسجلة في هذا اليوم.",
     "noSlotsFound": "لا توجد مواعيد توفر مسجلة لهذا المعلم.",
     "noTeachersFound": "لا توجد نتائج تطابق خيارات البحث",
@@ -1474,6 +1478,7 @@
     "phonePlaceholder": "+XX XXXXXXXXXX",
     "registeredSlots": "جدول المواعيد المسجلة",
     "requiredTimeRange": "يرجى تحديد وقت البداية والنهاية لجميع الفترات.",
+    "restoreSlot": "استرجاع",
     "roleAdmin": "مدير أكاديمية (إدارة + تدريس)",
     "roles": {
       "admin": "مدير أكاديمية",
