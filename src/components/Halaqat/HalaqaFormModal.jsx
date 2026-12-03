@@ -12,7 +12,8 @@ import {
   DEFAULT_TIMEZONE,
   getBrowserTimezone,
   normalizeTimeFormat,
-  formatConvertedSlotRange
+  formatConvertedSlotRange,
+  parseClockMinutes
 } from '@/utils/timeUtils';
 import { getDaysOptions, normalizeDayValue } from '@/constants/days';
 import { useAcademy } from '@/context/AcademyContext';
@@ -37,6 +38,7 @@ export default function HalaqaFormModal({
   const activeAcademy = academy || currentAcademy;
 
   const [timeError, setTimeError] = useState('');
+  const [availabilityWarning, setAvailabilityWarning] = useState('');
   const [loading, setLoading] = useState(false);
   const [availabilitySlots, setAvailabilitySlots] = useState([]);
   const [loadingAvailability, setLoadingAvailability] = useState(false);
@@ -73,6 +75,7 @@ export default function HalaqaFormModal({
   useEffect(() => {
     if (isVisible) {
       setTimeError('');
+      setAvailabilityWarning('');
       setLoading(false);
     }
   }, [isVisible]);
@@ -81,6 +84,7 @@ export default function HalaqaFormModal({
     const selectedTeacherId = formData?.teacher_id;
     if (!isVisible || !selectedTeacherId) {
       setAvailabilitySlots([]);
+      setAvailabilityWarning('');
       return;
     }
 
@@ -88,7 +92,9 @@ export default function HalaqaFormModal({
     try {
       let query = supabase
         .from('teacher_availability')
-        .select('id, teacher_id, academy_id, day_of_week, start_time, end_time, timezone, is_active, is_archived')
+        .select(
+          'id, teacher_id, academy_id, day_of_week, start_time, end_time, timezone, is_active, is_archived'
+        )
         .eq('teacher_id', selectedTeacherId)
         .eq('is_active', true)
         .eq('is_archived', false);
@@ -112,11 +118,70 @@ export default function HalaqaFormModal({
     fetchTeacherAvailability();
   }, [fetchTeacherAvailability]);
 
+  const selectedDays = Array.from(
+    new Set((Array.isArray(formData?.days_of_week) ? formData.days_of_week : []).map(normalizeDayValue))
+  ).filter(Boolean);
+
+  const checkSlotFit = useCallback(
+    (startTime, endTime, daysList, slotsList) => {
+      const startMins = parseClockMinutes(startTime);
+      const endMins = parseClockMinutes(endTime);
+
+      if (
+        !formData?.teacher_id ||
+        startMins === null ||
+        endMins === null ||
+        endMins <= startMins ||
+        !Array.isArray(slotsList) ||
+        slotsList.length === 0
+      ) {
+        return '';
+      }
+
+      const relevantSlots =
+        Array.isArray(daysList) && daysList.length > 0
+          ? slotsList.filter((s) => daysList.includes(normalizeDayValue(s?.day_of_week)))
+          : slotsList;
+
+      if (relevantSlots.length === 0) {
+        return t(
+          'halaqas.noAvailabilityForSelectedDays',
+          'لا توجد فترات توفر مسجلة للمعلم في الأيام المختارة.'
+        );
+      }
+
+      const fitsAnySlot = relevantSlots.some((slot) => {
+        const slotStart = parseClockMinutes(slot?.start_time);
+        const slotEnd = parseClockMinutes(slot?.end_time);
+        if (slotStart === null || slotEnd === null) return false;
+        return startMins >= slotStart && endMins <= slotEnd;
+      });
+
+      if (!fitsAnySlot) {
+        return t(
+          'halaqas.outsideTeacherAvailability',
+          'تنبيه: وقت الحلقة المختار يقع خارج حدود فترة توفر المعلم.'
+        );
+      }
+
+      return '';
+    },
+    [formData?.teacher_id, t]
+  );
+
+  useEffect(() => {
+    const warning = checkSlotFit(
+      formData?.start_time,
+      formData?.end_time,
+      selectedDays,
+      availabilitySlots
+    );
+    setAvailabilityWarning(warning);
+  }, [formData?.start_time, formData?.end_time, selectedDays, availabilitySlots, checkSlotFit]);
+
   const getDayLabel = (rawDay) => {
     const normalized = normalizeDayValue(rawDay);
-    const found = daysOptions.find(
-      (d) => normalizeDayValue(d?.value) === normalized
-    );
+    const found = daysOptions.find((d) => normalizeDayValue(d?.value) === normalized);
     return found ? found.label : rawDay;
   };
 
@@ -136,6 +201,7 @@ export default function HalaqaFormModal({
         end_time: slot?.end_time || prev?.end_time || ''
       };
     });
+
     if (slot?.start_time && slot?.end_time && isStartTimeBeforeEndTime(slot.start_time, slot.end_time)) {
       setTimeError('');
     }
@@ -310,10 +376,6 @@ export default function HalaqaFormModal({
     }
   };
 
-  const selectedDays = Array.from(
-    new Set((Array.isArray(formData?.days_of_week) ? formData.days_of_week : []).map(normalizeDayValue))
-  ).filter(Boolean);
-
   const showLoading = loading || isSubmitting;
   const selectedTeacherObj = (Array.isArray(teachers) ? teachers : []).find(
     (tch) => String(tch?.id || tch?.teacher_id) === String(formData?.teacher_id)
@@ -384,9 +446,7 @@ export default function HalaqaFormModal({
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-bold text-semantic-textPrimary flex items-center gap-1.5">
                   <Clock size={13} className="text-semantic-actionPrimary shrink-0" />
-                  <span>
-                    {t('halaqas.teacherAvailabilityTitle', 'مواعيد توفر المعلم')}
-                  </span>
+                  <span>{t('halaqas.teacherAvailabilityTitle', 'مواعيد توفر المعلم')}</span>
                 </span>
                 <span className="text-[10px] text-semantic-textMuted">
                   <bdi>{viewerTz}</bdi>
@@ -543,6 +603,13 @@ export default function HalaqaFormModal({
             <div className="p-2 rounded-xl bg-semantic-dangerBg text-semantic-danger text-xs flex items-center gap-2 border border-semantic-danger/30 animate-fade-in text-start">
               <AlertCircle size={15} className="shrink-0 text-semantic-danger" />
               <span className="font-semibold">{timeError}</span>
+            </div>
+          )}
+
+          {!timeError && availabilityWarning && (
+            <div className="p-2 rounded-xl bg-semantic-warningBg text-semantic-warning text-xs flex items-center gap-2 border border-semantic-warning/30 animate-fade-in text-start">
+              <AlertCircle size={15} className="shrink-0 text-semantic-warning" />
+              <span className="font-semibold">{availabilityWarning}</span>
             </div>
           )}
         </div>
