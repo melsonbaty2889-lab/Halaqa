@@ -66,6 +66,14 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const daysOptions = useMemo(() => getDaysOptions(t), [t]);
   const timezoneOptions = useMemo(() => getTimezoneOptions(t), [t]);
 
+  useEffect(() => {
+    if (!message || message.type !== 'success') return undefined;
+    const timer = setTimeout(() => {
+      setMessage((prev) => (prev?.type === 'success' ? null : prev));
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
   const timezoneMap = useMemo(() => {
     const map = {};
     timezoneOptions.forEach((tz) => {
@@ -203,6 +211,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   }, [activeTeacherId, fetchAvailability]);
 
   const handleSelectDayTab = (dayKey) => {
+    setMessage(null);
     setSelectedDayTab(dayKey);
     setDraftSlots((prev) =>
       prev.length === 1 ? [{ ...prev[0], day_of_week: dayKey }] : prev
@@ -210,6 +219,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   };
 
   const handleAddDraftSlot = () => {
+    setMessage(null);
     const lastSlot = draftSlots[draftSlots.length - 1];
     setDraftSlots((prev) => [
       ...prev,
@@ -222,6 +232,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   };
 
   const handleUpdateDraftSlot = (tempId, field, value) => {
+    setMessage(null);
     setDraftSlots((prev) =>
       prev.map((slot) => {
         if (slot.tempId !== tempId) return slot;
@@ -233,6 +244,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
 
   const handleRemoveDraftSlot = (tempId) => {
     if (draftSlots.length === 1) return;
+    setMessage(null);
     setDraftSlots((prev) => prev.filter((slot) => slot.tempId !== tempId));
   };
 
