@@ -1,21 +1,30 @@
 /* src/components/Halaqat/HalaqasManager.jsx */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookOpen } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
 import { normalizeDayValue } from '@/constants/days';
+import {
+  DEFAULT_TIMEZONE,
+  getBrowserTimezone,
+  normalizeTimeFormat
+} from '@/utils/timeUtils';
 
 import HalaqaCardItem from './HalaqaCardItem';
 import HalaqaFormModal from './HalaqaFormModal';
 
-export default function HalaqasManager({ 
-  halaqas = [], 
-  teachers = [], 
-  academyId, 
-  onRefresh, 
-  isRtl, 
+export default function HalaqasManager({
+  halaqas = [],
+  teachers = [],
+  academyId,
+  academyTimezone,
+  viewerTimezone,
+  timeFormat,
+  onRefresh,
+  isRtl,
   isMobile,
   onCreateHalaqa,
   onUpdateHalaqa,
@@ -29,22 +38,92 @@ export default function HalaqasManager({
   const [statusFilter, setStatusFilter] = useState('all');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingHalaqa, setEditingHalaqa] = useState(null);
+  const [resolvedAcademyTz, setResolvedAcademyTz] = useState(academyTimezone || DEFAULT_TIMEZONE);
+  const [resolvedTimeFormat, setResolvedTimeFormat] = useState(normalizeTimeFormat(timeFormat, '12h'));
+
+  useEffect(() => {
+    if (academyTimezone) {
+      setResolvedAcademyTz(academyTimezone);
+    }
+  }, [academyTimezone]);
+
+  useEffect(() => {
+    if (timeFormat) {
+      setResolvedTimeFormat(normalizeTimeFormat(timeFormat, '12h'));
+    }
+  }, [timeFormat]);
+
+  const fetchDisplaySettings = useCallback(async () => {
+    if (!academyId || (academyTimezone && timeFormat)) return;
+    try {
+      const promises = [];
+
+      if (!academyTimezone) {
+        promises.push(
+          supabase
+            .from('academies')
+            .select('timezone')
+            .eq('id', academyId)
+            .maybeSingle()
+        );
+      } else {
+        promises.push(Promise.resolve({ data: null, error: null }));
+      }
+
+      if (!timeFormat) {
+        promises.push(
+          supabase
+            .from('settings')
+            .select('value')
+            .eq('academy_id', academyId)
+            .eq('key', 'time_format')
+            .maybeSingle()
+        );
+      } else {
+        promises.push(Promise.resolve({ data: null, error: null }));
+      }
+
+      const [academyRes, formatRes] = await Promise.all(promises);
+
+      if (!academyRes.error && academyRes.data?.timezone) {
+        setResolvedAcademyTz(academyRes.data.timezone);
+      }
+      if (!formatRes.error && formatRes.data?.value) {
+        setResolvedTimeFormat(normalizeTimeFormat(formatRes.data.value, '12h'));
+      }
+    } catch (err) {
+      console.error('Error fetching halaqas display settings:', err);
+    }
+  }, [academyId, academyTimezone, timeFormat]);
+
+  useEffect(() => {
+    fetchDisplaySettings();
+  }, [fetchDisplaySettings]);
+
+  const effectiveSourceTz = academyTimezone || resolvedAcademyTz || DEFAULT_TIMEZONE;
+  const effectiveViewerTz = viewerTimezone || getBrowserTimezone(effectiveSourceTz);
+  const effectiveTimeFormat = timeFormat ? normalizeTimeFormat(timeFormat, '12h') : resolvedTimeFormat;
 
   const safeHalaqas = Array.isArray(halaqas) ? halaqas : [];
 
   const stats = {
     total: safeHalaqas.length,
-    active: safeHalaqas.filter(h => h && h.is_active !== false && !h.is_archived).length,
-    noTeacher: safeHalaqas.filter(h => h && !h.teacher_id && !h.is_archived).length,
-    archived: safeHalaqas.filter(h => h && h.is_archived === true).length
+    active: safeHalaqas.filter((h) => h && h.is_active !== false && !h.is_archived).length,
+    noTeacher: safeHalaqas.filter((h) => h && !h.teacher_id && !h.is_archived).length,
+    archived: safeHalaqas.filter((h) => h && h.is_archived === true).length
   };
 
-  const filteredHalaqas = safeHalaqas.filter(item => {
+  const filteredHalaqas = safeHalaqas.filter((item) => {
     if (!item) return false;
 
     let rawName = '';
     if (typeof item.name === 'object' && item.name !== null) {
-      rawName = item.name[currentLang] || item.name.ar || item.name.en || Object.values(item.name)[0] || '';
+      rawName =
+        item.name[currentLang] ||
+        item.name.ar ||
+        item.name.en ||
+        Object.values(item.name)[0] ||
+        '';
     } else if (typeof item.name === 'string') {
       rawName = item.name;
     } else if (typeof item.name_text === 'string') {
@@ -81,11 +160,11 @@ export default function HalaqasManager({
   const handleEditHalaqa = (item) => {
     if (!item) return;
 
-    const nameText = typeof item?.name === 'object' && item?.name !== null
-      ? (item.name[currentLang] || item.name.ar || item.name.en || '') 
-      : (item?.name || item?.name_text || '');
+    const nameText =
+      typeof item?.name === 'object' && item?.name !== null
+        ? item.name[currentLang] || item.name.ar || item.name.en || ''
+        : item?.name || item?.name_text || '';
 
-    // توحيد الأيام وتنقيتها فوراً عند التجهيز للمودال باستخدام normalizeDayValue
     const rawDays = Array.isArray(item.days_of_week) ? item.days_of_week : [];
     const normalizedDays = Array.from(new Set(rawDays.map(normalizeDayValue))).filter(Boolean);
 
@@ -106,23 +185,25 @@ export default function HalaqasManager({
     setIsAddModalOpen(true);
   };
 
-  // ✅ ضمان حفظ وتحديث بيانات مودال التعديل بدقة وتناغم مع تنقية الأيام المعيارية
   const handleModalSubmit = async (payload) => {
     try {
       if (editingHalaqa?.id) {
         if (onUpdateHalaqa) {
-          const existingNameObj = typeof editingHalaqa.name === 'object' && editingHalaqa.name !== null 
-            ? editingHalaqa.name 
-            : { ar: '' };
+          const existingNameObj =
+            typeof editingHalaqa.name === 'object' && editingHalaqa.name !== null
+              ? editingHalaqa.name
+              : { ar: '' };
 
           const updatedName = {
             ...existingNameObj,
-            [currentLang]: payload.name_text || payload.name?.[currentLang] || existingNameObj[currentLang] || ''
+            [currentLang]:
+              payload.name_text || payload.name?.[currentLang] || existingNameObj[currentLang] || ''
           };
 
-          // إزالة أي تكرار وتوحيد الأيام بالصيغة المعيارية قبل إرسالها للسيرفر
           const cleanDays = Array.from(
-            new Set((Array.isArray(payload.days_of_week) ? payload.days_of_week : []).map(normalizeDayValue))
+            new Set(
+              (Array.isArray(payload.days_of_week) ? payload.days_of_week : []).map(normalizeDayValue)
+            )
           ).filter(Boolean);
 
           const updatePayload = {
@@ -140,21 +221,20 @@ export default function HalaqasManager({
 
           await onUpdateHalaqa(updatePayload);
         }
-      } else {
-        if (onCreateHalaqa) {
-          // تنقية وتوحيد الأيام عند الإنشاء أيضاً لتجنب أي تكرار
-          const cleanDaysCreate = Array.from(
-            new Set((Array.isArray(payload.days_of_week) ? payload.days_of_week : []).map(normalizeDayValue))
-          ).filter(Boolean);
+      } else if (onCreateHalaqa) {
+        const cleanDaysCreate = Array.from(
+          new Set(
+            (Array.isArray(payload.days_of_week) ? payload.days_of_week : []).map(normalizeDayValue)
+          )
+        ).filter(Boolean);
 
-          await onCreateHalaqa({ ...payload, days_of_week: cleanDaysCreate });
-        }
+        await onCreateHalaqa({ ...payload, days_of_week: cleanDaysCreate });
       }
       setIsAddModalOpen(false);
       setEditingHalaqa(null);
       if (onRefresh) onRefresh();
     } catch (err) {
-      console.error("Error submitting halaqa form:", err);
+      console.error('Error submitting halaqa form:', err);
     }
   };
 
@@ -165,15 +245,23 @@ export default function HalaqasManager({
         await onToggleArchiveHalaqa(halaqa.id, Boolean(halaqa.is_archived));
       }
     } catch (err) {
-      console.error("Error toggling archive status:", err);
+      console.error('Error toggling archive status:', err);
     }
   };
 
   const getEmptyStateMessage = () => {
-    if ((searchQuery || '').trim() !== '') return t('no_search_results', 'لم يتم العثور على حلقات تطابق البحث.');
-    if (statusFilter === 'no_teacher') return t('halaqas.no_unassigned_halaqas', 'لا توجد حلقات بدون معلم حالياً.');
-    if (statusFilter === 'archived') return t('halaqas.no_archived_halaqas', 'لا توجد حلقات مؤرشفة.');
-    if (statusFilter === 'active') return t('halaqas.no_active_halaqas', 'لا توجد حلقات نشطة حالياً.');
+    if ((searchQuery || '').trim() !== '') {
+      return t('no_search_results', 'لم يتم العثور على حلقات تطابق البحث.');
+    }
+    if (statusFilter === 'no_teacher') {
+      return t('halaqas.no_unassigned_halaqas', 'لا توجد حلقات بدون معلم حالياً.');
+    }
+    if (statusFilter === 'archived') {
+      return t('halaqas.no_archived_halaqas', 'لا توجد حلقات مؤرشفة.');
+    }
+    if (statusFilter === 'active') {
+      return t('halaqas.no_active_halaqas', 'لا توجد حلقات نشطة حالياً.');
+    }
     return t('halaqas.no_halaqas', 'لا توجد حلقات مضافة بعد.');
   };
 
@@ -190,64 +278,88 @@ export default function HalaqasManager({
         }}
         statsGrid={
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-            <div 
+            <div
               onClick={() => setStatusFilter('all')}
               className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
-                statusFilter === 'all' 
-                  ? 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary' 
+                statusFilter === 'all'
+                  ? 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary'
                   : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
               }`}
             >
-              <div className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
-                statusFilter === 'all' ? 'bg-semantic-actionPrimary' : 'bg-transparent'
-              }`}></div>
-              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">{t('halaqas.total', 'إجمالي الحلقات')}</p>
-              <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">{stats.total}</p>
+              <div
+                className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
+                  statusFilter === 'all' ? 'bg-semantic-actionPrimary' : 'bg-transparent'
+                }`}
+              />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('halaqas.total', 'إجمالي الحلقات')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
+                {stats.total}
+              </p>
             </div>
 
-            <div 
+            <div
               onClick={() => setStatusFilter('active')}
               className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
-                statusFilter === 'active' 
-                  ? 'border-semantic-success ring-1 ring-semantic-success' 
+                statusFilter === 'active'
+                  ? 'border-semantic-success ring-1 ring-semantic-success'
                   : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
               }`}
             >
-              <div className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
-                statusFilter === 'active' ? 'bg-semantic-success' : 'bg-transparent'
-              }`}></div>
-              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">{t('halaqas.active', 'الحلقات النشطة')}</p>
-              <p className="text-base sm:text-xl font-bold text-semantic-success mt-1">{stats.active}</p>
+              <div
+                className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
+                  statusFilter === 'active' ? 'bg-semantic-success' : 'bg-transparent'
+                }`}
+              />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('halaqas.active', 'الحلقات النشطة')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-success mt-1">
+                {stats.active}
+              </p>
             </div>
 
-            <div 
+            <div
               onClick={() => setStatusFilter('no_teacher')}
               className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
-                statusFilter === 'no_teacher' 
-                  ? 'border-semantic-warning ring-1 ring-semantic-warning' 
+                statusFilter === 'no_teacher'
+                  ? 'border-semantic-warning ring-1 ring-semantic-warning'
                   : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
               }`}
             >
-              <div className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
-                statusFilter === 'no_teacher' ? 'bg-semantic-warning' : 'bg-transparent'
-              }`}></div>
-              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">{t('halaqas.no_teacher', 'بدون معلم')}</p>
-              <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">{stats.noTeacher}</p>
+              <div
+                className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
+                  statusFilter === 'no_teacher' ? 'bg-semantic-warning' : 'bg-transparent'
+                }`}
+              />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('halaqas.no_teacher', 'بدون معلم')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">
+                {stats.noTeacher}
+              </p>
             </div>
 
-            <div 
+            <div
               onClick={() => setStatusFilter('archived')}
               className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
-                statusFilter === 'archived' 
-                  ? 'border-semantic-error ring-1 ring-semantic-error' 
+                statusFilter === 'archived'
+                  ? 'border-semantic-error ring-1 ring-semantic-error'
                   : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
               }`}
             >
-              <div className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
-                statusFilter === 'archived' ? 'bg-semantic-error' : 'bg-transparent'
-              }`}></div>
-              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">{t('common.archived', 'المؤرشفة')}</p>
-              <p className="text-base sm:text-xl font-bold text-semantic-error mt-1">{stats.archived}</p>
+              <div
+                className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
+                  statusFilter === 'archived' ? 'bg-semantic-error' : 'bg-transparent'
+                }`}
+              />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('common.archived', 'المؤرشفة')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-error mt-1">
+                {stats.archived}
+              </p>
             </div>
           </div>
         }
@@ -289,6 +401,9 @@ export default function HalaqasManager({
                 key={halaqa?.id || Math.random()}
                 halaqa={halaqa}
                 teachers={teachers}
+                fromTimezone={effectiveSourceTz}
+                toTimezone={effectiveViewerTz}
+                timeFormat={effectiveTimeFormat}
                 onEdit={handleEditHalaqa}
                 onToggleArchive={handleToggleArchive}
                 onNavigateToAttendance={onNavigateToAttendance}
