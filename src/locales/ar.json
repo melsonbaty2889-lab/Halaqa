@@ -1208,7 +1208,9 @@
   "timeCheckError": "وقت البدء يجب أن يكون قبل وقت الانتهاء",
   "timeRequiredError": "يرجى تحديد وقت البدء ووقت الانتهاء للحلقة",
   "timezones": {
+    "nextDayLabel": "اليوم التالي",
     "nextDayShort": "(+1 يوم)",
+    "prevDayLabel": "اليوم السابق",
     "prevDayShort": "(-1 يوم)"
   },
   "total_students": "إجمالي الطلاب",
