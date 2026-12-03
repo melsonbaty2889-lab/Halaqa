@@ -1,5 +1,4 @@
 /* src/components/Halaqat/HalaqaFormModal.jsx */
-
 import React, { useState, useEffect } from 'react';
 import { Save, AlertCircle, Calendar } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
