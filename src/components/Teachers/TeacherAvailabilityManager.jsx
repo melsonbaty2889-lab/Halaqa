@@ -646,19 +646,23 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                     </button>
 
                     <button
-                      type="button"
-                      onClick={() =>
-                        updateSlotRecord(
-                          item.id,
-                          { is_archived: true, archived_at: new Date().toISOString() },
-                          'خطأ في الحذف:'
-                        )
-                      }
-                      className="p-1.5 rounded-lg bg-semantic-dangerBg text-semantic-danger hover:bg-semantic-danger/20 transition-colors cursor-pointer"
-                      title={t('common.delete', 'حذف')}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+  type="button"
+  onClick={async () => {
+    await updateSlotRecord(
+      item.id,
+      { is_archived: true, is_active: false, archived_at: new Date().toISOString() },
+      'خطأ في الحذف:'
+    );
+    setMessage({
+      type: 'success',
+      text: t('teachers.availabilityArchivedSuccess', 'تم أرشفة الفترة بنجاح.')
+    });
+  }}
+  className="p-1.5 rounded-lg bg-semantic-dangerBg text-semantic-danger hover:bg-semantic-danger/20 transition-colors cursor-pointer"
+  title={t('common.delete', 'حذف')}
+>
+  <Trash2 className="w-3.5 h-3.5" />
+</button>
                   </div>
                 </div>
               );
