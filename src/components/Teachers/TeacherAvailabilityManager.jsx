@@ -375,7 +375,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const timezoneLabel = formatTimezoneLabel(activeTimezone);
 
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} className="w-full flex flex-col gap-2.5">
+    <div dir={isRtl ? 'rtl' : 'ltr'} className="w-full flex flex-col gap-2.5 text-start">
       {!teacherId && teachers.length > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-semantic-borderCard pb-2">
           <div className="flex items-center gap-2">
@@ -560,9 +560,14 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                       <Clock className="w-3.5 h-3.5" />
                     </div>
 
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <span className="text-xs font-bold text-semantic-textPrimary">
-                        <bdi>{startFormatted}</bdi> - <bdi>{endFormatted}</bdi>
+                    <div className="flex flex-col gap-0.5 min-w-0 text-start">
+                      <span
+                        dir="ltr"
+                        className="inline-flex items-center gap-1 text-xs font-bold text-semantic-textPrimary w-fit"
+                      >
+                        <bdi>{startFormatted}</bdi>
+                        <span>-</span>
+                        <bdi>{endFormatted}</bdi>
                       </span>
                       <span className="text-[10px] text-semantic-textSecondary">
                         {durationText ? <bdi>{durationText}</bdi> : ''}
