@@ -25,9 +25,18 @@ const formatSlotsCountText = (count, t, isArabic) => {
     return `${n} ${n === 1 ? t('teachers.slotWordSingular', 'slot') : t('teachers.slotsWord', 'slots')}`;
   }
   if (n === 1) return t('teachers.slotOne', 'فترة واحدة');
-  if (n === 2) return `2 ${t('teachers.slotTwo', 'فترتان')}`;
+  if (n === 2) return t('teachers.slotTwoOnly', 'فترتان');
   if (n >= 3 && n <= 10) return `${n} ${t('teachers.slotsWord', 'فترات')}`;
   return `${n} ${t('teachers.slotSingularUnit', 'فترة')}`;
+};
+
+const formatFriendlySaveError = (rawMessage, fallbackPrefix, overlapText) => {
+  const cleanMsg = String(rawMessage || '').trim();
+  if (/overlap_error/i.test(cleanMsg)) {
+    const afterCode = cleanMsg.replace(/^.*?overlap_error\s*:\s*/i, '').trim();
+    return afterCode || overlapText;
+  }
+  return `${fallbackPrefix}${cleanMsg}`;
 };
 
 export default function TeacherAvailabilityManager({ academyId, teacherId }) {
@@ -313,7 +322,14 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
         fetchAvailability(activeTeacherId);
       }
     } catch (err) {
-      setMessage({ type: 'error', text: t('common.errorOccurred', 'حدث خطأ أثناء التحديث: ') + err.message });
+      setMessage({
+        type: 'error',
+        text: formatFriendlySaveError(
+          err.message,
+          t('common.errorOccurred', 'حدث خطأ أثناء التحديث: '),
+          t('teachers.overlappingSlotsError', 'يوجد تعارض في المواعيد لنفس المعلم في هذا اليوم والوقت.')
+        )
+      });
     } finally {
       setLoading(false);
     }
@@ -373,7 +389,14 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       setDraftSlots([createEmptySlot(firstDay)]);
       fetchAvailability(activeTeacherId);
     } catch (err) {
-      setMessage({ type: 'error', text: t('common.errorOccurred', 'حدث خطأ أثناء الحفظ: ') + err.message });
+      setMessage({
+        type: 'error',
+        text: formatFriendlySaveError(
+          err.message,
+          t('common.errorOccurred', 'حدث خطأ أثناء الحفظ: '),
+          t('teachers.overlappingSlotsError', 'يوجد تعارض في المواعيد لنفس المعلم في هذا اليوم والوقت.')
+        )
+      });
     } finally {
       setLoading(false);
     }
@@ -577,11 +600,11 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                     <div className="flex flex-col gap-0.5 min-w-0 text-start">
                       <span
                         dir="ltr"
-                        className="inline-flex items-center gap-1 text-xs font-bold text-semantic-textPrimary w-fit"
+                        className="inline-flex flex-wrap items-center gap-1 text-xs font-bold text-semantic-textPrimary w-fit"
                       >
-                        <bdi dir="ltr">{startFormatted}</bdi>
+                        <bdi dir="ltr" className="whitespace-nowrap">{startFormatted}</bdi>
                         <span>-</span>
-                        <bdi dir="ltr">{endFormatted}</bdi>
+                        <bdi dir="ltr" className="whitespace-nowrap">{endFormatted}</bdi>
                       </span>
                       <span className="text-[10px] text-semantic-textSecondary">
                         {durationText ? <bdi>{durationText}</bdi> : ''}
