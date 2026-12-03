@@ -2,80 +2,131 @@
 
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { 
-  BookOpen, ChevronLeft, ChevronRight, User, Clock, 
-  Edit3, Users 
+import {
+  BookOpen, ChevronLeft, ChevronRight, User, Clock,
+  Edit3, Users
 } from 'lucide-react';
 import { getLocalizedContent } from './HalaqaConstants';
 import { formatTimeRange } from '@/utils/formatters';
+import {
+  DEFAULT_TIMEZONE,
+  getBrowserTimezone,
+  normalizeTimeFormat,
+  formatConvertedSlotRange
+} from '@/utils/timeUtils';
 import { getDaysOptions, normalizeDayValue } from '@/constants/days';
 import StatusToggle from '@/components/UI/StatusToggle';
 
-export default function HalaqaCardItem({ 
-  halaqa, 
+export default function HalaqaCardItem({
+  halaqa,
   teachers = [],
-  getLocalizedText, 
+  fromTimezone,
+  toTimezone,
+  timeFormat = '12h',
+  getLocalizedText,
   onSelectHalaqa,
   onEdit,
   onToggleArchive,
-  onNavigateToAttendance 
+  onNavigateToAttendance
 }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
-  const isRtl = ['ar', 'ur'].includes(currentLang);
+  const isRtl = ['ar', 'ur'].some((lang) => String(currentLang).toLowerCase().startsWith(lang));
 
-  const halaqaName = getLocalizedContent(halaqa?.name, currentLang, getLocalizedText) || halaqa?.name_text;
-    
+  const halaqaName =
+    getLocalizedContent(halaqa?.name, currentLang, getLocalizedText) || halaqa?.name_text;
+
   // جلب اسم المعلم
   const rawTeacher = halaqa?.teacher || halaqa?.teacher_name || halaqa?.teacher_id;
   let teacherName = '';
 
   if (typeof rawTeacher === 'object' && rawTeacher !== null) {
-    teacherName = getLocalizedContent(rawTeacher.name || rawTeacher.full_name, currentLang, getLocalizedText) || rawTeacher.email;
+    teacherName =
+      getLocalizedContent(rawTeacher.name || rawTeacher.full_name, currentLang, getLocalizedText) ||
+      rawTeacher.email;
   } else if (typeof rawTeacher === 'string') {
     teacherName = rawTeacher;
   }
 
   if (!teacherName && halaqa?.teacher_id && Array.isArray(teachers)) {
-    const foundTeacher = teachers.find(t => String(t.id) === String(halaqa.teacher_id));
+    const foundTeacher = teachers.find((item) => String(item.id) === String(halaqa.teacher_id));
     if (foundTeacher) {
-      teacherName = getLocalizedContent(foundTeacher.name || foundTeacher.full_name, currentLang, getLocalizedText) || foundTeacher.email;
+      teacherName =
+        getLocalizedContent(
+          foundTeacher.name || foundTeacher.full_name,
+          currentLang,
+          getLocalizedText
+        ) || foundTeacher.email;
     }
   }
 
-  const formattedTimeRange = formatTimeRange(halaqa?.start_time, halaqa?.end_time, currentLang);
+  const effectiveFromTz =
+    fromTimezone || halaqa?.timezone || halaqa?.academy_timezone || DEFAULT_TIMEZONE;
+  const effectiveToTz = toTimezone || getBrowserTimezone(effectiveFromTz);
+  const effectiveFormat = normalizeTimeFormat(timeFormat, '12h');
+
+  let formattedTimeRange = '';
+  let dayShift = 0;
+
+  if (halaqa?.start_time && halaqa?.end_time) {
+    const converted = formatConvertedSlotRange({
+      startTime: halaqa.start_time,
+      endTime: halaqa.end_time,
+      fromTimezone: effectiveFromTz,
+      toTimezone: effectiveToTz,
+      timeFormat: effectiveFormat,
+      lang: currentLang
+    });
+
+    if (converted?.startFormatted && converted?.endFormatted) {
+      formattedTimeRange = `${converted.startFormatted} - ${converted.endFormatted}`;
+      dayShift = converted.dayShift || 0;
+    }
+  }
+
+  if (!formattedTimeRange) {
+    formattedTimeRange = formatTimeRange(halaqa?.start_time, halaqa?.end_time, currentLang);
+  }
+
   const isArchived = Boolean(halaqa?.is_archived);
   const ArrowIcon = isRtl ? ChevronLeft : ChevronRight;
 
-  // 1️⃣ تنسيق وتوحيد أيام الانعقاد باستخدام الدالة المعيارية وإزالة أي تكرار نهائياً
+  // تنسيق وتوحيد أيام الانعقاد باستخدام الدالة المعيارية وإزالة أي تكرار نهائياً
   const formatDays = (daysArray) => {
     if (!Array.isArray(daysArray) || daysArray.length === 0) return null;
     const daysOptions = getDaysOptions(t);
-      
-    // توحيد وإزالة القيم المكررة فوراً بناءً على القيمة المعيارية
-    const uniqueNormalizedDays = Array.from(new Set(daysArray.map(normalizeDayValue))).filter(Boolean);
-      
-    return uniqueNormalizedDays.map(dayVal => {
-      const found = daysOptions.find(d => 
-        (d?.value || '').toLowerCase() === String(dayVal).toLowerCase()
-      );
-      return found ? found.label : dayVal;
-    }).filter(Boolean).join(isRtl ? '، ' : ', ');
+
+    const uniqueNormalizedDays = Array.from(new Set(daysArray.map(normalizeDayValue))).filter(
+      Boolean
+    );
+
+    return uniqueNormalizedDays
+      .map((dayVal) => {
+        const found = daysOptions.find(
+          (d) => (d?.value || '').toLowerCase() === String(dayVal).toLowerCase()
+        );
+        return found ? found.label : dayVal;
+      })
+      .filter(Boolean)
+      .join(isRtl ? '، ' : ', ');
   };
 
   const formattedDays = formatDays(halaqa?.days_of_week);
 
-  // 2️⃣ احتساب عدد الطلاب الفعلي بدقة من مصفوفة الطلاب المباشرة أو الاحتياطية
+  // احتساب عدد الطلاب الفعلي بدقة من مصفوفة الطلاب المباشرة أو الاحتياطية
   const getStudentsCount = () => {
     if (Array.isArray(halaqa?.students)) {
-      return halaqa.students.filter(student => !student.status || student.status === 'active' || student.status === 'Active').length;
+      return halaqa.students.filter(
+        (student) => !student.status || student.status === 'active' || student.status === 'Active'
+      ).length;
     }
     if (Array.isArray(halaqa?.student_halaqas)) {
-      return halaqa.student_halaqas.filter(item => !item.status || item.status === 'active').length;
+      return halaqa.student_halaqas.filter((item) => !item.status || item.status === 'active')
+        .length;
     }
     if (typeof halaqa?.students_count === 'number') return halaqa.students_count;
     if (typeof halaqa?.student_count === 'number') return halaqa.student_count;
-    
+
     return 0;
   };
 
@@ -96,8 +147,8 @@ export default function HalaqaCardItem({
     <div
       onClick={handleCardClick}
       className={`border rounded-2xl p-3.5 sm:p-4 transition-all duration-200 cursor-pointer group hover:shadow-lg relative overflow-hidden flex flex-col justify-between gap-3 text-start ${
-        isArchived 
-          ? 'bg-semantic-surfaceInput/30 border-semantic-borderCard/40 opacity-60 hover:opacity-90 grayscale-[15%]' 
+        isArchived
+          ? 'bg-semantic-surfaceInput/30 border-semantic-borderCard/40 opacity-60 hover:opacity-90 grayscale-[15%]'
           : 'bg-semantic-surfaceCard border-semantic-borderCard hover:border-semantic-actionPrimary/50 shadow-sm'
       }`}
       dir={isRtl ? 'rtl' : 'ltr'}
@@ -105,20 +156,24 @@ export default function HalaqaCardItem({
       {/* 1. السطر العلوي: اسم الحلقة + زر التبديل الموحد + زر التعديل */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
-            isArchived 
-              ? 'bg-semantic-surfaceInput/50 border-semantic-borderCard/50 text-semantic-textMuted' 
-              : 'bg-semantic-surfaceInput border-semantic-borderInput text-semantic-actionPrimary group-hover:border-semantic-actionPrimary/50'
-          }`}>
+          <div
+            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
+              isArchived
+                ? 'bg-semantic-surfaceInput/50 border-semantic-borderCard/50 text-semantic-textMuted'
+                : 'bg-semantic-surfaceInput border-semantic-borderInput text-semantic-actionPrimary group-hover:border-semantic-actionPrimary/50'
+            }`}
+          >
             <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
 
           <div className="min-w-0 flex-1">
-            <h3 className={`font-extrabold text-sm sm:text-base transition-colors leading-snug m-0 truncate text-start ${
-              isArchived 
-                ? 'text-semantic-textMuted' 
-                : 'text-semantic-textPrimary group-hover:text-semantic-actionPrimary'
-            }`}>
+            <h3
+              className={`font-extrabold text-sm sm:text-base transition-colors leading-snug m-0 truncate text-start ${
+                isArchived
+                  ? 'text-semantic-textMuted'
+                  : 'text-semantic-textPrimary group-hover:text-semantic-actionPrimary'
+              }`}
+            >
               {halaqaName || t('unnamedHalaqa', 'حلقة بدون اسم')}
             </h3>
           </div>
@@ -126,8 +181,7 @@ export default function HalaqaCardItem({
 
         {/* الحاوية الجانبية لأزرار التحكم */}
         <div className="flex items-center gap-2 shrink-0">
-            
-          {/* 🎛️ المكون الموحد للتحكم بالحالة */}
+          {/* المكون الموحد للتحكم بالحالة */}
           {onToggleArchive && (
             <StatusToggle
               checked={!isArchived}
@@ -161,14 +215,17 @@ export default function HalaqaCardItem({
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
           <User className="w-3.5 h-3.5 shrink-0 text-semantic-actionPrimary" />
           <span className="font-semibold text-semantic-textSecondary truncate">
-            {teacherName || <span className="text-amber-500/90 font-normal">{t('unassigned', 'بدون معلم')}</span>}
+            {teacherName || (
+              <span className="text-amber-500/90 font-normal">{t('unassigned', 'بدون معلم')}</span>
+            )}
           </span>
         </div>
 
         <div className="flex items-center gap-1 text-[11px] font-bold text-semantic-textMuted bg-semantic-surfaceInput/60 px-2 py-0.5 rounded-lg border border-semantic-borderInput/50 shrink-0">
           <Users className="w-3 h-3 shrink-0 text-semantic-actionPrimary" />
           <span>
-            <bdi>{studentsCount}</bdi>/<bdi>{maxStudents}</bdi> {studentsCount === 1 ? t('students_unit', 'طالب') : t('students_plural', 'طلاب')}
+            <bdi>{studentsCount}</bdi>/<bdi>{maxStudents}</bdi>{' '}
+            {studentsCount === 1 ? t('students_unit', 'طالب') : t('students_plural', 'طلاب')}
           </span>
         </div>
       </div>
@@ -178,9 +235,22 @@ export default function HalaqaCardItem({
         <div className="flex items-center gap-1.5 text-[11px] text-semantic-textMuted bg-semantic-surfaceInput/30 p-2 rounded-xl border border-semantic-borderInput/30 mt-0.5">
           <Clock className="w-3 h-3 shrink-0 text-semantic-actionPrimary/80" />
           <div className="truncate flex-1 text-start">
-            {formattedDays && <span className="font-medium text-semantic-textSecondary">{formattedDays}</span>}
+            {formattedDays && (
+              <span className="font-medium text-semantic-textSecondary">{formattedDays}</span>
+            )}
             {formattedDays && formattedTimeRange && <span className="mx-1.5 opacity-40">•</span>}
-            {formattedTimeRange && <span>{formattedTimeRange}</span>}
+            {formattedTimeRange && (
+              <span>
+                <bdi>{formattedTimeRange}</bdi>
+                {dayShift !== 0 && (
+                  <span className="ms-1 text-[10px] text-semantic-actionPrimary">
+                    {dayShift > 0
+                      ? t('timezones.nextDayShort', '(+1 يوم)')
+                      : t('timezones.prevDayShort', '(-1 يوم)')}
+                  </span>
+                )}
+              </span>
+            )}
           </div>
         </div>
       )}
