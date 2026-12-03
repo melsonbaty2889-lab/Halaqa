@@ -1207,6 +1207,10 @@
   },
   "timeCheckError": "وقت البدء يجب أن يكون قبل وقت الانتهاء",
   "timeRequiredError": "يرجى تحديد وقت البدء ووقت الانتهاء للحلقة",
+  "timezones": {
+    "nextDayShort": "(+1 يوم)",
+    "prevDayShort": "(-1 يوم)"
+  },
   "total_students": "إجمالي الطلاب",
   "trackGeneral": "الحلقة الشاملة (حفظ + مراجعة + درس تربوي)",
   "trackHifz": "حفظ القرآن الكريم وتجويده",

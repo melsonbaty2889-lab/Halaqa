@@ -1207,6 +1207,10 @@
   },
   "timeCheckError": "Start time must be before end time",
   "timeRequiredError": "Please specify start time and end time for the halaqa",
+  "timezones": {
+    "nextDayShort": "(+1 يوم)",
+    "prevDayShort": "(-1 يوم)"
+  },
   "total_students": "Total Students",
   "trackGeneral": "Comprehensive Halaqa (Hifz + Review + Tarbiyah)",
   "trackHifz": "Holy Quran Memorization & Tajweed",

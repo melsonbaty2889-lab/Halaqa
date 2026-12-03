@@ -1533,8 +1533,10 @@
     "jakarta": "",
     "karachi": "كراتشي (UTC+5)",
     "newYork": "نيويورك (UTC-5)",
+    "nextDayShort": "(+1 يوم)",
     "ny": "",
     "paris": "باريس (UTC+1)",
+    "prevDayShort": "(-1 يوم)",
     "riyadh": "",
     "utc": ""
   },
