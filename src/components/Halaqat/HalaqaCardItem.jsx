@@ -1,5 +1,4 @@
 /* src/components/Halaqat/HalaqaCardItem.jsx */
-
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -69,6 +68,7 @@ export default function HalaqaCardItem({
   let endTimeLabel = '';
   let fallbackTimeRange = '';
   let dayShift = 0;
+  let endDayShift = 0;
 
   if (halaqa?.start_time && halaqa?.end_time) {
     const converted = formatConvertedSlotRange({
@@ -84,6 +84,7 @@ export default function HalaqaCardItem({
       startTimeLabel = converted.startFormatted;
       endTimeLabel = converted.endFormatted;
       dayShift = converted.dayShift || 0;
+      endDayShift = converted.endDayShift ?? dayShift;
     }
   }
 
@@ -152,6 +153,13 @@ export default function HalaqaCardItem({
       ? t('timezones.nextDayLabel', 'اليوم التالي')
       : dayShift < 0
       ? t('timezones.prevDayLabel', 'اليوم السابق')
+      : '';
+
+  const spanShiftLabel =
+    endDayShift > dayShift
+      ? t('timezones.endsNextDayLabel', 'ينتهي اليوم التالي')
+      : endDayShift < dayShift
+      ? t('timezones.endsPrevDayLabel', 'ينتهي اليوم السابق')
       : '';
 
   return (
@@ -262,6 +270,11 @@ export default function HalaqaCardItem({
             {dayShiftLabel && (
               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-semantic-actionPrimary/15 text-semantic-actionPrimary">
                 {dayShiftLabel}
+              </span>
+            )}
+            {spanShiftLabel && (
+              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-semantic-surfaceInput text-semantic-textSecondary">
+                {spanShiftLabel}
               </span>
             )}
           </div>
