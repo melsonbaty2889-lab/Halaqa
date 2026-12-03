@@ -1412,6 +1412,7 @@
     "amount": "المبلغ",
     "amountPlaceholder": "القيمة المالية",
     "availabilityAddedSuccess": "تم إضافة الموعد بنجاح!",
+    "availabilityArchivedSuccess": "تم أرشفة الفترة بنجاح.",
     "availabilityManagerTitle": "إدارة مواعيد توفر المعلمين",
     "availabilityShortTitle": "مواعيد المعلم",
     "availabilityUpdatedSuccess": "تم تحديث الموعد بنجاح.",
