@@ -90,18 +90,27 @@ const hasTimeOverlap = (startA, endA, startB, endB) => {
 const toWesternDigits = (str) =>
   String(str ?? '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 
-const normalizeFormattedClock = (rawStr, timeFormat = '12h', locale = 'ar') => {
+const formatClockDisplayText = (rawStr, timeFormat = '12h', locale = 'ar') => {
   const cleaned = toWesternDigits(String(rawStr ?? '').trim());
-  const hmMatch = cleaned.match(/(\d{1,2}:\d{2})/);
+  const hmMatch = cleaned.match(/(\d{1,2}):(\d{2})/);
   if (!hmMatch) return cleaned;
-  const hm = hmMatch[1];
 
-  if (timeFormat === '24h') return hm;
+  const [hStr, mStr] = hmMatch[1].split(':');
+  const hourNum = parseInt(hStr, 10);
+  const minNum = parseInt(mStr, 10);
+  const isCleanHour = minNum === 0 && !Number.isNaN(hourNum);
+  const coreTime = isCleanHour ? String(hourNum) : `${hStr}:${mStr}`;
+
+  if (timeFormat === '24h') return coreTime;
 
   const isAr = String(locale || '').toLowerCase().startsWith('ar');
-  if (/م|pm/i.test(cleaned)) return `${hm} ${isAr ? 'م\u200E' : 'PM'}`;
-  if (/ص|am/i.test(cleaned)) return `${hm} ${isAr ? 'ص\u200E' : 'AM'}`;
-  return hm;
+  if (/م|pm/i.test(cleaned)) {
+    return `${coreTime} ${isAr ? 'م' : 'PM'}`;
+  }
+  if (/ص|am/i.test(cleaned)) {
+    return `${coreTime} ${isAr ? 'ص' : 'AM'}`;
+  }
+  return coreTime;
 };
 
 const convertClockTimeBetweenZones = (
@@ -112,7 +121,7 @@ const convertClockTimeBetweenZones = (
   locale = 'ar',
   referenceDate = new Date()
 ) => {
-  const formattedBase = normalizeFormattedClock(
+  const formattedBase = formatClockDisplayText(
     formatTimeWithFormat(timeStr, timeFormat, locale),
     timeFormat,
     locale
@@ -169,7 +178,7 @@ const convertClockTimeBetweenZones = (
       hour12: timeFormat !== '24h'
     });
 
-    return normalizeFormattedClock(targetFormatter.format(adjustedUtc), timeFormat, locale);
+    return formatClockDisplayText(targetFormatter.format(adjustedUtc), timeFormat, locale);
   } catch {
     return formattedBase;
   }
@@ -663,12 +672,12 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                   academyTimeFormat,
                   currentLang
                 );
-                const originalStart = normalizeFormattedClock(
+                const originalStart = formatClockDisplayText(
                   formatTimeWithFormat(item.start_time, academyTimeFormat, currentLang),
                   academyTimeFormat,
                   currentLang
                 );
-                const originalEnd = normalizeFormattedClock(
+                const originalEnd = formatClockDisplayText(
                   formatTimeWithFormat(item.end_time, academyTimeFormat, currentLang),
                   academyTimeFormat,
                   currentLang
@@ -685,10 +694,13 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                       <span className="text-[11px] font-bold text-semantic-textSecondary">
                         {daysMap[dayKey] || dayKey}
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap">
-                        <span dir="ltr">{displayStart}</span>
-                        <span dir="ltr" className="text-semantic-textMuted">-</span>
-                        <span dir="ltr">{displayEnd}</span>
+                      <span
+                        dir="ltr"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap"
+                      >
+                        <span>{displayStart}</span>
+                        <span className="text-semantic-textMuted">-</span>
+                        <span>{displayEnd}</span>
                       </span>
                       <span className="text-[10px] text-semantic-textMuted">
                         {durationText ? <bdi>{durationText}</bdi> : ''}
@@ -782,12 +794,12 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                     academyTimeFormat,
                     currentLang
                   );
-                  const originalStart = normalizeFormattedClock(
+                  const originalStart = formatClockDisplayText(
                     formatTimeWithFormat(item.start_time, academyTimeFormat, currentLang),
                     academyTimeFormat,
                     currentLang
                   );
-                  const originalEnd = normalizeFormattedClock(
+                  const originalEnd = formatClockDisplayText(
                     formatTimeWithFormat(item.end_time, academyTimeFormat, currentLang),
                     academyTimeFormat,
                     currentLang
@@ -879,10 +891,13 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                         </div>
 
                         <div className="flex flex-col gap-0.5 min-w-0 text-start">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap">
-                            <span dir="ltr">{displayStart}</span>
-                            <span dir="ltr" className="text-semantic-textMuted">-</span>
-                            <span dir="ltr">{displayEnd}</span>
+                          <span
+                            dir="ltr"
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap"
+                          >
+                            <span>{displayStart}</span>
+                            <span className="text-semantic-textMuted">-</span>
+                            <span>{displayEnd}</span>
                           </span>
                           <span className="text-[10px] text-semantic-textSecondary">
                             {durationText ? <bdi>{durationText}</bdi> : ''}
