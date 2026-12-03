@@ -7,6 +7,7 @@ import { UI } from '@/theme/styles';
 import { Select } from '@/components/UI';
 import CustomTimePicker from '@/components/UI/CustomTimePicker';
 import { DAYS_ENUM, getDaysOptions, normalizeDayValue } from '@/constants/days';
+import { getTimezoneOptions } from '@/constants/timezones';
 import { DEFAULT_TIMEZONE, formatClockDuration, formatTimeWithFormat } from '@/utils/timeUtils';
 
 const createEmptySlot = (defaultDay = DAYS_ENUM.SATURDAY, start_time = '', end_time = '') => ({
@@ -42,6 +43,24 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const activeTeacherId = teacherId || selectedTeacher;
   const activeTimezone = academyTimezone || DEFAULT_TIMEZONE;
   const daysOptions = useMemo(() => getDaysOptions(t), [t]);
+  const timezoneOptions = useMemo(() => getTimezoneOptions(t), [t]);
+
+  const timezoneMap = useMemo(() => {
+    const map = {};
+    timezoneOptions.forEach((tz) => {
+      const cleanLabel = String(tz.label || '').replace(/\s*\(UTC[^)]*\)\s*$/i, '').trim();
+      map[tz.value] = cleanLabel || tz.value;
+    });
+    return map;
+  }, [timezoneOptions]);
+
+  const formatTimezoneLabel = useCallback(
+    (tzValue) => {
+      if (!tzValue) return '';
+      return timezoneMap[tzValue] || tzValue;
+    },
+    [timezoneMap]
+  );
 
   const daysMap = useMemo(
     () => Object.fromEntries(daysOptions.map((d) => [d.value, d.label])),
@@ -353,6 +372,8 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
       ? t('settings.timeFormat24h', '24 ساعة')
       : t('settings.timeFormat12h', '12 ساعة');
 
+  const timezoneLabel = formatTimezoneLabel(activeTimezone);
+
   return (
     <div dir={isRtl ? 'rtl' : 'ltr'} className="w-full flex flex-col gap-2.5">
       {!teacherId && teachers.length > 0 && (
@@ -380,8 +401,8 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
           <bdi>{availabilityList.length}</bdi> {t('teachers.slotsWord', 'فترات')}
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
-          <bdi>{activeTimezone}</bdi>
-          <span>•</span>
+          {timezoneLabel && <bdi>{timezoneLabel}</bdi>}
+          {timezoneLabel && <span>•</span>}
           <bdi>{timeFormatLabel}</bdi>
         </div>
       </div>
@@ -548,7 +569,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                         {hasDifferentSavedTimezone && (
                           <>
                             {durationText ? ' • ' : ''}
-                            <bdi>{item.timezone}</bdi>
+                            <bdi>{formatTimezoneLabel(item.timezone)}</bdi>
                           </>
                         )}
                       </span>
