@@ -1,5 +1,4 @@
 /* src/components/Teachers/TeacherCard.jsx */
-
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { User, ChevronLeft, ChevronRight, Phone, Award } from 'lucide-react';
@@ -16,8 +15,9 @@ export default function TeacherCard({ person, onClick, onToggleStatus }) {
 
   return (
     <div
+      dir={isRtl ? 'rtl' : 'ltr'}
       onClick={() => onClick && onClick(person)}
-      className="bg-semantic-surfaceCard border border-semantic-borderCard hover:border-semantic-actionPrimary/50 rounded-2xl p-3.5 sm:p-4 transition-all duration-200 cursor-pointer group hover:shadow-lg relative overflow-hidden"
+      className="bg-semantic-surfaceCard border border-semantic-borderCard hover:border-semantic-actionPrimary/50 rounded-2xl p-3.5 sm:p-4 transition-all duration-200 cursor-pointer group hover:shadow-lg relative overflow-hidden text-start"
     >
       <div className="flex items-center justify-between gap-2.5 sm:gap-4">
         {/* معلومات المعلم الأساسية */}
@@ -34,11 +34,11 @@ export default function TeacherCard({ person, onClick, onToggleStatus }) {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-bold text-semantic-textPrimary text-sm sm:text-base group-hover:text-semantic-actionPrimary transition-colors leading-tight m-0 truncate">
-                {person?.name}
+                <bdi>{person?.name}</bdi>
               </h3>
               {titleLabel && (
                 <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-md bg-semantic-actionPrimary/15 text-semantic-actionPrimary border border-semantic-actionPrimary/30 font-bold">
-                  {titleLabel}
+                  <bdi>{titleLabel}</bdi>
                 </span>
               )}
             </div>
@@ -47,14 +47,14 @@ export default function TeacherCard({ person, onClick, onToggleStatus }) {
               {person?.specialization && (
                 <span className="flex items-center gap-1 text-semantic-textSecondary font-medium">
                   <Award className="w-3.5 h-3.5 shrink-0 text-semantic-actionPrimary" />
-                  <span className="truncate">{person.specialization}</span>
+                  <span className="truncate"><bdi>{person.specialization}</bdi></span>
                 </span>
               )}
 
               {displayPhone && (
                 <span className="flex items-center gap-1 font-mono text-[11px] text-semantic-textSecondary" dir="ltr">
                   <Phone className="w-3 h-3 shrink-0" />
-                  <span>{displayPhone}</span>
+                  <span><bdi dir="ltr">{displayPhone}</bdi></span>
                 </span>
               )}
             </div>
