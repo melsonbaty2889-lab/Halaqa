@@ -99,8 +99,8 @@ const normalizeFormattedClock = (rawStr, timeFormat = '12h', locale = 'ar') => {
   if (timeFormat === '24h') return hm;
 
   const isAr = String(locale || '').toLowerCase().startsWith('ar');
-  if (/م|pm/i.test(cleaned)) return `${hm} ${isAr ? 'م' : 'PM'}`;
-  if (/ص|am/i.test(cleaned)) return `${hm} ${isAr ? 'ص' : 'AM'}`;
+  if (/م|pm/i.test(cleaned)) return `${hm} ${isAr ? 'م\u200E' : 'PM'}`;
+  if (/ص|am/i.test(cleaned)) return `${hm} ${isAr ? 'ص\u200E' : 'AM'}`;
   return hm;
 };
 
@@ -686,9 +686,9 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                         {daysMap[dayKey] || dayKey}
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap">
-                        <bdi dir="ltr">{displayStart}</bdi>
+                        <span dir="ltr">{displayStart}</span>
                         <span dir="ltr" className="text-semantic-textMuted">-</span>
-                        <bdi dir="ltr">{displayEnd}</bdi>
+                        <span dir="ltr">{displayEnd}</span>
                       </span>
                       <span className="text-[10px] text-semantic-textMuted">
                         {durationText ? <bdi>{durationText}</bdi> : ''}
@@ -880,9 +880,9 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
 
                         <div className="flex flex-col gap-0.5 min-w-0 text-start">
                           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap">
-                            <bdi dir="ltr">{displayStart}</bdi>
+                            <span dir="ltr">{displayStart}</span>
                             <span dir="ltr" className="text-semantic-textMuted">-</span>
-                            <bdi dir="ltr">{displayEnd}</bdi>
+                            <span dir="ltr">{displayEnd}</span>
                           </span>
                           <span className="text-[10px] text-semantic-textSecondary">
                             {durationText ? <bdi>{durationText}</bdi> : ''}
