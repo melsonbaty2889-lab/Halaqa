@@ -19,9 +19,21 @@ const createEmptySlot = (defaultDay = DAYS_ENUM.SATURDAY, start_time = '', end_t
 
 const hasTimeOverlap = (startA, endA, startB, endB) => startA < endB && startB < endA;
 
+const formatSlotsCountText = (count, t, isArabic) => {
+  const n = Number(count) || 0;
+  if (!isArabic) {
+    return `${n} ${n === 1 ? t('teachers.slotWordSingular', 'slot') : t('teachers.slotsWord', 'slots')}`;
+  }
+  if (n === 1) return t('teachers.slotOne', 'فترة واحدة');
+  if (n === 2) return `2 ${t('teachers.slotTwo', 'فترتان')}`;
+  if (n >= 3 && n <= 10) return `${n} ${t('teachers.slotsWord', 'فترات')}`;
+  return `${n} ${t('teachers.slotSingularUnit', 'فترة')}`;
+};
+
 export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const { t, i18n } = useTranslation();
   const currentLang = String(i18n?.language || 'ar').toLowerCase();
+  const isArabic = currentLang.startsWith('ar');
   const isRtl = ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
 
   const [teachers, setTeachers] = useState([]);
@@ -44,14 +56,6 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
   const activeTimezone = academyTimezone || DEFAULT_TIMEZONE;
   const daysOptions = useMemo(() => getDaysOptions(t), [t]);
   const timezoneOptions = useMemo(() => getTimezoneOptions(t), [t]);
-
-  const getSlotsWord = useCallback(
-    (count) =>
-      Number(count) === 1
-        ? t('teachers.slotWordSingular', 'فترة')
-        : t('teachers.slotsWord', 'فترات'),
-    [t]
-  );
 
   const timezoneMap = useMemo(() => {
     const map = {};
@@ -406,7 +410,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-semantic-surfaceInput/40 border border-semantic-borderCard text-[11px] text-semantic-textMuted">
         <span>
-          <bdi>{availabilityList.length}</bdi> {getSlotsWord(availabilityList.length)}
+          <bdi>{formatSlotsCountText(availabilityList.length, t, isArabic)}</bdi>
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
           {timezoneLabel && <bdi>{timezoneLabel}</bdi>}
@@ -469,7 +473,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
             {daysMap[selectedDayTab] || selectedDayTab}
           </span>
           <span className="text-[11px] text-semantic-textMuted">
-            <bdi>{visibleDaySlots.length}</bdi> {getSlotsWord(visibleDaySlots.length)}
+            <bdi>{formatSlotsCountText(visibleDaySlots.length, t, isArabic)}</bdi>
           </span>
         </div>
 
