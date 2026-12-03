@@ -65,7 +65,9 @@ export default function HalaqaCardItem({
   const effectiveToTz = toTimezone || getBrowserTimezone(effectiveFromTz);
   const effectiveFormat = normalizeTimeFormat(timeFormat, '12h');
 
-  let formattedTimeRange = '';
+  let startTimeLabel = '';
+  let endTimeLabel = '';
+  let fallbackTimeRange = '';
   let dayShift = 0;
 
   if (halaqa?.start_time && halaqa?.end_time) {
@@ -79,13 +81,14 @@ export default function HalaqaCardItem({
     });
 
     if (converted?.startFormatted && converted?.endFormatted) {
-      formattedTimeRange = `${converted.startFormatted} - ${converted.endFormatted}`;
+      startTimeLabel = converted.startFormatted;
+      endTimeLabel = converted.endFormatted;
       dayShift = converted.dayShift || 0;
     }
   }
 
-  if (!formattedTimeRange) {
-    formattedTimeRange = formatTimeRange(halaqa?.start_time, halaqa?.end_time, currentLang);
+  if (!startTimeLabel || !endTimeLabel) {
+    fallbackTimeRange = formatTimeRange(halaqa?.start_time, halaqa?.end_time, currentLang);
   }
 
   const isArchived = Boolean(halaqa?.is_archived);
@@ -141,7 +144,15 @@ export default function HalaqaCardItem({
     }
   };
 
-  const hasTimeData = Boolean(formattedDays || formattedTimeRange);
+  const hasTimeRange = Boolean((startTimeLabel && endTimeLabel) || fallbackTimeRange);
+  const hasTimeData = Boolean(formattedDays || hasTimeRange);
+
+  const dayShiftLabel =
+    dayShift > 0
+      ? t('timezones.nextDayLabel', 'اليوم التالي')
+      : dayShift < 0
+      ? t('timezones.prevDayLabel', 'اليوم السابق')
+      : '';
 
   return (
     <div
@@ -234,21 +245,23 @@ export default function HalaqaCardItem({
       {hasTimeData && (
         <div className="flex items-center gap-1.5 text-[11px] text-semantic-textMuted bg-semantic-surfaceInput/30 p-2 rounded-xl border border-semantic-borderInput/30 mt-0.5">
           <Clock className="w-3 h-3 shrink-0 text-semantic-actionPrimary/80" />
-          <div className="truncate flex-1 text-start">
+          <div className="flex flex-wrap items-center gap-1.5 flex-1 text-start min-w-0">
             {formattedDays && (
               <span className="font-medium text-semantic-textSecondary">{formattedDays}</span>
             )}
-            {formattedDays && formattedTimeRange && <span className="mx-1.5 opacity-40">•</span>}
-            {formattedTimeRange && (
-              <span>
-                <bdi>{formattedTimeRange}</bdi>
-                {dayShift !== 0 && (
-                  <span className="ms-1 text-[10px] text-semantic-actionPrimary">
-                    {dayShift > 0
-                      ? t('timezones.nextDayShort', '(+1 يوم)')
-                      : t('timezones.prevDayShort', '(-1 يوم)')}
-                  </span>
-                )}
+            {formattedDays && hasTimeRange && <span className="opacity-40">•</span>}
+            {startTimeLabel && endTimeLabel ? (
+              <span dir="ltr" className="inline-flex items-center gap-1 font-semibold text-semantic-textPrimary">
+                <bdi>{startTimeLabel}</bdi>
+                <span>-</span>
+                <bdi>{endTimeLabel}</bdi>
+              </span>
+            ) : (
+              fallbackTimeRange && <bdi>{fallbackTimeRange}</bdi>
+            )}
+            {dayShiftLabel && (
+              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-semantic-actionPrimary/15 text-semantic-actionPrimary">
+                {dayShiftLabel}
               </span>
             )}
           </div>
