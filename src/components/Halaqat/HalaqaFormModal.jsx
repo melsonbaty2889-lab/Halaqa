@@ -1,48 +1,58 @@
 /* src/components/Halaqat/HalaqaFormModal.jsx */
-import React, { useState, useEffect } from 'react';
-import { Save, AlertCircle, Calendar } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Save, AlertCircle, Calendar, Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { supabase } from '@/lib/supabase';
 import Modal from '@/components/UI/Modal';
 import { UI } from '@/theme/styles';
 import { Input, Select, CustomTimePicker } from '@/components/UI';
 import { getTrackOptions, getTargetAudienceOptions, getHalaqaTypeOptions } from './HalaqaConstants';
 import { isStartTimeBeforeEndTime } from '@/utils/dateUtils';
+import {
+  DEFAULT_TIMEZONE,
+  getBrowserTimezone,
+  normalizeTimeFormat,
+  formatConvertedSlotRange
+} from '@/utils/timeUtils';
 import { getDaysOptions, normalizeDayValue } from '@/constants/days';
 import { useAcademy } from '@/context/AcademyContext';
 
-export default function HalaqaFormModal({ 
+export default function HalaqaFormModal({
   isOpen,
   open,
   onClose,
-  formData = {}, 
-  setFormData, 
-  handleSubmit, 
-  onSubmit, 
-  teachers = [], 
+  formData = {},
+  setFormData,
+  handleSubmit,
+  onSubmit,
+  teachers = [],
   isSubmitting = false
 }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
-  const isRtl = ['ar', 'ur'].includes(currentLang);
+  const isRtl = ['ar', 'ur'].some((lang) => String(currentLang).toLowerCase().startsWith(lang));
 
-  // جلب الأكاديمية الحالية من Context كمرجع رئيسي آمن
   const academyContext = useAcademy() || {};
   const { academy, currentAcademy } = academyContext;
   const activeAcademy = academy || currentAcademy;
-  
+
   const [timeError, setTimeError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [availabilitySlots, setAvailabilitySlots] = useState([]);
+  const [loadingAvailability, setLoadingAvailability] = useState(false);
 
   const daysOptions = getDaysOptions(t);
 
-  const getStoredAcademyId = () => {
+  const getStoredAcademyId = useCallback(() => {
     try {
       if (activeAcademy?.id) return activeAcademy.id;
 
-      const activeAcademyId = localStorage.getItem('active_academy_id') || localStorage.getItem('academy_id');
+      const activeAcademyId =
+        localStorage.getItem('active_academy_id') || localStorage.getItem('academy_id');
       if (activeAcademyId) return activeAcademyId;
 
-      const userSession = localStorage.getItem('supabase.auth.token') || localStorage.getItem('sb-access-token');
+      const userSession =
+        localStorage.getItem('supabase.auth.token') || localStorage.getItem('sb-access-token');
       if (userSession) {
         const parsed = JSON.parse(userSession);
         return parsed?.user?.user_metadata?.academy_id || parsed?.user?.academy_id || null;
@@ -51,15 +61,85 @@ export default function HalaqaFormModal({
       console.warn('Could not retrieve academy_id from storage', e);
     }
     return null;
-  };
+  }, [activeAcademy?.id]);
+
+  const resolvedAcademyId = formData?.academy_id || formData?.academyId || getStoredAcademyId();
+  const academyTz = activeAcademy?.timezone || DEFAULT_TIMEZONE;
+  const viewerTz = getBrowserTimezone(academyTz);
+  const timeFormat = normalizeTimeFormat(activeAcademy?.time_format, '12h');
+
+  const isVisible = Boolean(isOpen || open);
 
   useEffect(() => {
-    const isVisible = Boolean(isOpen || open);
     if (isVisible) {
       setTimeError('');
       setLoading(false);
     }
-  }, [isOpen, open]);
+  }, [isVisible]);
+
+  const fetchTeacherAvailability = useCallback(async () => {
+    const selectedTeacherId = formData?.teacher_id;
+    if (!isVisible || !selectedTeacherId) {
+      setAvailabilitySlots([]);
+      return;
+    }
+
+    setLoadingAvailability(true);
+    try {
+      let query = supabase
+        .from('teacher_availability')
+        .select('id, teacher_id, academy_id, day_of_week, start_time, end_time, timezone, is_active, is_archived')
+        .eq('teacher_id', selectedTeacherId)
+        .eq('is_active', true)
+        .eq('is_archived', false);
+
+      if (resolvedAcademyId) {
+        query = query.or(`academy_id.eq.${resolvedAcademyId},academy_id.is.null`);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+      setAvailabilitySlots(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('Error fetching teacher availability:', err);
+      setAvailabilitySlots([]);
+    } finally {
+      setLoadingAvailability(false);
+    }
+  }, [isVisible, formData?.teacher_id, resolvedAcademyId]);
+
+  useEffect(() => {
+    fetchTeacherAvailability();
+  }, [fetchTeacherAvailability]);
+
+  const getDayLabel = (rawDay) => {
+    const normalized = normalizeDayValue(rawDay);
+    const found = daysOptions.find(
+      (d) => normalizeDayValue(d?.value) === normalized
+    );
+    return found ? found.label : rawDay;
+  };
+
+  const handleApplyAvailabilitySlot = (slot) => {
+    const normalizedDay = normalizeDayValue(slot?.day_of_week);
+    setFormData((prev) => {
+      const existingDays = Array.isArray(prev?.days_of_week)
+        ? Array.from(new Set(prev.days_of_week.map(normalizeDayValue))).filter(Boolean)
+        : [];
+      const nextDays =
+        existingDays.length === 0 && normalizedDay ? [normalizedDay] : existingDays;
+
+      return {
+        ...prev,
+        days_of_week: nextDays,
+        start_time: slot?.start_time || prev?.start_time || '',
+        end_time: slot?.end_time || prev?.end_time || ''
+      };
+    });
+    if (slot?.start_time && slot?.end_time && isStartTimeBeforeEndTime(slot.start_time, slot.end_time)) {
+      setTimeError('');
+    }
+  };
 
   const getCurrentName = () => {
     if (typeof formData?.name_text === 'string' && formData.name_text.trim() !== '') {
@@ -69,7 +149,13 @@ export default function HalaqaFormModal({
       return formData.name;
     }
     if (typeof formData?.name === 'object' && formData?.name !== null) {
-      return formData.name[currentLang] || formData.name.ar || formData.name.en || Object.values(formData.name)[0] || '';
+      return (
+        formData.name[currentLang] ||
+        formData.name.ar ||
+        formData.name.en ||
+        Object.values(formData.name)[0] ||
+        ''
+      );
     }
     return '';
   };
@@ -89,17 +175,18 @@ export default function HalaqaFormModal({
     }));
   };
 
-  // إدارة أيام الانعقاد بأسلوب معيارى يمنع التكرار
   const toggleDay = (dayValue) => {
     const normalizedTarget = normalizeDayValue(dayValue);
     setFormData((prev) => {
-      const currentDays = (Array.isArray(prev?.days_of_week) ? prev.days_of_week : []).map(normalizeDayValue);
+      const currentDays = (Array.isArray(prev?.days_of_week) ? prev.days_of_week : []).map(
+        normalizeDayValue
+      );
       const exists = currentDays.includes(normalizedTarget);
-      
+
       const updatedDays = exists
         ? currentDays.filter((d) => d !== normalizedTarget)
         : [...currentDays, normalizedTarget];
-        
+
       return { ...prev, days_of_week: Array.from(new Set(updatedDays)) };
     });
   };
@@ -135,9 +222,10 @@ export default function HalaqaFormModal({
     setFormData((prev) => ({
       ...prev,
       name_text: value,
-      name: typeof prev?.name === 'object' && prev?.name !== null 
-        ? { ...prev.name, [currentLang]: value, ar: value } 
-        : { [currentLang]: value, ar: value }
+      name:
+        typeof prev?.name === 'object' && prev?.name !== null
+          ? { ...prev.name, [currentLang]: value, ar: value }
+          : { [currentLang]: value, ar: value }
     }));
   };
 
@@ -169,16 +257,20 @@ export default function HalaqaFormModal({
       return;
     }
 
-    const resolvedAcademyId = formData?.academy_id || formData?.academyId || getStoredAcademyId();
-
     if (!resolvedAcademyId) {
-      alert(t('academyErrorAlert', 'خطأ: لم يتم التعرف على الأكاديمية الحالية، يرجى إعادة تسجيل الدخول.'));
+      alert(
+        t(
+          'academyErrorAlert',
+          'خطأ: لم يتم التعرف على الأكاديمية الحالية، يرجى إعادة تسجيل الدخول.'
+        )
+      );
       return;
     }
 
-    const formattedName = typeof formData?.name === 'object' && formData?.name !== null 
-      ? { ...formData.name, [currentLang]: rawName, ar: rawName }
-      : { [currentLang]: rawName, ar: rawName };
+    const formattedName =
+      typeof formData?.name === 'object' && formData?.name !== null
+        ? { ...formData.name, [currentLang]: rawName, ar: rawName }
+        : { [currentLang]: rawName, ar: rawName };
 
     const cleanDays = Array.from(
       new Set((Array.isArray(formData?.days_of_week) ? formData.days_of_week : []).map(normalizeDayValue))
@@ -209,7 +301,7 @@ export default function HalaqaFormModal({
         setLoading(true);
         await submitCallback(payload);
       } catch (err) {
-        console.error("Error submitting halaqa form:", err);
+        console.error('Error submitting halaqa form:', err);
       } finally {
         setLoading(false);
       }
@@ -218,27 +310,36 @@ export default function HalaqaFormModal({
     }
   };
 
-  const isModalVisible = Boolean(isOpen || open);
-  
   const selectedDays = Array.from(
     new Set((Array.isArray(formData?.days_of_week) ? formData.days_of_week : []).map(normalizeDayValue))
   ).filter(Boolean);
 
   const showLoading = loading || isSubmitting;
+  const selectedTeacherObj = (Array.isArray(teachers) ? teachers : []).find(
+    (tch) => String(tch?.id || tch?.teacher_id) === String(formData?.teacher_id)
+  );
 
   return (
     <Modal
-      open={isModalVisible}
+      open={isVisible}
       onClose={onClose}
-      title={formData?.id ? t('editHalaqaTitle', 'تعديل بيانات الحلقة') : t('createHalaqaTitle', 'إنشاء حلقة جديدة')}
+      title={
+        formData?.id
+          ? t('editHalaqaTitle', 'تعديل بيانات الحلقة')
+          : t('createHalaqaTitle', 'إنشاء حلقة جديدة')
+      }
     >
-      <form onSubmit={onSubmitForm} className={`flex flex-col flex-1 min-h-0 ${isRtl ? 'text-right' : 'text-left'}`} dir={isRtl ? 'rtl' : 'ltr'}>
+      <form
+        onSubmit={onSubmitForm}
+        className={`flex flex-col flex-1 min-h-0 ${isRtl ? 'text-right' : 'text-left'}`}
+        dir={isRtl ? 'rtl' : 'ltr'}
+      >
         <div className="space-y-3.5 p-1 overflow-y-auto flex-1 pb-3 text-start">
-          
           {/* اسم الحلقة */}
           <div>
             <label className="block text-xs font-bold text-semantic-textPrimary mb-1 text-start">
-              {t('halaqaNameLabel', 'اسم الحلقة')} <span className="text-semantic-actionPrimary">*</span>
+              {t('halaqaNameLabel', 'اسم الحلقة')}{' '}
+              <span className="text-semantic-actionPrimary">*</span>
             </label>
             <Input
               type="text"
@@ -247,35 +348,6 @@ export default function HalaqaFormModal({
               value={getCurrentName()}
               onChange={handleNameChange}
             />
-          </div>
-
-          {/* أيام الانعقاد */}
-          <div>
-            <label className="block text-xs font-bold text-semantic-textPrimary mb-1.5 flex items-center gap-1.5 text-start">
-              <Calendar size={13} className="text-semantic-actionPrimary shrink-0" />
-              <span>{t('daysOfWeekLabel', 'أيام انعقاد الحلقة')}</span>
-            </label>
-            <div className={`flex flex-wrap gap-1.5 ${isRtl ? 'justify-start' : 'justify-start'}`}>
-              {daysOptions.map((day) => {
-                const normalizedDayVal = normalizeDayValue(day.value);
-                const isSelected = selectedDays.includes(normalizedDayVal);
-                
-                return (
-                  <button
-                    key={day.value}
-                    type="button"
-                    onClick={() => toggleDay(day.value)}
-                    className={`py-1.5 px-3 rounded-xl text-xs font-extrabold transition-all cursor-pointer border ${
-                      isSelected
-                        ? 'bg-semantic-actionPrimary text-white border-semantic-actionPrimary shadow-md'
-                        : 'bg-semantic-surfaceCard text-semantic-textSecondary border-semantic-borderCard hover:border-semantic-actionPrimary/50 hover:text-semantic-textPrimary'
-                    }`}
-                  >
-                    {day.label}
-                  </button>
-                );
-              })}
-            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -303,6 +375,107 @@ export default function HalaqaFormModal({
                 onChange={(v) => handleChange('teacher_id', v)}
                 options={teacherSelectOptions}
               />
+            </div>
+          </div>
+
+          {/* مواعيد توفر المعلم المختار */}
+          {formData?.teacher_id && (
+            <div className="p-2.5 rounded-xl bg-semantic-surfaceInput/40 border border-semantic-borderCard space-y-2 text-start">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-semantic-textPrimary flex items-center gap-1.5">
+                  <Clock size={13} className="text-semantic-actionPrimary shrink-0" />
+                  <span>
+                    {t('halaqas.teacherAvailabilityTitle', 'مواعيد توفر المعلم')}
+                  </span>
+                </span>
+                <span className="text-[10px] text-semantic-textMuted">
+                  <bdi>{viewerTz}</bdi>
+                </span>
+              </div>
+
+              {loadingAvailability ? (
+                <p className="text-[11px] text-semantic-textMuted">
+                  {t('loading', 'جاري التحميل...')}
+                </p>
+              ) : availabilitySlots.length === 0 ? (
+                <p className="text-[11px] text-semantic-textMuted">
+                  {t(
+                    'halaqas.noTeacherAvailability',
+                    'لا توجد فترات توفر مسجلة لهذا المعلم حالياً.'
+                  )}
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {availabilitySlots.map((slot) => {
+                    const slotSourceTz =
+                      slot?.timezone || selectedTeacherObj?.timezone || academyTz || DEFAULT_TIMEZONE;
+                    const converted = formatConvertedSlotRange({
+                      startTime: slot.start_time,
+                      endTime: slot.end_time,
+                      fromTimezone: slotSourceTz,
+                      toTimezone: viewerTz,
+                      timeFormat,
+                      lang: currentLang
+                    });
+                    const dayText = getDayLabel(slot.day_of_week);
+                    const shiftNote =
+                      converted.dayShift > 0
+                        ? ` (${t('timezones.nextDayLabel', 'اليوم التالي')})`
+                        : converted.dayShift < 0
+                        ? ` (${t('timezones.prevDayLabel', 'اليوم السابق')})`
+                        : '';
+
+                    return (
+                      <button
+                        key={slot.id}
+                        type="button"
+                        onClick={() => handleApplyAvailabilitySlot(slot)}
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-semantic-surfaceCard border border-semantic-borderCard hover:border-semantic-actionPrimary text-semantic-textPrimary transition-colors cursor-pointer flex items-center gap-1.5"
+                      >
+                        <span>{dayText}</span>
+                        <span className="opacity-40">•</span>
+                        <span dir="ltr" className="inline-flex items-center gap-1">
+                          <bdi>{converted.startFormatted}</bdi>
+                          <span>-</span>
+                          <bdi>{converted.endFormatted}</bdi>
+                        </span>
+                        {shiftNote && (
+                          <span className="text-[10px] text-semantic-actionPrimary">{shiftNote}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* أيام الانعقاد */}
+          <div>
+            <label className="block text-xs font-bold text-semantic-textPrimary mb-1.5 flex items-center gap-1.5 text-start">
+              <Calendar size={13} className="text-semantic-actionPrimary shrink-0" />
+              <span>{t('daysOfWeekLabel', 'أيام انعقاد الحلقة')}</span>
+            </label>
+            <div className="flex flex-wrap gap-1.5 justify-start">
+              {daysOptions.map((day) => {
+                const normalizedDayVal = normalizeDayValue(day.value);
+                const isSelected = selectedDays.includes(normalizedDayVal);
+
+                return (
+                  <button
+                    key={day.value}
+                    type="button"
+                    onClick={() => toggleDay(day.value)}
+                    className={`py-1.5 px-3 rounded-xl text-xs font-extrabold transition-all cursor-pointer border ${
+                      isSelected
+                        ? 'bg-semantic-actionPrimary text-white border-semantic-actionPrimary shadow-md'
+                        : 'bg-semantic-surfaceCard text-semantic-textSecondary border-semantic-borderCard hover:border-semantic-actionPrimary/50 hover:text-semantic-textPrimary'
+                    }`}
+                  >
+                    {day.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -372,7 +545,6 @@ export default function HalaqaFormModal({
               <span className="font-semibold">{timeError}</span>
             </div>
           )}
-
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-semantic-borderCard pt-3 mt-auto shrink-0 bg-semantic-surfaceCard">
@@ -390,7 +562,13 @@ export default function HalaqaFormModal({
             className={`${UI.btnPrimary} text-xs py-2.5 px-6 rounded-xl font-extrabold transition-opacity flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed`}
           >
             <Save size={14} className={showLoading ? 'animate-spin' : ''} />
-            <span>{showLoading ? t('saving', 'جاري الحفظ...') : (formData?.id ? t('saveChanges', 'حفظ التعديلات') : t('createNewHalaqa', 'إنشاء الحلقة'))}</span>
+            <span>
+              {showLoading
+                ? t('saving', 'جاري الحفظ...')
+                : formData?.id
+                ? t('saveChanges', 'حفظ التعديلات')
+                : t('createNewHalaqa', 'إنشاء الحلقة')}
+            </span>
           </button>
         </div>
       </form>
