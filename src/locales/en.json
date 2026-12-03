@@ -674,9 +674,11 @@
     "no_halaqas": "No halaqat added yet.",
     "no_teacher": "No teacher",
     "no_unassigned_halaqas": "No unassigned halaqat currently.",
+    "noTeacherAvailability": "لا توجد فترات توفر مسجلة لهذا المعلم حالياً.",
     "search_placeholder": "Search by halaqa name...",
     "select_status": "Select status...",
     "subtitle": "Organize and assign students and teachers across halaqat",
+    "teacherAvailabilityTitle": "مواعيد توفر المعلم",
     "title": "Halaqat & Classes Management",
     "total": "Total Halaqat"
   },

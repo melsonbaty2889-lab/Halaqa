@@ -858,10 +858,12 @@
     "no_halaqas": "لا توجد حلقات مضافة بعد.",
     "no_teacher": "بدون معلم",
     "no_unassigned_halaqas": "لا توجد حلقات بدون معلم حالياً.",
+    "noTeacherAvailability": "لا توجد فترات توفر مسجلة لهذا المعلم حالياً.",
     "search_placeholder": "ابحث باسم الحلقة...",
     "select_status": "جميع الحلقات",
     "select_status_placeholder": "تصفية بحسب الحالة",
     "subtitle": "تنظيم وتوزيع الطلاب والمعلمين على الحلقات",
+    "teacherAvailabilityTitle": "مواعيد توفر المعلم",
     "title": "إدارة الحلقات والفصول",
     "total": "إجمالي الحلقات"
   },
