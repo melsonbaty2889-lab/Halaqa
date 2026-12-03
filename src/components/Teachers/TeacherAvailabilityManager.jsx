@@ -90,6 +90,20 @@ const hasTimeOverlap = (startA, endA, startB, endB) => {
 const toWesternDigits = (str) =>
   String(str ?? '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 
+const normalizeFormattedClock = (rawStr, timeFormat = '12h', locale = 'ar') => {
+  const cleaned = toWesternDigits(String(rawStr ?? '').trim());
+  const hmMatch = cleaned.match(/(\d{1,2}:\d{2})/);
+  if (!hmMatch) return cleaned;
+  const hm = hmMatch[1];
+
+  if (timeFormat === '24h') return hm;
+
+  const isAr = String(locale || '').toLowerCase().startsWith('ar');
+  if (/م|pm/i.test(cleaned)) return `${hm} ${isAr ? 'م' : 'PM'}`;
+  if (/ص|am/i.test(cleaned)) return `${hm} ${isAr ? 'ص' : 'AM'}`;
+  return hm;
+};
+
 const convertClockTimeBetweenZones = (
   timeStr,
   sourceTz,
@@ -98,7 +112,11 @@ const convertClockTimeBetweenZones = (
   locale = 'ar',
   referenceDate = new Date()
 ) => {
-  const formattedBase = toWesternDigits(formatTimeWithFormat(timeStr, timeFormat, locale));
+  const formattedBase = normalizeFormattedClock(
+    formatTimeWithFormat(timeStr, timeFormat, locale),
+    timeFormat,
+    locale
+  );
   if (!timeStr || !sourceTz || !targetTz || sourceTz === targetTz) {
     return formattedBase;
   }
@@ -151,22 +169,7 @@ const convertClockTimeBetweenZones = (
       hour12: timeFormat !== '24h'
     });
 
-    const formattedTarget = targetFormatter.format(adjustedUtc);
-    if (timeFormat !== '24h') {
-      const amPmMatch = formattedTarget.match(/\b(am|pm)\b/i);
-      const suffix = amPmMatch
-        ? locale.startsWith('ar')
-          ? amPmMatch[1].toLowerCase() === 'am'
-            ? 'ص'
-            : 'م'
-          : amPmMatch[1].toUpperCase()
-        : '';
-      const hmMatch = formattedTarget.match(/(\d{1,2}:\d{2})/);
-      return hmMatch ? `${toWesternDigits(hmMatch[1])}${suffix ? ` ${suffix}` : ''}` : toWesternDigits(formattedTarget);
-    }
-
-    const hmMatch = formattedTarget.match(/(\d{1,2}:\d{2})/);
-    return hmMatch ? toWesternDigits(hmMatch[1]) : toWesternDigits(formattedTarget);
+    return normalizeFormattedClock(targetFormatter.format(adjustedUtc), timeFormat, locale);
   } catch {
     return formattedBase;
   }
@@ -660,11 +663,15 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                   academyTimeFormat,
                   currentLang
                 );
-                const originalStart = toWesternDigits(
-                  formatTimeWithFormat(item.start_time, academyTimeFormat, currentLang)
+                const originalStart = normalizeFormattedClock(
+                  formatTimeWithFormat(item.start_time, academyTimeFormat, currentLang),
+                  academyTimeFormat,
+                  currentLang
                 );
-                const originalEnd = toWesternDigits(
-                  formatTimeWithFormat(item.end_time, academyTimeFormat, currentLang)
+                const originalEnd = normalizeFormattedClock(
+                  formatTimeWithFormat(item.end_time, academyTimeFormat, currentLang),
+                  academyTimeFormat,
+                  currentLang
                 );
                 const durationText = formatClockDuration(item.start_time, item.end_time, currentLang);
                 const dayKey = normalizeDayValue(item.day_of_week) || item.day_of_week;
@@ -678,13 +685,10 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                       <span className="text-[11px] font-bold text-semantic-textSecondary">
                         {daysMap[dayKey] || dayKey}
                       </span>
-                      <span
-                        dir="ltr"
-                        className="inline-flex flex-row items-center gap-1.5 text-xs font-bold text-semantic-textPrimary w-fit whitespace-nowrap"
-                      >
-                        <bdi>{displayStart}</bdi>
-                        <span className="text-semantic-textMuted">-</span>
-                        <bdi>{displayEnd}</bdi>
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap">
+                        <bdi dir="ltr">{displayStart}</bdi>
+                        <span dir="ltr" className="text-semantic-textMuted">-</span>
+                        <bdi dir="ltr">{displayEnd}</bdi>
                       </span>
                       <span className="text-[10px] text-semantic-textMuted">
                         {durationText ? <bdi>{durationText}</bdi> : ''}
@@ -778,11 +782,15 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                     academyTimeFormat,
                     currentLang
                   );
-                  const originalStart = toWesternDigits(
-                    formatTimeWithFormat(item.start_time, academyTimeFormat, currentLang)
+                  const originalStart = normalizeFormattedClock(
+                    formatTimeWithFormat(item.start_time, academyTimeFormat, currentLang),
+                    academyTimeFormat,
+                    currentLang
                   );
-                  const originalEnd = toWesternDigits(
-                    formatTimeWithFormat(item.end_time, academyTimeFormat, currentLang)
+                  const originalEnd = normalizeFormattedClock(
+                    formatTimeWithFormat(item.end_time, academyTimeFormat, currentLang),
+                    academyTimeFormat,
+                    currentLang
                   );
                   const durationText = formatClockDuration(item.start_time, item.end_time, currentLang);
                   const isSlotActive = item.is_active !== false;
@@ -871,13 +879,10 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                         </div>
 
                         <div className="flex flex-col gap-0.5 min-w-0 text-start">
-                          <span
-                            dir="ltr"
-                            className="inline-flex flex-row items-center gap-1.5 text-xs font-bold text-semantic-textPrimary w-fit whitespace-nowrap"
-                          >
-                            <bdi>{displayStart}</bdi>
-                            <span className="text-semantic-textMuted">-</span>
-                            <bdi>{displayEnd}</bdi>
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap">
+                            <bdi dir="ltr">{displayStart}</bdi>
+                            <span dir="ltr" className="text-semantic-textMuted">-</span>
+                            <bdi dir="ltr">{displayEnd}</bdi>
                           </span>
                           <span className="text-[10px] text-semantic-textSecondary">
                             {durationText ? <bdi>{durationText}</bdi> : ''}
