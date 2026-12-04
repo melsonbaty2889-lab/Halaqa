@@ -7,6 +7,7 @@ import Modal from '@/components/UI/Modal';
 import { UI } from '@/theme/styles';
 import { Input, Select } from '@/components/UI';
 import PhoneInput from '@/components/UI/PhoneInput';
+import { parsePhoneNumber, normalizePhone } from '@/utils/formatters';
 import { COUNTRIES_LIST, COUNTRIES_MAP } from '@/constants/countries';
 import { getTimezoneOptions } from '@/constants/timezones';
 import { getCurrencies } from '@/constants/currencies';
@@ -32,16 +33,33 @@ const INITIAL_FORM_DATA = {
 
 const extractValue = (val) => (val && typeof val === 'object' && 'target' in val ? val.target.value : val);
 
+const parseTeacherPhone = (rawPhone) => {
+  const clean = String(rawPhone || '').trim();
+  if (!clean) return { countryCode: '', phone: '' };
+
+  const { dialCode, phone } = parsePhoneNumber(clean);
+  if (dialCode) {
+    const matchedCountry = COUNTRIES_LIST.find((c) => c.dialCode === dialCode);
+    return {
+      countryCode: matchedCountry?.dialCode || dialCode,
+      phone: phone || ''
+    };
+  }
+
+  return { countryCode: '', phone: clean };
+};
+
 const mapTeacherToForm = (teacher) => {
   if (!teacher) return INITIAL_FORM_DATA;
   const meta = teacher.metadata && typeof teacher.metadata === 'object' ? teacher.metadata : {};
   const compType = teacher.employment_type || '';
+  const { countryCode, phone } = parseTeacherPhone(teacher.phone);
 
   return {
     name: teacher.name || '',
     email: teacher.email || '',
-    phone: teacher.phone || '',
-    countryCode: '',
+    phone,
+    countryCode,
     role: meta.system_role || (teacher.specialization === 'admin' ? 'admin' : 'teacher'),
     title: teacher.specialization || meta.selected_title || '',
     isTeaching: teacher.is_teaching !== false,
@@ -194,9 +212,15 @@ export default function AddStaffModal({
             ? Math.max(0, parseFloat(formData.monthlySalary || formData.hourlyRate) || 0)
             : 0;
 
-        const fullPhoneNumber = formData.phone
-          ? `${formData.countryCode || ''}${formData.phone}`.trim()
-          : null;
+        const rawPhone = String(formData.phone || '').trim();
+        const dialDigits = String(formData.countryCode || '').replace(/\D/g, '');
+        const countryObj = COUNTRIES_LIST.find(
+          (c) => String(c.dialCode || '').replace(/\D/g, '') === dialDigits
+        );
+        const normalizedPhone = rawPhone
+          ? normalizePhone(rawPhone, countryObj?.code || formData.countryCode || '')
+          : '';
+        const fullPhoneNumber = normalizedPhone ? `+${normalizedPhone}` : rawPhone || null;
 
         const fallbackSpecialization = allowedSpecializations[0] || 'quran_teacher';
         const rawTitle = formData.title || (formData.role === 'admin' ? 'admin' : fallbackSpecialization);
