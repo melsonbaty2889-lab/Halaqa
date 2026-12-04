@@ -5,6 +5,7 @@ import { Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
+import ConfirmModal from '@/components/UI/ConfirmModal';
 
 import TeacherStats from './TeacherStats';
 import TeacherFilter from './TeacherFilter';
@@ -16,7 +17,8 @@ import { getIjazatOptions } from '@/constants/ijazat';
 
 export default function Teachers({ academyId, teachers = [], setTeachers, onRefresh }) {
   const { t, i18n } = useTranslation();
-  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : true;
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
+  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
 
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -27,6 +29,8 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingTeacher, setEditingTeacher] = useState(null);
   const [selectedTeacherId, setSelectedTeacherId] = useState(null);
+  const [teacherToDelete, setTeacherToDelete] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const fetchStaff = useCallback(async () => {
     if (onRefresh) return onRefresh();
@@ -97,21 +101,17 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     }
   };
 
-  const handleDeleteTeacher = async (teacherId) => {
+  const requestDeleteTeacher = (teacherId) => {
     if (!teacherId) return;
-    const targetTeacher = (teachers || []).find((item) => item.id === teacherId);
-    const confirmMessage = targetTeacher?.name
-      ? t(
-          'teachers.confirmDeleteWithName',
-          `هل أنت متأكد من حذف المعلم "${targetTeacher.name}"؟ لا يمكن التراجع عن هذا الإجراء.`
-        )
-      : t(
-          'teachers.confirmDelete',
-          'هل أنت متأكد من حذف هذا المعلم؟ لا يمكن التراجع عن هذا الإجراء.'
-        );
+    const targetTeacher = (teachers || []).find((item) => item.id === teacherId) || { id: teacherId };
+    setTeacherToDelete(targetTeacher);
+  };
 
-    if (!window.confirm(confirmMessage)) return;
+  const handleConfirmDeleteTeacher = async () => {
+    const teacherId = teacherToDelete?.id;
+    if (!teacherId) return;
 
+    setIsDeleting(true);
     try {
       if (academyId) {
         const { error: relError } = await supabase
@@ -135,8 +135,11 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
       if (selectedTeacherId === teacherId) {
         setSelectedTeacherId(null);
       }
+      setTeacherToDelete(null);
     } catch (err) {
       console.error('🚨 Error deleting teacher:', err);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -196,6 +199,25 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     setEditingTeacher(null);
   };
 
+  const deleteConfirmMessage = teacherToDelete?.name
+    ? `هل أنت متأكد من حذف المعلم "${teacherToDelete.name}"؟ لا يمكن التراجع عن هذا الإجراء.`
+    : 'هل أنت متأكد من حذف هذا المعلم؟ لا يمكن التراجع عن هذا الإجراء.';
+
+  const confirmModalElement = (
+    <ConfirmModal
+      isOpen={Boolean(teacherToDelete)}
+      onClose={() => !isDeleting && setTeacherToDelete(null)}
+      onConfirm={handleConfirmDeleteTeacher}
+      variant="danger"
+      title={t('confirmModal.dangerTitle', 'تأكيد الحذف')}
+      message={deleteConfirmMessage}
+      isLoading={isDeleting}
+      t={t}
+      lang={currentLang}
+      isArabic={isRtl}
+    />
+  );
+
   if (selectedTeacher) {
     return (
       <>
@@ -204,7 +226,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
           academyId={academyId}
           onBack={() => setSelectedTeacherId(null)}
           onEdit={(person) => setEditingTeacher(person)}
-          onDelete={handleDeleteTeacher}
+          onDelete={requestDeleteTeacher}
         />
 
         {isModalVisible && (
@@ -216,6 +238,8 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
             onSuccess={fetchStaff}
           />
         )}
+
+        {confirmModalElement}
       </>
     );
   }
@@ -298,6 +322,8 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
           onSuccess={fetchStaff}
         />
       )}
+
+      {confirmModalElement}
     </>
   );
 }
