@@ -25,8 +25,7 @@ import {
   getSlotRange,
   normalizeDbEndTime,
   hasTimeOverlap,
-  buildConvertedSlotDisplay,
-  TimeRangeText
+  buildConvertedSlotDisplay
 } from '@/utils/scheduleTimeUtils';
 
 const createEmptySlot = (defaultDay = DAYS_ENUM.SATURDAY, start_time = '', end_time = '') => ({
