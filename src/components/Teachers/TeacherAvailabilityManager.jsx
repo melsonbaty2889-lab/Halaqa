@@ -35,6 +35,8 @@ const createEmptySlot = (defaultDay = DAYS_ENUM.SATURDAY, start_time = '', end_t
   end_time
 });
 
+const isolateLtrText = (text) => `\u2066${String(text ?? '')}\u2069`;
+
 const formatSlotsCountText = (count, t, isArabic) => {
   const n = Number(count) || 0;
   if (!isArabic) {
@@ -418,21 +420,20 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
 
   const renderSlotRangeText = (slotDisplay) => (
     <span
-      dir="ltr"
-      style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+      dir={isRtl ? 'rtl' : 'ltr'}
       className="inline-block text-xs font-bold text-semantic-textPrimary whitespace-nowrap"
     >
       {isRtl ? (
         <>
-          <bdi dir="ltr">{slotDisplay.displayEnd}</bdi>
+          <span>{isolateLtrText(slotDisplay.displayEnd)}</span>
           <span className="mx-1 text-semantic-textMuted">-</span>
-          <bdi dir="ltr">{slotDisplay.displayStart}</bdi>
+          <span>{isolateLtrText(slotDisplay.displayStart)}</span>
         </>
       ) : (
         <>
-          <bdi dir="ltr">{slotDisplay.displayStart}</bdi>
+          <span>{isolateLtrText(slotDisplay.displayStart)}</span>
           <span className="mx-1 text-semantic-textMuted">-</span>
-          <bdi dir="ltr">{slotDisplay.displayEnd}</bdi>
+          <span>{isolateLtrText(slotDisplay.displayEnd)}</span>
         </>
       )}
     </span>
