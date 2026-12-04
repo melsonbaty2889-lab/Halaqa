@@ -4,14 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import PageLayout from '@/components/UI/PageLayout';
-import Modal from '@/components/UI/Modal';
 import Select from '@/components/UI/Select';
 
 import TeacherStats from './TeacherStats';
 import TeacherFilter from './TeacherFilter';
 import TeacherGrid from './TeacherGrid';
 import AddStaffModal from './AddStaffModal';
-import TeacherAvailabilityManager from './TeacherAvailabilityManager';
+import TeacherProfile from './TeacherProfile';
 import { getStaffTitles } from '@/constants/staffTitles';
 import { getIjazatOptions } from '@/constants/ijazat';
 
@@ -26,7 +25,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
   const [ijazaFilter, setIjazaFilter] = useState('all');
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [selectedTeacherForAvailability, setSelectedTeacherForAvailability] = useState(null);
+  const [selectedTeacher, setSelectedTeacher] = useState(null);
 
   const fetchStaff = useCallback(async () => {
     if (onRefresh) return onRefresh();
@@ -145,11 +144,20 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     { label: t('teachers.inactive_accounts', 'غير النشطين'), value: 'inactive' },
   ];
 
-  const selectedTeacherObj = (teachers || []).find(
-    (person) => person.id === selectedTeacherForAvailability
-  );
+  const handleOpenTeacherProfile = (teacherId) => {
+    const found = (teachers || []).find((person) => person.id === teacherId) || null;
+    setSelectedTeacher(found);
+  };
 
-  const closeAvailabilityModal = () => setSelectedTeacherForAvailability(null);
+  if (selectedTeacher) {
+    return (
+      <TeacherProfile
+        teacher={selectedTeacher}
+        academyId={academyId}
+        onBack={() => setSelectedTeacher(null)}
+      />
+    );
+  }
 
   return (
     <>
@@ -210,30 +218,11 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
           teachers={filteredTeachers}
           loading={loading}
           onToggleStatus={toggleStatus}
-          onManageAvailability={(id) => setSelectedTeacherForAvailability(id)}
+          onManageAvailability={handleOpenTeacherProfile}
           onResetFilters={resetFilters}
           t={t}
         />
       </PageLayout>
-
-      {/* مودال إدارة أوقات التفرغ */}
-      <Modal
-        open={Boolean(selectedTeacherForAvailability)}
-        onClose={closeAvailabilityModal}
-        title={
-          selectedTeacherObj?.name
-            ? `${t('teachers.availabilityShortTitle', 'مواعيد المعلم')} — ${selectedTeacherObj.name}`
-            : t('teachers.availabilityShortTitle', 'مواعيد المعلم')
-        }
-      >
-        {selectedTeacherForAvailability && (
-          <TeacherAvailabilityManager
-            academyId={academyId}
-            teacherId={selectedTeacherForAvailability}
-            teacherName={selectedTeacherObj?.name || ''}
-          />
-        )}
-      </Modal>
 
       {/* نافذة إضافة كادر جديد */}
       {isAddModalOpen && (
