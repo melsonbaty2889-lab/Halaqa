@@ -527,10 +527,14 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                       <span className="text-[11px] font-bold text-semantic-textSecondary">
                         {daysMap[dayKey] || dayKey}
                       </span>
-                      <TimeRangeText
-                        startText={slotDisplay.displayStart}
-                        endText={slotDisplay.displayEnd}
-                      />
+                      <span
+                        dir="ltr"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap"
+                      >
+                        <span>{slotDisplay.displayStart}</span>
+                        <span className="text-semantic-textMuted">-</span>
+                        <span>{slotDisplay.displayEnd}</span>
+                      </span>
                       <span className="text-[10px] text-semantic-textMuted">
                         {slotDisplay.durationText ? <bdi>{slotDisplay.durationText}</bdi> : ''}
                         {slotDisplay.hasDifferentSavedTimezone && (
@@ -702,10 +706,14 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                         </div>
 
                         <div className="flex flex-col gap-0.5 min-w-0 text-start">
-                          <TimeRangeText
-                            startText={slotDisplay.displayStart}
-                            endText={slotDisplay.displayEnd}
-                          />
+                          <span
+                            dir="ltr"
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap"
+                          >
+                            <span>{slotDisplay.displayStart}</span>
+                            <span className="text-semantic-textMuted">-</span>
+                            <span>{slotDisplay.displayEnd}</span>
+                          </span>
                           <span className="text-[10px] text-semantic-textSecondary">
                             {slotDisplay.durationText ? <bdi>{slotDisplay.durationText}</bdi> : ''}
                             {slotDisplay.hasDifferentSavedTimezone && (
