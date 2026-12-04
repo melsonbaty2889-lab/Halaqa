@@ -1,5 +1,4 @@
 /* src/utils/scheduleTimeUtils.js */
-import React from 'react';
 import { DEFAULT_TIMEZONE, formatClockDuration, formatTimeWithFormat } from '@/utils/timeUtils';
 
 export const toWesternDigits = (str) =>
@@ -216,17 +215,3 @@ export const buildConvertedSlotDisplay = ({
     sourceTimezoneLabel: formatTimezoneLabel(resolvedSourceTz)
   };
 };
-
-export function TimeRangeText({
-  startText,
-  endText,
-  className = 'text-xs font-bold text-semantic-textPrimary'
-}) {
-  return (
-    <span dir="ltr" className={`inline-flex items-center gap-1.5 whitespace-nowrap ${className}`}>
-      <span>{startText}</span>
-      <span className="text-semantic-textMuted">-</span>
-      <span>{endText}</span>
-    </span>
-  );
-  }
