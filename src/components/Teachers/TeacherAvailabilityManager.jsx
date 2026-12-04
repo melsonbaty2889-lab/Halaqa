@@ -531,9 +531,15 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                         dir="ltr"
                         className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap"
                       >
-                        <span>{slotDisplay.displayStart}</span>
+                        <span dir="ltr" className="inline-flex items-center gap-1">
+                          <span>{slotDisplay.startParts.coreTime}</span>
+                          {slotDisplay.startParts.period && <span>{slotDisplay.startParts.period}</span>}
+                        </span>
                         <span className="text-semantic-textMuted">-</span>
-                        <span>{slotDisplay.displayEnd}</span>
+                        <span dir="ltr" className="inline-flex items-center gap-1">
+                          <span>{slotDisplay.endParts.coreTime}</span>
+                          {slotDisplay.endParts.period && <span>{slotDisplay.endParts.period}</span>}
+                        </span>
                       </span>
                       <span className="text-[10px] text-semantic-textMuted">
                         {slotDisplay.durationText ? <bdi>{slotDisplay.durationText}</bdi> : ''}
@@ -710,9 +716,15 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                             dir="ltr"
                             className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap"
                           >
-                            <span>{slotDisplay.displayStart}</span>
+                            <span dir="ltr" className="inline-flex items-center gap-1">
+                              <span>{slotDisplay.startParts.coreTime}</span>
+                              {slotDisplay.startParts.period && <span>{slotDisplay.startParts.period}</span>}
+                            </span>
                             <span className="text-semantic-textMuted">-</span>
-                            <span>{slotDisplay.displayEnd}</span>
+                            <span dir="ltr" className="inline-flex items-center gap-1">
+                              <span>{slotDisplay.endParts.coreTime}</span>
+                              {slotDisplay.endParts.period && <span>{slotDisplay.endParts.period}</span>}
+                            </span>
                           </span>
                           <span className="text-[10px] text-semantic-textSecondary">
                             {slotDisplay.durationText ? <bdi>{slotDisplay.durationText}</bdi> : ''}
