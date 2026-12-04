@@ -628,7 +628,9 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
 
   return (
     <div 
-      className="relative flex min-h-screen w-full overflow-x-hidden select-none bg-transparent text-appText-main font-cairo"
+      className={`relative flex w-full select-none bg-transparent text-appText-main font-cairo ${
+        isMobile ? 'min-h-screen overflow-x-hidden' : 'h-dvh overflow-hidden'
+      }`}
       dir={isRtl ? 'rtl' : 'ltr'}
     >
       <OriginalEmeraldBackground />
@@ -657,7 +659,11 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
         timezone={timezone} 
         academyTime={academyTime}
       />
-      <div className="flex flex-col flex-1 min-w-0 min-h-screen w-full relative z-10 overflow-x-hidden">
+      <div 
+        className={`flex flex-col flex-1 min-w-0 w-full relative z-10 ${
+          isMobile ? 'min-h-screen overflow-x-hidden' : 'h-full min-h-0 overflow-hidden'
+        }`}
+      >
         <Header 
           sidebarOpen={sidebarOpen} 
           setSidebarOpen={setSidebarOpen} 
@@ -677,7 +683,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
           }}
         />
         <main 
-          className={`flex-1 w-full max-w-7xl mx-auto box-border overflow-y-auto ${
+          className={`flex-1 min-h-0 w-full max-w-7xl mx-auto box-border overflow-y-auto ${
             isMobile ? 'px-3 sm:px-5 py-3 pb-20' : 'px-4 sm:px-6 py-4 pb-6'
           }`}
         >
