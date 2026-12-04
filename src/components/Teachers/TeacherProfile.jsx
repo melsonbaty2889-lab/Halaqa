@@ -1,5 +1,5 @@
 /* src/components/Teachers/TeacherProfile.jsx */
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowRight,
@@ -15,9 +15,16 @@ import {
   Clock,
   Star,
   UserCheck,
-  UserX
+  UserX,
+  Phone,
+  Mail,
+  Briefcase,
+  Users,
+  Layers,
+  FileText
 } from 'lucide-react';
 import { getStaffTitleLabel } from '@/constants/staffTitles';
+import { getIjazatOptions } from '@/constants/ijazat';
 import TeacherAvailabilityManager from './TeacherAvailabilityManager';
 
 export default function TeacherProfile({
@@ -29,8 +36,17 @@ export default function TeacherProfile({
   onArchive
 }) {
   const { t, i18n } = useTranslation();
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
   const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : true;
   const [activeTab, setActiveTab] = useState('overview');
+
+  const ijazatMap = useMemo(() => {
+    const options = getIjazatOptions(t) || [];
+    return options.reduce((acc, item) => {
+      if (item?.id) acc[item.id] = item.label || item.id;
+      return acc;
+    }, {});
+  }, [t]);
 
   if (!teacher) return null;
 
@@ -40,13 +56,50 @@ export default function TeacherProfile({
     ? getStaffTitleLabel(rawSpecialization, t)
     : t('common.unspecified', 'غير محدد');
 
-  const teachingModeLabel =
-    teacher?.teaching_mode === 'online'
-      ? t('teachers.modeOnline', 'أونلاين')
-      : teacher?.teaching_mode || t('common.unspecified', 'غير محدد');
+  const teachingModeMap = {
+    online: t('teachers.modeOnline', 'أونلاين'),
+    offline: t('teachers.modeOffline', 'حضوري'),
+    hybrid: t('teachers.modeHybrid', 'مدمج')
+  };
+  const teachingModeLabel = teacher?.teaching_mode
+    ? teachingModeMap[teacher.teaching_mode] || teacher.teaching_mode
+    : t('common.unspecified', 'غير محدد');
 
   const isArchived = Boolean(teacher?.is_archived);
   const isActive = !isArchived && teacher?.is_active !== false;
+
+  const teacherIjazas = Array.isArray(teacher?.ijazas) ? teacher.ijazas : [];
+  const experienceYears =
+    teacher?.experience_years !== null && teacher?.experience_years !== undefined
+      ? teacher.experience_years
+      : t('common.unspecified', 'غير محدد');
+
+  const maxHalaqas =
+    teacher?.max_halaqas !== null && teacher?.max_halaqas !== undefined
+      ? teacher.max_halaqas
+      : t('common.unspecified', 'غير محدد');
+
+  const maxStudents =
+    teacher?.max_students !== null && teacher?.max_students !== undefined
+      ? teacher.max_students
+      : t('common.unspecified', 'غير محدد');
+
+  const bioText = useMemo(() => {
+    const bio = teacher?.bio;
+    if (!bio) return '';
+    if (typeof bio === 'string') return bio.trim();
+    if (typeof bio === 'object') {
+      const langKey = currentLang.split('-')[0];
+      return (
+        bio[langKey] ||
+        bio.ar ||
+        bio.en ||
+        Object.values(bio).find((v) => typeof v === 'string' && v.trim()) ||
+        ''
+      ).trim();
+    }
+    return '';
+  }, [teacher?.bio, currentLang]);
 
   return (
     <div
@@ -155,95 +208,189 @@ export default function TeacherProfile({
 
       {/* محتوى تبويب نظرة عامة */}
       {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
-            <h3 className="text-sm font-bold text-semantic-textPrimary border-b border-semantic-borderCard pb-2 flex items-center gap-2">
-              <Award className="w-4 h-4 text-semantic-actionPrimary" />
-              <span>{t('teachers.academicInfo', 'البيانات المهنية')}</span>
-            </h3>
+        <div className="space-y-4 sm:space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+            {/* البيانات المهنية والأكاديمية */}
+            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
+              <h3 className="text-sm font-bold text-semantic-textPrimary border-b border-semantic-borderCard pb-2 flex items-center gap-2">
+                <Award className="w-4 h-4 text-semantic-actionPrimary" />
+                <span>{t('teachers.academicInfo', 'البيانات المهنية')}</span>
+              </h3>
 
-            <div className="space-y-3 text-sm">
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">
-                  {t('teachers.specialization', 'التخصص')}
-                </span>
-                <span className="text-semantic-textPrimary font-medium">
-                  <bdi>{specializationLabel}</bdi>
-                </span>
-              </div>
+              <div className="space-y-3 text-sm">
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('teachers.specialization', 'التخصص')}
+                  </span>
+                  <span className="text-semantic-textPrimary font-medium">
+                    <bdi>{specializationLabel}</bdi>
+                  </span>
+                </div>
 
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">
-                  {t('teachers.teachingMode', 'نظام التدريس')}
-                </span>
-                <span className="text-semantic-textPrimary font-medium">
-                  <bdi>{teachingModeLabel}</bdi>
-                </span>
-              </div>
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('teachers.teachingMode', 'نظام التدريس')}
+                  </span>
+                  <span className="text-semantic-textPrimary font-medium">
+                    <bdi>{teachingModeLabel}</bdi>
+                  </span>
+                </div>
 
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">
-                  {t('teachers.rating', 'التقييم')}
-                </span>
-                <span className="inline-flex items-center gap-1 text-semantic-textPrimary font-medium">
-                  <Star className="w-3.5 h-3.5 text-semantic-warning" />
-                  <bdi>{teacher?.rating ?? t('common.unspecified', 'غير محدد')}</bdi>
-                </span>
-              </div>
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('teachers.experienceYears', 'سنوات الخبرة')}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-semantic-textPrimary font-medium">
+                    <Briefcase className="w-3.5 h-3.5 text-semantic-textSecondary" />
+                    <bdi>{experienceYears}</bdi>
+                  </span>
+                </div>
 
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">
-                  {t('teachers.status', 'الحالة')}
-                </span>
-                <span className="inline-block mt-1">
-                  {isArchived ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-warning/10 text-semantic-warning border border-semantic-warning/20">
-                      <Archive className="w-3 h-3" />
-                      <span>{t('common.archived', 'مؤرشف')}</span>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <span className="text-semantic-textSecondary block text-xs">
+                      {t('teachers.maxHalaqas', 'أقصى عدد حلقات')}
                     </span>
-                  ) : isActive ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-successBg text-semantic-success border border-semantic-successBorder/30">
-                      <UserCheck className="w-3 h-3" />
-                      <span>{t('common.active', 'نشط')}</span>
+                    <span className="inline-flex items-center gap-1 text-semantic-textPrimary font-medium">
+                      <Layers className="w-3.5 h-3.5 text-semantic-textSecondary" />
+                      <bdi>{maxHalaqas}</bdi>
                     </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/30">
-                      <UserX className="w-3 h-3" />
-                      <span>{t('common.inactive', 'غير نشط')}</span>
+                  </div>
+
+                  <div>
+                    <span className="text-semantic-textSecondary block text-xs">
+                      {t('teachers.maxStudents', 'أقصى عدد طلاب')}
                     </span>
-                  )}
-                </span>
+                    <span className="inline-flex items-center gap-1 text-semantic-textPrimary font-medium">
+                      <Users className="w-3.5 h-3.5 text-semantic-textSecondary" />
+                      <bdi>{maxStudents}</bdi>
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('teachers.rating', 'التقييم')}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-semantic-textPrimary font-medium">
+                    <Star className="w-3.5 h-3.5 text-semantic-warning" />
+                    <bdi>{teacher?.rating ?? t('common.unspecified', 'غير محدد')}</bdi>
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('teachers.status', 'الحالة')}
+                  </span>
+                  <span className="inline-block mt-1">
+                    {isArchived ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-warning/10 text-semantic-warning border border-semantic-warning/20">
+                        <Archive className="w-3 h-3" />
+                        <span>{t('common.archived', 'مؤرشف')}</span>
+                      </span>
+                    ) : isActive ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-successBg text-semantic-success border border-semantic-successBorder/30">
+                        <UserCheck className="w-3 h-3" />
+                        <span>{t('common.active', 'نشط')}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/30">
+                        <UserX className="w-3 h-3" />
+                        <span>{t('common.inactive', 'غير نشط')}</span>
+                      </span>
+                    )}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* الموقع والتوقيت والتواصل */}
+            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
+              <h3 className="text-sm font-bold text-semantic-textPrimary border-b border-semantic-borderCard pb-2 flex items-center gap-2">
+                <Globe className="w-4 h-4 text-semantic-actionPrimary" />
+                <span>{t('teachers.locationAndContact', 'الموقع والتواصل')}</span>
+              </h3>
+
+              <div className="space-y-3 text-sm">
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('teachers.country', 'الدولة')}
+                  </span>
+                  <span className="text-semantic-textPrimary font-medium">
+                    <bdi>{teacher?.country || t('common.unspecified', 'غير محدد')}</bdi>
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('teachers.timezone', 'المنطقة الزمنية')}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-semantic-textPrimary font-medium">
+                    <Clock className="w-3.5 h-3.5 text-semantic-textSecondary" />
+                    <bdi>{teacher?.timezone || t('common.unspecified', 'غير محدد')}</bdi>
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('staff.fields.phone', 'رقم التواصل')}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-semantic-textPrimary font-medium">
+                    <Phone className="w-3.5 h-3.5 text-semantic-textSecondary" />
+                    <bdi dir="ltr">{teacher?.phone || t('common.unspecified', 'غير محدد')}</bdi>
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('staff.fields.email', 'البريد الإلكتروني')}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-semantic-textPrimary font-medium break-all">
+                    <Mail className="w-3.5 h-3.5 text-semantic-textSecondary shrink-0" />
+                    <bdi dir="ltr">{teacher?.email || t('common.unspecified', 'غير محدد')}</bdi>
+                  </span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
-            <h3 className="text-sm font-bold text-semantic-textPrimary border-b border-semantic-borderCard pb-2 flex items-center gap-2">
-              <Globe className="w-4 h-4 text-semantic-actionPrimary" />
-              <span>{t('teachers.locationInfo', 'الموقع والتوقيت')}</span>
-            </h3>
+          {/* الإجازات والنبذة التعريفية */}
+          {(teacherIjazas.length > 0 || bioText) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+              {teacherIjazas.length > 0 && (
+                <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
+                  <h3 className="text-sm font-bold text-semantic-textPrimary border-b border-semantic-borderCard pb-2 flex items-center gap-2">
+                    <Award className="w-4 h-4 text-semantic-actionPrimary" />
+                    <span>{t('staff.ijazat.title', 'الإجازات والسند القرآني')}</span>
+                  </h3>
 
-            <div className="space-y-3 text-sm">
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">
-                  {t('teachers.country', 'الدولة')}
-                </span>
-                <span className="text-semantic-textPrimary font-medium">
-                  <bdi>{teacher?.country || t('common.unspecified', 'غير محدد')}</bdi>
-                </span>
-              </div>
+                  <div className="flex flex-wrap gap-2">
+                    {teacherIjazas.map((ijazaId) => (
+                      <span
+                        key={ijazaId}
+                        className="px-2.5 py-1 rounded-xl text-xs font-medium bg-semantic-surfaceInput text-semantic-textPrimary border border-semantic-borderCard"
+                      >
+                        <bdi>{ijazatMap[ijazaId] || ijazaId}</bdi>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">
-                  {t('teachers.timezone', 'المنطقة الزمنية')}
-                </span>
-                <span className="inline-flex items-center gap-1 text-semantic-textPrimary font-medium">
-                  <Clock className="w-3.5 h-3.5 text-semantic-textSecondary" />
-                  <bdi>{teacher?.timezone || t('common.unspecified', 'غير محدد')}</bdi>
-                </span>
-              </div>
+              {bioText && (
+                <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
+                  <h3 className="text-sm font-bold text-semantic-textPrimary border-b border-semantic-borderCard pb-2 flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-semantic-actionPrimary" />
+                    <span>{t('teachers.bio', 'النبذة التعريفية')}</span>
+                  </h3>
+
+                  <p className="text-sm text-semantic-textSecondary leading-relaxed whitespace-pre-line">
+                    <bdi>{bioText}</bdi>
+                  </p>
+                </div>
+              )}
             </div>
-          </div>
+          )}
         </div>
       )}
 
