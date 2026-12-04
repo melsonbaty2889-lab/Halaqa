@@ -58,20 +58,26 @@ const mapTeacherToForm = (teacher) => {
   const meta = teacher.metadata && typeof teacher.metadata === 'object' ? teacher.metadata : {};
   const compType = teacher.employment_type || '';
   const { countryCode, phone } = parseTeacherPhone(teacher.phone);
+  const mappedRole =
+    meta.system_role ||
+    (teacher.specialization === 'manager' || teacher.specialization === 'admin' ? 'manager' : 'teacher');
 
   return {
     name: teacher.name || '',
     email: teacher.email || '',
     phone,
     countryCode,
-    role: meta.system_role || (teacher.specialization === 'admin' ? 'admin' : 'teacher'),
+    role: mappedRole,
     title: teacher.specialization || meta.selected_title || '',
     teachingMode: ALLOWED_TEACHING_MODES.includes(teacher.teaching_mode) ? teacher.teaching_mode : 'online',
     experienceYears:
       teacher.experience_years !== null && teacher.experience_years !== undefined
         ? String(teacher.experience_years)
         : '0',
-    isTeaching: teacher.is_teaching !== false,
+    isTeaching:
+      teacher.is_teaching !== undefined && teacher.is_teaching !== null
+        ? Boolean(teacher.is_teaching)
+        : mappedRole !== 'manager',
     country: teacher.country || '',
     timezone: teacher.timezone || '',
     ijazat: Array.isArray(teacher.ijazas) ? teacher.ijazas : [],
@@ -138,8 +144,8 @@ export default function AddStaffModal({
 
   const roleOptions = useMemo(
     () => [
-      { value: 'teacher', label: t('staff.roles.teacher', 'معلّم / محفّظ (إدارة الحلقات المسندة)') },
-      { value: 'admin', label: t('staff.roles.admin', 'مدير أكاديمية (تحكم وإدارة كاملة)') }
+      { value: 'teacher', label: t('staff.roles.teacher', 'معلّم / محفّظ') },
+      { value: 'manager', label: t('staff.roles.manager', 'مشرف إداري') }
     ],
     [t]
   );
@@ -175,6 +181,10 @@ export default function AddStaffModal({
     const value = extractValue(val);
     setFormData((prev) => {
       const updated = { ...prev, [field]: value };
+
+      if (field === 'role') {
+        updated.isTeaching = value !== 'manager';
+      }
 
       if (field === 'country') {
         const countryData = COUNTRIES_MAP[value];
@@ -241,7 +251,7 @@ export default function AddStaffModal({
         const fullPhoneNumber = normalizedPhone ? `+${normalizedPhone}` : rawPhone || null;
 
         const fallbackSpecialization = allowedSpecializations[0] || 'quran_teacher';
-        const rawTitle = formData.title || (formData.role === 'admin' ? 'admin' : fallbackSpecialization);
+        const rawTitle = formData.title || (formData.role === 'manager' ? 'manager' : fallbackSpecialization);
         const validSpecialization = allowedSpecializations.includes(rawTitle)
           ? rawTitle
           : fallbackSpecialization;
@@ -463,16 +473,30 @@ export default function AddStaffModal({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
-              {t('staff.fields.role', 'صلاحيات لوحة التحكم')}
+          <div className="space-y-2.5">
+            <div>
+              <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
+                {t('staff.fields.role', 'صلاحيات لوحة التحكم')}
+              </label>
+              <Select
+                placeholder={selectPlaceholder}
+                value={formData.role}
+                onChange={(v) => handleChange('role', v)}
+                options={roleOptions}
+              />
+            </div>
+
+            <label className="flex items-center gap-2.5 p-2.5 rounded-xl text-xs cursor-pointer transition border border-semantic-borderCard bg-semantic-surfaceInput/40 text-semantic-textPrimary">
+              <input
+                type="checkbox"
+                checked={Boolean(formData.isTeaching)}
+                onChange={(e) => handleChange('isTeaching', e.target.checked)}
+                className="w-4 h-4 rounded border-semantic-borderInput bg-semantic-surfaceInput text-semantic-actionPrimary focus:ring-0 cursor-pointer shrink-0"
+              />
+              <span className="font-bold">
+                {t('teachers.isTeachingLabel', 'معلم مباشر (يُدرّس حلقات / طلاب فعلياً)')}
+              </span>
             </label>
-            <Select
-              placeholder={selectPlaceholder}
-              value={formData.role}
-              onChange={(v) => handleChange('role', v)}
-              options={roleOptions}
-            />
           </div>
 
           <div className="pt-1">
