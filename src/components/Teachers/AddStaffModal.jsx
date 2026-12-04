@@ -1,7 +1,7 @@
 /* src/components/Teachers/AddStaffModal.jsx */
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
-import { UserPlus, Award, Wallet, CheckCircle2, AlertCircle } from 'lucide-react';
+import { UserPlus, Save, Award, Wallet, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Modal from '@/components/UI/Modal';
 import { UI } from '@/theme/styles';
@@ -32,6 +32,29 @@ const INITIAL_FORM_DATA = {
 
 const extractValue = (val) => (val && typeof val === 'object' && 'target' in val ? val.target.value : val);
 
+const mapTeacherToForm = (teacher) => {
+  if (!teacher) return INITIAL_FORM_DATA;
+  const meta = teacher.metadata && typeof teacher.metadata === 'object' ? teacher.metadata : {};
+  const compType = teacher.employment_type || '';
+
+  return {
+    name: teacher.name || '',
+    email: teacher.email || '',
+    phone: teacher.phone || '',
+    countryCode: '',
+    role: meta.system_role || (teacher.specialization === 'admin' ? 'admin' : 'teacher'),
+    title: teacher.specialization || meta.selected_title || '',
+    isTeaching: teacher.is_teaching !== false,
+    country: teacher.country || '',
+    timezone: teacher.timezone || '',
+    ijazat: Array.isArray(teacher.ijazas) ? teacher.ijazas : [],
+    compensationType: compType,
+    hourlyRate: compType === 'hourly' && teacher.hourly_rate ? String(teacher.hourly_rate) : '',
+    monthlySalary: compType === 'monthly' && teacher.monthly_salary ? String(teacher.monthly_salary) : '',
+    currency: meta.currency || ''
+  };
+};
+
 export default function AddStaffModal({
   isOpen,
   open,
@@ -39,12 +62,14 @@ export default function AddStaffModal({
   onSuccess,
   onSubmit,
   handleSubmit: propsHandleSubmit,
-  academyId
+  academyId,
+  initialTeacher = null
 }) {
   const { t, i18n } = useTranslation();
   const currentLang = String(i18n?.language || 'ar').toLowerCase();
   const isRtl = ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
 
+  const isEditMode = Boolean(initialTeacher?.id);
   const [formData, setFormData] = useState(INITIAL_FORM_DATA);
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
@@ -54,8 +79,8 @@ export default function AddStaffModal({
   useEffect(() => {
     if (!isModalVisible) return;
     setFeedback({ type: '', message: '' });
-    setFormData(INITIAL_FORM_DATA);
-  }, [isModalVisible]);
+    setFormData(isEditMode ? mapTeacherToForm(initialTeacher) : INITIAL_FORM_DATA);
+  }, [isModalVisible, isEditMode, initialTeacher]);
 
   const titlesList = useMemo(() => getStaffTitles(t), [t]);
   const allowedSpecializations = useMemo(() => titlesList.map((item) => item.value), [titlesList]);
@@ -155,7 +180,7 @@ export default function AddStaffModal({
       const submitCallback = propsHandleSubmit || onSubmit;
 
       if (submitCallback) {
-        await submitCallback(formData);
+        await submitCallback(formData, initialTeacher);
       } else {
         const dbEmploymentType = ['volunteer', 'hourly', 'monthly'].includes(formData.compensationType)
           ? formData.compensationType
@@ -183,46 +208,65 @@ export default function AddStaffModal({
           ? (formData.ijazat || []).filter((item) => allowedIjazaIds.has(item))
           : [];
 
-        const { data: teacherData, error: teacherError } = await supabase
-          .from('teachers')
-          .insert([
-            {
-              name: formData.name.trim(),
-              email: formData.email.trim() || null,
-              phone: fullPhoneNumber,
-              specialization: validSpecialization,
-              is_teaching: Boolean(formData.isTeaching),
-              country: formData.country || null,
-              timezone: formData.timezone || 'UTC',
-              ijazas: validIjazas,
-              employment_type: dbEmploymentType,
-              hourly_rate: parsedHourly,
-              monthly_salary: parsedMonthly,
-              academy_id: academyId || null,
-              metadata: {
-                currency: formData.currency || null,
-                system_role: formData.role || 'teacher',
-                selected_title: formData.title || null
-              }
-            }
-          ])
-          .select()
-          .single();
+        const existingMeta =
+          isEditMode && initialTeacher?.metadata && typeof initialTeacher.metadata === 'object'
+            ? initialTeacher.metadata
+            : {};
 
-        if (teacherError) throw teacherError;
+        const payload = {
+          name: formData.name.trim(),
+          email: formData.email.trim() || null,
+          phone: fullPhoneNumber,
+          specialization: validSpecialization,
+          is_teaching: Boolean(formData.isTeaching),
+          country: formData.country || null,
+          timezone: formData.timezone || 'UTC',
+          ijazas: validIjazas,
+          employment_type: dbEmploymentType,
+          hourly_rate: parsedHourly,
+          monthly_salary: parsedMonthly,
+          metadata: {
+            ...existingMeta,
+            currency: formData.currency || null,
+            system_role: formData.role || 'teacher',
+            selected_title: formData.title || null
+          }
+        };
 
-        if (teacherData && academyId) {
-          const { error: relError } = await supabase
-            .from('academy_teachers')
-            .upsert(
-              [{ academy_id: academyId, teacher_id: teacherData.id, is_active: true }],
-              { onConflict: 'academy_id,teacher_id' }
-            );
-          if (relError) throw relError;
+        if (isEditMode) {
+          const { error: updateError } = await supabase
+            .from('teachers')
+            .update(payload)
+            .eq('id', initialTeacher.id);
+
+          if (updateError) throw updateError;
+        } else {
+          const { data: teacherData, error: teacherError } = await supabase
+            .from('teachers')
+            .insert([{ ...payload, academy_id: academyId || null }])
+            .select()
+            .single();
+
+          if (teacherError) throw teacherError;
+
+          if (teacherData && academyId) {
+            const { error: relError } = await supabase
+              .from('academy_teachers')
+              .upsert(
+                [{ academy_id: academyId, teacher_id: teacherData.id, is_active: true }],
+                { onConflict: 'academy_id,teacher_id' }
+              );
+            if (relError) throw relError;
+          }
         }
       }
 
-      setFeedback({ type: 'success', message: t('staff.success.saved', 'تمت إضافة البيانات بنجاح!') });
+      setFeedback({
+        type: 'success',
+        message: isEditMode
+          ? t('staff.success.updated', 'تم تحديث البيانات بنجاح!')
+          : t('staff.success.saved', 'تمت إضافة البيانات بنجاح!')
+      });
       setTimeout(() => {
         if (onSuccess) onSuccess();
         onClose();
@@ -239,9 +283,18 @@ export default function AddStaffModal({
 
   const selectPlaceholder = t('selectPlaceholder', 'اختر...');
   const isHourly = formData.compensationType === 'hourly';
+  const SubmitIcon = isEditMode ? Save : UserPlus;
 
   return (
-    <Modal open={isModalVisible} onClose={onClose} title={t('staff.addTitle', 'إضافة كادر تعليمي / إداري جديد')}>
+    <Modal
+      open={isModalVisible}
+      onClose={onClose}
+      title={
+        isEditMode
+          ? t('staff.editTitle', 'تعديل بيانات المعلم / الكادر')
+          : t('staff.addTitle', 'إضافة كادر تعليمي / إداري جديد')
+      }
+    >
       <form onSubmit={onSubmitForm} className="flex flex-col flex-1 min-h-0 text-start" dir={isRtl ? 'rtl' : 'ltr'}>
         <div className="space-y-3.5 p-1 overflow-y-auto flex-1 pb-3">
           {feedback.message && (
@@ -439,7 +492,7 @@ export default function AddStaffModal({
             disabled={loading}
             className={`${UI.btnPrimary} text-xs py-2.5 px-6 rounded-xl font-extrabold transition-opacity flex items-center gap-1.5 cursor-pointer`}
           >
-            <UserPlus size={14} />
+            <SubmitIcon size={14} />
             <span>{loading ? t('common.saving', 'جاري الحفظ...') : t('staff.actions.save', 'حفظ البيانات')}</span>
           </button>
         </div>
