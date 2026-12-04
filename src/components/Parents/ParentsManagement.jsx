@@ -2,15 +2,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Users, UserPlus, Link2, Edit3 } from 'lucide-react';
+import { UI } from '@/theme/styles';
 
 import ParentModal from './ParentModal';
 import ParentStudentLink from './ParentStudentLink';
 
-export default function ParentsManagement({ academyId }) {
+export default function ParentsManagement({ academyId, isRtl = true }) {
   const [activeTab, setActiveTab] = useState('list');
   const [parents, setParents] = useState([]);
   const [loading, setLoading] = useState(true);
-  
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [parentToEdit, setParentToEdit] = useState(null);
 
@@ -45,68 +46,107 @@ export default function ParentsManagement({ academyId }) {
   };
 
   return (
-    <div dir="rtl" style={{ maxWidth: '800px', margin: '0 auto', padding: '16px', color: '#F8FAFC', fontFamily: "'Cairo', sans-serif" }}>
-      
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+    <div
+      dir={isRtl ? 'rtl' : 'ltr'}
+      className="w-full max-w-7xl mx-auto p-4 text-semantic-textPrimary font-['Cairo',system-ui,sans-serif] text-start space-y-5"
+    >
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#F59E0B', margin: 0 }}>شؤون أولياء الأمور</h2>
-          <p style={{ fontSize: '12px', color: '#94A3B8', margin: '4px 0 0 0' }}>إدارة بيانات الأولياء وربطهم بالطلاب المحفظين</p>
+          <h2 className="text-xl font-extrabold text-semantic-actionPrimary m-0">
+            شؤون أولياء الأمور
+          </h2>
+          <p className="text-xs text-semantic-textSecondary mt-1 mb-0">
+            إدارة بيانات الأولياء وربطهم بالطلاب المحفظين
+          </p>
         </div>
 
         <button
           type="button"
           onClick={handleOpenAdd}
-          style={{ padding: '10px 14px', background: '#F59E0B', border: 'none', borderRadius: '10px', color: '#0F172A', fontWeight: '700', fontSize: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+          className={`${UI.btnPrimary} px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer`}
         >
-          <UserPlus size={16} /> إضافة ولي أمر
+          <UserPlus size={16} />
+          <span>إضافة ولي أمر</span>
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', background: '#1E293B', padding: '4px', borderRadius: '10px', border: '1px solid #334155' }}>
+      <div className="flex gap-2 p-1 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard">
         <button
+          type="button"
           onClick={() => setActiveTab('list')}
-          style={{ flex: 1, padding: '8px', borderRadius: '8px', border: 'none', background: activeTab === 'list' ? '#0F172A' : 'transparent', color: activeTab === 'list' ? '#F59E0B' : '#94A3B8', fontWeight: '700', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+          className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+            activeTab === 'list'
+              ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm'
+              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
+          }`}
         >
-          <Users size={15} /> قائمة الأولياء
+          <Users size={15} />
+          <span>قائمة الأولياء</span>
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('link')}
-          style={{ flex: 1, padding: '8px', borderRadius: '8px', border: 'none', background: activeTab === 'link' ? '#0F172A' : 'transparent', color: activeTab === 'link' ? '#F59E0B' : '#94A3B8', fontWeight: '700', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+          className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+            activeTab === 'link'
+              ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm'
+              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
+          }`}
         >
-          <Link2 size={15} /> ربط الأبناء
+          <Link2 size={15} />
+          <span>ربط الأبناء</span>
         </button>
       </div>
 
       {activeTab === 'list' ? (
-        <div style={{ background: '#1E293B', borderRadius: '14px', border: '1px solid #334155', overflow: 'hidden' }}>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right', fontSize: '13px' }}>
+        <div className="bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-start text-xs sm:text-sm">
               <thead>
-                <tr style={{ background: '#0F172A', color: '#94A3B8', borderBottom: '1px solid #334155' }}>
-                  <th style={{ padding: '12px' }}>الاسم</th>
-                  <th style={{ padding: '12px' }}>رقم الهاتف</th>
-                  <th style={{ padding: '12px' }}>البريد الإلكتروني</th>
-                  <th style={{ padding: '12px', textAlign: 'center' }}>إجراء</th>
+                <tr className="bg-semantic-surfaceInput text-semantic-textSecondary border-b border-semantic-borderCard">
+                  <th className="p-3 font-bold text-start">الاسم</th>
+                  <th className="p-3 font-bold text-start">رقم الهاتف</th>
+                  <th className="p-3 font-bold text-start">البريد الإلكتروني</th>
+                  <th className="p-3 font-bold text-center">إجراء</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="4" style={{ padding: '20px', textAlign: 'center', color: '#94A3B8' }}>⏳ جاري التحميل...</td></tr>
+                  <tr>
+                    <td colSpan="4" className="p-5 text-center text-semantic-textSecondary">
+                      ⏳ جاري التحميل...
+                    </td>
+                  </tr>
                 ) : parents.length > 0 ? (
                   parents.map((p) => (
-                    <tr key={p.id} style={{ borderBottom: '1px solid #334155' }}>
-                      <td style={{ padding: '12px', fontWeight: '600', color: '#F8FAFC' }}>{p.name}</td>
-                      <td style={{ padding: '12px', color: '#CBD5E1' }}>{p.phone}</td>
-                      <td style={{ padding: '12px', color: '#CBD5E1' }}>{p.email || 'غير مدخل'}</td>
-                      <td style={{ padding: '12px', textAlign: 'center' }}>
-                        <button onClick={() => handleOpenEdit(p)} style={{ background: '#0F172A', border: '1px solid #334155', color: '#3B82F6', padding: '6px', borderRadius: '6px', cursor: 'pointer' }}>
+                    <tr
+                      key={p.id}
+                      className="border-b border-semantic-borderCard/60 hover:bg-semantic-surfaceInput/40 transition"
+                    >
+                      <td className="p-3 font-semibold text-semantic-textPrimary">{p.name}</td>
+                      <td className="p-3 text-semantic-textSecondary" dir="ltr">
+                        {p.phone}
+                      </td>
+                      <td className="p-3 text-semantic-textSecondary">
+                        {p.email || 'غير مدخل'}
+                      </td>
+                      <td className="p-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(p)}
+                          className="bg-semantic-surfaceInput border border-semantic-borderCard text-semantic-actionPrimary p-1.5 rounded-lg cursor-pointer hover:bg-semantic-surfaceInput/80 transition"
+                          title="تعديل"
+                        >
                           <Edit3 size={14} />
                         </button>
                       </td>
                     </tr>
                   ))
                 ) : (
-                  <tr><td colSpan="4" style={{ padding: '20px', textAlign: 'center', color: '#94A3B8' }}>لا يوجد أولياء أمور مسجلين</td></tr>
+                  <tr>
+                    <td colSpan="4" className="p-5 text-center text-semantic-textSecondary">
+                      لا يوجد أولياء أمور مسجلين
+                    </td>
+                  </tr>
                 )}
               </tbody>
             </table>
