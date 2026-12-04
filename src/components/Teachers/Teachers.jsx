@@ -278,6 +278,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
           academyId={academyId}
           onBack={() => setSelectedTeacherId(null)}
           onEdit={(person) => setEditingTeacher(person)}
+          onToggleStatus={toggleStatus}
           onDelete={requestDeleteTeacher}
           onArchive={handleArchiveTeacher}
         />
@@ -349,7 +350,11 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
             </div>
           </>
         }
-        totalCount={teachers.filter((p) => !p.is_archived).length}
+        totalCount={
+          statusFilter === 'archived'
+            ? teachers.filter((p) => Boolean(p.is_archived)).length
+            : teachers.filter((p) => !p.is_archived).length
+        }
         filteredCount={filteredTeachers.length}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={resetFilters}
