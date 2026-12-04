@@ -25,7 +25,8 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
   const [ijazaFilter, setIjazaFilter] = useState('all');
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [selectedTeacher, setSelectedTeacher] = useState(null);
+  const [editingTeacher, setEditingTeacher] = useState(null);
+  const [selectedTeacherId, setSelectedTeacherId] = useState(null);
 
   const fetchStaff = useCallback(async () => {
     if (onRefresh) return onRefresh();
@@ -96,6 +97,36 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     }
   };
 
+  const handleDeleteTeacher = async (teacherId) => {
+    if (!teacherId) return;
+    try {
+      if (academyId) {
+        const { error: relError } = await supabase
+          .from('academy_teachers')
+          .delete()
+          .eq('academy_id', academyId)
+          .eq('teacher_id', teacherId);
+        if (relError) throw relError;
+      }
+
+      const { error: teacherError } = await supabase
+        .from('teachers')
+        .delete()
+        .eq('id', teacherId);
+      if (teacherError) throw teacherError;
+
+      if (setTeachers) {
+        setTeachers((prev) => prev.filter((item) => item.id !== teacherId));
+      }
+
+      if (selectedTeacherId === teacherId) {
+        setSelectedTeacherId(null);
+      }
+    } catch (err) {
+      console.error('🚨 Error deleting teacher:', err);
+    }
+  };
+
   const filteredTeachers = (teachers || []).filter((person) => {
     const matchesSearch =
       (person.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -144,18 +175,35 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     { label: t('teachers.inactive_accounts', 'غير النشطين'), value: 'inactive' },
   ];
 
-  const handleOpenTeacherProfile = (teacherId) => {
-    const found = (teachers || []).find((person) => person.id === teacherId) || null;
-    setSelectedTeacher(found);
+  const selectedTeacher = (teachers || []).find((person) => person.id === selectedTeacherId) || null;
+  const isModalVisible = isAddModalOpen || Boolean(editingTeacher);
+
+  const handleCloseStaffModal = () => {
+    setIsAddModalOpen(false);
+    setEditingTeacher(null);
   };
 
   if (selectedTeacher) {
     return (
-      <TeacherProfile
-        teacher={selectedTeacher}
-        academyId={academyId}
-        onBack={() => setSelectedTeacher(null)}
-      />
+      <>
+        <TeacherProfile
+          teacher={selectedTeacher}
+          academyId={academyId}
+          onBack={() => setSelectedTeacherId(null)}
+          onEdit={(person) => setEditingTeacher(person)}
+          onDelete={handleDeleteTeacher}
+        />
+
+        {isModalVisible && (
+          <AddStaffModal
+            isOpen={isModalVisible}
+            onClose={handleCloseStaffModal}
+            academyId={academyId}
+            initialTeacher={editingTeacher}
+            onSuccess={fetchStaff}
+          />
+        )}
+      </>
     );
   }
 
@@ -166,7 +214,10 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         subtitle={t('teachers.subtitle', 'إدارة وتنظيم بيانات المعلمين والمشرفين')}
         icon={Users}
         actionButtonText={t('teachers.addStaff', 'إضافة كادر جديد')}
-        onActionButtonClick={() => setIsAddModalOpen(true)}
+        onActionButtonClick={() => {
+          setEditingTeacher(null);
+          setIsAddModalOpen(true);
+        }}
         statsGrid={
           <TeacherStats
             teachers={teachers}
@@ -218,18 +269,19 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
           teachers={filteredTeachers}
           loading={loading}
           onToggleStatus={toggleStatus}
-          onManageAvailability={handleOpenTeacherProfile}
+          onManageAvailability={(id) => setSelectedTeacherId(id)}
           onResetFilters={resetFilters}
           t={t}
         />
       </PageLayout>
 
-      {/* نافذة إضافة كادر جديد */}
-      {isAddModalOpen && (
+      {/* نافذة إضافة / تعديل كادر */}
+      {isModalVisible && (
         <AddStaffModal
-          isOpen={isAddModalOpen}
-          onClose={() => setIsAddModalOpen(false)}
+          isOpen={isModalVisible}
+          onClose={handleCloseStaffModal}
           academyId={academyId}
+          initialTeacher={editingTeacher}
           onSuccess={fetchStaff}
         />
       )}
