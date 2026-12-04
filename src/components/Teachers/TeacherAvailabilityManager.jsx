@@ -416,6 +416,28 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
     }
   };
 
+  const renderSlotRangeText = (slotDisplay) => (
+    <span
+      dir="ltr"
+      style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+      className="inline-block text-xs font-bold text-semantic-textPrimary whitespace-nowrap"
+    >
+      {isRtl ? (
+        <>
+          <bdi dir="ltr">{slotDisplay.displayEnd}</bdi>
+          <span className="mx-1 text-semantic-textMuted">-</span>
+          <bdi dir="ltr">{slotDisplay.displayStart}</bdi>
+        </>
+      ) : (
+        <>
+          <bdi dir="ltr">{slotDisplay.displayStart}</bdi>
+          <span className="mx-1 text-semantic-textMuted">-</span>
+          <bdi dir="ltr">{slotDisplay.displayEnd}</bdi>
+        </>
+      )}
+    </span>
+  );
+
   const timeFormatLabel =
     academyTimeFormat === '24h'
       ? t('settings.timeFormat24h', '24 ساعة')
@@ -527,20 +549,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                       <span className="text-[11px] font-bold text-semantic-textSecondary">
                         {daysMap[dayKey] || dayKey}
                       </span>
-                      <span
-                        dir="ltr"
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap"
-                      >
-                        <span dir="ltr" className="inline-flex items-center gap-1">
-                          <span>{slotDisplay.startParts.coreTime}</span>
-                          {slotDisplay.startParts.period && <span>{slotDisplay.startParts.period}</span>}
-                        </span>
-                        <span className="text-semantic-textMuted">-</span>
-                        <span dir="ltr" className="inline-flex items-center gap-1">
-                          <span>{slotDisplay.endParts.coreTime}</span>
-                          {slotDisplay.endParts.period && <span>{slotDisplay.endParts.period}</span>}
-                        </span>
-                      </span>
+                      {renderSlotRangeText(slotDisplay)}
                       <span className="text-[10px] text-semantic-textMuted">
                         {slotDisplay.durationText ? <bdi>{slotDisplay.durationText}</bdi> : ''}
                         {slotDisplay.hasDifferentSavedTimezone && (
@@ -712,20 +721,7 @@ export default function TeacherAvailabilityManager({ academyId, teacherId }) {
                         </div>
 
                         <div className="flex flex-col gap-0.5 min-w-0 text-start">
-                          <span
-                            dir="ltr"
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-semantic-textPrimary whitespace-nowrap"
-                          >
-                            <span dir="ltr" className="inline-flex items-center gap-1">
-                              <span>{slotDisplay.startParts.coreTime}</span>
-                              {slotDisplay.startParts.period && <span>{slotDisplay.startParts.period}</span>}
-                            </span>
-                            <span className="text-semantic-textMuted">-</span>
-                            <span dir="ltr" className="inline-flex items-center gap-1">
-                              <span>{slotDisplay.endParts.coreTime}</span>
-                              {slotDisplay.endParts.period && <span>{slotDisplay.endParts.period}</span>}
-                            </span>
-                          </span>
+                          {renderSlotRangeText(slotDisplay)}
                           <span className="text-[10px] text-semantic-textSecondary">
                             {slotDisplay.durationText ? <bdi>{slotDisplay.durationText}</bdi> : ''}
                             {slotDisplay.hasDifferentSavedTimezone && (
