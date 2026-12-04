@@ -12,8 +12,6 @@ import TeacherFilter from './TeacherFilter';
 import TeacherGrid from './TeacherGrid';
 import AddStaffModal from './AddStaffModal';
 import TeacherProfile from './TeacherProfile';
-import { getStaffTitles } from '@/constants/staffTitles';
-import { getIjazatOptions } from '@/constants/ijazat';
 
 export default function Teachers({ academyId, teachers = [], setTeachers, onRefresh }) {
   const { t, i18n } = useTranslation();
@@ -108,7 +106,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     try {
       const { error } = await supabase
         .from('teachers')
-        .update({ 
+        .update({
           is_archived: nextArchivedState,
           is_active: nextActiveState
         })
@@ -185,7 +183,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     const matchesSearch =
       (person.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       (person.phone || '').includes(searchQuery);
-    
+
     let matchesStatus = true;
     const isArchived = Boolean(person.is_archived);
     if (statusFilter === 'all') matchesStatus = !isArchived;
@@ -194,7 +192,8 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     if (statusFilter === 'inactive') matchesStatus = !isArchived && person.is_active === false;
     if (statusFilter === 'archived') matchesStatus = isArchived;
 
-    const matchesTitle = titleFilter === 'all' || person.specialization === titleFilter || person.title === titleFilter;
+    const matchesTitle =
+      titleFilter === 'all' || person.specialization === titleFilter || person.title === titleFilter;
     const matchesIjaza =
       ijazaFilter === 'all' || (person.ijazas && person.ijazas.includes(ijazaFilter));
 
@@ -213,18 +212,6 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     statusFilter !== 'all' ||
     titleFilter !== 'all' ||
     ijazaFilter !== 'all';
-
-  const titlesList = getStaffTitles(t);
-  const titleOptions = [
-    { label: t('teachers.allTitles', 'جميع المسميات'), value: 'all' },
-    ...titlesList.map((item) => ({ value: item.value, label: item.label })),
-  ];
-
-  const ijazatOptions = getIjazatOptions(t);
-  const ijazaOptions = [
-    { label: t('teachers.allIjazat', 'جميع الإجازات'), value: 'all' },
-    ...ijazatOptions.map((item) => ({ value: item.id, label: item.label })),
-  ];
 
   const statusOptions = [
     { label: t('teachers.filter_status_all', 'جميع الحالات (عدا المؤرشف)'), value: 'all' },
@@ -301,41 +288,22 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         }}
         statsGrid={
           <TeacherStats
-            teachers={teachers.filter(p => !p.is_archived)}
+            teachers={teachers.filter((p) => !p.is_archived)}
             statusFilter={statusFilter}
             setStatusFilter={setStatusFilter}
             t={t}
           />
         }
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder={t('teachers.searchPlaceholder', 'البحث بالاسم، الهاتف...')}
         filtersChildren={
-          <>
-            <Select
-              title={t('teachers.status_title', 'حالة الحساب')}
-              value={statusFilter}
-              onChange={setStatusFilter}
-              options={statusOptions}
-              placeholder={t('teachers.filter_status_all', 'جميع الحالات')}
-            />
-            <Select
-              title={t('teachers.title_filter_title', 'المسمى الوظيفي')}
-              value={titleFilter}
-              onChange={setTitleFilter}
-              options={titleOptions}
-              placeholder={t('teachers.allTitles', 'جميع المسميات')}
-            />
-            <Select
-              title={t('teachers.ijaza_filter_title', 'الإجازات')}
-              value={ijazaFilter}
-              onChange={setIjazaFilter}
-              options={ijazaOptions}
-              placeholder={t('teachers.allIjazat', 'جميع الإجازات')}
-            />
-          </>
+          <Select
+            title={t('teachers.status_title', 'حالة الحساب')}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={statusOptions}
+            placeholder={t('teachers.filter_status_all', 'جميع الحالات')}
+          />
         }
-        totalCount={teachers.filter(p => !p.is_archived).length}
+        totalCount={teachers.filter((p) => !p.is_archived).length}
         filteredCount={filteredTeachers.length}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={resetFilters}
@@ -345,18 +313,29 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         isRtl={isRtl}
         t={t}
       >
-        {/* شبكة عرض البطاقات */}
-        <TeacherGrid
-          teachers={filteredTeachers}
-          loading={loading}
-          onToggleStatus={toggleStatus}
-          onManageAvailability={(id) => setSelectedTeacherId(id)}
-          onResetFilters={resetFilters}
-          t={t}
-        />
+        <div className="space-y-4">
+          <TeacherFilter
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            titleFilter={titleFilter}
+            setTitleFilter={setTitleFilter}
+            ijazaFilter={ijazaFilter}
+            setIjazaFilter={setIjazaFilter}
+            onRefresh={fetchStaff}
+            t={t}
+          />
+
+          <TeacherGrid
+            teachers={filteredTeachers}
+            loading={loading}
+            onToggleStatus={toggleStatus}
+            onManageAvailability={(id) => setSelectedTeacherId(id)}
+            onResetFilters={resetFilters}
+            t={t}
+          />
+        </div>
       </PageLayout>
 
-      {/* نافذة إضافة / تعديل كادر */}
       {isModalVisible && (
         <AddStaffModal
           isOpen={isModalVisible}
