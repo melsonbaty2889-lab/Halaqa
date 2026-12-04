@@ -6,6 +6,8 @@ import {
   ArrowLeft,
   Edit,
   Trash2,
+  Archive,
+  ArchiveRestore,
   BookOpen,
   Calendar,
   Award,
@@ -23,7 +25,8 @@ export default function TeacherProfile({
   academyId,
   onBack,
   onEdit,
-  onDelete
+  onDelete,
+  onArchive
 }) {
   const { t, i18n } = useTranslation();
   const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : true;
@@ -42,7 +45,8 @@ export default function TeacherProfile({
       ? t('teachers.modeOnline', 'أونلاين')
       : teacher?.teaching_mode || t('common.unspecified', 'غير محدد');
 
-  const isActive = teacher?.is_active !== false;
+  const isArchived = Boolean(teacher?.is_archived);
+  const isActive = !isArchived && teacher?.is_active !== false;
 
   return (
     <div
@@ -80,6 +84,30 @@ export default function TeacherProfile({
             >
               <Edit className="w-4 h-4" />
               <span>{t('common.edit', 'تعديل')}</span>
+            </button>
+          )}
+
+          {onArchive && (
+            <button
+              type="button"
+              onClick={() => onArchive(teacher)}
+              className={`px-3 py-2 border rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                isArchived
+                  ? 'bg-semantic-success/10 hover:bg-semantic-success/20 text-semantic-success border-semantic-success/20'
+                  : 'bg-semantic-actionPrimary/10 hover:bg-semantic-actionPrimary/20 text-semantic-actionPrimary border-semantic-actionPrimary/20'
+              }`}
+            >
+              {isArchived ? (
+                <>
+                  <ArchiveRestore className="w-4 h-4" />
+                  <span>{t('teachers.unarchive', 'إلغاء الأرشفة')}</span>
+                </>
+              ) : (
+                <>
+                  <Archive className="w-4 h-4" />
+                  <span>{t('teachers.archive', 'أرشفة')}</span>
+                </>
+              )}
             </button>
           )}
 
@@ -168,7 +196,12 @@ export default function TeacherProfile({
                   {t('teachers.status', 'الحالة')}
                 </span>
                 <span className="inline-block mt-1">
-                  {isActive ? (
+                  {isArchived ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-warning/10 text-semantic-warning border border-semantic-warning/20">
+                      <Archive className="w-3 h-3" />
+                      <span>{t('common.archived', 'مؤرشف')}</span>
+                    </span>
+                  ) : isActive ? (
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-successBg text-semantic-success border border-semantic-successBorder/30">
                       <UserCheck className="w-3 h-3" />
                       <span>{t('common.active', 'نشط')}</span>
@@ -226,4 +259,4 @@ export default function TeacherProfile({
       )}
     </div>
   );
-      }
+}
