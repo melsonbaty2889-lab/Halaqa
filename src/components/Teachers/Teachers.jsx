@@ -1,13 +1,15 @@
 // src/components/Teachers/Teachers.jsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import PageLayout from '@/components/UI/PageLayout';
+import Select from '@/components/UI/Select';
 import ConfirmModal from '@/components/UI/ConfirmModal';
+import { getStaffTitles } from '@/constants/staffTitles';
+import { getIjazatOptions } from '@/constants/ijazat';
 
 import TeacherStats from './TeacherStats';
-import TeacherFilter from './TeacherFilter';
 import TeacherGrid from './TeacherGrid';
 import AddStaffModal from './AddStaffModal';
 import TeacherProfile from './TeacherProfile';
@@ -212,6 +214,35 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     titleFilter !== 'all' ||
     ijazaFilter !== 'all';
 
+  const statusOptions = useMemo(
+    () => [
+      { label: t('teachers.filter_all', 'جميع الحالات'), value: 'all' },
+      { label: t('status_active', 'نشط'), value: 'active' },
+      { label: t('status_inactive', 'غير نشط'), value: 'inactive' },
+      { label: t('common.archived', 'مؤرشف'), value: 'archived' },
+      ...(statusFilter === 'teaching'
+        ? [{ label: t('teachers.activeTeaching', 'المعلمون المباشرون'), value: 'teaching' }]
+        : [])
+    ],
+    [t, statusFilter]
+  );
+
+  const titleOptions = useMemo(() => {
+    const titlesList = getStaffTitles(t);
+    return [
+      { label: t('teachers.allTitles', 'جميع المسميات'), value: 'all' },
+      ...titlesList.map((item) => ({ label: item.label, value: item.value }))
+    ];
+  }, [t]);
+
+  const ijazaOptions = useMemo(() => {
+    const ijazatList = getIjazatOptions(t);
+    return [
+      { label: t('teachers.allIjazat', 'جميع الإجازات'), value: 'all' },
+      ...ijazatList.map((item) => ({ label: item.label, value: item.id }))
+    ];
+  }, [t]);
+
   const selectedTeacher = (teachers || []).find((person) => person.id === selectedTeacherId) || null;
   const isModalVisible = isAddModalOpen || Boolean(editingTeacher);
 
@@ -285,6 +316,39 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
             t={t}
           />
         }
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder={t('teachers.searchPlaceholder', 'ابحث عن معلم بالاسم، الهاتف...')}
+        filtersChildren={
+          <>
+            <div className="relative z-40 col-span-1">
+              <Select
+                value={statusFilter}
+                onChange={(val) => setStatusFilter(val)}
+                options={statusOptions}
+                placeholder={t('teachers.filter_all', 'جميع الحالات')}
+              />
+            </div>
+
+            <div className="relative z-30 col-span-1">
+              <Select
+                value={titleFilter}
+                onChange={(val) => setTitleFilter(val)}
+                options={titleOptions}
+                placeholder={t('teachers.allTitles', 'جميع المسميات')}
+              />
+            </div>
+
+            <div className="relative z-20 col-span-2 md:col-span-1">
+              <Select
+                value={ijazaFilter}
+                onChange={(val) => setIjazaFilter(val)}
+                options={ijazaOptions}
+                placeholder={t('teachers.allIjazat', 'جميع الإجازات')}
+              />
+            </div>
+          </>
+        }
         totalCount={teachers.filter((p) => !p.is_archived).length}
         filteredCount={filteredTeachers.length}
         hasActiveFilters={hasActiveFilters}
@@ -295,29 +359,14 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         isRtl={isRtl}
         t={t}
       >
-        <div className="space-y-4">
-          <TeacherFilter
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            statusFilter={statusFilter}
-            setStatusFilter={setStatusFilter}
-            titleFilter={titleFilter}
-            setTitleFilter={setTitleFilter}
-            ijazaFilter={ijazaFilter}
-            setIjazaFilter={setIjazaFilter}
-            onRefresh={fetchStaff}
-            t={t}
-          />
-
-          <TeacherGrid
-            teachers={filteredTeachers}
-            loading={loading}
-            onToggleStatus={toggleStatus}
-            onManageAvailability={(id) => setSelectedTeacherId(id)}
-            onResetFilters={resetFilters}
-            t={t}
-          />
-        </div>
+        <TeacherGrid
+          teachers={filteredTeachers}
+          loading={loading}
+          onToggleStatus={toggleStatus}
+          onManageAvailability={(id) => setSelectedTeacherId(id)}
+          onResetFilters={resetFilters}
+          t={t}
+        />
       </PageLayout>
 
       {isModalVisible && (
