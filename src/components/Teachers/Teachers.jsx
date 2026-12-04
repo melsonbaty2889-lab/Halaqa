@@ -99,6 +99,19 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
 
   const handleDeleteTeacher = async (teacherId) => {
     if (!teacherId) return;
+    const targetTeacher = (teachers || []).find((item) => item.id === teacherId);
+    const confirmMessage = targetTeacher?.name
+      ? t(
+          'teachers.confirmDeleteWithName',
+          `هل أنت متأكد من حذف المعلم "${targetTeacher.name}"؟ لا يمكن التراجع عن هذا الإجراء.`
+        )
+      : t(
+          'teachers.confirmDelete',
+          'هل أنت متأكد من حذف هذا المعلم؟ لا يمكن التراجع عن هذا الإجراء.'
+        );
+
+    if (!window.confirm(confirmMessage)) return;
+
     try {
       if (academyId) {
         const { error: relError } = await supabase
