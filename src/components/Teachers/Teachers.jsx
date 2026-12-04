@@ -57,8 +57,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
       const { data, error } = await supabase
         .from('teachers')
         .select('*')
-        .in('id', teacherIds)
-        .eq('is_archived', false);
+        .in('id', teacherIds);
 
       if (error) throw error;
       if (setTeachers) setTeachers(data || []);
@@ -98,6 +97,45 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
       }
     } catch (err) {
       console.error('🚨 Error updating status:', err);
+    }
+  };
+
+  const handleArchiveTeacher = async (teacher) => {
+    if (!teacher?.id) return;
+    const nextArchivedState = !Boolean(teacher.is_archived);
+    const nextActiveState = !nextArchivedState;
+
+    try {
+      const { error } = await supabase
+        .from('teachers')
+        .update({ 
+          is_archived: nextArchivedState,
+          is_active: nextActiveState
+        })
+        .eq('id', teacher.id);
+
+      if (error) throw error;
+
+      if (academyId) {
+        const { error: relError } = await supabase
+          .from('academy_teachers')
+          .update({ is_active: nextActiveState })
+          .eq('academy_id', academyId)
+          .eq('teacher_id', teacher.id);
+        if (relError) throw relError;
+      }
+
+      if (setTeachers) {
+        setTeachers((prev) =>
+          prev.map((item) =>
+            item.id === teacher.id
+              ? { ...item, is_archived: nextArchivedState, is_active: nextActiveState }
+              : item
+          )
+        );
+      }
+    } catch (err) {
+      console.error('🚨 Error archiving teacher:', err);
     }
   };
 
@@ -147,12 +185,16 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     const matchesSearch =
       (person.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
       (person.phone || '').includes(searchQuery);
+    
     let matchesStatus = true;
-    if (statusFilter === 'active') matchesStatus = person.is_active === true;
-    if (statusFilter === 'teaching') matchesStatus = person.is_teaching === true;
-    if (statusFilter === 'inactive') matchesStatus = person.is_active === false;
+    const isArchived = Boolean(person.is_archived);
+    if (statusFilter === 'all') matchesStatus = !isArchived;
+    if (statusFilter === 'active') matchesStatus = !isArchived && person.is_active === true;
+    if (statusFilter === 'teaching') matchesStatus = !isArchived && person.is_teaching === true;
+    if (statusFilter === 'inactive') matchesStatus = !isArchived && person.is_active === false;
+    if (statusFilter === 'archived') matchesStatus = isArchived;
 
-    const matchesTitle = titleFilter === 'all' || person.title === titleFilter;
+    const matchesTitle = titleFilter === 'all' || person.specialization === titleFilter || person.title === titleFilter;
     const matchesIjaza =
       ijazaFilter === 'all' || (person.ijazas && person.ijazas.includes(ijazaFilter));
 
@@ -185,10 +227,11 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
   ];
 
   const statusOptions = [
-    { label: t('teachers.filter_status_all', 'جميع الحالات'), value: 'all' },
+    { label: t('teachers.filter_status_all', 'جميع الحالات (عدا المؤرشف)'), value: 'all' },
     { label: t('teachers.active_accounts', 'حسابات نشطة'), value: 'active' },
     { label: t('teachers.activeTeaching', 'معلمون مباشرون'), value: 'teaching' },
     { label: t('teachers.inactive_accounts', 'غير النشطين'), value: 'inactive' },
+    { label: t('common.archived', 'المؤرشفون'), value: 'archived' },
   ];
 
   const selectedTeacher = (teachers || []).find((person) => person.id === selectedTeacherId) || null;
@@ -227,6 +270,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
           onBack={() => setSelectedTeacherId(null)}
           onEdit={(person) => setEditingTeacher(person)}
           onDelete={requestDeleteTeacher}
+          onArchive={handleArchiveTeacher}
         />
 
         {isModalVisible && (
@@ -257,7 +301,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         }}
         statsGrid={
           <TeacherStats
-            teachers={teachers}
+            teachers={teachers.filter(p => !p.is_archived)}
             statusFilter={statusFilter}
             setStatusFilter={setStatusFilter}
             t={t}
@@ -291,7 +335,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
             />
           </>
         }
-        totalCount={teachers.length}
+        totalCount={teachers.filter(p => !p.is_archived).length}
         filteredCount={filteredTeachers.length}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={resetFilters}
