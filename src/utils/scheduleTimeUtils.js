@@ -62,32 +62,42 @@ export const hasTimeOverlap = (startA, endA, startB, endB) => {
   return Boolean(a && b && a.startMins < b.endMins && b.startMins < a.endMins);
 };
 
-export const formatClockDisplayText = (rawStr, timeFormat = '12h', locale = 'ar') => {
+export const parseClockDisplayParts = (rawStr, timeFormat = '12h', locale = 'ar') => {
   const cleaned = toWesternDigits(String(rawStr ?? '').trim());
   const hmMatch = cleaned.match(/(\d{1,2}):(\d{2})/);
-  if (!hmMatch) return cleaned;
+  if (!hmMatch) {
+    return { coreTime: cleaned, period: '' };
+  }
 
   const hStr = hmMatch[1];
   const mStr = hmMatch[2];
   const hourNum = parseInt(hStr, 10);
   const minNum = parseInt(mStr, 10);
 
-  if (Number.isNaN(hourNum) || Number.isNaN(minNum)) {
-    return `${hStr}:${mStr}`;
+  const coreTime =
+    Number.isNaN(hourNum) || Number.isNaN(minNum)
+      ? `${hStr}:${mStr}`
+      : minNum === 0
+        ? String(hourNum)
+        : `${hStr}:${mStr}`;
+
+  if (timeFormat === '24h') {
+    return { coreTime, period: '' };
   }
-
-  const coreTime = minNum === 0 ? String(hourNum) : `${hStr}:${mStr}`;
-
-  if (timeFormat === '24h') return coreTime;
 
   const isAr = String(locale || '').toLowerCase().startsWith('ar');
   if (/م|pm/i.test(cleaned)) {
-    return `${coreTime} ${isAr ? 'م' : 'PM'}`;
+    return { coreTime, period: isAr ? 'م' : 'PM' };
   }
   if (/ص|am/i.test(cleaned)) {
-    return `${coreTime} ${isAr ? 'ص' : 'AM'}`;
+    return { coreTime, period: isAr ? 'ص' : 'AM' };
   }
-  return coreTime;
+  return { coreTime, period: '' };
+};
+
+export const formatClockDisplayText = (rawStr, timeFormat = '12h', locale = 'ar') => {
+  const { coreTime, period } = parseClockDisplayParts(rawStr, timeFormat, locale);
+  return period ? `${coreTime} ${period}` : coreTime;
 };
 
 export const convertClockTimeBetweenZones = (
@@ -203,11 +213,15 @@ export const buildConvertedSlotDisplay = ({
     locale
   );
 
+  const startParts = parseClockDisplayParts(displayStart, timeFormat, locale);
+  const endParts = parseClockDisplayParts(displayEnd, timeFormat, locale);
   const durationText = formatClockDuration(startTime, endTime, locale);
 
   return {
     displayStart,
     displayEnd,
+    startParts,
+    endParts,
     originalStart,
     originalEnd,
     durationText,
