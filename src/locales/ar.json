@@ -1184,6 +1184,7 @@
     "fields": {
       "title": "المسمى"
     },
+    "filter_all": "جميع الحالات",
     "filter_status_all": "جميع الحالات",
     "fromPrefix": "من",
     "fromTime": "من الساعة",

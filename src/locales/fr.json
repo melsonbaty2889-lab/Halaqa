@@ -1457,6 +1457,7 @@
     "fields": {
       "title": "المسمى"
     },
+    "filter_all": "جميع الحالات",
     "filter_status": "حالة الحساب",
     "filter_status_all": "جميع الحالات",
     "financialSystem": "التعاقد والماليات",

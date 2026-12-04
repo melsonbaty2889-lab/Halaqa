@@ -1184,6 +1184,7 @@
     "fields": {
       "title": "Title"
     },
+    "filter_all": "جميع الحالات",
     "filter_status_all": "All Statuses",
     "fromPrefix": "من",
     "fromTime": "From",
