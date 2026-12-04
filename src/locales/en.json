@@ -997,6 +997,7 @@
     },
     "roles": {
       "admin": "Academy Director (Full Control & Management)",
+      "manager": "مشرف إداري",
       "teacher": "Teacher / Muallim (Manage Assigned Halaqat)"
     },
     "success": {
@@ -1195,6 +1196,7 @@
     "inactive_accounts": "Inactive",
     "inactiveAccounts": "Inactive",
     "invalidTimeRange": "End time must be after start time.",
+    "isTeachingLabel": "معلم مباشر (يُدرّس حلقات / طلاب فعلياً)",
     "legacyTimezoneHint": "بعض المواعيد القديمة محفوظة بتوقيت مختلف؛ يظهر التوقيت الأصلي المحفوظ أسفل كل فترة.",
     "locationAndContact": "الموقع والتواصل",
     "locationInfo": "الموقع والتوقيت",
