@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import PageLayout from '@/components/UI/PageLayout';
-import Select from '@/components/UI/Select';
 import ConfirmModal from '@/components/UI/ConfirmModal';
 
 import TeacherStats from './TeacherStats';
@@ -213,14 +212,6 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     titleFilter !== 'all' ||
     ijazaFilter !== 'all';
 
-  const statusOptions = [
-    { label: t('teachers.filter_status_all', 'جميع الحالات (عدا المؤرشف)'), value: 'all' },
-    { label: t('teachers.active_accounts', 'حسابات نشطة'), value: 'active' },
-    { label: t('teachers.activeTeaching', 'معلمون مباشرون'), value: 'teaching' },
-    { label: t('teachers.inactive_accounts', 'غير النشطين'), value: 'inactive' },
-    { label: t('common.archived', 'المؤرشفون'), value: 'archived' },
-  ];
-
   const selectedTeacher = (teachers || []).find((person) => person.id === selectedTeacherId) || null;
   const isModalVisible = isAddModalOpen || Boolean(editingTeacher);
 
@@ -294,15 +285,6 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
             t={t}
           />
         }
-        filtersChildren={
-          <Select
-            title={t('teachers.status_title', 'حالة الحساب')}
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={statusOptions}
-            placeholder={t('teachers.filter_status_all', 'جميع الحالات')}
-          />
-        }
         totalCount={teachers.filter((p) => !p.is_archived).length}
         filteredCount={filteredTeachers.length}
         hasActiveFilters={hasActiveFilters}
@@ -317,6 +299,8 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
           <TeacherFilter
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
             titleFilter={titleFilter}
             setTitleFilter={setTitleFilter}
             ijazaFilter={ijazaFilter}
