@@ -1173,6 +1173,8 @@
     "availabilityRestoredSuccess": "تم استرجاع الفترة إلى المواعيد بنجاح.",
     "availabilityShortTitle": "مواعيد المعلم",
     "availabilityUpdatedSuccess": "تم تحديث الموعد بنجاح.",
+    "confirmDelete": "هل أنت متأكد من حذف هذا المعلم؟ لا يمكن التراجع عن هذا الإجراء.",
+    "confirmDeleteWithName": "",
     "country": "الدولة",
     "day": "Day",
     "dayScheduleTitle": "مواعيد يوم",

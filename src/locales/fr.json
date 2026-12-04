@@ -1435,6 +1435,8 @@
       "monthly": "راتب شهري ثابت",
       "volunteer": "تطوع / احتساب"
     },
+    "confirmDelete": "هل أنت متأكد من حذف هذا المعلم؟ لا يمكن التراجع عن هذا الإجراء.",
+    "confirmDeleteWithName": "",
     "country": "الدولة",
     "countryLabel": "الدولة",
     "currencyLabel": "العملة",
