@@ -5,7 +5,7 @@ export const getStaffTitles = (t) => [
   { value: 'sanad_teacher', label: t ? t('staff.titles.sanadTeacher', 'مقرئ ومجيز بالسند والقراءات') : 'مقرئ ومجيز بالسند والقراءات' },
   { value: 'nouraniyah_teacher', label: t ? t('staff.titles.nouraniyahTeacher', 'معلّم تأسيس وقاعدة نورانية') : 'معلّم تأسيس وقاعدة نورانية' },
   { value: 'islamic_studies_teacher', label: t ? t('staff.titles.islamicStudies', 'معلّم مواد شرعية وعربية') : 'معلّم مواد شرعية وعربية' },
-  { value: 'admin', label: t ? t('staff.titles.admin', 'مدير الأكاديمية') : 'مدير الأكاديمية' }
+  { value: 'manager', label: t ? t('staff.titles.manager', 'مشرف إداري') : 'مشرف إداري' }
 ];
 
 /**
