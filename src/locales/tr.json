@@ -1427,6 +1427,7 @@
     "availabilityRestoredSuccess": "تم استرجاع الفترة إلى المواعيد بنجاح.",
     "availabilityShortTitle": "مواعيد المعلم",
     "availabilityUpdatedSuccess": "تم تحديث الموعد بنجاح.",
+    "bio": "النبذة التعريفية",
     "compensation": {
       "hourly": "أجر بالساعة",
       "monthly": "راتب شهري ثابت",
@@ -1448,6 +1449,7 @@
     "enableTeachingDesc": "تفعيل هذا الخيار يسمح ببيان الاسم في قائمة معلمي الحلقات",
     "enableTeachingTitle": "إتاحة التدريس المباشر للحلقات",
     "errorNameRequired": "يرجى إدخال اسم الكادر",
+    "experienceYears": "سنوات الخبرة",
     "fields": {
       "title": "المسمى"
     },
@@ -1470,12 +1472,17 @@
     "jobTitle": "المسمى الوظيفي",
     "jobTitleLabel": "المسمى الوظيفي",
     "legacyTimezoneHint": "بعض المواعيد القديمة محفوظة بتوقيت مختلف؛ يظهر التوقيت الأصلي المحفوظ أسفل كل فترة.",
+    "locationAndContact": "الموقع والتواصل",
     "locationInfo": "الموقع والتوقيت",
     "manageAvailability": "إدارة المواعيد",
+    "maxHalaqas": "أقصى عدد حلقات",
+    "maxStudents": "أقصى عدد طلاب",
     "missingAcademyId": "تعذر تحديد الأكاديمية الحالية للحفظ.",
     "mode_both": "هجين (حضوري وعن بُعد)",
     "mode_online": "عن بُعد",
     "mode_onsite": "حضوري",
+    "modeHybrid": "مدمج",
+    "modeOffline": "حضوري",
     "modeOnline": "أونلاين",
     "monthly": "راتب شهري",
     "namePlaceholder": "اسم المعلم أو الإداري",
