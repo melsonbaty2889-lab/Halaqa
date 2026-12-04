@@ -259,8 +259,9 @@ export default function Sidebar({
   const sidebarStyles = {
     position: isMobile ? 'fixed' : 'sticky',
     top: 0,
-    bottom: 0,
+    alignSelf: isMobile ? 'auto' : 'flex-start',
     height: '100dvh',
+    maxHeight: '100dvh',
     insetInlineStart: 0,
     width: isMobile ? '100%' : '17.5rem',
     maxWidth: isMobile ? '100vw' : '17.5rem',
@@ -270,10 +271,11 @@ export default function Sidebar({
     borderInlineEnd: '1px solid var(--color-border-card)',
     display: 'flex',
     flexDirection: 'column',
+    overflow: 'hidden',
     zIndex: 1000,
-    transform: isMobile 
-      ? (sidebarOpen 
-          ? 'translateX(0)' 
+    transform: isMobile
+      ? (sidebarOpen
+          ? 'translateX(0)'
           : (isRtlMode ? 'translateX(100%)' : 'translateX(-100%)'))
       : 'none',
     transition: 'transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
