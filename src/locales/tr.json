@@ -1418,6 +1418,7 @@
     "allTitles": "كل المسميات",
     "amount": "المبلغ",
     "amountPlaceholder": "القيمة المالية",
+    "archive": "أرشفة",
     "archivedSlots": "الأرشيف",
     "archivedSlotsTitle": "الفترات المؤرشفة",
     "availabilityAddedSuccess": "تم إضافة الموعد بنجاح!",
@@ -1535,6 +1536,7 @@
     "toPrefix": "إلى",
     "totalStaff": "إجمالي الكادر",
     "toTime": "إلى الساعة",
+    "unarchive": "إلغاء الأرشفة",
     "volunteer": "احتساب / تطوع",
     "yearsExp": "سنوات خبرة",
     "yearsExpShort": "سنوات"

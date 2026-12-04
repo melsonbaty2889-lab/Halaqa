@@ -1165,6 +1165,7 @@
     "addStaff": "Add New Staff",
     "allIjazat": "All Ijazat",
     "allTitles": "All Titles",
+    "archive": "أرشفة",
     "archivedSlots": "الأرشيف",
     "archivedSlotsTitle": "الفترات المؤرشفة",
     "availabilityAddedSuccess": "Availability slot added successfully!",
@@ -1227,7 +1228,8 @@
     "title_filter_title": "Job Title",
     "toPrefix": "إلى",
     "totalStaff": "Total Staff",
-    "toTime": "To"
+    "toTime": "To",
+    "unarchive": "إلغاء الأرشفة"
   },
   "termsModal": {
     "acceptBtn": "Agree & Continue",
