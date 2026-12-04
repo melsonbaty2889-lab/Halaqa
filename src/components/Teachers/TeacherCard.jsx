@@ -11,6 +11,20 @@ export default function TeacherCard({ person, onClick }) {
   const rawSpecialization = person?.specialization || person?.metadata?.selected_title || '';
   const specializationLabel = rawSpecialization ? getStaffTitleLabel(rawSpecialization, t) : '';
   const displayPhone = person?.phone ? person.phone.replace(/^EG/i, '+20 ') : '';
+  const isArchived = Boolean(person?.is_archived);
+  const isActive = !isArchived && person?.is_active !== false;
+
+  const badgeLabel = isArchived
+    ? t('common.archived', 'مؤرشف')
+    : isActive
+    ? t('common.active', 'نشط')
+    : t('common.inactive', 'غير نشط');
+
+  const badgeClass = isArchived
+    ? 'bg-semantic-warning/15 text-semantic-warning border-semantic-warning/30'
+    : isActive
+    ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder/30'
+    : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30';
 
   const ArrowIcon = isRtl ? ChevronLeft : ChevronRight;
 
@@ -59,12 +73,8 @@ export default function TeacherCard({ person, onClick }) {
 
         {/* شارة الحالة وسهم الانتقال المطابق للطالب */}
         <div className="flex items-center gap-2 shrink-0">
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-            person?.is_active !== false
-              ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder/30'
-              : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
-          }`}>
-            {person?.is_active !== false ? t('common.active', 'نشط') : t('common.inactive', 'غير نشط')}
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}`}>
+            {badgeLabel}
           </span>
 
           <ArrowIcon className="w-4 h-4 text-semantic-textSecondary group-hover:text-semantic-actionPrimary transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
