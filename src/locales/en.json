@@ -971,6 +971,7 @@
       "monthly": "راتب شهري ثابت",
       "volunteer": "تطوعي (بدون مقابل مالي)"
     },
+    "editTitle": "تعديل بيانات المعلم / الكادر",
     "errors": {
       "nameRequired": "Please enter the full staff name"
     },
@@ -999,7 +1000,8 @@
       "teacher": "Teacher / Muallim (Manage Assigned Halaqat)"
     },
     "success": {
-      "saved": "Data saved successfully!"
+      "saved": "Data saved successfully!",
+      "updated": "تم تحديث البيانات بنجاح!"
     },
     "titles": {
       "admin": "Academy Director",
