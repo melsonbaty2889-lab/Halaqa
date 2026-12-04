@@ -33,7 +33,8 @@ export default function TeacherProfile({
   onBack,
   onEdit,
   onDelete,
-  onArchive
+  onArchive,
+  onToggleStatus
 }) {
   const { t, i18n } = useTranslation();
   const currentLang = String(i18n?.language || 'ar').toLowerCase();
@@ -137,6 +138,30 @@ export default function TeacherProfile({
             >
               <Edit className="w-4 h-4" />
               <span>{t('common.edit', 'تعديل')}</span>
+            </button>
+          )}
+
+          {onToggleStatus && !isArchived && (
+            <button
+              type="button"
+              onClick={() => onToggleStatus(teacher.id, isActive)}
+              className={`px-3 py-2 border rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                isActive
+                  ? 'bg-semantic-dangerBg hover:bg-semantic-dangerBg/80 text-semantic-danger border-semantic-danger/30'
+                  : 'bg-semantic-successBg hover:bg-semantic-successBg/80 text-semantic-success border-semantic-successBorder/30'
+              }`}
+            >
+              {isActive ? (
+                <>
+                  <UserX className="w-4 h-4" />
+                  <span>{t('teachers.deactivate', 'إيقاف مؤقت')}</span>
+                </>
+              ) : (
+                <>
+                  <UserCheck className="w-4 h-4" />
+                  <span>{t('teachers.activate', 'تنشيط')}</span>
+                </>
+              )}
             </button>
           )}
 
