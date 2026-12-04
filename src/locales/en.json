@@ -1156,6 +1156,7 @@
   "teacherLabel": "Assigned Teacher",
   "teachers": {
     "academicInfo": "البيانات المهنية",
+    "activate": "تنشيط",
     "active_accounts": "Active accounts",
     "activeAccounts": "Active Accounts",
     "activeTeaching": "Active Teachers",
@@ -1180,6 +1181,7 @@
     "country": "الدولة",
     "day": "Day",
     "dayScheduleTitle": "مواعيد يوم",
+    "deactivate": "إيقاف مؤقت",
     "experienceYears": "سنوات الخبرة",
     "fields": {
       "title": "Title"

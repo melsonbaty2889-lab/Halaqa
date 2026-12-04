@@ -1156,6 +1156,7 @@
   "teacherLabel": "المعلم المسؤول",
   "teachers": {
     "academicInfo": "البيانات المهنية",
+    "activate": "تنشيط",
     "active_accounts": "حسابات نشطة",
     "activeAccounts": "الحسابات النشطة",
     "activeTeaching": "المعلمون المباشرون",
@@ -1180,6 +1181,7 @@
     "country": "الدولة",
     "day": "اليوم",
     "dayScheduleTitle": "مواعيد يوم",
+    "deactivate": "إيقاف مؤقت",
     "experienceYears": "سنوات الخبرة",
     "fields": {
       "title": "المسمى"
