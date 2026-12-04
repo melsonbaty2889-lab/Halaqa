@@ -21,6 +21,8 @@ const INITIAL_FORM_DATA = {
   countryCode: '',
   role: '',
   title: '',
+  teachingMode: 'online',
+  experienceYears: '0',
   isTeaching: true,
   country: '',
   timezone: '',
@@ -30,6 +32,8 @@ const INITIAL_FORM_DATA = {
   monthlySalary: '',
   currency: ''
 };
+
+const ALLOWED_TEACHING_MODES = ['online', 'offline', 'hybrid'];
 
 const extractValue = (val) => (val && typeof val === 'object' && 'target' in val ? val.target.value : val);
 
@@ -62,6 +66,11 @@ const mapTeacherToForm = (teacher) => {
     countryCode,
     role: meta.system_role || (teacher.specialization === 'admin' ? 'admin' : 'teacher'),
     title: teacher.specialization || meta.selected_title || '',
+    teachingMode: ALLOWED_TEACHING_MODES.includes(teacher.teaching_mode) ? teacher.teaching_mode : 'online',
+    experienceYears:
+      teacher.experience_years !== null && teacher.experience_years !== undefined
+        ? String(teacher.experience_years)
+        : '0',
     isTeaching: teacher.is_teaching !== false,
     country: teacher.country || '',
     timezone: teacher.timezone || '',
@@ -106,6 +115,15 @@ export default function AddStaffModal({
   const ijazatOptions = useMemo(() => getIjazatOptions(t), [t]);
   const allowedIjazaIds = useMemo(() => new Set(ijazatOptions.map((item) => item.id)), [ijazatOptions]);
   const currenciesList = useMemo(() => getCurrencies(t), [t]);
+
+  const teachingModeOptions = useMemo(
+    () => [
+      { value: 'online', label: t('teachers.modeOnline', 'أونلاين') },
+      { value: 'offline', label: t('teachers.modeOffline', 'حضوري') },
+      { value: 'hybrid', label: t('teachers.modeHybrid', 'مدمج') }
+    ],
+    [t]
+  );
 
   const currencyByCountry = useMemo(
     () =>
@@ -228,6 +246,15 @@ export default function AddStaffModal({
           ? rawTitle
           : fallbackSpecialization;
 
+        const validTeachingMode = ALLOWED_TEACHING_MODES.includes(formData.teachingMode)
+          ? formData.teachingMode
+          : 'online';
+
+        const parsedExperience = Math.min(
+          60,
+          Math.max(0, parseInt(formData.experienceYears, 10) || 0)
+        );
+
         const validIjazas = formData.isTeaching
           ? (formData.ijazat || []).filter((item) => allowedIjazaIds.has(item))
           : [];
@@ -242,6 +269,8 @@ export default function AddStaffModal({
           email: formData.email.trim() || null,
           phone: fullPhoneNumber,
           specialization: validSpecialization,
+          teaching_mode: validTeachingMode,
+          experience_years: parsedExperience,
           is_teaching: Boolean(formData.isTeaching),
           country: formData.country || null,
           timezone: formData.timezone || 'UTC',
@@ -355,6 +384,33 @@ export default function AddStaffModal({
                 value={formData.title}
                 onChange={(v) => handleChange('title', v)}
                 options={titlesList}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
+                {t('teachers.teachingMode', 'نظام التدريس')}
+              </label>
+              <Select
+                placeholder={selectPlaceholder}
+                value={formData.teachingMode}
+                onChange={(v) => handleChange('teachingMode', v)}
+                options={teachingModeOptions}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
+                {t('teachers.experienceYears', 'سنوات الخبرة')}
+              </label>
+              <Input
+                type="number"
+                min="0"
+                max="60"
+                value={formData.experienceYears}
+                onChange={(v) => handleChange('experienceYears', v)}
               />
             </div>
           </div>
