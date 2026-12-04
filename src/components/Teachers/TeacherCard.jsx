@@ -4,11 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { User, ChevronLeft, ChevronRight, Phone, Award } from 'lucide-react';
 import { getStaffTitleLabel } from '@/constants/staffTitles';
 
-export default function TeacherCard({ person, onClick, onToggleStatus }) {
+export default function TeacherCard({ person, onClick }) {
   const { t, i18n } = useTranslation();
   const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : true;
 
-  const titleLabel = getStaffTitleLabel(person?.title, t);
+  const rawSpecialization = person?.specialization || person?.metadata?.selected_title || '';
+  const specializationLabel = rawSpecialization ? getStaffTitleLabel(rawSpecialization, t) : '';
   const displayPhone = person?.phone ? person.phone.replace(/^EG/i, '+20 ') : '';
 
   const ArrowIcon = isRtl ? ChevronLeft : ChevronRight;
@@ -36,18 +37,13 @@ export default function TeacherCard({ person, onClick, onToggleStatus }) {
               <h3 className="font-bold text-semantic-textPrimary text-sm sm:text-base group-hover:text-semantic-actionPrimary transition-colors leading-tight m-0 truncate">
                 <bdi>{person?.name}</bdi>
               </h3>
-              {titleLabel && (
-                <span className="shrink-0 text-[10px] px-2 py-0.5 rounded-md bg-semantic-actionPrimary/15 text-semantic-actionPrimary border border-semantic-actionPrimary/30 font-bold">
-                  <bdi>{titleLabel}</bdi>
-                </span>
-              )}
             </div>
 
             <div className="flex items-center gap-x-3 gap-y-1 text-xs text-semantic-textSecondary mt-1.5 flex-wrap">
-              {person?.specialization && (
+              {specializationLabel && (
                 <span className="flex items-center gap-1 text-semantic-textSecondary font-medium">
                   <Award className="w-3.5 h-3.5 shrink-0 text-semantic-actionPrimary" />
-                  <span className="truncate"><bdi>{person.specialization}</bdi></span>
+                  <span className="truncate"><bdi>{specializationLabel}</bdi></span>
                 </span>
               )}
 
@@ -64,8 +60,8 @@ export default function TeacherCard({ person, onClick, onToggleStatus }) {
         {/* شارة الحالة وسهم الانتقال المطابق للطالب */}
         <div className="flex items-center gap-2 shrink-0">
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-            person?.is_active !== false 
-              ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder/30' 
+            person?.is_active !== false
+              ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder/30'
               : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
           }`}>
             {person?.is_active !== false ? t('common.active', 'نشط') : t('common.inactive', 'غير نشط')}
