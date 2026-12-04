@@ -11,6 +11,8 @@ export default function TeacherFilter({
   setSearchQuery,
   searchTerm,
   setSearchTerm,
+  statusFilter = 'all',
+  setStatusFilter = () => {},
   titleFilter,
   setTitleFilter,
   selectedTitle,
@@ -33,6 +35,16 @@ export default function TeacherFilter({
 
   const titlesList = getStaffTitles(t);
   const ijazatOptions = getIjazatOptions(t);
+
+  const statusOptions = [
+    { value: 'all', label: t('teachers.filter_status_all', 'الكل (غير المؤرشف)') },
+    { value: 'active', label: t('common.active', 'نشط') },
+    { value: 'inactive', label: t('common.inactive', 'غير نشط') },
+    { value: 'archived', label: t('common.archived', 'مؤرشف') },
+    ...(statusFilter === 'teaching'
+      ? [{ value: 'teaching', label: t('teachers.activeTeaching', 'المعلمون المباشرون') }]
+      : [])
+  ];
 
   const titleOptions = [
     { value: 'all', label: t('teachers.allTitles', 'جميع المسميات') },
@@ -60,7 +72,17 @@ export default function TeacherFilter({
 
       {/* قوائم الفلترة وزر التحديث متجاوبة بالكامل */}
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-        <div className="sm:col-span-5">
+        <div className="sm:col-span-3">
+          <Select
+            title={t('teachers.status_title', 'حالة الحساب')}
+            placeholder={t('teachers.filter_status_all', 'الكل (غير المؤرشف)')}
+            value={statusFilter}
+            onChange={(v) => setStatusFilter(v)}
+            options={statusOptions}
+          />
+        </div>
+
+        <div className="sm:col-span-4">
           <Select
             title={t('teachers.title_filter_title', 'المسمى الوظيفي')}
             placeholder={t('teachers.allTitles', 'جميع المسميات')}
@@ -70,7 +92,7 @@ export default function TeacherFilter({
           />
         </div>
 
-        <div className="sm:col-span-5">
+        <div className="sm:col-span-3">
           <Select
             title={t('teachers.ijaza_filter_title', 'الإجازات')}
             placeholder={t('teachers.allIjazat', 'جميع الإجازات')}
