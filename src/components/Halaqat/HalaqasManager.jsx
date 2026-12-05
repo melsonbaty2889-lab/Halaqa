@@ -1,6 +1,7 @@
 /* src/components/Halaqat/HalaqasManager.jsx */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import { BookOpen } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useHalaqas } from '@/hooks/useHalaqas';
@@ -51,6 +52,8 @@ export default function HalaqasManager({
   onNavigateToAttendance
 }) {
   const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+
   const currentLang = String(i18n?.language || 'ar').toLowerCase();
   const isRtl =
     typeof propIsRtl === 'boolean'
@@ -79,6 +82,11 @@ export default function HalaqasManager({
     () => (hasExternalList ? propHalaqas : Array.isArray(hookHalaqas) ? hookHalaqas : []),
     [hasExternalList, propHalaqas, hookHalaqas]
   );
+
+  const invalidateScheduleCache = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: ['teacher-availability'] });
+    await queryClient.invalidateQueries({ queryKey: ['halaqas'] });
+  }, [queryClient]);
 
   const handleRefresh = useCallback(async () => {
     if (propOnRefresh) {
@@ -122,8 +130,12 @@ export default function HalaqasManager({
   const [statusFilter, setStatusFilter] = useState('all');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingHalaqa, setEditingHalaqa] = useState(null);
-  const [resolvedAcademyTz, setResolvedAcademyTz] = useState(academyTimezone || DEFAULT_TIMEZONE);
-  const [resolvedTimeFormat, setResolvedTimeFormat] = useState(normalizeTimeFormat(timeFormat, '12h'));
+  const [resolvedAcademyTz, setResolvedAcademyTz] = useState(
+    academyTimezone || DEFAULT_TIMEZONE
+  );
+  const [resolvedTimeFormat, setResolvedTimeFormat] = useState(
+    normalizeTimeFormat(timeFormat, '12h')
+  );
 
   useEffect(() => {
     if (academyTimezone) {
@@ -186,7 +198,9 @@ export default function HalaqasManager({
 
   const effectiveSourceTz = academyTimezone || resolvedAcademyTz || DEFAULT_TIMEZONE;
   const effectiveViewerTz = viewerTimezone || getBrowserTimezone(effectiveSourceTz);
-  const effectiveTimeFormat = timeFormat ? normalizeTimeFormat(timeFormat, '12h') : resolvedTimeFormat;
+  const effectiveTimeFormat = timeFormat
+    ? normalizeTimeFormat(timeFormat, '12h')
+    : resolvedTimeFormat;
 
   const stats = useMemo(
     () => ({
@@ -213,8 +227,10 @@ export default function HalaqasManager({
         const matchesSearch = !safeSearchQuery || safeName.includes(safeSearchQuery);
 
         let matchesStatus = true;
-        if (statusFilter === 'active') matchesStatus = item.is_active !== false && !item.is_archived;
-        if (statusFilter === 'no_teacher') matchesStatus = !item.teacher_id && !item.is_archived;
+        if (statusFilter === 'active')
+          matchesStatus = item.is_active !== false && !item.is_archived;
+        if (statusFilter === 'no_teacher')
+          matchesStatus = !item.teacher_id && !item.is_archived;
         if (statusFilter === 'archived') matchesStatus = item.is_archived === true;
 
         return matchesSearch && matchesStatus;
@@ -244,7 +260,9 @@ export default function HalaqasManager({
       (typeof item?.name === 'string' ? item.name : item?.name_text || '');
 
     const rawDays = Array.isArray(item.days_of_week) ? item.days_of_week : [];
-    const normalizedDays = Array.from(new Set(rawDays.map(normalizeDayValue))).filter(Boolean);
+    const normalizedDays = Array.from(new Set(rawDays.map(normalizeDayValue))).filter(
+      Boolean
+    );
 
     setEditingHalaqa({
       ...item,
@@ -274,12 +292,17 @@ export default function HalaqasManager({
         const updatedName = {
           ...existingNameObj,
           [currentLang]:
-            payload.name_text || payload.name?.[currentLang] || existingNameObj[currentLang] || ''
+            payload.name_text ||
+            payload.name?.[currentLang] ||
+            existingNameObj[currentLang] ||
+            ''
         };
 
         const cleanDays = Array.from(
           new Set(
-            (Array.isArray(payload.days_of_week) ? payload.days_of_week : []).map(normalizeDayValue)
+            (Array.isArray(payload.days_of_week) ? payload.days_of_week : []).map(
+              normalizeDayValue
+            )
           )
         ).filter(Boolean);
 
@@ -300,14 +323,18 @@ export default function HalaqasManager({
       } else {
         const cleanDaysCreate = Array.from(
           new Set(
-            (Array.isArray(payload.days_of_week) ? payload.days_of_week : []).map(normalizeDayValue)
+            (Array.isArray(payload.days_of_week) ? payload.days_of_week : []).map(
+              normalizeDayValue
+            )
           )
         ).filter(Boolean);
 
         await handleCreateAction({ ...payload, days_of_week: cleanDaysCreate });
       }
+
       setIsAddModalOpen(false);
       setEditingHalaqa(null);
+      await invalidateScheduleCache();
       if (propOnRefresh) {
         await propOnRefresh();
       }
@@ -320,6 +347,7 @@ export default function HalaqasManager({
     if (!halaqa?.id) return;
     try {
       await handleToggleArchiveAction(halaqa.id, Boolean(halaqa.is_archived));
+      await invalidateScheduleCache();
     } catch (err) {
       console.error('Error toggling archive status:', err);
     }
@@ -501,6 +529,7 @@ export default function HalaqasManager({
           handleSubmit={handleModalSubmit}
           teachers={teachers}
           academyId={activeAcademyId}
+          isRtl={isRtl}
         />
       )}
     </>
