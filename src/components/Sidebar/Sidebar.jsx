@@ -85,11 +85,14 @@ export default function Sidebar({
     if (typeof setActiveTab === 'function') {
       setActiveTab(tabId);
     }
-    if (slug) {
-      navigate(`/${slug}/${tabId}`);
-    } else {
-      navigate(`/${tabId}`);
+
+    const cleanTab = String(tabId || '').replace(/^\/+/, '');
+    const targetPath = slug ? `/${slug}/${cleanTab}` : `/${cleanTab}`;
+
+    if (typeof window !== 'undefined' && window.location.pathname !== targetPath) {
+      navigate(targetPath);
     }
+
     if (isMobile && typeof setSidebarOpen === 'function') {
       setSidebarOpen(false);
     }
