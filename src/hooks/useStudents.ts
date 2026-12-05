@@ -1,22 +1,65 @@
 /* src/hooks/useStudents.ts */
-
 import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { Student, StudentFilters } from '@/types/student';
 import { normalizePhone } from '@/utils/formatters';
 
-export interface OperationResponse {
-  success: boolean;
-  error?: string;
-  data?: any;
+export interface UseStudentsOptions {
+  academyId?: string | null;
+  initialFilters?: Partial<StudentFilters>;
+  enabled?: boolean;
 }
 
+export interface StudentOperationResult<T = any> {
+  success: boolean;
+  data?: T;
+  error?: string;
+}
+
+const isValidAcademyId = (id?: string | null): id is string =>
+  Boolean(
+    id &&
+      id !== 'undefined' &&
+      id !== 'null' &&
+      id !== 'temp_no_academy' &&
+      typeof id === 'string' &&
+      id.trim() !== ''
+  );
+
+const resolveAcademyId = (propAcademyId?: string | null): string | null => {
+  if (isValidAcademyId(propAcademyId)) return propAcademyId;
+  if (typeof window !== 'undefined') {
+    const stored =
+      localStorage.getItem('active_academy_id') || localStorage.getItem('academy_id');
+    if (isValidAcademyId(stored)) return stored;
+  }
+  return null;
+};
+
 export const useStudents = (
-  academyId: string,
-  initialFilters?: Partial<StudentFilters>
+  optionsOrAcademyId?: UseStudentsOptions | string | null,
+  legacyInitialFilters?: Partial<StudentFilters>
 ) => {
   const queryClient = useQueryClient();
+
+  const propAcademyId =
+    typeof optionsOrAcademyId === 'string' || optionsOrAcademyId === null
+      ? optionsOrAcademyId
+      : (optionsOrAcademyId as UseStudentsOptions)?.academyId;
+
+  const initialFilters =
+    typeof optionsOrAcademyId === 'object' && optionsOrAcademyId !== null
+      ? (optionsOrAcademyId as UseStudentsOptions)?.initialFilters
+      : legacyInitialFilters;
+
+  const enabled =
+    typeof optionsOrAcademyId === 'object' && optionsOrAcademyId !== null
+      ? (optionsOrAcademyId as UseStudentsOptions)?.enabled ?? true
+      : true;
+
+  const academyId = resolveAcademyId(propAcademyId);
+  const hasAcademy = isValidAcademyId(academyId);
 
   const [filters, setFilters] = useState<StudentFilters>({
     searchTerm: '',
@@ -27,20 +70,18 @@ export const useStudents = (
   });
 
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState<string>(
-    filters.searchTerm
+    filters.searchTerm || ''
   );
 
-  // تحديث الفلاتر عند تغير initialFilters الخارجية
   useEffect(() => {
     if (initialFilters) {
       setFilters((prev) => ({ ...prev, ...initialFilters }));
     }
   }, [initialFilters]);
 
-  // Debounce لقيمة البحث لمنع كثرة الاستعلامات
   useEffect(() => {
     const handler = setTimeout(() => {
-      setDebouncedSearchTerm(filters.searchTerm);
+      setDebouncedSearchTerm(filters.searchTerm || '');
     }, 300);
 
     return () => clearTimeout(handler);
@@ -48,14 +89,13 @@ export const useStudents = (
 
   const queryKey = [
     'students',
-    academyId,
+    hasAcademy ? academyId : 'no-academy',
     filters.gender,
     filters.halaqaId,
     filters.isArchived,
     debouncedSearchTerm,
   ];
 
-  // 1. جلب الطلاب (مع الفلترة التلقائية بناءً على دور المستخدم: مدير أو معلم)
   const {
     data: students = [],
     isLoading: loading,
@@ -64,11 +104,12 @@ export const useStudents = (
   } = useQuery({
     queryKey,
     queryFn: async (): Promise<Student[]> => {
-      if (!academyId) return [];
+      if (!hasAcademy) return [];
 
       try {
-        // أ) التحقق من دور المستخدم الحالي وهل هو معلم أم مدير
-        const { data: { user } } = await supabase.auth.getUser();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
         let userRole = 'admin';
         let currentTeacherRecordId: string | null = null;
         let teacherHalaqaIds: string[] = [];
@@ -81,15 +122,14 @@ export const useStudents = (
             .maybeSingle();
 
           if (profile?.role) {
-            userRole = profile.role;
+            userRole = profile.role.toLowerCase().trim();
           }
 
-          // إذا كان المستخدم معلماً، نجلب الحلقات المسندة إليه فقط
           if (userRole === 'teacher') {
             const { data: teacherRec } = await supabase
               .from('teachers')
               .select('id')
-              .eq('user_id', user.id)
+              .or(`user_id.eq.${user.id},email.eq.${user.email}`)
               .maybeSingle();
 
             if (teacherRec?.id) {
@@ -123,10 +163,9 @@ export const useStudents = (
               email
             )
           `)
-          .eq('academy_id', academyId)
-          .eq('is_archived', filters.isArchived);
+          .eq('academy_id', academyId!)
+          .eq('is_archived', Boolean(filters.isArchived));
 
-        // ب) إذا كان المستخدم معلماً وليس لديه حلقات مسندة، نعيد مصفوفة فارغة
         if (userRole === 'teacher') {
           if (teacherHalaqaIds.length === 0) return [];
           query = query.in('halaqa_id', teacherHalaqaIds);
@@ -144,14 +183,13 @@ export const useStudents = (
           }
         }
 
-        // جـ) البحث الشامل والذكي عبر كافة اللغات المدعومة
         if (debouncedSearchTerm && debouncedSearchTerm.trim() !== '') {
           const rawTerm = debouncedSearchTerm.trim();
           const term = `%${rawTerm}%`;
           const normalizedTerm = normalizePhone(rawTerm);
 
           query = query.or(
-            `name->>ar.ilike.${term},name->>en.ilike.${term},name->>tr.ilike.${term},name->>fr.ilike.${term},name->>ur.ilike.${term},name->>id.ilike.${term},student_code.ilike.${term},parent_phone.ilike.%${normalizedTerm}%`
+            `name->>ar.ilike.${term},name->>en.ilike.${term},name->>tr.ilike.${term},name->>fr.ilike.${term},name->>ur.ilike.${term},name->>id.ilike.${term},student_code.ilike.${term},phone.ilike.%${normalizedTerm}%`
           );
         }
 
@@ -164,10 +202,10 @@ export const useStudents = (
         return [];
       }
     },
-    enabled: Boolean(academyId),
+    enabled: hasAcademy && enabled,
+    retry: 1,
   });
 
-  // 2. تسكين/نقل طالب في حلقة وتحديث سجل الحركة
   const assignHalaqaMutation = useMutation({
     mutationFn: async ({
       studentId,
@@ -178,14 +216,14 @@ export const useStudents = (
       halaqaId: string | null;
       notes?: string;
     }) => {
-      // أ) إغلاق الحركة السابقة
+      const targetAcademyId = resolveAcademyId(academyId);
+
       await supabase
         .from('student_halaqas')
         .update({ left_at: new Date().toISOString(), status: 'transferred' })
         .eq('student_id', studentId)
         .is('left_at', null);
 
-      // ب) تحديث حقل الحلقة بالطالب
       const { error: studentError } = await supabase
         .from('students')
         .update({ halaqa_id: halaqaId, updated_at: new Date().toISOString() })
@@ -193,13 +231,12 @@ export const useStudents = (
 
       if (studentError) throw studentError;
 
-      // جـ) إنشاء سجل حركة جديد إذا تم التسكين
-      if (halaqaId) {
+      if (halaqaId && targetAcademyId) {
         const { error: historyError } = await supabase
           .from('student_halaqas')
           .insert([
             {
-              academy_id: academyId,
+              academy_id: targetAcademyId,
               student_id: studentId,
               halaqa_id: halaqaId,
               status: 'active',
@@ -211,14 +248,21 @@ export const useStudents = (
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['students', academyId] });
-      queryClient.invalidateQueries({ queryKey: ['halaqas', academyId] });
+      if (hasAcademy) {
+        queryClient.invalidateQueries({ queryKey: ['students', academyId] });
+        queryClient.invalidateQueries({ queryKey: ['halaqas', academyId] });
+      }
     },
   });
 
-  // 3. أرشفة واستعادة
   const archiveMutation = useMutation({
-    mutationFn: async ({ studentId, currentStatus }: { studentId: string; currentStatus: boolean }) => {
+    mutationFn: async ({
+      studentId,
+      currentStatus,
+    }: {
+      studentId: string;
+      currentStatus: boolean;
+    }) => {
       const { error } = await supabase
         .from('students')
         .update({
@@ -230,25 +274,30 @@ export const useStudents = (
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['students', academyId] });
+      if (hasAcademy) {
+        queryClient.invalidateQueries({ queryKey: ['students', academyId] });
+      }
     },
   });
 
-  // 4. حذف نهائي
   const deleteMutation = useMutation({
     mutationFn: async (studentId: string) => {
       const { error } = await supabase.from('students').delete().eq('id', studentId);
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['students', academyId] });
+      if (hasAcademy) {
+        queryClient.invalidateQueries({ queryKey: ['students', academyId] });
+      }
     },
   });
 
-  // ── Callbacks ──────────────────────────────────────────────────
-
   const assignStudentToHalaqa = useCallback(
-    async (studentId: string, halaqaId: string | null, notes?: string): Promise<OperationResponse> => {
+    async (
+      studentId: string,
+      halaqaId: string | null,
+      notes?: string
+    ): Promise<StudentOperationResult> => {
       try {
         await assignHalaqaMutation.mutateAsync({ studentId, halaqaId, notes });
         return { success: true };
@@ -260,7 +309,10 @@ export const useStudents = (
   );
 
   const toggleArchiveStudent = useCallback(
-    async (studentId: string, currentStatus: boolean): Promise<OperationResponse> => {
+    async (
+      studentId: string,
+      currentStatus: boolean
+    ): Promise<StudentOperationResult> => {
       try {
         await archiveMutation.mutateAsync({ studentId, currentStatus });
         return { success: true };
@@ -272,7 +324,7 @@ export const useStudents = (
   );
 
   const deleteStudent = useCallback(
-    async (studentId: string): Promise<OperationResponse> => {
+    async (studentId: string): Promise<StudentOperationResult> => {
       try {
         await deleteMutation.mutateAsync(studentId);
         return { success: true };
@@ -283,16 +335,24 @@ export const useStudents = (
     [deleteMutation]
   );
 
+  const handleRefetch = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
+
   return {
     students,
     loading,
     error: queryError ? (queryError as Error).message : null,
     filters,
     setFilters,
-    refetch,
+    refetch: handleRefetch,
     assignStudentToHalaqa,
     toggleArchiveStudent,
     deleteStudent,
+    isAssigning: assignHalaqaMutation.isPending,
+    isArchiving: archiveMutation.isPending,
+    isDeleting: deleteMutation.isPending,
+    academyId: hasAcademy ? academyId : null,
   };
 };
 
