@@ -59,6 +59,16 @@ const isValidAcademyIdValue = (id?: string | null): id is string =>
       id.trim() !== ''
   );
 
+const resolveAcademyId = (propAcademyId?: string | null): string | null => {
+  if (isValidAcademyIdValue(propAcademyId)) return propAcademyId;
+  if (typeof window !== 'undefined') {
+    const stored =
+      localStorage.getItem('active_academy_id') || localStorage.getItem('academy_id');
+    if (isValidAcademyIdValue(stored)) return stored;
+  }
+  return null;
+};
+
 const sanitizePayload = (data: Partial<Teacher>) => {
   const payload = { ...data };
   delete payload.country_code;
@@ -69,8 +79,12 @@ const sanitizePayload = (data: Partial<Teacher>) => {
   return payload;
 };
 
-export const useTeachers = ({ academyId, enabled = true }: UseTeachersProps = {}) => {
+export const useTeachers = ({
+  academyId: propAcademyId,
+  enabled = true,
+}: UseTeachersProps = {}) => {
   const queryClient = useQueryClient();
+  const academyId = resolveAcademyId(propAcademyId);
   const hasAcademy = isValidAcademyIdValue(academyId);
   const queryKey = ['teachers', hasAcademy ? academyId : 'all'];
 
@@ -119,6 +133,9 @@ export const useTeachers = ({ academyId, enabled = true }: UseTeachersProps = {}
 
   const addTeacherMutation = useMutation({
     mutationFn: async (teacherData: Partial<Teacher>): Promise<Teacher> => {
+      const targetAcademyId = resolveAcademyId(academyId);
+      const validTargetAcademy = isValidAcademyIdValue(targetAcademyId);
+
       const countryCode = teacherData.country_code || teacherData.country || undefined;
       const normalizedPhone = teacherData.phone
         ? countryCode
@@ -128,7 +145,9 @@ export const useTeachers = ({ academyId, enabled = true }: UseTeachersProps = {}
 
       const payload = sanitizePayload({
         ...teacherData,
-        ...(hasAcademy && !teacherData.academy_id ? { academy_id: academyId! } : {}),
+        ...(validTargetAcademy && !teacherData.academy_id
+          ? { academy_id: targetAcademyId }
+          : {}),
         phone: normalizedPhone,
       });
 
@@ -140,10 +159,16 @@ export const useTeachers = ({ academyId, enabled = true }: UseTeachersProps = {}
 
       if (insertError) throw insertError;
 
-      if (hasAcademy && newTeacher) {
+      if (validTargetAcademy && newTeacher) {
         const { error: relError } = await supabase
           .from('academy_teachers')
-          .insert([{ academy_id: academyId!, teacher_id: newTeacher.id, is_active: true }]);
+          .insert([
+            {
+              academy_id: targetAcademyId,
+              teacher_id: newTeacher.id,
+              is_active: true,
+            },
+          ]);
 
         if (relError) throw relError;
       }
@@ -151,7 +176,7 @@ export const useTeachers = ({ academyId, enabled = true }: UseTeachersProps = {}
       return newTeacher as Teacher;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey });
+      queryClient.invalidateQueries({ queryKey: ['teachers'] });
     },
   });
 
@@ -186,7 +211,7 @@ export const useTeachers = ({ academyId, enabled = true }: UseTeachersProps = {}
       return data as Teacher;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey });
+      queryClient.invalidateQueries({ queryKey: ['teachers'] });
     },
   });
 
@@ -232,7 +257,7 @@ export const useTeachers = ({ academyId, enabled = true }: UseTeachersProps = {}
     updateTeacher,
     isAdding: addTeacherMutation.isPending,
     isUpdating: updateTeacherMutation.isPending,
-    academyId: hasAcademy ? academyId! : null,
+    academyId: hasAcademy ? academyId : null,
   };
 };
 
