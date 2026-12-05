@@ -1,10 +1,10 @@
+/* src/hooks/useStudentForm.ts */
 import { useState, useEffect, useCallback, useRef, ChangeEvent, FormEvent } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { calculateAge } from '@/utils/dateUtils';
 import { parsePhoneNumber, detectUserCountryCode, normalizePhone } from '@/utils/formatters';
 import { COUNTRIES_LIST } from '@/constants/countries';
-
-// ── Types & Interfaces ──────────────────────────────────────────
 
 export interface StudentFormData {
   name: Record<string, string>;
@@ -16,6 +16,7 @@ export interface StudentFormData {
   preferred_riwayah: string;
   current_juz: number | null | string;
   memorization_system: string;
+  parent_id: string;
   parent_name: string;
   parent_phone_country: string;
   parent_phone: string;
@@ -37,6 +38,7 @@ export interface StudentToEdit {
   preferred_riwayah?: string | null;
   current_juz?: number | null;
   memorization_system?: string | null;
+  parent_id?: string | null;
   parent_name?: string | null;
   parent_phone?: string | null;
   parent_whatsapp?: string | null;
@@ -56,7 +58,15 @@ export interface UseStudentFormProps {
   currentLang?: string;
 }
 
-// ── Initial State ───────────────────────────────────────────────
+const isValidAcademyIdValue = (id?: string | null): id is string =>
+  Boolean(
+    id &&
+      id !== 'undefined' &&
+      id !== 'null' &&
+      id !== 'temp_no_academy' &&
+      typeof id === 'string' &&
+      id.trim() !== ''
+  );
 
 const initialFormState: StudentFormData = {
   name: { ar: '', en: '', tr: '', fr: '', ur: '', id: '' },
@@ -68,6 +78,7 @@ const initialFormState: StudentFormData = {
   preferred_riwayah: '',
   current_juz: null,
   memorization_system: '',
+  parent_id: '',
   parent_name: '',
   parent_phone_country: '',
   parent_phone: '',
@@ -75,8 +86,6 @@ const initialFormState: StudentFormData = {
   parent_whatsapp: '',
   notes_text: '',
 };
-
-// ── Main Hook ───────────────────────────────────────────────────
 
 export const useStudentForm = ({
   isOpen = false,
@@ -87,9 +96,9 @@ export const useStudentForm = ({
   t,
   currentLang = 'ar',
 }: UseStudentFormProps = {}) => {
+  const queryClient = useQueryClient();
   const [formData, setFormData] = useState<StudentFormData>(initialFormState);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showParentFields, setShowParentFields] = useState<boolean>(true);
   const [isWhatsappManuallyEdited, setIsWhatsappManuallyEdited] = useState<boolean>(false);
@@ -124,7 +133,7 @@ export const useStudentForm = ({
 
     if (studentToEdit) {
       let nameObj: Record<string, string> = { ar: '', en: '', tr: '', fr: '', ur: '', id: '' };
-      
+
       if (typeof studentToEdit.name === 'object' && studentToEdit.name !== null) {
         nameObj = { ...nameObj, ...studentToEdit.name };
       } else if (typeof studentToEdit.name === 'string') {
@@ -138,7 +147,7 @@ export const useStudentForm = ({
           ? studentToEdit.notes
           : { text: typeof studentToEdit.notes === 'string' ? studentToEdit.notes : '' };
 
-      const rawPhone = studentToEdit.parent_phone || '';
+      const rawPhone = studentToEdit.parent_phone || studentToEdit.parents?.phone || '';
       const rawWhatsapp = studentToEdit.parent_whatsapp || '';
 
       const phoneParsed = getCountryCodeFromDial(rawPhone);
@@ -155,7 +164,8 @@ export const useStudentForm = ({
           preferred_riwayah: studentToEdit.preferred_riwayah || '',
           current_juz: studentToEdit.current_juz ?? null,
           memorization_system: studentToEdit.memorization_system || '',
-          parent_name: studentToEdit.parent_name || '',
+          parent_id: studentToEdit.parent_id || studentToEdit.parents?.id || '',
+          parent_name: studentToEdit.parent_name || studentToEdit.parents?.name || '',
           parent_phone_country: phoneParsed.code,
           parent_phone: phoneParsed.phone,
           parent_whatsapp_country: whatsappParsed.code,
@@ -170,17 +180,15 @@ export const useStudentForm = ({
             : true
         );
       }
-    } else {
-      if (isMounted.current) {
-        const defaultCountry = detectUserCountryCode();
-        setFormData({
-          ...initialFormState,
-          parent_phone_country: defaultCountry,
-          parent_whatsapp_country: defaultCountry,
-        });
-        setShowParentFields(true);
-        setIsWhatsappManuallyEdited(false);
-      }
+    } else if (isMounted.current) {
+      const defaultCountry = detectUserCountryCode();
+      setFormData({
+        ...initialFormState,
+        parent_phone_country: defaultCountry,
+        parent_whatsapp_country: defaultCountry,
+      });
+      setShowParentFields(true);
+      setIsWhatsappManuallyEdited(false);
     }
 
     if (isMounted.current) {
@@ -262,35 +270,8 @@ export const useStudentForm = ({
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = async (e?: FormEvent) => {
-    if (e && typeof e.preventDefault === 'function') {
-      e.preventDefault();
-    }
-    if (!validate()) return;
-
-    const rawAcademyId = academyId || studentToEdit?.academy_id;
-    const isValidAcademyId = Boolean(
-      rawAcademyId &&
-      rawAcademyId !== 'undefined' &&
-      typeof rawAcademyId === 'string' &&
-      rawAcademyId.trim() !== ''
-    );
-
-    if (!isValidAcademyId) {
-      if (isMounted.current) {
-        setSubmitError(
-          translate('common.academy_required', 'خطأ: لم يتم تحديد الأكاديمية التابع لها الطالب')
-        );
-      }
-      return;
-    }
-
-    if (isMounted.current) {
-      setIsSubmitting(true);
-      setSubmitError(null);
-    }
-
-    try {
+  const saveStudentMutation = useMutation({
+    mutationFn: async (targetAcademyId: string) => {
       const cleanedName: Record<string, string> = {};
       Object.entries(formData.name).forEach(([lang, val]) => {
         if (val && val.trim()) {
@@ -301,11 +282,56 @@ export const useStudentForm = ({
       const normPhone = normalizePhone(formData.parent_phone, formData.parent_phone_country);
       const fullPhone = normPhone ? `+${normPhone}` : null;
 
-      const normWhatsapp = normalizePhone(formData.parent_whatsapp, formData.parent_whatsapp_country);
+      const normWhatsapp = normalizePhone(
+        formData.parent_whatsapp,
+        formData.parent_whatsapp_country
+      );
       const fullWhatsapp = normWhatsapp ? `+${normWhatsapp}` : null;
 
-      const payload = {
-        academy_id: rawAcademyId!,
+      let resolvedParentId: string | null =
+        showParentFields && formData.parent_id ? formData.parent_id : null;
+
+      if (showParentFields && !resolvedParentId && fullPhone) {
+        const { data: existingParent } = await supabase
+          .from('parents')
+          .select('id')
+          .eq('academy_id', targetAcademyId)
+          .eq('phone', fullPhone)
+          .maybeSingle();
+
+        if (existingParent?.id) {
+          resolvedParentId = existingParent.id;
+        } else if (formData.parent_name.trim()) {
+          const { data: createdParent, error: parentErr } = await supabase
+            .from('parents')
+            .insert([
+              {
+                academy_id: targetAcademyId,
+                name: formData.parent_name.trim(),
+                phone: fullPhone,
+                country_code: formData.parent_phone_country || null,
+                is_active: true,
+              },
+            ])
+            .select('id')
+            .single();
+
+          if (!parentErr && createdParent?.id) {
+            resolvedParentId = createdParent.id;
+          }
+        }
+      }
+
+      const notesPayload: Record<string, any> = {};
+      if (formData.notes_text.trim()) {
+        notesPayload.text = formData.notes_text.trim();
+      }
+      if (showParentFields && fullWhatsapp) {
+        notesPayload.parent_whatsapp = fullWhatsapp;
+      }
+
+      const payload: Record<string, any> = {
+        academy_id: targetAcademyId,
         name: cleanedName,
         gender: formData.gender,
         birth_date: formData.birth_date || null,
@@ -315,19 +341,10 @@ export const useStudentForm = ({
         preferred_riwayah: formData.preferred_riwayah || null,
         current_juz: formData.current_juz ? Number(formData.current_juz) : null,
         memorization_system: formData.memorization_system || null,
-        parent_name:
-          showParentFields && formData.parent_name.trim()
-            ? formData.parent_name.trim()
-            : null,
-        parent_phone: showParentFields ? fullPhone : null,
-        parent_whatsapp: showParentFields ? fullWhatsapp : null,
-        notes: formData.notes_text.trim()
-          ? { text: formData.notes_text.trim() }
-          : null,
+        parent_id: resolvedParentId,
+        notes: notesPayload,
         updated_at: new Date().toISOString(),
       };
-
-      let resultData: any = null;
 
       if (studentToEdit?.id) {
         const { data, error } = await supabase
@@ -338,35 +355,60 @@ export const useStudentForm = ({
           .single();
 
         if (error) throw error;
-        resultData = data;
-      } else {
-        const { data, error } = await supabase
-          .from('students')
-          .insert([
-            {
-              ...payload,
-              status: 'active',
-              is_archived: false,
-              created_at: new Date().toISOString(),
-            },
-          ])
-          .select()
-          .single();
-
-        if (error) throw error;
-        resultData = data;
+        return data;
       }
 
+      const { data, error } = await supabase
+        .from('students')
+        .insert([
+          {
+            ...payload,
+            status: 'active',
+            is_archived: false,
+            created_at: new Date().toISOString(),
+          },
+        ])
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (_data, targetAcademyId) => {
+      queryClient.invalidateQueries({ queryKey: ['students', targetAcademyId] });
+      queryClient.invalidateQueries({ queryKey: ['halaqas', targetAcademyId] });
+      queryClient.invalidateQueries({ queryKey: ['parents', targetAcademyId] });
+    },
+  });
+
+  const handleSubmit = async (e?: FormEvent) => {
+    if (e && typeof e.preventDefault === 'function') {
+      e.preventDefault();
+    }
+    if (!validate()) return;
+
+    const rawAcademyId = academyId || studentToEdit?.academy_id;
+    if (!isValidAcademyIdValue(rawAcademyId)) {
+      if (isMounted.current) {
+        setSubmitError(
+          translate('common.academy_required', 'خطأ: لم يتم تحديد الأكاديمية التابع لها الطالب')
+        );
+      }
+      return;
+    }
+
+    if (isMounted.current) {
+      setSubmitError(null);
+    }
+
+    try {
+      const resultData = await saveStudentMutation.mutateAsync(rawAcademyId);
       if (onSuccess) await onSuccess(resultData);
       if (onClose) onClose();
     } catch (err: any) {
       console.error('Execution error in useStudentForm:', err);
       if (isMounted.current) {
         setSubmitError(err?.message || translate('common.save_error', 'حدث خطأ أثناء الحفظ'));
-      }
-    } finally {
-      if (isMounted.current) {
-        setIsSubmitting(false);
       }
     }
   };
@@ -377,7 +419,7 @@ export const useStudentForm = ({
     errors,
     submitError,
     error: submitError,
-    isSubmitting,
+    isSubmitting: saveStudentMutation.isPending,
     showParentFields,
     setShowParentFields,
     handleNameChange,
