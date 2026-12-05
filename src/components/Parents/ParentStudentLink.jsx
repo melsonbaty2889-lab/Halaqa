@@ -7,14 +7,15 @@ import { formatName } from '@/utils/formatters';
 import Select from '@/components/UI/Select';
 import { UI } from '@/theme/styles';
 
-const resolveStudentName = (rawName, isRtl = true) => {
-  const base =
-    typeof rawName === 'object' && rawName !== null
-      ? isRtl
-        ? rawName.ar || rawName.en || Object.values(rawName)[0] || ''
-        : rawName.en || rawName.ar || Object.values(rawName)[0] || ''
-      : rawName || '';
-  return typeof formatName === 'function' ? formatName(base, isRtl ? 'ar' : 'en') : String(base);
+const resolveLocalizedName = (rawName, isRtl = true, lang = 'ar') => {
+  if (typeof rawName === 'object' && rawName !== null) {
+    const base = isRtl
+      ? rawName.ar || rawName[lang] || rawName.en || Object.values(rawName)[0] || ''
+      : rawName[lang] || rawName.en || rawName.ar || Object.values(rawName)[0] || '';
+    return typeof formatName === 'function' ? formatName(base, isRtl ? 'ar' : lang) : String(base);
+  }
+  const str = rawName || '';
+  return typeof formatName === 'function' ? formatName(str, isRtl ? 'ar' : lang) : String(str);
 };
 
 export default function ParentStudentLink({
@@ -128,21 +129,24 @@ export default function ParentStudentLink({
   const parentOptions = useMemo(
     () => [
       { label: t('parents.select_parent_placeholder', '-- اضغط لاختيار ولي أمر --'), value: '' },
-      ...parents.map((p) => ({
-        value: p.id,
-        label: `${p.name} (${p.phone})`
-      }))
+      ...parents.map((p) => {
+        const displayName = resolveLocalizedName(p.name, isRtl, currentLang);
+        return {
+          value: p.id,
+          label: p.phone ? `${displayName} (${p.phone})` : displayName
+        };
+      })
     ],
-    [parents, t]
+    [parents, t, isRtl, currentLang]
   );
 
   const relationshipOptions = useMemo(
     () => [
-      { label: t('parents.rel_father', 'أب (Father)'), value: 'father' },
-      { label: t('parents.rel_mother', 'أم (Mother)'), value: 'mother' },
-      { label: t('parents.rel_guardian', 'ولي أمر (Guardian)'), value: 'guardian' },
-      { label: t('parents.rel_uncle', 'عم/خال (Uncle)'), value: 'uncle' },
-      { label: t('parents.rel_other', 'آخر (Other)'), value: 'other' }
+      { label: t('parents.rel_father', 'أب'), value: 'father' },
+      { label: t('parents.rel_mother', 'أم'), value: 'mother' },
+      { label: t('parents.rel_guardian', 'ولي أمر'), value: 'guardian' },
+      { label: t('parents.rel_uncle', 'عم/خال'), value: 'uncle' },
+      { label: t('parents.rel_other', 'آخر'), value: 'other' }
     ],
     [t]
   );
@@ -222,7 +226,7 @@ export default function ParentStudentLink({
   };
 
   const filteredStudents = students.filter((s) => {
-    const label = resolveStudentName(s.name, isRtl);
+    const label = resolveLocalizedName(s.name, isRtl, currentLang);
     return label.toLowerCase().includes(searchQuery.trim().toLowerCase());
   });
 
@@ -318,7 +322,9 @@ export default function ParentStudentLink({
                         : 'bg-semantic-surfaceInput border-semantic-borderInput text-semantic-textPrimary hover:border-semantic-borderHover'
                     }`}
                   >
-                    <span className="text-xs sm:text-sm">{resolveStudentName(student.name, isRtl)}</span>
+                    <span className="text-xs sm:text-sm">
+                      {resolveLocalizedName(student.name, isRtl, currentLang)}
+                    </span>
                     <div
                       className={`w-5 h-5 rounded-md flex items-center justify-center border ${
                         isSelected
