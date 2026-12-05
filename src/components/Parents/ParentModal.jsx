@@ -1,5 +1,6 @@
 /* src/components/Parents/ParentModal.jsx */
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { User, Phone, Mail, Save, AlertCircle } from 'lucide-react';
 import Modal from '@/components/UI/Modal';
@@ -13,8 +14,17 @@ export default function ParentModal({
   parentToEdit = null,
   academyId,
   onSaved,
-  isRtl = true
+  isRtl: propIsRtl
 }) {
+  const { t, i18n } = useTranslation();
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
+  const isRtl =
+    typeof propIsRtl === 'boolean'
+      ? propIsRtl
+      : i18n?.dir
+      ? i18n.dir() === 'rtl'
+      : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
+
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -42,7 +52,7 @@ export default function ParentModal({
     const cleanEmail = email.trim();
 
     if (!cleanName || !cleanPhone) {
-      setErrorMsg('يرجى كتابة الاسم ورقم الهاتف على الأقل');
+      setErrorMsg(t('parents.validation_name_phone', 'يرجى كتابة الاسم ورقم الهاتف على الأقل'));
       return;
     }
 
@@ -84,9 +94,11 @@ export default function ParentModal({
     } catch (err) {
       console.error('خطأ في حفظ بيانات ولي الأمر:', err);
       if (err?.code === '23505') {
-        setErrorMsg('رقم الهاتف مسجل بالفعل لولي أمر آخر في هذه الأكاديمية');
+        setErrorMsg(
+          t('parents.duplicate_phone', 'رقم الهاتف مسجل بالفعل لولي أمر آخر في هذه الأكاديمية')
+        );
       } else {
-        setErrorMsg(err?.message || 'حدث خطأ أثناء حفظ البيانات');
+        setErrorMsg(err?.message || t('common.save_error', 'حدث خطأ أثناء حفظ البيانات'));
       }
     } finally {
       setLoading(false);
@@ -98,12 +110,16 @@ export default function ParentModal({
       open={Boolean(isOpen)}
       onClose={onClose}
       isRtl={isRtl}
-      title={parentToEdit ? 'تعديل بيانات ولي الأمر' : 'إضافة ولي أمر جديد'}
+      title={
+        parentToEdit
+          ? t('parents.edit_title', 'تعديل بيانات ولي الأمر')
+          : t('parents.add_title', 'إضافة ولي أمر جديد')
+      }
     >
       <form
         onSubmit={handleSubmit}
         dir={isRtl ? 'rtl' : 'ltr'}
-        className="flex flex-col gap-3.5 text-start font-['Cairo',system-ui,sans-serif]"
+        className="flex flex-col gap-3.5 text-start font-cairo"
       >
         {errorMsg && (
           <div className="p-3 rounded-xl bg-semantic-dangerBg border border-semantic-danger/40 text-semantic-danger text-xs font-bold flex items-center gap-2">
@@ -114,7 +130,8 @@ export default function ParentModal({
 
         <div>
           <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
-            الاسم الكامل <span className="text-semantic-actionPrimary">*</span>
+            {t('parents.full_name', 'الاسم الكامل')}{' '}
+            <span className="text-semantic-actionPrimary">*</span>
           </label>
           <div className="relative">
             <User
@@ -125,7 +142,7 @@ export default function ParentModal({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="اسم ولي الأمر"
+              placeholder={t('parents.name_placeholder', 'اسم ولي الأمر')}
               required
               className="w-full ps-9 pe-3 py-2.5 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-xs text-semantic-textPrimary focus:outline-none focus:border-semantic-actionPrimary"
             />
@@ -134,7 +151,8 @@ export default function ParentModal({
 
         <div>
           <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
-            رقم الهاتف <span className="text-semantic-actionPrimary">*</span>
+            {t('parents.phone', 'رقم الهاتف')}{' '}
+            <span className="text-semantic-actionPrimary">*</span>
           </label>
           <div className="relative">
             <Phone
@@ -146,7 +164,7 @@ export default function ParentModal({
               dir="ltr"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="010xxxxxxxx"
+              placeholder={t('parents.phone_placeholder', '010xxxxxxxx')}
               required
               className="w-full ps-9 pe-3 py-2.5 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-xs text-semantic-textPrimary text-start focus:outline-none focus:border-semantic-actionPrimary"
             />
@@ -155,7 +173,7 @@ export default function ParentModal({
 
         <div>
           <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
-            البريد الإلكتروني (اختياري)
+            {t('parents.email_optional', 'البريد الإلكتروني (اختياري)')}
           </label>
           <div className="relative">
             <Mail
@@ -167,7 +185,7 @@ export default function ParentModal({
               dir="ltr"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="example@mail.com"
+              placeholder={t('parents.email_placeholder', 'example@mail.com')}
               className="w-full ps-9 pe-3 py-2.5 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-xs text-semantic-textPrimary text-start focus:outline-none focus:border-semantic-actionPrimary"
             />
           </div>
@@ -179,7 +197,7 @@ export default function ParentModal({
             onClick={onClose}
             className={`${UI.btnSecondary} text-xs py-2 px-4 rounded-xl font-bold cursor-pointer`}
           >
-            إلغاء
+            {t('common.cancel', 'إلغاء')}
           </button>
           <button
             type="submit"
@@ -187,7 +205,9 @@ export default function ParentModal({
             className={`${UI.btnPrimary} text-xs py-2 px-5 rounded-xl font-extrabold flex items-center gap-1.5 cursor-pointer`}
           >
             <Save size={14} />
-            <span>{loading ? 'جاري الحفظ...' : 'حفظ'}</span>
+            <span>
+              {loading ? t('common.saving', 'جاري الحفظ...') : t('common.save', 'حفظ')}
+            </span>
           </button>
         </div>
       </form>
