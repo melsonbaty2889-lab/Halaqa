@@ -1,6 +1,5 @@
-// src/components/Student/StudentsList.jsx
-
-import React from 'react';
+/* src/components/Student/StudentsList.jsx */
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Users } from 'lucide-react';
 import StudentItemCard from './StudentItemCard';
@@ -13,47 +12,170 @@ import { useAcademy } from '@/context/AcademyContext';
 import { useStudentsManager } from '@/hooks/useStudentsManager';
 import { renderStatusBadge } from '@/utils/studentUtils';
 
-export default function StudentsList({ 
-  students = [], 
-  setStudents, 
-  academyId, 
-  halaqas = [], 
+const getLocalizedHalaqaName = (halaqa, currentLang, isRtl) => {
+  if (!halaqa) return '';
+  if (typeof halaqa.name === 'object' && halaqa.name !== null) {
+    return (
+      halaqa.name[currentLang] ||
+      (isRtl
+        ? halaqa.name.ar || halaqa.name.en
+        : halaqa.name.en || halaqa.name.ar) ||
+      halaqa.name.tr ||
+      halaqa.name.fr ||
+      halaqa.name.ur ||
+      halaqa.name.id ||
+      Object.values(halaqa.name).find((v) => typeof v === 'string' && v.trim() !== '') ||
+      ''
+    );
+  }
+  return halaqa.name_ar || halaqa.name || '';
+};
+
+export default function StudentsList({
+  students = [],
+  setStudents,
+  academyId,
+  halaqas = [],
   isLoading,
   onDeleteStudent,
+  onArchiveStudent,
   academySettings,
-  onRefresh
+  onRefresh,
+  isRtl: propIsRtl,
 }) {
   const { t, i18n } = useTranslation();
-  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : true;
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
+  const isRtl =
+    typeof propIsRtl === 'boolean'
+      ? propIsRtl
+      : i18n?.dir
+      ? i18n.dir() === 'rtl'
+      : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
 
   const { academy } = useAcademy?.() || {};
-  const calendarType = academySettings?.calendar_type || academy?.calendar_type || 'gregorian';
+  const calendarType =
+    academySettings?.calendar_type || academy?.calendar_type || 'gregorian';
 
-  // إدارة حالات الطلاب والفلترة عبر الهوك المخصص
   const manager = useStudentsManager({
     students,
     setStudents,
     onDeleteStudent,
+    onArchiveStudent,
+    academyId,
     isRtl,
     t,
+    currentLang,
   });
 
   const {
-    searchQuery, setSearchQuery,
-    statusFilter, setStatusFilter,
-    halaqaFilter, setHalaqaFilter,
-    sortBy, setSortBy,
-    selectedStudent, setSelectedStudent,
-    isAddModalOpen, setIsAddModalOpen,
-    editingStudent, setEditingStudent,
-    confirmModalState, setConfirmModalState,
-    stats, filteredStudents, resetFilters,
-    handleOpenAddModal, handleOpenEditModal,
-    handleRequestArchive, handleRequestDelete,
-    handleConfirmAction, handleModalSuccess,
+    searchQuery,
+    setSearchQuery,
+    statusFilter,
+    setStatusFilter,
+    halaqaFilter,
+    setHalaqaFilter,
+    sortBy,
+    setSortBy,
+    hasActiveFilters,
+    selectedStudent,
+    setSelectedStudent,
+    isAddModalOpen,
+    setIsAddModalOpen,
+    editingStudent,
+    setEditingStudent,
+    confirmModalState,
+    setConfirmModalState,
+    stats,
+    filteredStudents,
+    resetFilters,
+    handleOpenAddModal,
+    handleOpenEditModal,
+    handleRequestArchive,
+    handleRequestDelete,
+    handleConfirmAction,
+    handleModalSuccess,
   } = manager;
 
-  // في حالة تحديد طالب لعرض الملف الشخصي الكامل
+  const statusOptions = useMemo(
+    () => [
+      { label: t('students.filter_all', 'جميع الحالات'), value: 'all' },
+      { label: t('status_active', 'نشط'), value: 'active' },
+      { label: t('status_inactive', 'غير نشط'), value: 'inactive' },
+      { label: t('common.archived', 'مؤرشف'), value: 'archived' },
+    ],
+    [t]
+  );
+
+  const halaqaOptions = useMemo(
+    () => [
+      { label: t('students.filter_all_halaqas', 'جميع الحلقات'), value: 'all' },
+      ...halaqas.map((h) => ({
+        value: h.id,
+        label: getLocalizedHalaqaName(h, currentLang, isRtl),
+      })),
+    ],
+    [halaqas, currentLang, isRtl, t]
+  );
+
+  const sortOptions = useMemo(
+    () => [
+      { label: t('students.sort_name', 'ترتيب أبجدي'), value: 'name' },
+      { label: t('students.sort_newest', 'الأحدث إضافةً'), value: 'newest' },
+    ],
+    [t]
+  );
+
+  const confirmModalNode = (
+    <ConfirmModal
+      isOpen={confirmModalState.isOpen}
+      onClose={() =>
+        setConfirmModalState({
+          isOpen: false,
+          student: null,
+          type: null,
+          isLoading: false,
+          error: null,
+        })
+      }
+      onConfirm={handleConfirmAction}
+      isLoading={confirmModalState.isLoading}
+      variant={
+        confirmModalState.type === 'delete'
+          ? 'danger'
+          : confirmModalState.type === 'unarchive'
+          ? 'info'
+          : 'warning'
+      }
+      title={
+        confirmModalState.type === 'unarchive'
+          ? t('students.unarchive_title', 'إلغاء أرشفة الطالب')
+          : confirmModalState.type === 'archive'
+          ? t('students.archive_title', 'أرشفة الطالب')
+          : t('students.delete_title', 'حذف الطالب')
+      }
+      message={
+        confirmModalState.type === 'unarchive'
+          ? t(
+              'students.confirm_unarchive',
+              'هل ترغب في إلغاء أرشفة هذا الطالب وإعادته للقائمة النشطة؟'
+            )
+          : confirmModalState.type === 'archive'
+          ? t('students.confirm_archive', 'هل أنت متأكد من أرشفة هذا الطالب؟')
+          : t(
+              'students.confirm_delete',
+              'هل أنت متأكد من حذف هذا الطالب نهائياً؟'
+            )
+      }
+      confirmText={
+        confirmModalState.type === 'unarchive'
+          ? t('common.unarchive', 'إلغاء الأرشفة')
+          : confirmModalState.type === 'archive'
+          ? t('common.archive', 'أرشفة')
+          : t('common.delete', 'حذف')
+      }
+    />
+  );
+
   if (selectedStudent) {
     return (
       <>
@@ -81,62 +203,10 @@ export default function StudentsList({
           />
         )}
 
-        <ConfirmModal
-          isOpen={confirmModalState.isOpen}
-          onClose={() => setConfirmModalState({ isOpen: false, student: null, type: null, isLoading: false })}
-          onConfirm={handleConfirmAction}
-          isLoading={confirmModalState.isLoading}
-          variant={confirmModalState.type === 'delete' ? 'danger' : confirmModalState.type === 'unarchive' ? 'info' : 'warning'}
-          title={
-            confirmModalState.type === 'unarchive'
-              ? t('students.unarchive_title', 'إلغاء أرشفة الطالب')
-              : confirmModalState.type === 'archive'
-              ? t('students.archive_title', 'أرشفة الطالب')
-              : t('students.delete_title', 'حذف الطالب')
-          }
-          message={
-            confirmModalState.type === 'unarchive'
-              ? t('students.confirm_unarchive', 'هل ترغب في إلغاء أرشفة هذا الطالب وإعادته للقائمة النشطة؟')
-              : confirmModalState.type === 'archive'
-              ? t('students.confirm_archive', 'هل أنت متأكد من أرشفة هذا الطالب؟')
-              : t('students.confirm_delete', 'هل أنت متأكد من حذف هذا الطالب نهائياً؟')
-          }
-          confirmText={
-            confirmModalState.type === 'unarchive'
-              ? t('common.unarchive', 'إلغاء الأرشفة')
-              : confirmModalState.type === 'archive'
-              ? t('common.archive', 'أرشفة')
-              : t('common.delete', 'حذف')
-          }
-        />
+        {confirmModalNode}
       </>
     );
   }
-
-  // خيارات الفلاتر والترتيب
-  const statusOptions = [
-    { label: t('students.filter_all', 'جميع الحالات'), value: 'all' },
-    { label: t('status_active', 'نشط'), value: 'active' },
-    { label: t('status_inactive', 'غير نشط'), value: 'inactive' },
-    { label: t('common.archived', 'مؤرشف'), value: 'archived' },
-  ];
-
-  const halaqaOptions = [
-    { label: t('students.filter_all_halaqas', 'جميع الحلقات'), value: 'all' },
-    ...halaqas.map((h) => ({
-      value: h.id,
-      label: typeof h.name === 'object' && h.name !== null
-        ? (isRtl ? h.name.ar || h.name.en : h.name.en || h.name.ar)
-        : h.name_ar || h.name || '',
-    })),
-  ];
-
-  const sortOptions = [
-    { label: t('students.sort_name', 'ترتيب أبجدي'), value: 'name' },
-    { label: t('students.sort_newest', 'الأحدث إضافةً'), value: 'newest' },
-  ];
-
-  const hasActiveFilters = searchQuery.trim() !== '' || statusFilter !== 'all' || halaqaFilter !== 'all' || sortBy !== 'name';
 
   return (
     <>
@@ -148,40 +218,72 @@ export default function StudentsList({
         onActionButtonClick={handleOpenAddModal}
         statsGrid={
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-            <div 
+            <div
               onClick={() => setStatusFilter('all')}
-              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${statusFilter === 'all' ? 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary' : 'border-semantic-borderCard hover:border-semantic-borderCard/80'}`}
+              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                statusFilter === 'all'
+                  ? 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary'
+                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+              }`}
             >
-              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-actionPrimary"></div>
-              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">{t('total_students', 'إجمالي الطلاب')}</p>
-              <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">{stats?.total || 0}</p>
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-actionPrimary" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('total_students', 'إجمالي الطلاب')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
+                {stats?.total || 0}
+              </p>
             </div>
 
-            <div 
+            <div
               onClick={() => setStatusFilter('active')}
-              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${statusFilter === 'active' ? 'border-semantic-success ring-1 ring-semantic-success' : 'border-semantic-borderCard hover:border-semantic-borderCard/80'}`}
+              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                statusFilter === 'active'
+                  ? 'border-semantic-success ring-1 ring-semantic-success'
+                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+              }`}
             >
-              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-success"></div>
-              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">{t('status_active', 'النشطون')}</p>
-              <p className="text-base sm:text-xl font-bold text-semantic-success mt-1">{stats?.active || 0}</p>
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-success" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('status_active', 'النشطون')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-success mt-1">
+                {stats?.active || 0}
+              </p>
             </div>
 
-            <div 
+            <div
               onClick={() => setStatusFilter('inactive')}
-              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${statusFilter === 'inactive' ? 'border-semantic-error ring-1 ring-semantic-error' : 'border-semantic-borderCard hover:border-semantic-borderCard/80'}`}
+              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                statusFilter === 'inactive'
+                  ? 'border-semantic-error ring-1 ring-semantic-error'
+                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+              }`}
             >
-              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-error"></div>
-              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">{t('status_inactive', 'غير النشطين')}</p>
-              <p className="text-base sm:text-xl font-bold text-semantic-error mt-1">{stats?.inactive || 0}</p>
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-error" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('status_inactive', 'غير النشطين')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-error mt-1">
+                {stats?.inactive || 0}
+              </p>
             </div>
 
-            <div 
+            <div
               onClick={() => setStatusFilter('archived')}
-              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${statusFilter === 'archived' ? 'border-semantic-warning ring-1 ring-semantic-warning' : 'border-semantic-borderCard hover:border-semantic-borderCard/80'}`}
+              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                statusFilter === 'archived'
+                  ? 'border-semantic-warning ring-1 ring-semantic-warning'
+                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+              }`}
             >
-              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-warning"></div>
-              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">{t('common.archived', 'المؤرشفون')}</p>
-              <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">{stats?.archived || 0}</p>
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-warning" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('common.archived', 'المؤرشفون')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">
+                {stats?.archived || 0}
+              </p>
             </div>
           </div>
         }
@@ -223,12 +325,11 @@ export default function StudentsList({
         hasActiveFilters={hasActiveFilters}
         onResetFilters={resetFilters}
         onRefresh={onRefresh}
-        countUnitText="طالب"
+        countUnitText={t('students.unit', 'طالب')}
         isLoading={isLoading}
         isRtl={isRtl}
         t={t}
       >
-        {/* شبكة بطاقات الطلاب */}
         {filteredStudents.length === 0 ? (
           <div className="text-center py-12 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard space-y-2">
             <Users className="w-10 h-10 text-semantic-textSecondary mx-auto" />
@@ -246,7 +347,7 @@ export default function StudentsList({
                 key={student.id}
                 student={student}
                 onClick={() => setSelectedStudent(student)}
-                getStatusBadge={() => renderStatusBadge(student, t)}
+                getStatusBadge={() => renderStatusBadge(student, t, isRtl)}
                 calendarType={calendarType}
               />
             ))}
@@ -254,7 +355,6 @@ export default function StudentsList({
         )}
       </PageLayout>
 
-      {/* نافذة إضافة / تعديل الطالب */}
       {isAddModalOpen && (
         <AddStudentModal
           isOpen={isAddModalOpen}
@@ -269,35 +369,7 @@ export default function StudentsList({
         />
       )}
 
-      {/* نافذة التأكيد */}
-      <ConfirmModal
-        isOpen={confirmModalState.isOpen}
-        onClose={() => setConfirmModalState({ isOpen: false, student: null, type: null, isLoading: false })}
-        onConfirm={handleConfirmAction}
-        isLoading={confirmModalState.isLoading}
-        variant={confirmModalState.type === 'delete' ? 'danger' : confirmModalState.type === 'unarchive' ? 'info' : 'warning'}
-        title={
-          confirmModalState.type === 'unarchive'
-            ? t('students.unarchive_title', 'إلغاء أرشفة الطالب')
-            : confirmModalState.type === 'archive'
-            ? t('students.archive_title', 'أرشفة الطالب')
-            : t('students.delete_title', 'حذف الطالب')
-        }
-        message={
-          confirmModalState.type === 'unarchive'
-            ? t('students.confirm_unarchive', 'هل ترغب في إلغاء أرشفة هذا الطالب وإعادته للقائمة النشطة؟')
-            : confirmModalState.type === 'archive'
-            ? t('students.confirm_archive', 'هل أنت متأكد من أرشفة هذا الطالب؟')
-            : t('students.confirm_delete', 'هل أنت متأكد من حذف هذا الطالب نهائياً؟')
-        }
-        confirmText={
-          confirmModalState.type === 'unarchive'
-            ? t('common.unarchive', 'إلغاء الأرشفة')
-            : confirmModalState.type === 'archive'
-            ? t('common.archive', 'أرشفة')
-            : t('common.delete', 'حذف')
-        }
-      />
+      {confirmModalNode}
     </>
   );
 }
