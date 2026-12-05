@@ -12,6 +12,8 @@ const getTextSub = () => 'var(--color-text-secondary)';
 const getDanger = () => 'var(--color-danger)';
 const getCardBg = () => 'var(--color-surface-card)';
 
+const RTL_LANGUAGES = ['ar', 'ur'];
+
 const selectRegistry = new Map();
 
 const closeOtherSelects = (currentId) => {
@@ -20,37 +22,37 @@ const closeOtherSelects = (currentId) => {
   });
 };
 
-export const Select = forwardRef(({ 
-  label, 
-  value, 
-  onChange, 
-  options = [], 
-  placeholder, 
-  searchPlaceholder, 
-  noOptionsMessage, 
-  errorText = "", 
+export const Select = forwardRef(({
+  label,
+  value,
+  onChange,
+  options = [],
+  placeholder,
+  searchPlaceholder,
+  noOptionsMessage,
+  errorText = "",
   error = null,
-  searchable = true, 
-  disabled = false, 
-  className = "", 
-  style = {}, 
+  searchable = true,
+  disabled = false,
+  className = "",
+  style = {},
   id: customId,
   title,
   dir: customDir,
   t: customT,
-  ...props 
+  ...props
 }, ref) => {
   const { t: i18nT, i18n } = useTranslation();
   const t = customT || i18nT;
-  const currentLang = i18n?.language || 'ar';
-  
-  // تحديد اتجاه اللغة ديناميكياً (افتراضاً RTL للعربية والأوردو و LTR لباقي اللغات)
-  const isRtl = ['ar', 'ur'].includes(currentLang);
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
+
+  const isRtl = RTL_LANGUAGES.some((lang) => currentLang.startsWith(lang));
   const dir = customDir || (isRtl ? 'rtl' : 'ltr');
 
   const resolvedPlaceholder = placeholder ?? t('common.select', 'اختر...');
   const resolvedSearchPlaceholder = searchPlaceholder ?? t('common.search', 'بحث...');
   const resolvedNoOptionsMessage = noOptionsMessage ?? t('common.noOptions', 'لا توجد خيارات متاحة');
+  const resolvedSheetTitle = title || label || resolvedPlaceholder || t('common.selectOption', 'اختر خياراً');
 
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -63,7 +65,7 @@ export const Select = forwardRef(({
   const displayError = errorText || error;
 
   const safeValue = value !== undefined && value !== null ? String(value) : '';
-  const selectedOption = options.find(o => o && o.value !== undefined && String(o.value) === safeValue);
+  const selectedOption = options.find((o) => o && o.value !== undefined && String(o.value) === safeValue);
 
   useEffect(() => {
     const closeMe = () => setIsOpen(false);
@@ -85,7 +87,7 @@ export const Select = forwardRef(({
       const rect = triggerRef.current.getBoundingClientRect();
       const minWidth = 220;
       const computedWidth = Math.max(rect.width, minWidth);
-      
+
       let leftPos = rect.left;
       if (leftPos + computedWidth > window.innerWidth) {
         leftPos = window.innerWidth - computedWidth - 12;
@@ -159,7 +161,7 @@ export const Select = forwardRef(({
       closeOtherSelects(selectId);
     }
     setSearchTerm('');
-    setIsOpen(prev => !prev);
+    setIsOpen((prev) => !prev);
   }, [isOpen, disabled, updatePosition, selectId]);
 
   const handleOptionSelect = (optionValue) => {
@@ -173,14 +175,21 @@ export const Select = forwardRef(({
   return (
     <div style={{ width: "100%", boxSizing: "border-box", position: "relative" }} dir={dir}>
       {label && (
-        <label 
+        <label
           htmlFor={selectId}
-          style={{ fontSize: "0.8rem", color: displayError ? getDanger() : getPrimary(), marginBottom: 6, display: "block", fontWeight: 600, textAlign: "start" }}
+          style={{
+            fontSize: "0.8rem",
+            color: displayError ? getDanger() : getPrimary(),
+            marginBottom: 6,
+            display: "block",
+            fontWeight: 600,
+            textAlign: "start"
+          }}
         >
           {label}
         </label>
       )}
-      
+
       <button
         ref={(node) => {
           triggerRef.current = node;
@@ -198,7 +207,9 @@ export const Select = forwardRef(({
           width: "100%",
           minHeight: "42px",
           background: getSurface(),
-          border: displayError ? `1px solid ${getDanger()}` : (isOpen ? `1px solid ${getPrimary()}` : `1px solid ${getBorder()}`),
+          border: displayError
+            ? `1px solid ${getDanger()}`
+            : (isOpen ? `1px solid ${getPrimary()}` : `1px solid ${getBorder()}`),
           borderRadius: 10,
           padding: "8px 12px",
           color: selectedOption ? getTextTitle() : getTextSub(),
@@ -211,7 +222,9 @@ export const Select = forwardRef(({
           cursor: disabled ? "not-allowed" : "pointer",
           opacity: disabled ? 0.5 : 1,
           boxSizing: "border-box",
-          boxShadow: isOpen ? `0 0 0 3px ${displayError ? 'color-mix(in srgb, var(--color-danger) 20%, transparent)' : 'var(--color-action-primary-glow)'}` : "none",
+          boxShadow: isOpen
+            ? `0 0 0 3px ${displayError ? 'color-mix(in srgb, var(--color-danger) 20%, transparent)' : 'var(--color-action-primary-glow)'}`
+            : "none",
           transition: "all 0.2s ease",
           ...style
         }}
@@ -220,15 +233,15 @@ export const Select = forwardRef(({
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "start", flex: 1 }}>
           {selectedOption?.label || resolvedPlaceholder}
         </span>
-        <ChevronDown 
-          size={16} 
-          style={{ 
-            transform: isOpen ? "rotate(180deg)" : "rotate(0deg)", 
-            transition: "transform 0.2s", 
+        <ChevronDown
+          size={16}
+          style={{
+            transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
+            transition: "transform 0.2s",
             color: isOpen ? getPrimary() : getTextSub(),
             flexShrink: 0,
             [dir === 'rtl' ? 'marginRight' : 'marginLeft']: 8
-          }} 
+          }}
         />
       </button>
 
@@ -240,19 +253,19 @@ export const Select = forwardRef(({
 
       {isOpen && typeof window !== 'undefined' && createPortal(
         isMobile ? (
-          <div 
+          <div
             className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm touch-none overscroll-none animate-in fade-in duration-150"
             onClick={() => setIsOpen(false)}
             dir={dir}
           >
-            <div 
+            <div
               className="w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh] border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary touch-pan-y"
               onClick={(e) => e.stopPropagation()}
               dir={dir}
             >
               <div className="flex items-center justify-between p-3.5 border-b border-semantic-borderInput bg-semantic-surfaceInput/40 shrink-0">
                 <h3 className="text-sm font-bold m-0 text-semantic-textPrimary text-start">
-                  {title || label || t('common.select_status', 'تصفية بحسب الحالة')}
+                  {resolvedSheetTitle}
                 </h3>
                 <button
                   type="button"
@@ -271,7 +284,7 @@ export const Select = forwardRef(({
                       placeholder={resolvedSearchPlaceholder}
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className={`w-full py-2 px-9 border border-semantic-borderInput bg-semantic-surfaceInput text-semantic-textPrimary rounded-xl text-xs outline-none transition focus:border-semantic-actionPrimary text-start`}
+                      className="w-full py-2 px-9 border border-semantic-borderInput bg-semantic-surfaceInput text-semantic-textPrimary rounded-xl text-xs outline-none transition focus:border-semantic-actionPrimary text-start"
                       autoFocus
                     />
                     <Search size={14} className={`absolute top-3 ${dir === 'rtl' ? 'right-3' : 'left-3'} text-semantic-textSecondary`} />
@@ -310,9 +323,9 @@ export const Select = forwardRef(({
           </div>
         ) : (
           <>
-            <div 
-              style={{ position: "fixed", inset: 0, zIndex: 9998 }} 
-              onClick={() => setIsOpen(false)} 
+            <div
+              style={{ position: "fixed", inset: 0, zIndex: 9998 }}
+              onClick={() => setIsOpen(false)}
             />
             <div
               dir={dir}
