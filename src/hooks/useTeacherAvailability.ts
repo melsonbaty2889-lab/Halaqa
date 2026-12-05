@@ -188,9 +188,31 @@ export const useTeacherAvailability = ({
         .select();
 
       if (error) throw error;
-      return data;
+      return (data || []) as TeacherAvailabilitySlot[];
     },
-    onSuccess: invalidateScheduleQueries,
+    onSuccess: async (insertedRows) => {
+      queryClient.setQueryData(
+        queryKey,
+        (
+          prev:
+            | {
+                slots: TeacherAvailabilitySlot[];
+                archivedSlots: TeacherAvailabilitySlot[];
+                teacherHalaqas: HalaqaScheduleItem[];
+              }
+            | undefined
+        ) => {
+          const currentSlots = prev?.slots || [];
+          const newActiveSlots = (insertedRows || []).filter((s) => !s.is_archived);
+          return {
+            slots: [...currentSlots, ...newActiveSlots],
+            archivedSlots: prev?.archivedSlots || [],
+            teacherHalaqas: prev?.teacherHalaqas || [],
+          };
+        }
+      );
+      await invalidateScheduleQueries();
+    },
   });
 
   const updateSlotMutation = useMutation({
