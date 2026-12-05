@@ -38,7 +38,9 @@ export default function TeacherProfile({
 }) {
   const { t, i18n } = useTranslation();
   const currentLang = String(i18n?.language || 'ar').toLowerCase();
-  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : true;
+  const isRtl = i18n?.dir
+    ? i18n.dir() === 'rtl'
+    : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
   const [activeTab, setActiveTab] = useState('overview');
 
   const ijazatMap = useMemo(() => {
@@ -49,10 +51,33 @@ export default function TeacherProfile({
     }, {});
   }, [t]);
 
+  const bioText = useMemo(() => {
+    const bio = teacher?.bio;
+    if (!bio) return '';
+    if (typeof bio === 'string') return bio.trim();
+    if (typeof bio === 'object') {
+      const langKey = currentLang.split('-')[0];
+      return (
+        bio[langKey] ||
+        bio.ar ||
+        bio.en ||
+        bio.tr ||
+        bio.fr ||
+        bio.ur ||
+        bio.id ||
+        Object.values(bio).find((v) => typeof v === 'string' && v.trim()) ||
+        ''
+      ).trim();
+    }
+    return '';
+  }, [teacher?.bio, currentLang]);
+
   if (!teacher) return null;
 
+  const effectiveAcademyId = teacher?.academy_id || academyId || null;
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
-  const rawSpecialization = teacher?.specialization || teacher?.metadata?.selected_title || '';
+  const rawSpecialization =
+    teacher?.specialization || teacher?.metadata?.selected_title || '';
   const specializationLabel = rawSpecialization
     ? getStaffTitleLabel(rawSpecialization, t)
     : t('common.unspecified', 'غير محدد');
@@ -85,58 +110,44 @@ export default function TeacherProfile({
       ? teacher.max_students
       : t('common.unspecified', 'غير محدد');
 
-  const bioText = useMemo(() => {
-    const bio = teacher?.bio;
-    if (!bio) return '';
-    if (typeof bio === 'string') return bio.trim();
-    if (typeof bio === 'object') {
-      const langKey = currentLang.split('-')[0];
-      return (
-        bio[langKey] ||
-        bio.ar ||
-        bio.en ||
-        Object.values(bio).find((v) => typeof v === 'string' && v.trim()) ||
-        ''
-      ).trim();
-    }
-    return '';
-  }, [teacher?.bio, currentLang]);
-
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
-      className="space-y-6 text-semantic-textPrimary text-start"
+      className="space-y-4 text-semantic-textPrimary text-start"
     >
       {/* الشريط العلوي */}
-      <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onBack}
-            className="p-2 bg-semantic-surfaceInput hover:bg-semantic-borderInput/50 text-semantic-textSecondary hover:text-semantic-textPrimary rounded-xl transition-colors flex items-center gap-1.5 text-xs sm:text-sm font-medium border border-semantic-borderCard shrink-0 cursor-pointer"
-          >
-            <BackIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-            <span>{t('common.back', 'رجوع')}</span>
-          </button>
+      <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-3.5 sm:p-5 flex flex-col gap-3.5 shadow-sm">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={onBack}
+              className="px-3 py-2 bg-semantic-surfaceInput hover:bg-semantic-borderInput/50 text-semantic-textSecondary hover:text-semantic-textPrimary rounded-xl transition-colors flex items-center gap-1.5 text-xs sm:text-sm font-medium border border-semantic-borderCard shrink-0 cursor-pointer"
+            >
+              <BackIcon className="w-4 h-4" />
+              <span>{t('common.back', 'رجوع')}</span>
+            </button>
 
-          <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold text-semantic-textPrimary truncate">
-              <bdi>{teacher?.name}</bdi>
-            </h1>
-            <p className="text-xs text-semantic-textSecondary mt-0.5">
-              {t('teachers.profileSubtitle', 'الملف الشخصي للمعلم')}
-            </p>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-xl font-bold text-semantic-textPrimary truncate">
+                <bdi>{teacher?.name}</bdi>
+              </h1>
+              <p className="text-xs text-semantic-textSecondary mt-0.5">
+                {t('teachers.profileSubtitle', 'الملف الشخصي للمعلم')}
+              </p>
+            </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        {/* أزرار الإجراءات */}
+        <div className="flex items-center gap-2 flex-wrap pt-2.5 border-t border-semantic-borderCard/70">
           {onEdit && (
             <button
               type="button"
               onClick={() => onEdit(teacher)}
               className="px-3 py-2 bg-semantic-warning/10 hover:bg-semantic-warning/20 text-semantic-warning border border-semantic-warning/20 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
             >
-              <Edit className="w-4 h-4" />
+              <Edit className="w-3.5 h-3.5" />
               <span>{t('common.edit', 'تعديل')}</span>
             </button>
           )}
@@ -153,12 +164,12 @@ export default function TeacherProfile({
             >
               {isActive ? (
                 <>
-                  <UserX className="w-4 h-4" />
+                  <UserX className="w-3.5 h-3.5" />
                   <span>{t('teachers.deactivate', 'إيقاف مؤقت')}</span>
                 </>
               ) : (
                 <>
-                  <UserCheck className="w-4 h-4" />
+                  <UserCheck className="w-3.5 h-3.5" />
                   <span>{t('teachers.activate', 'تنشيط')}</span>
                 </>
               )}
@@ -177,12 +188,12 @@ export default function TeacherProfile({
             >
               {isArchived ? (
                 <>
-                  <ArchiveRestore className="w-4 h-4" />
+                  <ArchiveRestore className="w-3.5 h-3.5" />
                   <span>{t('teachers.unarchive', 'إلغاء الأرشفة')}</span>
                 </>
               ) : (
                 <>
-                  <Archive className="w-4 h-4" />
+                  <Archive className="w-3.5 h-3.5" />
                   <span>{t('teachers.archive', 'أرشفة')}</span>
                 </>
               )}
@@ -195,7 +206,7 @@ export default function TeacherProfile({
               onClick={() => onDelete(teacher.id)}
               className="px-3 py-2 bg-semantic-error/10 hover:bg-semantic-error/20 text-semantic-error border border-semantic-error/20 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-3.5 h-3.5" />
               <span>{t('common.delete', 'حذف')}</span>
             </button>
           )}
@@ -203,30 +214,30 @@ export default function TeacherProfile({
       </div>
 
       {/* التبويبات */}
-      <div className="flex items-center gap-2 border-b border-semantic-borderCard pb-2 flex-wrap">
+      <div className="bg-semantic-surfaceCard/60 border border-semantic-borderCard rounded-2xl p-1.5 flex items-center gap-2">
         <button
           type="button"
           onClick={() => setActiveTab('overview')}
-          className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-xl transition-all flex items-center gap-2 cursor-pointer ${
+          className={`flex-1 sm:flex-initial px-4 py-2 text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer ${
             activeTab === 'overview'
-              ? 'bg-semantic-actionPrimary text-white shadow-md font-bold'
-              : 'text-semantic-textSecondary hover:bg-semantic-surfaceCard hover:text-semantic-textPrimary'
+              ? 'bg-semantic-actionPrimary text-white shadow-sm font-bold'
+              : 'text-semantic-textSecondary hover:bg-semantic-surfaceCard hover:text-semantic-textPrimary font-medium'
           }`}
         >
-          <BookOpen className="w-4 h-4" />
+          <BookOpen className="w-4 h-4 shrink-0" />
           <span>{t('teachers.tabOverview', 'نظرة عامة')}</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('availability')}
-          className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-xl transition-all flex items-center gap-2 cursor-pointer ${
+          className={`flex-1 sm:flex-initial px-4 py-2 text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer ${
             activeTab === 'availability'
-              ? 'bg-semantic-actionPrimary text-white shadow-md font-bold'
-              : 'text-semantic-textSecondary hover:bg-semantic-surfaceCard hover:text-semantic-textPrimary'
+              ? 'bg-semantic-actionPrimary text-white shadow-sm font-bold'
+              : 'text-semantic-textSecondary hover:bg-semantic-surfaceCard hover:text-semantic-textPrimary font-medium'
           }`}
         >
-          <Calendar className="w-4 h-4" />
+          <Calendar className="w-4 h-4 shrink-0" />
           <span>{t('teachers.availabilityShortTitle', 'مواعيد المعلم')}</span>
         </button>
       </div>
@@ -235,7 +246,6 @@ export default function TeacherProfile({
       {activeTab === 'overview' && (
         <div className="space-y-4 sm:space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-            {/* البيانات المهنية والأكاديمية */}
             <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
               <h3 className="text-sm font-bold text-semantic-textPrimary border-b border-semantic-borderCard pb-2 flex items-center gap-2">
                 <Award className="w-4 h-4 text-semantic-actionPrimary" />
@@ -329,7 +339,6 @@ export default function TeacherProfile({
               </div>
             </div>
 
-            {/* الموقع والتوقيت والتواصل */}
             <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
               <h3 className="text-sm font-bold text-semantic-textPrimary border-b border-semantic-borderCard pb-2 flex items-center gap-2">
                 <Globe className="w-4 h-4 text-semantic-actionPrimary" />
@@ -379,7 +388,6 @@ export default function TeacherProfile({
             </div>
           </div>
 
-          {/* الإجازات والنبذة التعريفية */}
           {(teacherIjazas.length > 0 || bioText) && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
               {teacherIjazas.length > 0 && (
@@ -421,9 +429,9 @@ export default function TeacherProfile({
 
       {/* محتوى تبويب مواعيد التوفر */}
       {activeTab === 'availability' && (
-        <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 shadow-sm">
+        <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-3.5 sm:p-5 shadow-sm">
           <TeacherAvailabilityManager
-            academyId={academyId}
+            academyId={effectiveAcademyId}
             teacherId={teacher.id}
             teacherName={teacher.name || ''}
           />
