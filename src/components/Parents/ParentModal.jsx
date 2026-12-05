@@ -97,6 +97,7 @@ export default function ParentModal({
     <Modal
       open={Boolean(isOpen)}
       onClose={onClose}
+      isRtl={isRtl}
       title={parentToEdit ? 'تعديل بيانات ولي الأمر' : 'إضافة ولي أمر جديد'}
     >
       <form
