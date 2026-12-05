@@ -252,32 +252,46 @@ export default function TeacherProfile({
             </h3>
 
             <div className="space-y-3 text-sm">
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">
-                  {t('teachers.specialization', 'التخصص')}
-                </span>
-                <span className="text-semantic-textPrimary font-medium">
-                  <bdi>{specializationLabel}</bdi>
-                </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('teachers.specialization', 'التخصص')}
+                  </span>
+                  <span className="text-semantic-textPrimary font-medium">
+                    <bdi>{specializationLabel}</bdi>
+                  </span>
+                </div>
+
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('teachers.teachingMode', 'نظام التدريس')}
+                  </span>
+                  <span className="text-semantic-textPrimary font-medium">
+                    <bdi>{teachingModeLabel}</bdi>
+                  </span>
+                </div>
               </div>
 
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">
-                  {t('teachers.teachingMode', 'نظام التدريس')}
-                </span>
-                <span className="text-semantic-textPrimary font-medium">
-                  <bdi>{teachingModeLabel}</bdi>
-                </span>
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('teachers.experienceYears', 'سنوات الخبرة')}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-semantic-textPrimary font-medium">
+                    <Briefcase className="w-3.5 h-3.5 text-semantic-textSecondary" />
+                    <bdi>{experienceYears}</bdi>
+                  </span>
+                </div>
 
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">
-                  {t('teachers.experienceYears', 'سنوات الخبرة')}
-                </span>
-                <span className="inline-flex items-center gap-1 text-semantic-textPrimary font-medium">
-                  <Briefcase className="w-3.5 h-3.5 text-semantic-textSecondary" />
-                  <bdi>{experienceYears}</bdi>
-                </span>
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('teachers.rating', 'التقييم')}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-semantic-textPrimary font-medium">
+                    <Star className="w-3.5 h-3.5 text-semantic-warning" />
+                    <bdi>{teacher?.rating ?? t('common.unspecified', 'غير محدد')}</bdi>
+                  </span>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -300,16 +314,6 @@ export default function TeacherProfile({
                     <bdi>{maxStudents}</bdi>
                   </span>
                 </div>
-              </div>
-
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">
-                  {t('teachers.rating', 'التقييم')}
-                </span>
-                <span className="inline-flex items-center gap-1 text-semantic-textPrimary font-medium">
-                  <Star className="w-3.5 h-3.5 text-semantic-warning" />
-                  <bdi>{teacher?.rating ?? t('common.unspecified', 'غير محدد')}</bdi>
-                </span>
               </div>
 
               <div>
@@ -345,23 +349,25 @@ export default function TeacherProfile({
             </h3>
 
             <div className="space-y-3 text-sm">
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">
-                  {t('teachers.country', 'الدولة')}
-                </span>
-                <span className="text-semantic-textPrimary font-medium">
-                  <bdi>{teacher?.country || t('common.unspecified', 'غير محدد')}</bdi>
-                </span>
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('teachers.country', 'الدولة')}
+                  </span>
+                  <span className="text-semantic-textPrimary font-medium">
+                    <bdi>{teacher?.country || t('common.unspecified', 'غير محدد')}</bdi>
+                  </span>
+                </div>
 
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">
-                  {t('teachers.timezone', 'المنطقة الزمنية')}
-                </span>
-                <span className="inline-flex items-center gap-1 text-semantic-textPrimary font-medium">
-                  <Clock className="w-3.5 h-3.5 text-semantic-textSecondary" />
-                  <bdi>{teacher?.timezone || t('common.unspecified', 'غير محدد')}</bdi>
-                </span>
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">
+                    {t('teachers.timezone', 'المنطقة الزمنية')}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-semantic-textPrimary font-medium">
+                    <Clock className="w-3.5 h-3.5 text-semantic-textSecondary" />
+                    <bdi>{teacher?.timezone || t('common.unspecified', 'غير محدد')}</bdi>
+                  </span>
+                </div>
               </div>
 
               <div>
