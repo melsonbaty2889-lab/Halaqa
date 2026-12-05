@@ -1387,7 +1387,8 @@
     "tab_documents": "المستندات والملفات",
     "tab_overview": "نظرة عامة",
     "unarchive": "إلغاء الأرشفة",
-    "unarchive_title": "إلغاء أرشفة الطالب"
+    "unarchive_title": "إلغاء أرشفة الطالب",
+    "unit": "طالب"
   },
   "students_management_title": "شؤون الطلاب والمسار التعليمي",
   "students_plural": "طلاب",
