@@ -995,6 +995,16 @@
   "offlineHalaqa": "حلقة حضورية",
   "onlineHalaqa": "حلقة عن بُعد",
   "optionalPlaceholder": "اختياري...",
+  "parents": {
+    "add_new": "إضافة ولي أمر",
+    "filter_all": "جميع الأولياء",
+    "search_placeholder": "ابحث بالاسم، الهاتف، أو البريد...",
+    "subtitle": "إدارة بيانات الأولياء وربطهم بالطلاب المحفظين",
+    "title": "شؤون أولياء الأمور",
+    "total": "إجمالي الأولياء",
+    "with_email": "لديهم بريد إلكتروني",
+    "with_email_short": "بريد إلكتروني"
+  },
   "pm": "م",
   "profile": {
     "changePasswordSection": "تغيير كلمة المرور (اختياري)",
