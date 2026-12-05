@@ -1,8 +1,10 @@
-// src/components/Teachers/Teachers.jsx
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+/* src/components/Teachers/Teachers.jsx */
+import React, { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import { Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useTeachers } from '@/hooks/useTeachers';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
 import ConfirmModal from '@/components/UI/ConfirmModal';
@@ -14,12 +16,44 @@ import TeacherGrid from './TeacherGrid';
 import AddStaffModal from './AddStaffModal';
 import TeacherProfile from './TeacherProfile';
 
-export default function Teachers({ academyId, teachers = [], setTeachers, onRefresh }) {
+export default function Teachers({
+  academyId,
+  teachers: propTeachers,
+  setTeachers: propSetTeachers,
+  onRefresh,
+  isRtl: propIsRtl,
+}) {
   const { t, i18n } = useTranslation();
-  const currentLang = String(i18n?.language || 'ar').toLowerCase();
-  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
+  const queryClient = useQueryClient();
 
-  const [loading, setLoading] = useState(false);
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
+  const isRtl =
+    typeof propIsRtl === 'boolean'
+      ? propIsRtl
+      : i18n?.dir
+      ? i18n.dir() === 'rtl'
+      : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
+
+  const hasExternalList = Array.isArray(propTeachers);
+
+  const {
+    teachers: hookTeachers,
+    loading: hookLoading,
+    refetch: hookRefetch,
+    updateTeacher,
+    academyId: resolvedAcademyId,
+  } = useTeachers({
+    academyId,
+    enabled: !hasExternalList,
+  });
+
+  const activeAcademyId = resolvedAcademyId || academyId || null;
+  const teachers = useMemo(
+    () => (hasExternalList ? propTeachers : Array.isArray(hookTeachers) ? hookTeachers : []),
+    [hasExternalList, propTeachers, hookTeachers]
+  );
+
+  const [localLoading, setLocalLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [titleFilter, setTitleFilter] = useState('all');
@@ -31,16 +65,32 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
   const [teacherToDelete, setTeacherToDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  const invalidateTeacherQueries = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: ['teachers'] });
+    if (activeAcademyId) {
+      await queryClient.invalidateQueries({ queryKey: ['halaqas', activeAcademyId] });
+    }
+  }, [queryClient, activeAcademyId]);
+
   const fetchStaff = useCallback(async () => {
     if (onRefresh) return onRefresh();
-    if (!academyId) return;
+    if (!hasExternalList) {
+      setLocalLoading(true);
+      try {
+        await hookRefetch();
+      } finally {
+        setLocalLoading(false);
+      }
+      return;
+    }
 
-    setLoading(true);
+    if (!activeAcademyId) return;
+    setLocalLoading(true);
     try {
       const { data: relations, error: relError } = await supabase
         .from('academy_teachers')
         .select('teacher_id, is_active')
-        .eq('academy_id', academyId);
+        .eq('academy_id', activeAcademyId);
 
       if (relError) throw relError;
 
@@ -49,7 +99,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
       );
 
       if (teacherIds.length === 0) {
-        if (setTeachers) setTeachers([]);
+        if (propSetTeachers) propSetTeachers([]);
         return;
       }
 
@@ -59,41 +109,45 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         .in('id', teacherIds);
 
       if (error) throw error;
-      if (setTeachers) setTeachers(data || []);
+      if (propSetTeachers) propSetTeachers(data || []);
     } catch (err) {
       console.error('🚨 Error fetching teachers:', err);
     } finally {
-      setLoading(false);
+      setLocalLoading(false);
     }
-  }, [academyId, onRefresh, setTeachers]);
-
-  useEffect(() => {
-    if (academyId && teachers.length === 0 && !setTeachers) fetchStaff();
-  }, [academyId, teachers.length, setTeachers, fetchStaff]);
+  }, [onRefresh, hasExternalList, hookRefetch, activeAcademyId, propSetTeachers]);
 
   const toggleStatus = async (teacherId, currentStatus) => {
     const nextStatus = !currentStatus;
     try {
-      const { error } = await supabase
-        .from('teachers')
-        .update({ is_active: nextStatus })
-        .eq('id', teacherId);
-      if (error) throw error;
+      if (!hasExternalList) {
+        const res = await updateTeacher(teacherId, { is_active: nextStatus });
+        if (!res.success) throw new Error(res.error);
+      } else {
+        const { error } = await supabase
+          .from('teachers')
+          .update({ is_active: nextStatus, updated_at: new Date().toISOString() })
+          .eq('id', teacherId);
+        if (error) throw error;
+      }
 
-      if (academyId) {
+      if (activeAcademyId) {
         const { error: relError } = await supabase
           .from('academy_teachers')
           .update({ is_active: nextStatus })
-          .eq('academy_id', academyId)
+          .eq('academy_id', activeAcademyId)
           .eq('teacher_id', teacherId);
         if (relError) throw relError;
       }
 
-      if (setTeachers) {
-        setTeachers((prev) =>
-          prev.map((item) => (item.id === teacherId ? { ...item, is_active: nextStatus } : item))
+      if (propSetTeachers) {
+        propSetTeachers((prev) =>
+          prev.map((item) =>
+            item.id === teacherId ? { ...item, is_active: nextStatus } : item
+          )
         );
       }
+      await invalidateTeacherQueries();
     } catch (err) {
       console.error('🚨 Error updating status:', err);
     }
@@ -105,27 +159,36 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     const nextActiveState = !nextArchivedState;
 
     try {
-      const { error } = await supabase
-        .from('teachers')
-        .update({
+      if (!hasExternalList) {
+        const res = await updateTeacher(teacher.id, {
           is_archived: nextArchivedState,
-          is_active: nextActiveState
-        })
-        .eq('id', teacher.id);
+          is_active: nextActiveState,
+        });
+        if (!res.success) throw new Error(res.error);
+      } else {
+        const { error } = await supabase
+          .from('teachers')
+          .update({
+            is_archived: nextArchivedState,
+            is_active: nextActiveState,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', teacher.id);
 
-      if (error) throw error;
+        if (error) throw error;
+      }
 
-      if (academyId) {
+      if (activeAcademyId) {
         const { error: relError } = await supabase
           .from('academy_teachers')
           .update({ is_active: nextActiveState })
-          .eq('academy_id', academyId)
+          .eq('academy_id', activeAcademyId)
           .eq('teacher_id', teacher.id);
         if (relError) throw relError;
       }
 
-      if (setTeachers) {
-        setTeachers((prev) =>
+      if (propSetTeachers) {
+        propSetTeachers((prev) =>
           prev.map((item) =>
             item.id === teacher.id
               ? { ...item, is_archived: nextArchivedState, is_active: nextActiveState }
@@ -133,6 +196,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
           )
         );
       }
+      await invalidateTeacherQueries();
     } catch (err) {
       console.error('🚨 Error archiving teacher:', err);
     }
@@ -140,7 +204,8 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
 
   const requestDeleteTeacher = (teacherId) => {
     if (!teacherId) return;
-    const targetTeacher = (teachers || []).find((item) => item.id === teacherId) || { id: teacherId };
+    const targetTeacher =
+      (teachers || []).find((item) => item.id === teacherId) || { id: teacherId };
     setTeacherToDelete(targetTeacher);
   };
 
@@ -150,11 +215,11 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
 
     setIsDeleting(true);
     try {
-      if (academyId) {
+      if (activeAcademyId) {
         const { error: relError } = await supabase
           .from('academy_teachers')
           .delete()
-          .eq('academy_id', academyId)
+          .eq('academy_id', activeAcademyId)
           .eq('teacher_id', teacherId);
         if (relError) throw relError;
       }
@@ -165,14 +230,15 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         .eq('id', teacherId);
       if (teacherError) throw teacherError;
 
-      if (setTeachers) {
-        setTeachers((prev) => prev.filter((item) => item.id !== teacherId));
+      if (propSetTeachers) {
+        propSetTeachers((prev) => prev.filter((item) => item.id !== teacherId));
       }
 
       if (selectedTeacherId === teacherId) {
         setSelectedTeacherId(null);
       }
       setTeacherToDelete(null);
+      await invalidateTeacherQueries();
     } catch (err) {
       console.error('🚨 Error deleting teacher:', err);
     } finally {
@@ -180,26 +246,37 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     }
   };
 
-  const filteredTeachers = (teachers || []).filter((person) => {
-    const matchesSearch =
-      (person.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (person.phone || '').includes(searchQuery);
+  const loading = localLoading || (!hasExternalList && hookLoading);
 
-    let matchesStatus = true;
-    const isArchived = Boolean(person.is_archived);
-    if (statusFilter === 'all') matchesStatus = !isArchived;
-    if (statusFilter === 'active') matchesStatus = !isArchived && person.is_active === true;
-    if (statusFilter === 'teaching') matchesStatus = !isArchived && person.is_teaching === true;
-    if (statusFilter === 'inactive') matchesStatus = !isArchived && person.is_active === false;
-    if (statusFilter === 'archived') matchesStatus = isArchived;
+  const filteredTeachers = useMemo(
+    () =>
+      (teachers || []).filter((person) => {
+        const q = searchQuery.toLowerCase().trim();
+        const matchesSearch =
+          !q ||
+          (person.name || '').toLowerCase().includes(q) ||
+          (person.phone || '').includes(searchQuery);
 
-    const matchesTitle =
-      titleFilter === 'all' || person.specialization === titleFilter || person.title === titleFilter;
-    const matchesIjaza =
-      ijazaFilter === 'all' || (person.ijazas && person.ijazas.includes(ijazaFilter));
+        let matchesStatus = true;
+        const isArchived = Boolean(person.is_archived);
+        if (statusFilter === 'all') matchesStatus = !isArchived;
+        if (statusFilter === 'active') matchesStatus = !isArchived && person.is_active === true;
+        if (statusFilter === 'teaching') matchesStatus = !isArchived && person.is_teaching === true;
+        if (statusFilter === 'inactive') matchesStatus = !isArchived && person.is_active === false;
+        if (statusFilter === 'archived') matchesStatus = isArchived;
 
-    return matchesSearch && matchesStatus && matchesTitle && matchesIjaza;
-  });
+        const matchesTitle =
+          titleFilter === 'all' ||
+          person.specialization === titleFilter ||
+          person.title === titleFilter;
+        const matchesIjaza =
+          ijazaFilter === 'all' ||
+          (Array.isArray(person.ijazas) && person.ijazas.includes(ijazaFilter));
+
+        return matchesSearch && matchesStatus && matchesTitle && matchesIjaza;
+      }),
+    [teachers, searchQuery, statusFilter, titleFilter, ijazaFilter]
+  );
 
   const resetFilters = () => {
     setSearchQuery('');
@@ -221,8 +298,13 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
       { label: t('status_inactive', 'غير نشط'), value: 'inactive' },
       { label: t('common.archived', 'مؤرشف'), value: 'archived' },
       ...(statusFilter === 'teaching'
-        ? [{ label: t('teachers.activeTeaching', 'المعلمون المباشرون'), value: 'teaching' }]
-        : [])
+        ? [
+            {
+              label: t('teachers.activeTeaching', 'المعلمون المباشرون'),
+              value: 'teaching',
+            },
+          ]
+        : []),
     ],
     [t, statusFilter]
   );
@@ -231,7 +313,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     const titlesList = getStaffTitles(t);
     return [
       { label: t('teachers.allTitles', 'جميع المسميات'), value: 'all' },
-      ...titlesList.map((item) => ({ label: item.label, value: item.value }))
+      ...titlesList.map((item) => ({ label: item.label, value: item.value })),
     ];
   }, [t]);
 
@@ -239,11 +321,12 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
     const ijazatList = getIjazatOptions(t);
     return [
       { label: t('teachers.allIjazat', 'جميع الإجازات'), value: 'all' },
-      ...ijazatList.map((item) => ({ label: item.label, value: item.id }))
+      ...ijazatList.map((item) => ({ label: item.label, value: item.id })),
     ];
   }, [t]);
 
-  const selectedTeacher = (teachers || []).find((person) => person.id === selectedTeacherId) || null;
+  const selectedTeacher =
+    (teachers || []).find((person) => person.id === selectedTeacherId) || null;
   const isModalVisible = isAddModalOpen || Boolean(editingTeacher);
 
   const handleCloseStaffModal = () => {
@@ -252,8 +335,14 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
   };
 
   const deleteConfirmMessage = teacherToDelete?.name
-    ? `هل أنت متأكد من حذف المعلم "${teacherToDelete.name}"؟ لا يمكن التراجع عن هذا الإجراء.`
-    : 'هل أنت متأكد من حذف هذا المعلم؟ لا يمكن التراجع عن هذا الإجراء.';
+    ? t('teachers.confirm_delete_named', {
+        name: teacherToDelete.name,
+        defaultValue: `هل أنت متأكد من حذف المعلم "${teacherToDelete.name}"؟ لا يمكن التراجع عن هذا الإجراء.`,
+      })
+    : t(
+        'teachers.confirm_delete',
+        'هل أنت متأكد من حذف هذا المعلم؟ لا يمكن التراجع عن هذا الإجراء.'
+      );
 
   const confirmModalElement = (
     <ConfirmModal
@@ -275,7 +364,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
       <>
         <TeacherProfile
           teacher={selectedTeacher}
-          academyId={academyId}
+          academyId={activeAcademyId}
           onBack={() => setSelectedTeacherId(null)}
           onEdit={(person) => setEditingTeacher(person)}
           onToggleStatus={toggleStatus}
@@ -287,7 +376,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
           <AddStaffModal
             isOpen={isModalVisible}
             onClose={handleCloseStaffModal}
-            academyId={academyId}
+            academyId={activeAcademyId}
             initialTeacher={editingTeacher}
             onSuccess={fetchStaff}
           />
@@ -359,7 +448,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         hasActiveFilters={hasActiveFilters}
         onResetFilters={resetFilters}
         onRefresh={fetchStaff}
-        countUnitText="فرد"
+        countUnitText={t('teachers.unit', 'فرد')}
         isLoading={loading}
         isRtl={isRtl}
         t={t}
@@ -378,7 +467,7 @@ export default function Teachers({ academyId, teachers = [], setTeachers, onRefr
         <AddStaffModal
           isOpen={isModalVisible}
           onClose={handleCloseStaffModal}
-          academyId={academyId}
+          academyId={activeAcademyId}
           initialTeacher={editingTeacher}
           onSuccess={fetchStaff}
         />
