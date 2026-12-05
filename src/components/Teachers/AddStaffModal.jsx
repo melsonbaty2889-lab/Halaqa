@@ -44,14 +44,13 @@ const parseTeacherPhone = (rawPhone) => {
 
   const { dialCode, phone } = parsePhoneNumber(clean);
   if (dialCode) {
-    const matchedCountry = COUNTRIES_LIST.find((c) => c.dialCode === dialCode);
     return {
-      countryCode: matchedCountry?.dialCode || dialCode,
+      countryCode: dialCode,
       phone: phone || ''
     };
   }
 
-  return { countryCode: '', phone: clean };
+  return { countryCode: '', phone: phone || clean };
 };
 
 const mapTeacherToForm = (teacher) => {
