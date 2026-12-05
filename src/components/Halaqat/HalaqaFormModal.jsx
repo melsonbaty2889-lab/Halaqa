@@ -1,8 +1,7 @@
 /* src/components/Halaqat/HalaqaFormModal.jsx */
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Save, AlertCircle, Calendar, Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { supabase } from '@/lib/supabase';
 import Modal from '@/components/UI/Modal';
 import { UI } from '@/theme/styles';
 import { Input, Select, CustomTimePicker } from '@/components/UI';
@@ -13,10 +12,32 @@ import {
   getBrowserTimezone,
   normalizeTimeFormat,
   formatConvertedSlotRange,
+  convertTimeBetweenTimezones,
   parseClockMinutes
 } from '@/utils/timeUtils';
 import { getDaysOptions, normalizeDayValue } from '@/constants/days';
 import { useAcademy } from '@/context/AcademyContext';
+import {
+  useTeacherAvailability,
+  checkHalaqaAgainstTeacherSchedule
+} from '@/hooks/useTeacherAvailability';
+
+const resolveHalaqaDisplayName = (halaqa, currentLang, isRtl) => {
+  if (!halaqa) return '';
+  if (typeof halaqa.name === 'object' && halaqa.name !== null) {
+    return (
+      halaqa.name[currentLang] ||
+      (isRtl ? halaqa.name.ar || halaqa.name.en : halaqa.name.en || halaqa.name.ar) ||
+      halaqa.name.tr ||
+      halaqa.name.fr ||
+      halaqa.name.ur ||
+      halaqa.name.id ||
+      Object.values(halaqa.name).find((v) => typeof v === 'string' && v.trim() !== '') ||
+      ''
+    );
+  }
+  return halaqa.name || '';
+};
 
 export default function HalaqaFormModal({
   isOpen,
@@ -30,8 +51,10 @@ export default function HalaqaFormModal({
   isSubmitting = false
 }) {
   const { t, i18n } = useTranslation();
-  const currentLang = i18n?.language || 'ar';
-  const isRtl = ['ar', 'ur'].some((lang) => String(currentLang).toLowerCase().startsWith(lang));
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
+  const isRtl = i18n?.dir
+    ? i18n.dir() === 'rtl'
+    : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
 
   const academyContext = useAcademy() || {};
   const { academy, currentAcademy } = academyContext;
@@ -39,9 +62,8 @@ export default function HalaqaFormModal({
 
   const [timeError, setTimeError] = useState('');
   const [availabilityWarning, setAvailabilityWarning] = useState('');
+  const [conflictWarning, setConflictWarning] = useState('');
   const [loading, setLoading] = useState(false);
-  const [availabilitySlots, setAvailabilitySlots] = useState([]);
-  const [loadingAvailability, setLoadingAvailability] = useState(false);
 
   const daysOptions = getDaysOptions(t);
 
@@ -72,112 +94,144 @@ export default function HalaqaFormModal({
 
   const isVisible = Boolean(isOpen || open);
 
+  const {
+    slots: availabilitySlots,
+    teacherHalaqas,
+    loading: loadingAvailability
+  } = useTeacherAvailability({
+    academyId: resolvedAcademyId,
+    teacherId: formData?.teacher_id,
+    enabled: isVisible && Boolean(formData?.teacher_id)
+  });
+
   useEffect(() => {
     if (isVisible) {
       setTimeError('');
       setAvailabilityWarning('');
+      setConflictWarning('');
       setLoading(false);
     }
   }, [isVisible]);
 
-  const fetchTeacherAvailability = useCallback(async () => {
-    const selectedTeacherId = formData?.teacher_id;
-    if (!isVisible || !selectedTeacherId) {
-      setAvailabilitySlots([]);
+  const selectedDays = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (Array.isArray(formData?.days_of_week) ? formData.days_of_week : []).map(
+            normalizeDayValue
+          )
+        )
+      ).filter(Boolean),
+    [formData?.days_of_week]
+  );
+
+  const selectedTeacherObj = useMemo(
+    () =>
+      (Array.isArray(teachers) ? teachers : []).find(
+        (tch) => String(tch?.id || tch?.teacher_id) === String(formData?.teacher_id)
+      ),
+    [teachers, formData?.teacher_id]
+  );
+
+  const normalizedSlotsInAcademyTz = useMemo(() => {
+    return (Array.isArray(availabilitySlots) ? availabilitySlots : []).map((slot) => {
+      const sourceTz =
+        slot?.timezone || selectedTeacherObj?.timezone || academyTz || DEFAULT_TIMEZONE;
+      if (sourceTz === academyTz) {
+        return slot;
+      }
+      const startConv = convertTimeBetweenTimezones(
+        slot.start_time,
+        sourceTz,
+        academyTz,
+        slot.day_of_week
+      );
+      const endConv = convertTimeBetweenTimezones(
+        slot.end_time,
+        sourceTz,
+        academyTz,
+        slot.day_of_week
+      );
+      return {
+        ...slot,
+        start_time: startConv.time24 || slot.start_time,
+        end_time: endConv.time24 || slot.end_time
+      };
+    });
+  }, [availabilitySlots, selectedTeacherObj?.timezone, academyTz]);
+
+  useEffect(() => {
+    if (
+      !formData?.teacher_id ||
+      parseClockMinutes(formData?.start_time || '') === null ||
+      parseClockMinutes(formData?.end_time || '') === null
+    ) {
       setAvailabilityWarning('');
+      setConflictWarning('');
       return;
     }
 
-    setLoadingAvailability(true);
-    try {
-      let query = supabase
-        .from('teacher_availability')
-        .select(
-          'id, teacher_id, academy_id, day_of_week, start_time, end_time, timezone, is_active, is_archived'
-        )
-        .eq('teacher_id', selectedTeacherId)
-        .eq('is_active', true)
-        .eq('is_archived', false);
+    const evaluation = checkHalaqaAgainstTeacherSchedule({
+      startTime: formData?.start_time,
+      endTime: formData?.end_time,
+      daysOfWeek: selectedDays,
+      availabilitySlots: normalizedSlotsInAcademyTz,
+      existingHalaqas: teacherHalaqas,
+      excludeHalaqaId: formData?.id || null
+    });
 
-      if (resolvedAcademyId) {
-        query = query.or(`academy_id.eq.${resolvedAcademyId},academy_id.is.null`);
-      }
-
-      const { data, error } = await query;
-      if (error) throw error;
-      setAvailabilitySlots(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error('Error fetching teacher availability:', err);
-      setAvailabilitySlots([]);
-    } finally {
-      setLoadingAvailability(false);
+    if (evaluation.outsideAvailability && normalizedSlotsInAcademyTz.length > 0) {
+      const hasDaySlots =
+        selectedDays.length === 0 ||
+        normalizedSlotsInAcademyTz.some((s) =>
+          selectedDays.includes(normalizeDayValue(s?.day_of_week))
+        );
+      setAvailabilityWarning(
+        hasDaySlots
+          ? t(
+              'halaqas.outsideTeacherAvailability',
+              'تنبيه: وقت الحلقة المختار يقع خارج حدود فترة توفر المعلم.'
+            )
+          : t(
+              'halaqas.noAvailabilityForSelectedDays',
+              'لا توجد فترات توفر مسجلة للمعلم في الأيام المختارة.'
+            )
+      );
+    } else {
+      setAvailabilityWarning('');
     }
-  }, [isVisible, formData?.teacher_id, resolvedAcademyId]);
 
-  useEffect(() => {
-    fetchTeacherAvailability();
-  }, [fetchTeacherAvailability]);
-
-  const selectedDays = Array.from(
-    new Set((Array.isArray(formData?.days_of_week) ? formData.days_of_week : []).map(normalizeDayValue))
-  ).filter(Boolean);
-
-  const checkSlotFit = useCallback(
-    (startTime, endTime, daysList, slotsList) => {
-      const startMins = parseClockMinutes(startTime);
-      const endMins = parseClockMinutes(endTime);
-
-      if (
-        !formData?.teacher_id ||
-        startMins === null ||
-        endMins === null ||
-        endMins <= startMins ||
-        !Array.isArray(slotsList) ||
-        slotsList.length === 0
-      ) {
-        return '';
-      }
-
-      const relevantSlots =
-        Array.isArray(daysList) && daysList.length > 0
-          ? slotsList.filter((s) => daysList.includes(normalizeDayValue(s?.day_of_week)))
-          : slotsList;
-
-      if (relevantSlots.length === 0) {
-        return t(
-          'halaqas.noAvailabilityForSelectedDays',
-          'لا توجد فترات توفر مسجلة للمعلم في الأيام المختارة.'
-        );
-      }
-
-      const fitsAnySlot = relevantSlots.some((slot) => {
-        const slotStart = parseClockMinutes(slot?.start_time);
-        const slotEnd = parseClockMinutes(slot?.end_time);
-        if (slotStart === null || slotEnd === null) return false;
-        return startMins >= slotStart && endMins <= slotEnd;
-      });
-
-      if (!fitsAnySlot) {
-        return t(
-          'halaqas.outsideTeacherAvailability',
-          'تنبيه: وقت الحلقة المختار يقع خارج حدود فترة توفر المعلم.'
-        );
-      }
-
-      return '';
-    },
-    [formData?.teacher_id, t]
-  );
-
-  useEffect(() => {
-    const warning = checkSlotFit(
-      formData?.start_time,
-      formData?.end_time,
-      selectedDays,
-      availabilitySlots
-    );
-    setAvailabilityWarning(warning);
-  }, [formData?.start_time, formData?.end_time, selectedDays, availabilitySlots, checkSlotFit]);
+    if (evaluation.hasConflict) {
+      const conflictNames = evaluation.conflictingHalaqas
+        .map((h) => resolveHalaqaDisplayName(h, currentLang, isRtl))
+        .filter(Boolean)
+        .join('، ');
+      setConflictWarning(
+        conflictNames
+          ? `${t(
+              'halaqas.teacherScheduleConflict',
+              'تنبيه: يوجد تعارض مع حلقة أخرى للمعلم في نفس الموعد:'
+            )} ${conflictNames}`
+          : t(
+              'halaqas.teacherScheduleConflict',
+              'تنبيه: يوجد تعارض مع حلقة أخرى للمعلم في نفس الموعد.'
+            )
+      );
+    } else {
+      setConflictWarning('');
+    }
+  }, [
+    formData?.teacher_id,
+    formData?.start_time,
+    formData?.end_time,
+    formData?.id,
+    selectedDays,
+    normalizedSlotsInAcademyTz,
+    teacherHalaqas,
+    currentLang,
+    isRtl,
+    t
+  ]);
 
   const getDayLabel = (rawDay) => {
     const normalized = normalizeDayValue(rawDay);
@@ -202,7 +256,11 @@ export default function HalaqaFormModal({
       };
     });
 
-    if (slot?.start_time && slot?.end_time && isStartTimeBeforeEndTime(slot.start_time, slot.end_time)) {
+    if (
+      slot?.start_time &&
+      slot?.end_time &&
+      isStartTimeBeforeEndTime(slot.start_time, slot.end_time)
+    ) {
       setTimeError('');
     }
   };
@@ -219,6 +277,10 @@ export default function HalaqaFormModal({
         formData.name[currentLang] ||
         formData.name.ar ||
         formData.name.en ||
+        formData.name.tr ||
+        formData.name.fr ||
+        formData.name.ur ||
+        formData.name.id ||
         Object.values(formData.name)[0] ||
         ''
       );
@@ -339,7 +401,11 @@ export default function HalaqaFormModal({
         : { [currentLang]: rawName, ar: rawName };
 
     const cleanDays = Array.from(
-      new Set((Array.isArray(formData?.days_of_week) ? formData.days_of_week : []).map(normalizeDayValue))
+      new Set(
+        (Array.isArray(formData?.days_of_week) ? formData.days_of_week : []).map(
+          normalizeDayValue
+        )
+      )
     ).filter(Boolean);
 
     const payload = {
@@ -377,9 +443,6 @@ export default function HalaqaFormModal({
   };
 
   const showLoading = loading || isSubmitting;
-  const selectedTeacherObj = (Array.isArray(teachers) ? teachers : []).find(
-    (tch) => String(tch?.id || tch?.teacher_id) === String(formData?.teacher_id)
-  );
 
   return (
     <Modal
@@ -393,10 +456,10 @@ export default function HalaqaFormModal({
     >
       <form
         onSubmit={onSubmitForm}
-        className={`flex flex-col flex-1 min-h-0 ${isRtl ? 'text-right' : 'text-left'}`}
+        className="flex flex-col flex-1 min-h-0 text-start"
         dir={isRtl ? 'rtl' : 'ltr'}
       >
-        <div className="space-y-3.5 p-1 overflow-y-auto flex-1 pb-3 text-start">
+        <div className="space-y-3 p-1 overflow-y-auto flex-1 pb-3 text-start">
           {/* اسم الحلقة */}
           <div>
             <label className="block text-xs font-bold text-semantic-textPrimary mb-1 text-start">
@@ -442,33 +505,36 @@ export default function HalaqaFormModal({
 
           {/* مواعيد توفر المعلم المختار */}
           {formData?.teacher_id && (
-            <div className="p-2.5 rounded-xl bg-semantic-surfaceInput/40 border border-semantic-borderCard space-y-2 text-start">
-              <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="p-3 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard space-y-2.5 text-start">
+              <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-semantic-borderCard/60 text-xs">
                 <span className="font-bold text-semantic-textPrimary flex items-center gap-1.5">
                   <Clock size={13} className="text-semantic-actionPrimary shrink-0" />
                   <span>{t('halaqas.teacherAvailabilityTitle', 'مواعيد توفر المعلم')}</span>
                 </span>
-                <span className="text-[10px] text-semantic-textMuted">
+                <span className="px-2 py-0.5 rounded-md bg-semantic-surfaceInput text-[10px] font-medium text-semantic-textSecondary">
                   <bdi>{viewerTz}</bdi>
                 </span>
               </div>
 
               {loadingAvailability ? (
-                <p className="text-[11px] text-semantic-textMuted">
+                <p className="text-[11px] text-semantic-textMuted py-1">
                   {t('loading', 'جاري التحميل...')}
                 </p>
               ) : availabilitySlots.length === 0 ? (
-                <p className="text-[11px] text-semantic-textMuted">
+                <p className="text-[11px] text-semantic-textMuted py-1">
                   {t(
                     'halaqas.noTeacherAvailability',
                     'لا توجد فترات توفر مسجلة لهذا المعلم حالياً.'
                   )}
                 </p>
               ) : (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {availabilitySlots.map((slot) => {
                     const slotSourceTz =
-                      slot?.timezone || selectedTeacherObj?.timezone || academyTz || DEFAULT_TIMEZONE;
+                      slot?.timezone ||
+                      selectedTeacherObj?.timezone ||
+                      academyTz ||
+                      DEFAULT_TIMEZONE;
                     const converted = formatConvertedSlotRange({
                       startTime: slot.start_time,
                       endTime: slot.end_time,
@@ -478,6 +544,9 @@ export default function HalaqaFormModal({
                       lang: currentLang
                     });
                     const dayText = getDayLabel(slot.day_of_week);
+                    const isSlotApplied =
+                      formData?.start_time === slot.start_time &&
+                      formData?.end_time === slot.end_time;
                     const shiftNote =
                       converted.dayShift > 0
                         ? ` (${t('timezones.nextDayLabel', 'اليوم التالي')})`
@@ -490,17 +559,25 @@ export default function HalaqaFormModal({
                         key={slot.id}
                         type="button"
                         onClick={() => handleApplyAvailabilitySlot(slot)}
-                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-semantic-surfaceCard border border-semantic-borderCard hover:border-semantic-actionPrimary text-semantic-textPrimary transition-colors cursor-pointer flex items-center gap-1.5"
+                        className={`w-full px-2.5 py-2 rounded-xl text-[11px] font-semibold border transition-all cursor-pointer flex items-center justify-between gap-2 text-start ${
+                          isSlotApplied
+                            ? 'bg-semantic-actionPrimary/15 border-semantic-actionPrimary text-semantic-textPrimary'
+                            : 'bg-semantic-surfaceInput/50 border-semantic-borderCard hover:border-semantic-actionPrimary text-semantic-textPrimary'
+                        }`}
                       >
-                        <span>{dayText}</span>
-                        <span className="opacity-40">•</span>
-                        <span dir="ltr" className="inline-flex items-center gap-1">
+                        <span className="font-bold shrink-0">{dayText}</span>
+                        <span
+                          dir="ltr"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-semantic-textSecondary shrink-0"
+                        >
                           <bdi>{converted.startFormatted}</bdi>
                           <span>-</span>
                           <bdi>{converted.endFormatted}</bdi>
                         </span>
                         {shiftNote && (
-                          <span className="text-[10px] text-semantic-actionPrimary">{shiftNote}</span>
+                          <span className="text-[10px] text-semantic-actionPrimary shrink-0">
+                            {shiftNote}
+                          </span>
                         )}
                       </button>
                     );
@@ -526,9 +603,9 @@ export default function HalaqaFormModal({
                     key={day.value}
                     type="button"
                     onClick={() => toggleDay(day.value)}
-                    className={`py-1.5 px-3 rounded-xl text-xs font-extrabold transition-all cursor-pointer border ${
+                    className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
                       isSelected
-                        ? 'bg-semantic-actionPrimary text-white border-semantic-actionPrimary shadow-md'
+                        ? 'bg-semantic-actionPrimary text-white border-semantic-actionPrimary shadow-sm'
                         : 'bg-semantic-surfaceCard text-semantic-textSecondary border-semantic-borderCard hover:border-semantic-actionPrimary/50 hover:text-semantic-textPrimary'
                     }`}
                   >
@@ -600,14 +677,21 @@ export default function HalaqaFormModal({
           </div>
 
           {timeError && (
-            <div className="p-2 rounded-xl bg-semantic-dangerBg text-semantic-danger text-xs flex items-center gap-2 border border-semantic-danger/30 animate-fade-in text-start">
+            <div className="p-2.5 rounded-xl bg-semantic-dangerBg text-semantic-danger text-xs flex items-center gap-2 border border-semantic-danger/30 text-start">
               <AlertCircle size={15} className="shrink-0 text-semantic-danger" />
               <span className="font-semibold">{timeError}</span>
             </div>
           )}
 
-          {!timeError && availabilityWarning && (
-            <div className="p-2 rounded-xl bg-semantic-warningBg text-semantic-warning text-xs flex items-center gap-2 border border-semantic-warning/30 animate-fade-in text-start">
+          {!timeError && conflictWarning && (
+            <div className="p-2.5 rounded-xl bg-semantic-dangerBg text-semantic-danger text-xs flex items-center gap-2 border border-semantic-danger/30 text-start">
+              <AlertCircle size={15} className="shrink-0 text-semantic-danger" />
+              <span className="font-semibold">{conflictWarning}</span>
+            </div>
+          )}
+
+          {!timeError && !conflictWarning && availabilityWarning && (
+            <div className="p-2.5 rounded-xl bg-semantic-warningBg text-semantic-warning text-xs flex items-center gap-2 border border-semantic-warning/30 text-start">
               <AlertCircle size={15} className="shrink-0 text-semantic-warning" />
               <span className="font-semibold">{availabilityWarning}</span>
             </div>
