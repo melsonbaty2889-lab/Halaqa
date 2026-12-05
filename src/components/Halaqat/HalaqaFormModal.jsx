@@ -12,7 +12,6 @@ import {
   getBrowserTimezone,
   normalizeTimeFormat,
   formatConvertedSlotRange,
-  convertTimeBetweenTimezones,
   parseClockMinutes
 } from '@/utils/timeUtils';
 import { getDaysOptions, normalizeDayValue } from '@/constants/days';
@@ -133,33 +132,6 @@ export default function HalaqaFormModal({
     [teachers, formData?.teacher_id]
   );
 
-  const normalizedSlotsInAcademyTz = useMemo(() => {
-    return (Array.isArray(availabilitySlots) ? availabilitySlots : []).map((slot) => {
-      const sourceTz =
-        slot?.timezone || selectedTeacherObj?.timezone || academyTz || DEFAULT_TIMEZONE;
-      if (sourceTz === academyTz) {
-        return slot;
-      }
-      const startConv = convertTimeBetweenTimezones(
-        slot.start_time,
-        sourceTz,
-        academyTz,
-        slot.day_of_week
-      );
-      const endConv = convertTimeBetweenTimezones(
-        slot.end_time,
-        sourceTz,
-        academyTz,
-        slot.day_of_week
-      );
-      return {
-        ...slot,
-        start_time: startConv.time24 || slot.start_time,
-        end_time: endConv.time24 || slot.end_time
-      };
-    });
-  }, [availabilitySlots, selectedTeacherObj?.timezone, academyTz]);
-
   useEffect(() => {
     if (
       !formData?.teacher_id ||
@@ -175,15 +147,15 @@ export default function HalaqaFormModal({
       startTime: formData?.start_time,
       endTime: formData?.end_time,
       daysOfWeek: selectedDays,
-      availabilitySlots: normalizedSlotsInAcademyTz,
+      availabilitySlots,
       existingHalaqas: teacherHalaqas,
       excludeHalaqaId: formData?.id || null
     });
 
-    if (evaluation.outsideAvailability && normalizedSlotsInAcademyTz.length > 0) {
+    if (evaluation.outsideAvailability && availabilitySlots.length > 0) {
       const hasDaySlots =
         selectedDays.length === 0 ||
-        normalizedSlotsInAcademyTz.some((s) =>
+        availabilitySlots.some((s) =>
           selectedDays.includes(normalizeDayValue(s?.day_of_week))
         );
       setAvailabilityWarning(
@@ -226,7 +198,7 @@ export default function HalaqaFormModal({
     formData?.end_time,
     formData?.id,
     selectedDays,
-    normalizedSlotsInAcademyTz,
+    availabilitySlots,
     teacherHalaqas,
     currentLang,
     isRtl,
