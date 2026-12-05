@@ -1,8 +1,9 @@
 /* src/components/Parents/ParentStudentLink.jsx */
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Search, Check, UserCheck } from 'lucide-react';
 import { formatName } from '@/utils/formatters';
+import Select from '@/components/UI/Select';
 import { UI } from '@/theme/styles';
 
 const resolveStudentName = (rawName, isRtl = true) => {
@@ -24,6 +25,7 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
   const [relationshipType, setRelationshipType] = useState('father');
   const [searchQuery, setSearchQuery] = useState('');
 
+  const [loadingLinks, setLoadingLinks] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState(null);
 
@@ -71,28 +73,34 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
     if (!selectedParentId) {
       setSelectedStudentIds([]);
       setInitialLinkedIds([]);
+      setLoadingLinks(false);
       return;
     }
 
     let active = true;
     async function loadGuardians() {
-      const { data } = await supabase
-        .from('student_guardians')
-        .select('student_id, relationship_type')
-        .eq('parent_id', selectedParentId);
+      setLoadingLinks(true);
+      try {
+        const { data } = await supabase
+          .from('student_guardians')
+          .select('student_id, relationship_type')
+          .eq('parent_id', selectedParentId);
 
-      if (!active) return;
+        if (!active) return;
 
-      if (data) {
-        const ids = data.map((d) => d.student_id);
-        setSelectedStudentIds(ids);
-        setInitialLinkedIds(ids);
-        if (data.length > 0 && data[0].relationship_type) {
-          setRelationshipType(data[0].relationship_type);
+        if (data) {
+          const ids = data.map((d) => d.student_id);
+          setSelectedStudentIds(ids);
+          setInitialLinkedIds(ids);
+          if (data.length > 0 && data[0].relationship_type) {
+            setRelationshipType(data[0].relationship_type);
+          }
+        } else {
+          setSelectedStudentIds([]);
+          setInitialLinkedIds([]);
         }
-      } else {
-        setSelectedStudentIds([]);
-        setInitialLinkedIds([]);
+      } finally {
+        if (active) setLoadingLinks(false);
       }
     }
 
@@ -101,6 +109,28 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
       active = false;
     };
   }, [selectedParentId]);
+
+  const parentOptions = useMemo(
+    () => [
+      { label: '-- اضغط لاختيار ولي أمر --', value: '' },
+      ...parents.map((p) => ({
+        value: p.id,
+        label: `${p.name} (${p.phone})`
+      }))
+    ],
+    [parents]
+  );
+
+  const relationshipOptions = useMemo(
+    () => [
+      { label: 'أب (Father)', value: 'father' },
+      { label: 'أم (Mother)', value: 'mother' },
+      { label: 'ولي أمر (Guardian)', value: 'guardian' },
+      { label: 'عم/خال (Uncle)', value: 'uncle' },
+      { label: 'آخر (Other)', value: 'other' }
+    ],
+    []
+  );
 
   const toggleStudentSelection = (studentId) => {
     setSelectedStudentIds((prev) =>
@@ -188,45 +218,34 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
         </div>
       )}
 
-      <div className="bg-semantic-surfaceCard p-4 rounded-2xl border border-semantic-borderCard mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <div className="bg-semantic-surfaceCard p-4 rounded-2xl border border-semantic-borderCard mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5 relative z-20">
         <div>
           <label className="block text-xs font-bold text-semantic-textPrimary mb-1.5">
             اختر ولي الأمر:
           </label>
-          <select
+          <Select
             value={selectedParentId}
-            onChange={(e) => setSelectedParentId(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-xs text-semantic-textPrimary focus:outline-none focus:border-semantic-actionPrimary"
-          >
-            <option value="">-- اضغط لاختيار ولي أمر --</option>
-            {parents.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} ({p.phone})
-              </option>
-            ))}
-          </select>
+            onChange={(val) => setSelectedParentId(val ?? '')}
+            options={parentOptions}
+            placeholder="-- اضغط لاختيار ولي أمر --"
+          />
         </div>
 
         <div>
           <label className="block text-xs font-bold text-semantic-textPrimary mb-1.5">
             صلة القرابة:
           </label>
-          <select
+          <Select
             value={relationshipType}
-            onChange={(e) => setRelationshipType(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-xs text-semantic-textPrimary focus:outline-none focus:border-semantic-actionPrimary"
-          >
-            <option value="father">أب (Father)</option>
-            <option value="mother">أم (Mother)</option>
-            <option value="guardian">ولي أمر (Guardian)</option>
-            <option value="uncle">عم/خال (Uncle)</option>
-            <option value="other">آخر (Other)</option>
-          </select>
+            onChange={(val) => setRelationshipType(val || 'father')}
+            options={relationshipOptions}
+            placeholder="اختر صلة القرابة..."
+          />
         </div>
       </div>
 
       {selectedParentId && (
-        <div className="bg-semantic-surfaceCard p-4 rounded-2xl border border-semantic-borderCard">
+        <div className="bg-semantic-surfaceCard p-4 rounded-2xl border border-semantic-borderCard relative z-10">
           <div className="flex justify-between items-center mb-3">
             <h3 className="text-xs sm:text-sm font-bold text-semantic-textPrimary m-0">
               حدد الطلاب التابعين لولي الأمر:
@@ -251,7 +270,11 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
           </div>
 
           <div className="max-h-64 overflow-y-auto flex flex-col gap-2 mb-4 pe-1">
-            {filteredStudents.length > 0 ? (
+            {loadingLinks ? (
+              <div className="text-center py-4 text-semantic-textSecondary text-xs">
+                ⏳ جاري تحميل الروابط...
+              </div>
+            ) : filteredStudents.length > 0 ? (
               filteredStudents.map((student) => {
                 const isSelected = selectedStudentIds.includes(student.id);
                 return (
