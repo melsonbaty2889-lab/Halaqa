@@ -1,10 +1,10 @@
+/* src/hooks/useStudentsManager.ts */
 import { useState, useMemo, useCallback, Dispatch, SetStateAction } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { formatName } from '@/utils/formatters';
 import { getStudentStatusCategory } from '@/utils/studentUtils';
 import { Student } from '@/types/student';
-
-// ── Types & Interfaces ──────────────────────────────────────────
 
 export type ConfirmActionType = 'archive' | 'unarchive' | 'delete' | null;
 
@@ -22,6 +22,11 @@ export interface UseStudentsManagerProps {
   students?: Student[];
   setStudents?: Dispatch<SetStateAction<Student[]>>;
   onDeleteStudent?: (studentId: string) => Promise<{ success: boolean; error?: string }>;
+  onArchiveStudent?: (
+    studentId: string,
+    currentArchived: boolean
+  ) => Promise<{ success: boolean; error?: string }>;
+  academyId?: string | null;
   isRtl?: boolean;
   t?: TranslateFunction;
   currentLang?: string;
@@ -34,8 +39,6 @@ export interface StudentStats {
   archived: number;
 }
 
-// ── Helper Function for Multilingual Search ─────────────────────
-
 const extractAllNames = (nameField: any): string => {
   if (!nameField) return '';
   if (typeof nameField === 'string') return nameField;
@@ -47,16 +50,18 @@ const extractAllNames = (nameField: any): string => {
   return '';
 };
 
-// ── Main Hook ───────────────────────────────────────────────────
-
 export const useStudentsManager = ({
   students = [],
   setStudents,
   onDeleteStudent,
+  onArchiveStudent,
+  academyId = null,
   isRtl = true,
   t,
   currentLang = 'ar',
 }: UseStudentsManagerProps = {}) => {
+  const queryClient = useQueryClient();
+
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [halaqaFilter, setHalaqaFilter] = useState<string>('all');
@@ -80,7 +85,19 @@ export const useStudentsManager = ({
     [t]
   );
 
-  // 1. حساب الإحصائيات
+  const invalidateStudentQueries = useCallback(
+    async (student?: any) => {
+      const targetAcademyId = academyId || student?.academy_id;
+      if (targetAcademyId) {
+        await queryClient.invalidateQueries({ queryKey: ['students', targetAcademyId] });
+        await queryClient.invalidateQueries({ queryKey: ['halaqas', targetAcademyId] });
+      } else {
+        await queryClient.invalidateQueries({ queryKey: ['students'] });
+      }
+    },
+    [queryClient, academyId]
+  );
+
   const stats: StudentStats = useMemo(
     () => ({
       total: students.length,
@@ -91,21 +108,32 @@ export const useStudentsManager = ({
     [students]
   );
 
-  // 2. منطق الفلترة والترتيب الداعم لجميع اللغات (AR, EN, TR, FR, UR, ID)
   const filteredStudents = useMemo(() => {
-    let result = students.filter((student) => {
-      const allStudentNames = extractAllNames((student as any).name || (student as any).full_name);
-      const parentName = formatName(student.parent_name || (student as any).guardian_name || '');
+    const query = searchQuery.toLowerCase().trim();
+
+    const result = students.filter((student) => {
+      const allStudentNames = extractAllNames(
+        (student as any).name || (student as any).full_name
+      );
+      const parentName = formatName(
+        student.parent_name ||
+          (student as any).guardian_name ||
+          (student as any).parents?.name ||
+          ''
+      );
       const studentCode = student.student_code || '';
-      const query = searchQuery.toLowerCase().trim();
+      const parentPhone =
+        student.parent_phone || (student as any).parents?.phone || '';
+      const parentWhatsapp =
+        student.parent_whatsapp || (student as any).notes?.parent_whatsapp || '';
 
       const matchesSearch =
         !query ||
         allStudentNames.toLowerCase().includes(query) ||
         parentName.toLowerCase().includes(query) ||
         studentCode.toLowerCase().includes(query) ||
-        (student.parent_phone && student.parent_phone.includes(query)) ||
-        (student.parent_whatsapp && student.parent_whatsapp.includes(query));
+        parentPhone.includes(query) ||
+        parentWhatsapp.includes(query);
 
       const category = getStudentStatusCategory(student);
       const matchesStatus = statusFilter === 'all' || category === statusFilter;
@@ -119,7 +147,6 @@ export const useStudentsManager = ({
         return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
       }
 
-      // استخراج الاسم المعتمد بحسب اللغة الحالية لجميع اللغات المدعومة
       const getLocalizedName = (s: Student) => {
         const rawName = (s as any).name || (s as any).full_name;
         if (typeof rawName === 'object' && rawName !== null) {
@@ -144,6 +171,15 @@ export const useStudentsManager = ({
     });
   }, [students, searchQuery, statusFilter, halaqaFilter, sortBy, currentLang]);
 
+  const hasActiveFilters = useMemo(
+    () =>
+      Boolean(searchQuery.trim()) ||
+      statusFilter !== 'all' ||
+      halaqaFilter !== 'all' ||
+      sortBy !== 'name',
+    [searchQuery, statusFilter, halaqaFilter, sortBy]
+  );
+
   const resetFilters = useCallback(() => {
     setSearchQuery('');
     setStatusFilter('all');
@@ -164,7 +200,8 @@ export const useStudentsManager = ({
   }, []);
 
   const handleRequestArchive = useCallback((student: Student) => {
-    const isCurrentlyArchived = student.is_archived || (student as any).status === 'graduated';
+    const isCurrentlyArchived =
+      Boolean(student.is_archived) || (student as any).status === 'graduated';
     setConfirmModalState({
       isOpen: true,
       student,
@@ -197,16 +234,28 @@ export const useStudentsManager = ({
 
     try {
       if (type === 'archive' || type === 'unarchive') {
+        const currentArchivedState = type === 'unarchive';
         const newArchivedState = type === 'archive';
-        const { error } = await supabase
-          .from('students')
-          .update({
-            is_archived: newArchivedState,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', student.id);
 
-        if (error) throw error;
+        if (onArchiveStudent) {
+          const res = await onArchiveStudent(student.id, currentArchivedState);
+          if (!res?.success) {
+            throw new Error(
+              res?.error || translate('common.update_failed', 'فشل تنفيذ الإجراء')
+            );
+          }
+        } else {
+          const { error } = await supabase
+            .from('students')
+            .update({
+              is_archived: newArchivedState,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', student.id);
+
+          if (error) throw error;
+        }
+
         const updatedStudent = { ...student, is_archived: newArchivedState } as Student;
 
         if (setStudents) {
@@ -217,14 +266,15 @@ export const useStudentsManager = ({
         if (selectedStudent && selectedStudent.id === student.id) {
           setSelectedStudent(updatedStudent);
         }
+        await invalidateStudentQueries(student);
       } else if (type === 'delete') {
         if (onDeleteStudent) {
           const res = await onDeleteStudent(student.id);
-          if (res?.success) {
-            if (setStudents) setStudents((prev) => prev.filter((s) => s.id !== student.id));
-            if (selectedStudent && selectedStudent.id === student.id) setSelectedStudent(null);
-          } else {
-            throw new Error(res?.error || translate('common.delete_failed', 'فشل الحذف من قاعدة البيانات'));
+          if (!res?.success) {
+            throw new Error(
+              res?.error ||
+                translate('common.delete_failed', 'فشل الحذف من قاعدة البيانات')
+            );
           }
         } else {
           const { error } = await supabase
@@ -233,22 +283,37 @@ export const useStudentsManager = ({
             .eq('id', student.id);
 
           if (error) throw error;
-
-          if (setStudents) setStudents((prev) => prev.filter((s) => s.id !== student.id));
-          if (selectedStudent && selectedStudent.id === student.id) setSelectedStudent(null);
         }
+
+        if (setStudents) setStudents((prev) => prev.filter((s) => s.id !== student.id));
+        if (selectedStudent && selectedStudent.id === student.id) setSelectedStudent(null);
+        await invalidateStudentQueries(student);
       }
 
-      setConfirmModalState({ isOpen: false, student: null, type: null, isLoading: false, error: null });
+      setConfirmModalState({
+        isOpen: false,
+        student: null,
+        type: null,
+        isLoading: false,
+        error: null,
+      });
     } catch (err: any) {
       const errMsg = err?.message || translate('common.update_failed', 'فشل تنفيذ الإجراء');
       setActionError(errMsg);
       setConfirmModalState((prev) => ({ ...prev, isLoading: false, error: errMsg }));
     }
-  }, [confirmModalState, setStudents, selectedStudent, onDeleteStudent, translate]);
+  }, [
+    confirmModalState,
+    onArchiveStudent,
+    onDeleteStudent,
+    setStudents,
+    selectedStudent,
+    invalidateStudentQueries,
+    translate,
+  ]);
 
   const handleModalSuccess = useCallback(
-    (savedStudent: Student) => {
+    async (savedStudent: Student) => {
       if (!savedStudent) return;
       if (setStudents) {
         setStudents((prev) => {
@@ -261,10 +326,11 @@ export const useStudentsManager = ({
       if (selectedStudent && selectedStudent.id === savedStudent.id) {
         setSelectedStudent(savedStudent);
       }
+      await invalidateStudentQueries(savedStudent);
       setIsAddModalOpen(false);
       setEditingStudent(null);
     },
-    [setStudents, selectedStudent]
+    [setStudents, selectedStudent, invalidateStudentQueries]
   );
 
   return {
@@ -276,6 +342,8 @@ export const useStudentsManager = ({
     setHalaqaFilter,
     sortBy,
     setSortBy,
+    hasActiveFilters,
+    isRtl,
     selectedStudent,
     setSelectedStudent,
     isAddModalOpen,
