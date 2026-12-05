@@ -1,12 +1,13 @@
 /* src/components/Parents/ParentsManagement.jsx */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Users, Link2, Edit3, Phone, Mail, CheckCircle2, XCircle } from 'lucide-react';
+import { Users, Link2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
 import { UI } from '@/theme/styles';
 
+import ParentCardItem from './ParentCardItem';
 import ParentModal from './ParentModal';
 import ParentStudentLink from './ParentStudentLink';
 
@@ -22,6 +23,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
 
   const [viewMode, setViewMode] = useState('list');
   const [parents, setParents] = useState([]);
+  const [guardianLinks, setGuardianLinks] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -39,7 +41,24 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
 
       const { data, error } = await query;
       if (error) throw error;
-      setParents(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      setParents(list);
+
+      const parentIds = list.map((item) => item?.id).filter(Boolean);
+      if (parentIds.length > 0) {
+        const { data: linksData, error: linksError } = await supabase
+          .from('student_guardians')
+          .select('parent_id, student_id')
+          .in('parent_id', parentIds);
+
+        if (!linksError && Array.isArray(linksData)) {
+          setGuardianLinks(linksData);
+        } else {
+          setGuardianLinks([]);
+        }
+      } else {
+        setGuardianLinks([]);
+      }
     } catch (err) {
       console.error('خطأ في جلب الأولياء:', err.message);
     } finally {
@@ -77,6 +96,37 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
       console.error('خطأ في تحديث حالة ولي الأمر:', err.message);
     }
   };
+
+  const childrenCountByParentId = useMemo(() => {
+    const map = new Map();
+    const setsByParent = new Map();
+
+    const addLink = (pId, sId) => {
+      if (!pId) return;
+      if (!setsByParent.has(pId)) setsByParent.set(pId, new Set());
+      if (sId) {
+        setsByParent.get(pId).add(String(sId));
+      } else if (!setsByParent.get(pId).size) {
+        map.set(pId, (map.get(pId) || 0) + 1);
+      }
+    };
+
+    (Array.isArray(guardianLinks) ? guardianLinks : []).forEach((link) => {
+      addLink(link?.parent_id, link?.student_id);
+    });
+
+    (Array.isArray(students) ? students : []).forEach((st) => {
+      if (st?.parent_id) {
+        addLink(st.parent_id, st.id);
+      }
+    });
+
+    setsByParent.forEach((studentSet, pId) => {
+      map.set(pId, Math.max(map.get(pId) || 0, studentSet.size));
+    });
+
+    return map;
+  }, [guardianLinks, students]);
 
   const stats = useMemo(() => {
     const list = Array.isArray(parents) ? parents : [];
@@ -301,71 +351,16 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
 
         {filteredParents.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {filteredParents.map((p) => {
-              const isActive = p.is_active !== false;
-              return (
-                <div
-                  key={p.id}
-                  className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 flex flex-col justify-between gap-3 hover:border-semantic-borderHover transition"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-sm font-bold text-semantic-textPrimary m-0 truncate">
-                          {p.name}
-                        </h3>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                            isActive
-                              ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
-                              : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/40'
-                          }`}
-                        >
-                          {isActive
-                            ? t('status_active', 'نشط')
-                            : t('status_inactive', 'غير نشط')}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 text-xs text-semantic-textSecondary">
-                        <Phone size={13} className="shrink-0 text-semantic-actionPrimary" />
-                        <span dir="ltr">{p.phone}</span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 text-xs text-semantic-textSecondary truncate">
-                        <Mail size={13} className="shrink-0 text-semantic-textMuted" />
-                        <span className="truncate">
-                          {p.email || t('parents.no_email', 'غير مدخل')}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleActive(p)}
-                        className="bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary hover:border-semantic-borderHover p-2 rounded-xl cursor-pointer transition"
-                        title={
-                          isActive
-                            ? t('common.disable', 'تعطيل')
-                            : t('common.enable', 'تفعيل')
-                        }
-                      >
-                        {isActive ? <XCircle size={15} /> : <CheckCircle2 size={15} />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEdit(p)}
-                        className="bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary hover:border-semantic-borderHover p-2 rounded-xl cursor-pointer transition"
-                        title={t('common.edit', 'تعديل')}
-                      >
-                        <Edit3 size={15} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            {filteredParents.map((p) => (
+              <ParentCardItem
+                key={p.id}
+                parent={p}
+                childrenCount={childrenCountByParentId.get(p.id) ?? 0}
+                onEdit={handleOpenEdit}
+                onToggleActive={handleToggleActive}
+                isRtl={isRtl}
+              />
+            ))}
           </div>
         ) : (
           <div className="text-center py-12 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard space-y-2">
