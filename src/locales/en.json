@@ -1234,6 +1234,8 @@
     "availabilityShortTitle": "مواعيد المعلم",
     "availabilityUpdatedSuccess": "تم تحديث الموعد بنجاح.",
     "bio": "النبذة التعريفية",
+    "confirm_delete": "هل أنت متأكد من حذف هذا المعلم؟ لا يمكن التراجع عن هذا الإجراء.",
+    "confirm_delete_named": "",
     "confirmDelete": "هل أنت متأكد من حذف هذا المعلم؟ لا يمكن التراجع عن هذا الإجراء.",
     "confirmDeleteWithName": "",
     "country": "الدولة",
@@ -1298,7 +1300,8 @@
     "toPrefix": "إلى",
     "totalStaff": "Total Staff",
     "toTime": "To",
-    "unarchive": "إلغاء الأرشفة"
+    "unarchive": "إلغاء الأرشفة",
+    "unit": "فرد"
   },
   "termsModal": {
     "acceptBtn": "Agree & Continue",

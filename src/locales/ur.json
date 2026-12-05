@@ -1492,6 +1492,8 @@
       "monthly": "راتب شهري ثابت",
       "volunteer": "تطوع / احتساب"
     },
+    "confirm_delete": "هل أنت متأكد من حذف هذا المعلم؟ لا يمكن التراجع عن هذا الإجراء.",
+    "confirm_delete_named": "",
     "confirmDelete": "هل أنت متأكد من حذف هذا المعلم؟ لا يمكن التراجع عن هذا الإجراء.",
     "confirmDeleteWithName": "",
     "country": "الدولة",
@@ -1606,6 +1608,7 @@
     "totalStaff": "إجمالي الكادر",
     "toTime": "إلى الساعة",
     "unarchive": "إلغاء الأرشفة",
+    "unit": "فرد",
     "volunteer": "احتساب / تطوع",
     "yearsExp": "سنوات خبرة",
     "yearsExpShort": "سنوات"
