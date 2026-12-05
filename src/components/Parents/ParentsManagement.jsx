@@ -193,25 +193,37 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
 
   if (viewMode === 'link') {
     return (
-      <div dir={dir} className="font-cairo space-y-4">
-        <PageLayout
-          title={t('parents.tab_link', 'ربط الأبناء')}
-          subtitle={t('parents.link_subtitle', 'تحديد الطلاب التابعين لكل ولي أمر وصلة القرابة')}
-          icon={Link2}
-          actionButtonText={t('parents.back_to_list', 'العودة لقائمة الأولياء')}
-          onActionButtonClick={() => setViewMode('list')}
-          showToolbar={false}
-          showCounter={false}
+      <div dir={dir} className="font-cairo space-y-4 text-semantic-textPrimary">
+        <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+          <div className="flex items-center gap-3 text-start w-full sm:w-auto">
+            <div className="flex shrink-0 items-center justify-center w-11 h-11 rounded-xl bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/20">
+              <Link2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-semantic-textPrimary leading-snug m-0">
+                {t('parents.tab_link', 'ربط الأبناء')}
+              </h1>
+              <p className="text-xs text-semantic-textSecondary m-0">
+                {t('parents.link_subtitle', 'تحديد الطلاب التابعين لكل ولي أمر وصلة القرابة')}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setViewMode('list')}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 bg-semantic-actionPrimary text-semantic-textPrimary font-semibold rounded-xl text-xs sm:text-sm transition-all shadow-md active:scale-95 shrink-0 cursor-pointer"
+          >
+            <span>{t('parents.back_to_list', 'العودة لقائمة الأولياء')}</span>
+          </button>
+        </div>
+
+        <ParentStudentLink
+          academyId={academyId}
+          students={students}
           isRtl={isRtl}
-          t={t}
-        >
-          <ParentStudentLink
-            academyId={academyId}
-            students={students}
-            isRtl={isRtl}
-            onLinksSaved={fetchParents}
-          />
-        </PageLayout>
+          onLinksSaved={fetchParents}
+        />
       </div>
     );
   }
