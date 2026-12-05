@@ -1,9 +1,7 @@
 /* src/components/Parents/ParentsManagement.jsx */
 import React, { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
 import { Users, Link2 } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
 import { useParents } from '@/hooks/useParents';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
@@ -15,7 +13,6 @@ import ParentStudentLink from './ParentStudentLink';
 
 export default function ParentsManagement({ academyId, students = [], isRtl: propIsRtl }) {
   const { t, i18n } = useTranslation();
-  const queryClient = useQueryClient();
 
   const currentLang = String(i18n?.language || 'ar').toLowerCase();
   const isRtl =
@@ -37,6 +34,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
     parents,
     loading,
     refetch,
+    toggleParentActive,
     academyId: resolvedAcademyId,
   } = useParents({ academyId });
 
@@ -57,20 +55,9 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
   const handleToggleActive = async (parent) => {
     if (!parent?.id) return;
     const nextActive = !(parent.is_active !== false);
-    try {
-      const { error } = await supabase
-        .from('parents')
-        .update({ is_active: nextActive, updated_at: new Date().toISOString() })
-        .eq('id', parent.id);
-      if (error) throw error;
-
-      if (resolvedAcademyId) {
-        await queryClient.invalidateQueries({ queryKey: ['parents', resolvedAcademyId] });
-      } else {
-        await handleRefresh();
-      }
-    } catch (err) {
-      console.error('خطأ في تحديث حالة ولي الأمر:', err.message);
+    const result = await toggleParentActive(parent.id, nextActive);
+    if (!result?.success) {
+      console.error('خطأ في تحديث حالة ولي الأمر:', result?.error);
     }
   };
 
