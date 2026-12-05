@@ -5,6 +5,7 @@ import { Users, Link2, Edit3, Phone, Mail, CheckCircle2, XCircle } from 'lucide-
 import { supabase } from '@/lib/supabase';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
+import { UI } from '@/theme/styles';
 
 import ParentModal from './ParentModal';
 import ParentStudentLink from './ParentStudentLink';
@@ -19,7 +20,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
       ? i18n.dir() === 'rtl'
       : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
 
-  const [activeTab, setActiveTab] = useState('list');
+  const [viewMode, setViewMode] = useState('list');
   const [parents, setParents] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -140,6 +141,37 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
 
   const dir = isRtl ? 'rtl' : 'ltr';
 
+  if (viewMode === 'link') {
+    return (
+      <div dir={dir} className="font-cairo space-y-4">
+        <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <h2 className="text-base sm:text-lg font-extrabold text-semantic-actionPrimary m-0">
+              {t('parents.tab_link', 'ربط الأبناء')}
+            </h2>
+            <p className="text-xs text-semantic-textSecondary m-0">
+              {t('parents.link_subtitle', 'تحديد الطلاب التابعين لكل ولي أمر وصلة القرابة')}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setViewMode('list')}
+            className={`${UI.btnSecondary} w-auto px-4 py-2 text-xs font-bold shrink-0`}
+          >
+            {t('parents.back_to_list', 'العودة لقائمة الأولياء')}
+          </button>
+        </div>
+
+        <ParentStudentLink
+          academyId={academyId}
+          students={students}
+          isRtl={isRtl}
+          onLinksSaved={fetchParents}
+        />
+      </div>
+    );
+  }
+
   return (
     <div dir={dir} className="font-cairo space-y-4">
       <PageLayout
@@ -219,34 +251,32 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
             </div>
           </div>
         }
-        searchQuery={activeTab === 'list' ? searchQuery : ''}
+        searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder={t('parents.search_placeholder', 'ابحث بالاسم، الهاتف، أو البريد...')}
         filtersChildren={
-          activeTab === 'list' ? (
-            <>
-              <div className="relative z-30 col-span-1">
-                <Select
-                  title={t('parents.filter_status_title', 'حالة ولي الأمر')}
-                  dir={dir}
-                  value={statusFilter}
-                  onChange={setStatusFilter}
-                  options={statusOptions}
-                  placeholder={t('parents.filter_all', 'جميع الأولياء')}
-                />
-              </div>
-              <div className="relative z-20 col-span-1">
-                <Select
-                  title={t('students.sort_by', 'ترتيب حسب')}
-                  dir={dir}
-                  value={sortBy}
-                  onChange={setSortBy}
-                  options={sortOptions}
-                  placeholder={t('students.sort_by', 'ترتيب حسب')}
-                />
-              </div>
-            </>
-          ) : null
+          <>
+            <div className="relative z-30 col-span-1">
+              <Select
+                title={t('parents.filter_status_title', 'حالة ولي الأمر')}
+                dir={dir}
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={statusOptions}
+                placeholder={t('parents.filter_all', 'جميع الأولياء')}
+              />
+            </div>
+            <div className="relative z-20 col-span-1">
+              <Select
+                title={t('students.sort_by', 'ترتيب حسب')}
+                dir={dir}
+                value={sortBy}
+                onChange={setSortBy}
+                options={sortOptions}
+                placeholder={t('students.sort_by', 'ترتيب حسب')}
+              />
+            </div>
+          </>
         }
         totalCount={stats.total}
         filteredCount={filteredParents.length}
@@ -258,119 +288,94 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
         isRtl={isRtl}
         t={t}
       >
-        <div className="flex gap-2 p-1 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard mb-4">
+        <div className="flex justify-end mb-3">
           <button
             type="button"
-            onClick={() => setActiveTab('list')}
-            className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-              activeTab === 'list'
-                ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm'
-                : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-            }`}
-          >
-            <Users size={15} />
-            <span>{t('parents.tab_list', 'قائمة الأولياء')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('link')}
-            className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-              activeTab === 'link'
-                ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm'
-                : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-            }`}
+            onClick={() => setViewMode('link')}
+            className={`${UI.btnSecondary} w-auto px-4 py-2 text-xs font-bold flex items-center gap-1.5`}
           >
             <Link2 size={15} />
             <span>{t('parents.tab_link', 'ربط الأبناء')}</span>
           </button>
         </div>
 
-        {activeTab === 'list' ? (
-          filteredParents.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {filteredParents.map((p) => {
-                const isActive = p.is_active !== false;
-                return (
-                  <div
-                    key={p.id}
-                    className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 flex flex-col justify-between gap-3 hover:border-semantic-borderHover transition"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-sm font-bold text-semantic-textPrimary m-0 truncate">
-                            {p.name}
-                          </h3>
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                              isActive
-                                ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
-                                : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/40'
-                            }`}
-                          >
-                            {isActive
-                              ? t('status_active', 'نشط')
-                              : t('status_inactive', 'غير نشط')}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 text-xs text-semantic-textSecondary">
-                          <Phone size={13} className="shrink-0 text-semantic-actionPrimary" />
-                          <span dir="ltr">{p.phone}</span>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 text-xs text-semantic-textSecondary truncate">
-                          <Mail size={13} className="shrink-0 text-semantic-textMuted" />
-                          <span className="truncate">
-                            {p.email || t('parents.no_email', 'غير مدخل')}
-                          </span>
-                        </div>
+        {filteredParents.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {filteredParents.map((p) => {
+              const isActive = p.is_active !== false;
+              return (
+                <div
+                  key={p.id}
+                  className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 flex flex-col justify-between gap-3 hover:border-semantic-borderHover transition"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-sm font-bold text-semantic-textPrimary m-0 truncate">
+                          {p.name}
+                        </h3>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                            isActive
+                              ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
+                              : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/40'
+                          }`}
+                        >
+                          {isActive
+                            ? t('status_active', 'نشط')
+                            : t('status_inactive', 'غير نشط')}
+                        </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleActive(p)}
-                          className="bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary hover:border-semantic-borderHover p-2 rounded-xl cursor-pointer transition"
-                          title={
-                            isActive
-                              ? t('common.disable', 'تعطيل')
-                              : t('common.enable', 'تفعيل')
-                          }
-                        >
-                          {isActive ? <XCircle size={15} /> : <CheckCircle2 size={15} />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEdit(p)}
-                          className="bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary hover:border-semantic-borderHover p-2 rounded-xl cursor-pointer transition"
-                          title={t('common.edit', 'تعديل')}
-                        >
-                          <Edit3 size={15} />
-                        </button>
+                      <div className="flex items-center gap-1.5 text-xs text-semantic-textSecondary">
+                        <Phone size={13} className="shrink-0 text-semantic-actionPrimary" />
+                        <span dir="ltr">{p.phone}</span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 text-xs text-semantic-textSecondary truncate">
+                        <Mail size={13} className="shrink-0 text-semantic-textMuted" />
+                        <span className="truncate">
+                          {p.email || t('parents.no_email', 'غير مدخل')}
+                        </span>
                       </div>
                     </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive(p)}
+                        className="bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary hover:border-semantic-borderHover p-2 rounded-xl cursor-pointer transition"
+                        title={
+                          isActive
+                            ? t('common.disable', 'تعطيل')
+                            : t('common.enable', 'تفعيل')
+                        }
+                      >
+                        {isActive ? <XCircle size={15} /> : <CheckCircle2 size={15} />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEdit(p)}
+                        className="bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary hover:border-semantic-borderHover p-2 rounded-xl cursor-pointer transition"
+                        title={t('common.edit', 'تعديل')}
+                      >
+                        <Edit3 size={15} />
+                      </button>
+                    </div>
                   </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="text-center py-12 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard space-y-2">
-              <Users className="w-10 h-10 text-semantic-textMuted mx-auto" />
-              <p className="text-semantic-textPrimary font-medium text-sm">
-                {hasActiveFilters
-                  ? t('no_search_results', 'لم يتم العثور على نتائج تطابق بحثك.')
-                  : t('parents.empty_list', 'لا يوجد أولياء أمور مسجلين')}
-              </p>
-            </div>
-          )
+                </div>
+              );
+            })}
+          </div>
         ) : (
-          <ParentStudentLink
-            academyId={academyId}
-            students={students}
-            isRtl={isRtl}
-            onLinksSaved={fetchParents}
-          />
+          <div className="text-center py-12 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard space-y-2">
+            <Users className="w-10 h-10 text-semantic-textMuted mx-auto" />
+            <p className="text-semantic-textPrimary font-medium text-sm">
+              {hasActiveFilters
+                ? t('no_search_results', 'لم يتم العثور على نتائج تطابق بحثك.')
+                : t('parents.empty_list', 'لا يوجد أولياء أمور مسجلين')}
+            </p>
+          </div>
         )}
       </PageLayout>
 
