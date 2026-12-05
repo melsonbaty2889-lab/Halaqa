@@ -1,8 +1,10 @@
 /* src/components/Parents/ParentsManagement.jsx */
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import { Users, Link2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useParents } from '@/hooks/useParents';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
 import { UI } from '@/theme/styles';
@@ -13,6 +15,8 @@ import ParentStudentLink from './ParentStudentLink';
 
 export default function ParentsManagement({ academyId, students = [], isRtl: propIsRtl }) {
   const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
+
   const currentLang = String(i18n?.language || 'ar').toLowerCase();
   const isRtl =
     typeof propIsRtl === 'boolean'
@@ -22,10 +26,6 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
       : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
 
   const [viewMode, setViewMode] = useState('list');
-  const [parents, setParents] = useState([]);
-  const [guardianLinks, setGuardianLinks] = useState([]);
-  const [loading, setLoading] = useState(true);
-
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
@@ -33,42 +33,16 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [parentToEdit, setParentToEdit] = useState(null);
 
-  const fetchParents = useCallback(async () => {
-    try {
-      setLoading(true);
-      let query = supabase.from('parents').select('*').order('created_at', { ascending: false });
-      if (academyId) query = query.eq('academy_id', academyId);
+  const {
+    parents,
+    loading,
+    refetch,
+    academyId: resolvedAcademyId,
+  } = useParents({ academyId });
 
-      const { data, error } = await query;
-      if (error) throw error;
-      const list = Array.isArray(data) ? data : [];
-      setParents(list);
-
-      const parentIds = list.map((item) => item?.id).filter(Boolean);
-      if (parentIds.length > 0) {
-        const { data: linksData, error: linksError } = await supabase
-          .from('student_guardians')
-          .select('parent_id, student_id')
-          .in('parent_id', parentIds);
-
-        if (!linksError && Array.isArray(linksData)) {
-          setGuardianLinks(linksData);
-        } else {
-          setGuardianLinks([]);
-        }
-      } else {
-        setGuardianLinks([]);
-      }
-    } catch (err) {
-      console.error('خطأ في جلب الأولياء:', err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [academyId]);
-
-  useEffect(() => {
-    fetchParents();
-  }, [fetchParents]);
+  const handleRefresh = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
 
   const handleOpenAdd = () => {
     setParentToEdit(null);
@@ -86,12 +60,15 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
     try {
       const { error } = await supabase
         .from('parents')
-        .update({ is_active: nextActive })
+        .update({ is_active: nextActive, updated_at: new Date().toISOString() })
         .eq('id', parent.id);
       if (error) throw error;
-      setParents((prev) =>
-        prev.map((item) => (item.id === parent.id ? { ...item, is_active: nextActive } : item))
-      );
+
+      if (resolvedAcademyId) {
+        await queryClient.invalidateQueries({ queryKey: ['parents', resolvedAcademyId] });
+      } else {
+        await handleRefresh();
+      }
     } catch (err) {
       console.error('خطأ في تحديث حالة ولي الأمر:', err.message);
     }
@@ -111,8 +88,11 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
       }
     };
 
-    (Array.isArray(guardianLinks) ? guardianLinks : []).forEach((link) => {
-      addLink(link?.parent_id, link?.student_id);
+    (Array.isArray(parents) ? parents : []).forEach((parent) => {
+      const links = Array.isArray(parent?.guardian_links) ? parent.guardian_links : [];
+      links.forEach((link) => {
+        addLink(link?.parent_id || parent?.id, link?.student_id);
+      });
     });
 
     (Array.isArray(students) ? students : []).forEach((st) => {
@@ -126,7 +106,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
     });
 
     return map;
-  }, [guardianLinks, students]);
+  }, [parents, students]);
 
   const stats = useMemo(() => {
     const list = Array.isArray(parents) ? parents : [];
@@ -138,7 +118,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
       total: list.length,
       active: activeCount,
       inactive: inactiveCount,
-      withEmail: withEmailCount
+      withEmail: withEmailCount,
     };
   }, [parents]);
 
@@ -181,12 +161,12 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
     { label: t('parents.filter_all', 'جميع الأولياء'), value: 'all' },
     { label: t('status_active', 'نشط'), value: 'active' },
     { label: t('status_inactive', 'غير نشط'), value: 'inactive' },
-    { label: t('parents.with_email', 'لديهم بريد إلكتروني'), value: 'with_email' }
+    { label: t('parents.with_email', 'لديهم بريد إلكتروني'), value: 'with_email' },
   ];
 
   const sortOptions = [
     { label: t('students.sort_newest', 'الأحدث إضافةً'), value: 'newest' },
-    { label: t('students.sort_name', 'ترتيب أبجدي'), value: 'name' }
+    { label: t('students.sort_name', 'ترتيب أبجدي'), value: 'name' },
   ];
 
   const dir = isRtl ? 'rtl' : 'ltr';
@@ -219,10 +199,10 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
         </div>
 
         <ParentStudentLink
-          academyId={academyId}
+          academyId={resolvedAcademyId || academyId}
           students={students}
           isRtl={isRtl}
-          onLinksSaved={fetchParents}
+          onLinksSaved={handleRefresh}
         />
       </div>
     );
@@ -338,7 +318,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
         filteredCount={filteredParents.length}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={resetFilters}
-        onRefresh={fetchParents}
+        onRefresh={handleRefresh}
         countUnitText={t('parents.unit', 'ولي أمر')}
         isLoading={loading}
         isRtl={isRtl}
@@ -387,8 +367,8 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         parentToEdit={parentToEdit}
-        academyId={academyId}
-        onSaved={fetchParents}
+        academyId={resolvedAcademyId || academyId}
+        onSaved={handleRefresh}
         isRtl={isRtl}
       />
     </div>
