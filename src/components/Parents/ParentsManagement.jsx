@@ -1,7 +1,7 @@
 /* src/components/Parents/ParentsManagement.jsx */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Users, Link2 } from 'lucide-react';
+import { Users, Link2, ArrowRight, ArrowLeft } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
@@ -190,34 +190,27 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
   ];
 
   const dir = isRtl ? 'rtl' : 'ltr';
+  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
   if (viewMode === 'link') {
     return (
       <div dir={dir} className="font-cairo space-y-4">
-        <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 flex items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <h2 className="text-base sm:text-lg font-extrabold text-semantic-actionPrimary m-0">
-              {t('parents.tab_link', 'ربط الأبناء')}
-            </h2>
-            <p className="text-xs text-semantic-textSecondary m-0">
-              {t('parents.link_subtitle', 'تحديد الطلاب التابعين لكل ولي أمر وصلة القرابة')}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setViewMode('list')}
-            className={`${UI.btnSecondary} w-auto px-4 py-2 text-xs font-bold shrink-0`}
-          >
-            {t('parents.back_to_list', 'العودة لقائمة الأولياء')}
-          </button>
-        </div>
-
-        <ParentStudentLink
-          academyId={academyId}
-          students={students}
+        <PageLayout
+          title={t('parents.tab_link', 'ربط الأبناء')}
+          subtitle={t('parents.link_subtitle', 'تحديد الطلاب التابعين لكل ولي أمر وصلة القرابة')}
+          icon={Link2}
+          actionButtonText={t('parents.back_to_list', 'العودة لقائمة الأولياء')}
+          onActionButtonClick={() => setViewMode('list')}
           isRtl={isRtl}
-          onLinksSaved={fetchParents}
-        />
+          t={t}
+        >
+          <ParentStudentLink
+            academyId={academyId}
+            students={students}
+            isRtl={isRtl}
+            onLinksSaved={fetchParents}
+          />
+        </PageLayout>
       </div>
     );
   }
@@ -338,14 +331,18 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
         isRtl={isRtl}
         t={t}
       >
-        <div className="flex justify-end mb-3">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <span className="text-xs font-bold text-semantic-textSecondary">
+            {t('parents.tab_list', 'قائمة الأولياء')}
+          </span>
           <button
             type="button"
             onClick={() => setViewMode('link')}
-            className={`${UI.btnSecondary} w-auto px-4 py-2 text-xs font-bold flex items-center gap-1.5`}
+            className={`${UI.btnSecondary} w-auto px-3.5 py-2 text-xs font-bold flex items-center gap-1.5`}
           >
             <Link2 size={15} />
             <span>{t('parents.tab_link', 'ربط الأبناء')}</span>
+            <BackIcon size={13} className="opacity-70" />
           </button>
         </div>
 
