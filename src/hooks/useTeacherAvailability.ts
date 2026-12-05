@@ -14,16 +14,19 @@ export interface TeacherAvailabilitySlot {
   start_time: string;
   end_time: string;
   timezone?: string | null;
+  notes?: string | null;
   is_active?: boolean;
   is_archived?: boolean;
   archived_at?: string | null;
   created_at?: string;
+  updated_at?: string;
 }
 
 export interface HalaqaScheduleItem {
   id: string;
   name?: Record<string, string> | string | null;
   teacher_id?: string | null;
+  academy_id?: string | null;
   days_of_week?: string[] | null;
   start_time?: string | null;
   end_time?: string | null;
@@ -95,35 +98,36 @@ export const useTeacherAvailability = ({
         };
       }
 
-      let availQuery = supabase
+      const availQuery = supabase
         .from('teacher_availability')
         .select('*')
         .eq('teacher_id', teacherId!)
         .order('day_of_week', { ascending: true })
         .order('start_time', { ascending: true });
 
-      if (hasAcademy) {
-        availQuery = availQuery.or(`academy_id.eq.${academyId},academy_id.is.null`);
-      }
-
-      let halaqasQuery = supabase
+      const halaqasQuery = supabase
         .from('halaqas')
-        .select('id, name, teacher_id, days_of_week, start_time, end_time, is_archived, is_active')
+        .select(
+          'id, name, teacher_id, academy_id, days_of_week, start_time, end_time, is_archived, is_active'
+        )
         .eq('teacher_id', teacherId!)
         .eq('is_archived', false);
-
-      if (hasAcademy) {
-        halaqasQuery = halaqasQuery.eq('academy_id', academyId!);
-      }
 
       const [availRes, halaqasRes] = await Promise.all([availQuery, halaqasQuery]);
 
       if (availRes.error) throw availRes.error;
       if (halaqasRes.error) throw halaqasRes.error;
 
-      const allSlots = (availRes.data || []) as TeacherAvailabilitySlot[];
-      const slots = allSlots.filter((s) => !s.is_archived);
-      const archivedSlots = allSlots
+      const rawSlots = (availRes.data || []) as TeacherAvailabilitySlot[];
+      const matchingAcademySlots = hasAcademy
+        ? rawSlots.filter((s) => !s.academy_id || s.academy_id === academyId)
+        : rawSlots;
+
+      const effectiveSlots =
+        matchingAcademySlots.length > 0 ? matchingAcademySlots : rawSlots;
+
+      const slots = effectiveSlots.filter((s) => !s.is_archived);
+      const archivedSlots = effectiveSlots
         .filter((s) => Boolean(s.is_archived))
         .sort((a, b) => {
           const tA = a.archived_at ? new Date(a.archived_at).getTime() : 0;
@@ -131,18 +135,25 @@ export const useTeacherAvailability = ({
           return tB - tA;
         });
 
+      const rawHalaqas = (halaqasRes.data || []) as HalaqaScheduleItem[];
+      const matchingAcademyHalaqas = hasAcademy
+        ? rawHalaqas.filter((h) => !h.academy_id || h.academy_id === academyId)
+        : rawHalaqas;
+
       return {
         slots,
         archivedSlots,
-        teacherHalaqas: (halaqasRes.data || []) as HalaqaScheduleItem[],
+        teacherHalaqas:
+          matchingAcademyHalaqas.length > 0 ? matchingAcademyHalaqas : rawHalaqas,
       };
     },
     enabled: hasTeacher && enabled,
     retry: 1,
   });
 
-  const invalidateAvailability = useCallback(async () => {
+  const invalidateScheduleQueries = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: ['teacher-availability'] });
+    await queryClient.invalidateQueries({ queryKey: ['halaqas'] });
   }, [queryClient]);
 
   const addSlotsMutation = useMutation({
@@ -152,6 +163,7 @@ export const useTeacherAvailability = ({
         start_time: string;
         end_time: string;
         timezone?: string;
+        notes?: string | null;
         is_active?: boolean;
       }>
     ) => {
@@ -165,6 +177,7 @@ export const useTeacherAvailability = ({
         start_time: slot.start_time,
         end_time: normalizeDbEndTime(slot.start_time, slot.end_time),
         timezone: slot.timezone || DEFAULT_TIMEZONE,
+        notes: slot.notes ?? null,
         is_active: slot.is_active !== false,
         is_archived: false,
       }));
@@ -177,7 +190,7 @@ export const useTeacherAvailability = ({
       if (error) throw error;
       return data;
     },
-    onSuccess: invalidateAvailability,
+    onSuccess: invalidateScheduleQueries,
   });
 
   const updateSlotMutation = useMutation({
@@ -188,7 +201,10 @@ export const useTeacherAvailability = ({
       slotId: string;
       updates: Partial<TeacherAvailabilitySlot>;
     }) => {
-      const cleanUpdates: Record<string, any> = { ...updates };
+      const cleanUpdates: Record<string, any> = {
+        ...updates,
+        updated_at: new Date().toISOString(),
+      };
       if (cleanUpdates.day_of_week) {
         cleanUpdates.day_of_week =
           normalizeDayValue(cleanUpdates.day_of_week) || cleanUpdates.day_of_week;
@@ -210,7 +226,7 @@ export const useTeacherAvailability = ({
       if (error) throw error;
       return data;
     },
-    onSuccess: invalidateAvailability,
+    onSuccess: invalidateScheduleQueries,
   });
 
   const addAvailabilitySlots = useCallback(
@@ -220,6 +236,7 @@ export const useTeacherAvailability = ({
         start_time: string;
         end_time: string;
         timezone?: string;
+        notes?: string | null;
         is_active?: boolean;
       }>
     ): Promise<AvailabilityOperationResult> => {
