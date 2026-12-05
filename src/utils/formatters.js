@@ -1,8 +1,6 @@
 /* src/utils/formatters.js */
-
 import { RIWAYAT_MAP } from '@/constants/riwayat';
 import { COUNTRIES_MAP, COUNTRIES_LIST } from '@/constants/countries';
-
 // ==========================================
 // 1. تنسيق الأسماء وتعدد اللغات
 // ==========================================
@@ -129,24 +127,36 @@ export const parsePhoneNumber = (rawPhone = '') => {
   if (!rawPhone) return { dialCode: '', phone: '' };
 
   const clean = formatDigits(rawPhone).trim();
+  const hasPlus = clean.startsWith('+');
+  const digitsOnly = clean.replace(/\D/g, '');
+
+  if (!digitsOnly) return { dialCode: '', phone: '' };
+
   const list = COUNTRIES_LIST || Object.values(COUNTRIES_MAP || {});
+  const sortedCountries = [...list]
+    .filter((c) => c?.dialCode)
+    .sort((a, b) => {
+      const aLen = String(a.dialCode).replace(/\D/g, '').length;
+      const bLen = String(b.dialCode).replace(/\D/g, '').length;
+      return bLen - aLen;
+    });
 
-  const sortedCountries = [...list].sort(
-    (a, b) => (b.dialCode || '').length - (a.dialCode || '').length
-  );
+  if (hasPlus || !digitsOnly.startsWith('0')) {
+    const foundCountry = sortedCountries.find((c) => {
+      const codeDigits = String(c.dialCode).replace(/\D/g, '');
+      return codeDigits && digitsOnly.startsWith(codeDigits);
+    });
 
-  const foundCountry = sortedCountries.find(
-    (c) => c.dialCode && clean.startsWith(c.dialCode)
-  );
-
-  if (foundCountry) {
-    return {
-      dialCode: foundCountry.dialCode,
-      phone: clean.replace(foundCountry.dialCode, '').trim()
-    };
+    if (foundCountry) {
+      const codeDigits = String(foundCountry.dialCode).replace(/\D/g, '');
+      return {
+        dialCode: foundCountry.dialCode,
+        phone: digitsOnly.slice(codeDigits.length)
+      };
+    }
   }
 
-  return { dialCode: '', phone: clean };
+  return { dialCode: '', phone: digitsOnly };
 };
 
 /**
