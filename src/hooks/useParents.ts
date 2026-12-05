@@ -1,3 +1,4 @@
+/* src/hooks/useParents.ts */
 import { useState, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
@@ -21,14 +22,14 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
 
   const isValidAcademyId = Boolean(
     academyId &&
-    academyId !== 'undefined' &&
-    typeof academyId === 'string' &&
-    academyId.trim() !== ''
+      academyId !== 'undefined' &&
+      academyId !== 'null' &&
+      typeof academyId === 'string' &&
+      academyId.trim() !== ''
   );
 
   const queryKey = ['parents', academyId || 'no-academy', filters];
 
-  // 1. جلب أولياء الأمور بأمان
   const {
     data: parents = [],
     isLoading: loading,
@@ -62,7 +63,6 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
           const term = `%${rawTerm}%`;
           const normalizedTerm = normalizePhone(rawTerm);
 
-          // يدعم البحث سواء كان الاسم نصاً مباشراً أو JSONB مترجم
           query = query.or(
             `name.ilike.${term},name->>ar.ilike.${term},name->>en.ilike.${term},phone.ilike.%${normalizedTerm}%,email.ilike.${term}`
           );
@@ -81,7 +81,6 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
     retry: 1,
   });
 
-  // 2. إنشاء / العثور على ولي أمر برقم الهاتف الموحد
   const upsertParentMutation = useMutation({
     mutationFn: async (parentData: {
       name: string | Record<string, string>;
@@ -91,10 +90,11 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
     }) => {
       if (!isValidAcademyId) throw new Error('Academy ID is missing or invalid');
 
-      const countryCode = parentData.country_code || 'EG';
-      const normalizedPhone = normalizePhone(parentData.phone, countryCode);
+      const countryCode = parentData.country_code || undefined;
+      const normalizedPhone = countryCode
+        ? normalizePhone(parentData.phone, countryCode)
+        : normalizePhone(parentData.phone);
 
-      // أ) البحث أولاً بـ Phone الموحد
       const { data: existingParent } = await supabase
         .from('parents')
         .select('*')
@@ -106,16 +106,17 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
         return existingParent;
       }
 
-      // ب) إن لم يوجد، إنشاء سجل جديد
       const { data: newParent, error } = await supabase
         .from('parents')
-        .insert([{
-          academy_id: academyId!,
-          name: parentData.name,
-          phone: normalizedPhone,
-          email: parentData.email || null,
-          country_code: countryCode,
-        }])
+        .insert([
+          {
+            academy_id: academyId!,
+            name: parentData.name,
+            phone: normalizedPhone,
+            email: parentData.email || null,
+            country_code: countryCode || null,
+          },
+        ])
         .select()
         .single();
 
@@ -129,7 +130,6 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
     },
   });
 
-  // 3. حذف ولي أمر
   const deleteMutation = useMutation({
     mutationFn: async (parentId: string) => {
       const { error } = await supabase.from('parents').delete().eq('id', parentId);
@@ -143,7 +143,12 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
   });
 
   const upsertParent = useCallback(
-    async (parentData: { name: string | Record<string, string>; phone: string; email?: string; country_code?: string }) => {
+    async (parentData: {
+      name: string | Record<string, string>;
+      phone: string;
+      email?: string;
+      country_code?: string;
+    }) => {
       try {
         const result = await upsertParentMutation.mutateAsync(parentData);
         return { success: true, data: result };
@@ -175,6 +180,9 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
     refetch,
     upsertParent,
     deleteParent,
+    isUpserting: upsertParentMutation.isPending,
+    isDeleting: deleteMutation.isPending,
+    academyId: isValidAcademyId ? academyId : null,
   };
 };
 
