@@ -1292,10 +1292,13 @@
     },
     "titles": {
       "admin": "مدير الأكاديمية",
+      "examiner": "مُختبر",
+      "halaqaSupervisor": "مشرف حلقات",
       "islamicStudies": "معلّم مواد شرعية وعربية",
       "manager": "مشرف إداري",
       "nouraniyahTeacher": "معلّم نورانية وتأسيس",
       "quranTeacher": "شيخ حلقة / معلّم قرآن",
+      "reviewTeacher": "معلّم مراجعة",
       "sanadTeacher": "مقرئ ومجيز بالسند",
       "supervisor": "مشرف تعليمي"
     }

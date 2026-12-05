@@ -1028,10 +1028,13 @@
       "updated": "تم تحديث البيانات بنجاح!"
     },
     "titles": {
+      "examiner": "مُختبر",
+      "halaqaSupervisor": "مشرف حلقات",
       "islamicStudies": "معلّم مواد شرعية وعربية",
       "manager": "مشرف إداري",
       "nouraniyahTeacher": "معلّم تأسيس وقاعدة نورانية",
       "quranTeacher": "معلّم قرآن كريم وتسميع",
+      "reviewTeacher": "معلّم مراجعة",
       "sanadTeacher": "مقرئ ومجيز بالسند والقراءات"
     }
   },

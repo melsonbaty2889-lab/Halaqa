@@ -1062,10 +1062,13 @@
     },
     "titles": {
       "admin": "Academy Director",
+      "examiner": "مُختبر",
+      "halaqaSupervisor": "مشرف حلقات",
       "islamicStudies": "Islamic & Arabic Studies Teacher",
       "manager": "مشرف إداري",
       "nouraniyahTeacher": "Foundation & Nooraniyah Teacher",
       "quranTeacher": "Quran & Recitation Teacher",
+      "reviewTeacher": "معلّم مراجعة",
       "sanadTeacher": "Qari & Sanad / Qiraat Teacher"
     }
   },
