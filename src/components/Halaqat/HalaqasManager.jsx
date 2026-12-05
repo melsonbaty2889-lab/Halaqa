@@ -1,9 +1,9 @@
 /* src/components/Halaqat/HalaqasManager.jsx */
-
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookOpen } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useHalaqas } from '@/hooks/useHalaqas';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
 import { normalizeDayValue } from '@/constants/days';
@@ -16,23 +16,107 @@ import {
 import HalaqaCardItem from './HalaqaCardItem';
 import HalaqaFormModal from './HalaqaFormModal';
 
+const extractLocalizedText = (val, currentLang) => {
+  if (!val) return '';
+  if (typeof val === 'string') return val;
+  if (typeof val === 'object') {
+    return (
+      val[currentLang] ||
+      val.ar ||
+      val.en ||
+      val.tr ||
+      val.fr ||
+      val.ur ||
+      val.id ||
+      Object.values(val).find((v) => typeof v === 'string' && v.trim() !== '') ||
+      ''
+    );
+  }
+  return '';
+};
+
 export default function HalaqasManager({
-  halaqas = [],
+  halaqas: propHalaqas,
   teachers = [],
   academyId,
   academyTimezone,
   viewerTimezone,
   timeFormat,
-  onRefresh,
-  isRtl,
+  onRefresh: propOnRefresh,
+  isRtl: propIsRtl,
   isMobile,
-  onCreateHalaqa,
-  onUpdateHalaqa,
-  onToggleArchiveHalaqa,
+  onCreateHalaqa: propOnCreateHalaqa,
+  onUpdateHalaqa: propOnUpdateHalaqa,
+  onToggleArchiveHalaqa: propOnToggleArchiveHalaqa,
   onNavigateToAttendance
 }) {
   const { t, i18n } = useTranslation();
-  const currentLang = i18n?.language || 'ar';
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
+  const isRtl =
+    typeof propIsRtl === 'boolean'
+      ? propIsRtl
+      : i18n?.dir
+      ? i18n.dir() === 'rtl'
+      : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
+
+  const hasExternalList = Array.isArray(propHalaqas);
+
+  const {
+    halaqas: hookHalaqas,
+    loading: hookLoading,
+    refetch: hookRefetch,
+    createHalaqa: hookCreateHalaqa,
+    updateHalaqa: hookUpdateHalaqa,
+    toggleArchiveHalaqa: hookToggleArchiveHalaqa,
+    academyId: resolvedAcademyId
+  } = useHalaqas({
+    academyId,
+    enabled: !hasExternalList
+  });
+
+  const activeAcademyId = resolvedAcademyId || academyId || null;
+  const safeHalaqas = useMemo(
+    () => (hasExternalList ? propHalaqas : Array.isArray(hookHalaqas) ? hookHalaqas : []),
+    [hasExternalList, propHalaqas, hookHalaqas]
+  );
+
+  const handleRefresh = useCallback(async () => {
+    if (propOnRefresh) {
+      await propOnRefresh();
+    } else if (!hasExternalList) {
+      await hookRefetch();
+    }
+  }, [propOnRefresh, hasExternalList, hookRefetch]);
+
+  const handleCreateAction = useCallback(
+    async (payload) => {
+      if (propOnCreateHalaqa) {
+        return propOnCreateHalaqa(payload);
+      }
+      return hookCreateHalaqa(payload);
+    },
+    [propOnCreateHalaqa, hookCreateHalaqa]
+  );
+
+  const handleUpdateAction = useCallback(
+    async (payload) => {
+      if (propOnUpdateHalaqa) {
+        return propOnUpdateHalaqa(payload);
+      }
+      return hookUpdateHalaqa(payload);
+    },
+    [propOnUpdateHalaqa, hookUpdateHalaqa]
+  );
+
+  const handleToggleArchiveAction = useCallback(
+    async (halaqaId, currentArchived) => {
+      if (propOnToggleArchiveHalaqa) {
+        return propOnToggleArchiveHalaqa(halaqaId, currentArchived);
+      }
+      return hookToggleArchiveHalaqa(halaqaId, currentArchived);
+    },
+    [propOnToggleArchiveHalaqa, hookToggleArchiveHalaqa]
+  );
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -54,7 +138,7 @@ export default function HalaqasManager({
   }, [timeFormat]);
 
   const fetchDisplaySettings = useCallback(async () => {
-    if (!academyId || (academyTimezone && timeFormat)) return;
+    if (!activeAcademyId || (academyTimezone && timeFormat)) return;
     try {
       const promises = [];
 
@@ -63,7 +147,7 @@ export default function HalaqasManager({
           supabase
             .from('academies')
             .select('timezone')
-            .eq('id', academyId)
+            .eq('id', activeAcademyId)
             .maybeSingle()
         );
       } else {
@@ -75,7 +159,7 @@ export default function HalaqasManager({
           supabase
             .from('settings')
             .select('value')
-            .eq('academy_id', academyId)
+            .eq('academy_id', activeAcademyId)
             .eq('key', 'time_format')
             .maybeSingle()
         );
@@ -94,7 +178,7 @@ export default function HalaqasManager({
     } catch (err) {
       console.error('Error fetching halaqas display settings:', err);
     }
-  }, [academyId, academyTimezone, timeFormat]);
+  }, [activeAcademyId, academyTimezone, timeFormat]);
 
   useEffect(() => {
     fetchDisplaySettings();
@@ -104,44 +188,39 @@ export default function HalaqasManager({
   const effectiveViewerTz = viewerTimezone || getBrowserTimezone(effectiveSourceTz);
   const effectiveTimeFormat = timeFormat ? normalizeTimeFormat(timeFormat, '12h') : resolvedTimeFormat;
 
-  const safeHalaqas = Array.isArray(halaqas) ? halaqas : [];
+  const stats = useMemo(
+    () => ({
+      total: safeHalaqas.length,
+      active: safeHalaqas.filter((h) => h && h.is_active !== false && !h.is_archived).length,
+      noTeacher: safeHalaqas.filter((h) => h && !h.teacher_id && !h.is_archived).length,
+      archived: safeHalaqas.filter((h) => h && h.is_archived === true).length
+    }),
+    [safeHalaqas]
+  );
 
-  const stats = {
-    total: safeHalaqas.length,
-    active: safeHalaqas.filter((h) => h && h.is_active !== false && !h.is_archived).length,
-    noTeacher: safeHalaqas.filter((h) => h && !h.teacher_id && !h.is_archived).length,
-    archived: safeHalaqas.filter((h) => h && h.is_archived === true).length
-  };
+  const filteredHalaqas = useMemo(
+    () =>
+      safeHalaqas.filter((item) => {
+        if (!item) return false;
 
-  const filteredHalaqas = safeHalaqas.filter((item) => {
-    if (!item) return false;
+        const rawName =
+          extractLocalizedText(item.name, currentLang) ||
+          (typeof item.name_text === 'string' ? item.name_text : '');
 
-    let rawName = '';
-    if (typeof item.name === 'object' && item.name !== null) {
-      rawName =
-        item.name[currentLang] ||
-        item.name.ar ||
-        item.name.en ||
-        Object.values(item.name)[0] ||
-        '';
-    } else if (typeof item.name === 'string') {
-      rawName = item.name;
-    } else if (typeof item.name_text === 'string') {
-      rawName = item.name_text;
-    }
+        const safeSearchQuery = (searchQuery || '').toString().toLowerCase().trim();
+        const safeName = (rawName || '').toString().toLowerCase();
 
-    const safeSearchQuery = (searchQuery || '').toString().toLowerCase();
-    const safeName = (rawName || '').toString().toLowerCase();
+        const matchesSearch = !safeSearchQuery || safeName.includes(safeSearchQuery);
 
-    const matchesSearch = safeName.includes(safeSearchQuery);
+        let matchesStatus = true;
+        if (statusFilter === 'active') matchesStatus = item.is_active !== false && !item.is_archived;
+        if (statusFilter === 'no_teacher') matchesStatus = !item.teacher_id && !item.is_archived;
+        if (statusFilter === 'archived') matchesStatus = item.is_archived === true;
 
-    let matchesStatus = true;
-    if (statusFilter === 'active') matchesStatus = item.is_active !== false && !item.is_archived;
-    if (statusFilter === 'no_teacher') matchesStatus = !item.teacher_id && !item.is_archived;
-    if (statusFilter === 'archived') matchesStatus = item.is_archived === true;
-
-    return matchesSearch && matchesStatus;
-  });
+        return matchesSearch && matchesStatus;
+      }),
+    [safeHalaqas, searchQuery, statusFilter, currentLang]
+  );
 
   const resetFilters = () => {
     setSearchQuery('');
@@ -161,9 +240,8 @@ export default function HalaqasManager({
     if (!item) return;
 
     const nameText =
-      typeof item?.name === 'object' && item?.name !== null
-        ? item.name[currentLang] || item.name.ar || item.name.en || ''
-        : item?.name || item?.name_text || '';
+      extractLocalizedText(item?.name, currentLang) ||
+      (typeof item?.name === 'string' ? item.name : item?.name_text || '');
 
     const rawDays = Array.isArray(item.days_of_week) ? item.days_of_week : [];
     const normalizedDays = Array.from(new Set(rawDays.map(normalizeDayValue))).filter(Boolean);
@@ -188,51 +266,51 @@ export default function HalaqasManager({
   const handleModalSubmit = async (payload) => {
     try {
       if (editingHalaqa?.id) {
-        if (onUpdateHalaqa) {
-          const existingNameObj =
-            typeof editingHalaqa.name === 'object' && editingHalaqa.name !== null
-              ? editingHalaqa.name
-              : { ar: '' };
+        const existingNameObj =
+          typeof editingHalaqa.name === 'object' && editingHalaqa.name !== null
+            ? editingHalaqa.name
+            : { ar: '' };
 
-          const updatedName = {
-            ...existingNameObj,
-            [currentLang]:
-              payload.name_text || payload.name?.[currentLang] || existingNameObj[currentLang] || ''
-          };
+        const updatedName = {
+          ...existingNameObj,
+          [currentLang]:
+            payload.name_text || payload.name?.[currentLang] || existingNameObj[currentLang] || ''
+        };
 
-          const cleanDays = Array.from(
-            new Set(
-              (Array.isArray(payload.days_of_week) ? payload.days_of_week : []).map(normalizeDayValue)
-            )
-          ).filter(Boolean);
+        const cleanDays = Array.from(
+          new Set(
+            (Array.isArray(payload.days_of_week) ? payload.days_of_week : []).map(normalizeDayValue)
+          )
+        ).filter(Boolean);
 
-          const updatePayload = {
-            id: editingHalaqa.id,
-            name: updatedName,
-            teacher_id: payload.teacher_id || null,
-            days_of_week: cleanDays,
-            start_time: payload.start_time || null,
-            end_time: payload.end_time || null,
-            max_students: Number(payload.max_students) || 15,
-            educational_track: payload.educational_track || 'hifz',
-            teaching_type: payload.teaching_type || 'online',
-            target_audience: payload.target_audience || 'kids'
-          };
+        const updatePayload = {
+          id: editingHalaqa.id,
+          name: updatedName,
+          teacher_id: payload.teacher_id || null,
+          days_of_week: cleanDays,
+          start_time: payload.start_time || null,
+          end_time: payload.end_time || null,
+          max_students: Number(payload.max_students) || 15,
+          educational_track: payload.educational_track || 'hifz',
+          teaching_type: payload.teaching_type || 'online',
+          target_audience: payload.target_audience || 'kids'
+        };
 
-          await onUpdateHalaqa(updatePayload);
-        }
-      } else if (onCreateHalaqa) {
+        await handleUpdateAction(updatePayload);
+      } else {
         const cleanDaysCreate = Array.from(
           new Set(
             (Array.isArray(payload.days_of_week) ? payload.days_of_week : []).map(normalizeDayValue)
           )
         ).filter(Boolean);
 
-        await onCreateHalaqa({ ...payload, days_of_week: cleanDaysCreate });
+        await handleCreateAction({ ...payload, days_of_week: cleanDaysCreate });
       }
       setIsAddModalOpen(false);
       setEditingHalaqa(null);
-      if (onRefresh) onRefresh();
+      if (propOnRefresh) {
+        await propOnRefresh();
+      }
     } catch (err) {
       console.error('Error submitting halaqa form:', err);
     }
@@ -241,9 +319,7 @@ export default function HalaqasManager({
   const handleToggleArchive = async (halaqa) => {
     if (!halaqa?.id) return;
     try {
-      if (onToggleArchiveHalaqa) {
-        await onToggleArchiveHalaqa(halaqa.id, Boolean(halaqa.is_archived));
-      }
+      await handleToggleArchiveAction(halaqa.id, Boolean(halaqa.is_archived));
     } catch (err) {
       console.error('Error toggling archive status:', err);
     }
@@ -381,9 +457,9 @@ export default function HalaqasManager({
         filteredCount={filteredHalaqas.length}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={resetFilters}
-        onRefresh={onRefresh}
+        onRefresh={handleRefresh}
         countUnitText={t('common.halaqaUnit', 'حلقة')}
-        isLoading={false}
+        isLoading={!hasExternalList && hookLoading}
         isRtl={isRtl}
         t={t}
       >
@@ -424,7 +500,7 @@ export default function HalaqasManager({
           setFormData={setEditingHalaqa}
           handleSubmit={handleModalSubmit}
           teachers={teachers}
-          academyId={academyId}
+          academyId={activeAcademyId}
         />
       )}
     </>
