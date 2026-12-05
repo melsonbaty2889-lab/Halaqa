@@ -5,7 +5,6 @@ import { Users, Link2, Edit3, Phone, Mail, CheckCircle2, XCircle } from 'lucide-
 import { supabase } from '@/lib/supabase';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
-import { UI } from '@/theme/styles';
 
 import ParentModal from './ParentModal';
 import ParentStudentLink from './ParentStudentLink';
@@ -137,7 +136,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
   ];
 
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} className="space-y-4">
+    <div dir={isRtl ? 'rtl' : 'ltr'} className="font-cairo space-y-4">
       <PageLayout
         title={t('parents.title', 'شؤون أولياء الأمور')}
         subtitle={t('parents.subtitle', 'إدارة بيانات الأولياء وربطهم بالطلاب المحفظين')}
@@ -151,7 +150,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
               className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
                 statusFilter === 'all'
                   ? 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary'
-                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+                  : 'border-semantic-borderCard hover:border-semantic-borderHover'
               }`}
             >
               <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-actionPrimary" />
@@ -168,7 +167,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
               className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
                 statusFilter === 'active'
                   ? 'border-semantic-success ring-1 ring-semantic-success'
-                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+                  : 'border-semantic-borderCard hover:border-semantic-borderHover'
               }`}
             >
               <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-success" />
@@ -184,15 +183,15 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
               onClick={() => setStatusFilter('inactive')}
               className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
                 statusFilter === 'inactive'
-                  ? 'border-semantic-error ring-1 ring-semantic-error'
-                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+                  ? 'border-semantic-danger ring-1 ring-semantic-danger'
+                  : 'border-semantic-borderCard hover:border-semantic-borderHover'
               }`}
             >
-              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-error" />
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-danger" />
               <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
                 {t('status_inactive', 'غير نشط')}
               </p>
-              <p className="text-base sm:text-xl font-bold text-semantic-error mt-1">
+              <p className="text-base sm:text-xl font-bold text-semantic-danger mt-1">
                 {stats.inactive}
               </p>
             </div>
@@ -201,15 +200,15 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
               onClick={() => setStatusFilter('with_email')}
               className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
                 statusFilter === 'with_email'
-                  ? 'border-semantic-warning ring-1 ring-semantic-warning'
-                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+                  ? 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary'
+                  : 'border-semantic-borderCard hover:border-semantic-borderHover'
               }`}
             >
-              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-warning" />
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-actionPrimary" />
               <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
                 {t('parents.with_email_short', 'بريد إلكتروني')}
               </p>
-              <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">
+              <p className="text-base sm:text-xl font-bold text-semantic-actionPrimary mt-1">
                 {stats.withEmail}
               </p>
             </div>
@@ -285,7 +284,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
                 return (
                   <div
                     key={p.id}
-                    className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 flex flex-col justify-between gap-3 hover:border-semantic-actionPrimary/50 transition"
+                    className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 flex flex-col justify-between gap-3 hover:border-semantic-borderHover transition"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 space-y-1">
@@ -296,8 +295,8 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                               isActive
-                                ? 'bg-emerald-500/10 text-semantic-success border-emerald-500/30'
-                                : 'bg-semantic-dangerBg text-semantic-error border-semantic-error/30'
+                                ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
+                                : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/40'
                             }`}
                           >
                             {isActive ? 'نشط' : 'غير نشط'}
@@ -310,7 +309,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
                         </div>
 
                         <div className="flex items-center gap-1.5 text-xs text-semantic-textSecondary truncate">
-                          <Mail size={13} className="shrink-0 text-semantic-textSecondary" />
+                          <Mail size={13} className="shrink-0 text-semantic-textMuted" />
                           <span className="truncate">{p.email || 'غير مدخل'}</span>
                         </div>
                       </div>
@@ -319,7 +318,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
                         <button
                           type="button"
                           onClick={() => handleToggleActive(p)}
-                          className="bg-semantic-surfaceInput border border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary p-2 rounded-xl cursor-pointer transition"
+                          className="bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary hover:border-semantic-borderHover p-2 rounded-xl cursor-pointer transition"
                           title={isActive ? 'تعطيل' : 'تفعيل'}
                         >
                           {isActive ? <XCircle size={15} /> : <CheckCircle2 size={15} />}
@@ -327,7 +326,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(p)}
-                          className="bg-semantic-surfaceInput border border-semantic-borderCard text-semantic-actionPrimary hover:bg-semantic-surfaceInput/80 p-2 rounded-xl cursor-pointer transition"
+                          className="bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary hover:border-semantic-borderHover p-2 rounded-xl cursor-pointer transition"
                           title="تعديل"
                         >
                           <Edit3 size={15} />
@@ -340,7 +339,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
             </div>
           ) : (
             <div className="text-center py-12 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard space-y-2">
-              <Users className="w-10 h-10 text-semantic-textSecondary opacity-60 mx-auto" />
+              <Users className="w-10 h-10 text-semantic-textMuted mx-auto" />
               <p className="text-semantic-textPrimary font-medium text-sm">
                 {hasActiveFilters
                   ? t('no_search_results', 'لم يتم العثور على نتائج تطابق بحثك.')
@@ -349,7 +348,12 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
             </div>
           )
         ) : (
-          <ParentStudentLink academyId={academyId} students={students} isRtl={isRtl} />
+          <ParentStudentLink
+            academyId={academyId}
+            students={students}
+            isRtl={isRtl}
+            onLinksSaved={fetchParents}
+          />
         )}
       </PageLayout>
 
