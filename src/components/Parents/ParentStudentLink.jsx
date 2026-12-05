@@ -201,9 +201,11 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
     return label.toLowerCase().includes(searchQuery.trim().toLowerCase());
   });
 
+  const dir = isRtl ? 'rtl' : 'ltr';
+
   return (
     <div
-      dir={isRtl ? 'rtl' : 'ltr'}
+      dir={dir}
       className="w-full max-w-4xl mx-auto text-semantic-textPrimary font-['Cairo',system-ui,sans-serif] text-start"
     >
       {statusMsg && (
@@ -224,6 +226,8 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
             اختر ولي الأمر:
           </label>
           <Select
+            title="اختر ولي الأمر"
+            dir={dir}
             value={selectedParentId}
             onChange={(val) => setSelectedParentId(val ?? '')}
             options={parentOptions}
@@ -236,6 +240,8 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
             صلة القرابة:
           </label>
           <Select
+            title="صلة القرابة"
+            dir={dir}
             value={relationshipType}
             onChange={(val) => setRelationshipType(val || 'father')}
             options={relationshipOptions}
