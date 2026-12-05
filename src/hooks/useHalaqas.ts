@@ -1,5 +1,4 @@
 /* src/hooks/useHalaqas.ts */
-
 import { useState, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
@@ -12,41 +11,71 @@ export interface UseHalaqasOptions {
   enabled?: boolean;
 }
 
+export interface HalaqaOperationResult<T = any> {
+  success: boolean;
+  data?: T;
+  error?: string;
+}
+
+const isValidAcademyId = (id?: string | null): id is string =>
+  Boolean(
+    id &&
+      id !== 'undefined' &&
+      id !== 'null' &&
+      id !== 'temp_no_academy' &&
+      typeof id === 'string' &&
+      id.trim() !== ''
+  );
+
+const resolveAcademyId = (propAcademyId?: string | null): string | null => {
+  if (isValidAcademyId(propAcademyId)) return propAcademyId;
+  if (typeof window !== 'undefined') {
+    const stored =
+      localStorage.getItem('active_academy_id') || localStorage.getItem('academy_id');
+    if (isValidAcademyId(stored)) return stored;
+  }
+  return null;
+};
+
+const sanitizeHalaqaPayload = (data: Partial<Halaqa>) => {
+  const cleaned = { ...data };
+  delete cleaned.id;
+  delete cleaned.academyId;
+  delete cleaned.track;
+  delete cleaned.type;
+  delete cleaned.timezone;
+  delete cleaned.selectedDays;
+  delete cleaned.name_text;
+  delete cleaned.teachers;
+  delete cleaned.curricula;
+  delete cleaned.student_halaqas;
+  delete cleaned.students;
+  delete cleaned.students_count;
+  delete cleaned.student_count;
+  delete cleaned.created_at;
+  return cleaned;
+};
+
 export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | null) => {
   const queryClient = useQueryClient();
 
-  // 🛡️ معالجة مرنة للمدخلات: التعرف على ما إذا كان المدخل نصاً مباشراً أم كائن خيارات
-  const propAcademyId = 
-    typeof optionsOrAcademyId === 'string' || optionsOrAcademyId === null 
-      ? optionsOrAcademyId 
+  const propAcademyId =
+    typeof optionsOrAcademyId === 'string' || optionsOrAcademyId === null
+      ? optionsOrAcademyId
       : (optionsOrAcademyId as UseHalaqasOptions)?.academyId;
-      
-  const initialFilters = 
-    typeof optionsOrAcademyId === 'object' && optionsOrAcademyId !== null 
-      ? (optionsOrAcademyId as UseHalaqasOptions)?.initialFilters 
+
+  const initialFilters =
+    typeof optionsOrAcademyId === 'object' && optionsOrAcademyId !== null
+      ? (optionsOrAcademyId as UseHalaqasOptions)?.initialFilters
       : undefined;
-      
-  const enabled = 
-    typeof optionsOrAcademyId === 'object' && optionsOrAcademyId !== null 
-      ? (optionsOrAcademyId as UseHalaqasOptions)?.enabled ?? true 
+
+  const enabled =
+    typeof optionsOrAcademyId === 'object' && optionsOrAcademyId !== null
+      ? (optionsOrAcademyId as UseHalaqasOptions)?.enabled ?? true
       : true;
 
-  // 🛡️ استخراج معرّف الأكاديمية واستبعاد القيم غير الصالحة
-  const getResolvedAcademyId = () => {
-    if (propAcademyId && propAcademyId !== 'undefined' && propAcademyId !== 'null' && propAcademyId !== 'temp_no_academy') {
-      return propAcademyId;
-    }
-    if (typeof window !== 'undefined') {
-      return (
-        localStorage.getItem('active_academy_id') ||
-        localStorage.getItem('academy_id') ||
-        null
-      );
-    }
-    return null;
-  };
-
-  const academyId = getResolvedAcademyId();
+  const academyId = resolveAcademyId(propAcademyId);
+  const hasAcademy = isValidAcademyId(academyId);
 
   const [filters, setFilters] = useState<HalaqaFilters>({
     searchTerm: '',
@@ -57,14 +86,7 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
     ...initialFilters,
   });
 
-  const isValidAcademyId = Boolean(
-    academyId &&
-    academyId !== 'undefined' &&
-    typeof academyId === 'string' &&
-    academyId.trim() !== ''
-  );
-
-  const queryKey = ['halaqas', academyId || 'no-academy'];
+  const queryKey = ['halaqas', hasAcademy ? academyId : 'no-academy', filters];
 
   const {
     data: halaqas = [],
@@ -74,10 +96,12 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
   } = useQuery({
     queryKey,
     queryFn: async (): Promise<Halaqa[]> => {
-      if (!isValidAcademyId) return [];
+      if (!hasAcademy) return [];
 
       try {
-        const { data: { user } } = await supabase.auth.getUser();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
         let userRole = 'admin';
         let currentTeacherRecordId: string | null = null;
 
@@ -122,6 +146,10 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
           `)
           .eq('academy_id', academyId!);
 
+        if (typeof filters.is_archived === 'boolean') {
+          query = query.eq('is_archived', filters.is_archived);
+        }
+
         if (userRole === 'teacher' && currentTeacherRecordId) {
           query = query.eq('teacher_id', currentTeacherRecordId);
         }
@@ -145,7 +173,9 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
           );
         }
 
-        const { data: halaqasData, error: halaqasError } = await query.order('created_at', { ascending: false });
+        const { data: halaqasData, error: halaqasError } = await query.order('created_at', {
+          ascending: false,
+        });
         if (halaqasError) throw halaqasError;
 
         if (!halaqasData || halaqasData.length === 0) return [];
@@ -179,49 +209,21 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
         return [];
       }
     },
-    enabled: isValidAcademyId && enabled,
+    enabled: hasAcademy && enabled,
     retry: 1,
   });
 
-  const sanitizeHalaqaPayload = (data: Partial<Halaqa>) => {
-    const cleaned = { ...data };
-    delete cleaned.id;
-    delete cleaned.academyId;
-    delete cleaned.track;
-    delete cleaned.type;
-    delete cleaned.timezone;
-    delete cleaned.selectedDays;
-    delete cleaned.name_text;
-    delete cleaned.teachers;
-    delete cleaned.curricula;
-    delete cleaned.student_halaqas;
-    delete cleaned.students;
-    delete cleaned.students_count;
-    delete cleaned.student_count;
-    delete cleaned.created_at;
-    return cleaned;
-  };
-
   const createHalaqaMutation = useMutation({
     mutationFn: async (halaqaData: Partial<Halaqa>) => {
-      const currentAcademyId = academyId || localStorage.getItem('active_academy_id') || localStorage.getItem('academy_id');
-      
-      const isCurrentValid = Boolean(
-        currentAcademyId &&
-        currentAcademyId !== 'undefined' &&
-        typeof currentAcademyId === 'string' &&
-        currentAcademyId.trim() !== ''
-      );
-
-      if (!isCurrentValid) {
+      const targetAcademyId = resolveAcademyId(academyId);
+      if (!isValidAcademyId(targetAcademyId)) {
         throw new Error('معرف الأكاديمية غير صالح أو غير موجود في الجلسة');
       }
 
       const cleanedData = sanitizeHalaqaPayload(halaqaData);
-
       const payload = {
         ...cleanedData,
-        academy_id: currentAcademyId,
+        academy_id: targetAcademyId,
         start_time: formatTimeForDb(halaqaData.start_time),
         end_time: formatTimeForDb(halaqaData.end_time),
       };
@@ -236,14 +238,15 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['halaqas'] });
+      if (hasAcademy) {
+        queryClient.invalidateQueries({ queryKey: ['halaqas', academyId] });
+      }
     },
   });
 
   const updateHalaqaMutation = useMutation({
     mutationFn: async ({ id, ...halaqaData }: Partial<Halaqa> & { id: string }) => {
       const cleanedData = sanitizeHalaqaPayload(halaqaData);
-
       const payload: any = {
         ...cleanedData,
         updated_at: new Date().toISOString(),
@@ -263,12 +266,20 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['halaqas'] });
+      if (hasAcademy) {
+        queryClient.invalidateQueries({ queryKey: ['halaqas', academyId] });
+      }
     },
   });
 
   const archiveMutation = useMutation({
-    mutationFn: async ({ halaqaId, currentArchived }: { halaqaId: string; currentArchived: boolean }) => {
+    mutationFn: async ({
+      halaqaId,
+      currentArchived,
+    }: {
+      halaqaId: string;
+      currentArchived: boolean;
+    }) => {
       const { error } = await supabase
         .from('halaqas')
         .update({
@@ -281,7 +292,6 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
     },
     onMutate: async ({ halaqaId, currentArchived }) => {
       await queryClient.cancelQueries({ queryKey });
-
       const previousHalaqas = queryClient.getQueryData<Halaqa[]>(queryKey);
 
       if (previousHalaqas) {
@@ -300,12 +310,14 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey });
+      if (hasAcademy) {
+        queryClient.invalidateQueries({ queryKey: ['halaqas', academyId] });
+      }
     },
   });
 
   const createHalaqa = useCallback(
-    async (data: Partial<Halaqa>) => {
+    async (data: Partial<Halaqa>): Promise<HalaqaOperationResult<Halaqa>> => {
       try {
         const result = await createHalaqaMutation.mutateAsync(data);
         return { success: true, data: result };
@@ -317,7 +329,9 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
   );
 
   const updateHalaqa = useCallback(
-    async (data: Partial<Halaqa> & { id: string }) => {
+    async (
+      data: Partial<Halaqa> & { id: string }
+    ): Promise<HalaqaOperationResult<Halaqa>> => {
       try {
         const result = await updateHalaqaMutation.mutateAsync(data);
         return { success: true, data: result };
@@ -329,7 +343,7 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
   );
 
   const toggleArchiveHalaqa = useCallback(
-    async (halaqaId: string, currentArchived: boolean) => {
+    async (halaqaId: string, currentArchived: boolean): Promise<HalaqaOperationResult> => {
       try {
         await archiveMutation.mutateAsync({ halaqaId, currentArchived });
         return { success: true };
@@ -340,19 +354,24 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
     [archiveMutation]
   );
 
+  const handleRefetch = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
+
   return {
     halaqas,
     loading,
     error: queryError ? (queryError as Error).message : null,
     filters,
     setFilters,
-    refetch,
+    refetch: handleRefetch,
     createHalaqa,
     updateHalaqa,
     toggleArchiveHalaqa,
     isCreating: createHalaqaMutation.isPending,
     isUpdating: updateHalaqaMutation.isPending,
-    academyId,
+    isTogglingArchive: archiveMutation.isPending,
+    academyId: hasAcademy ? academyId : null,
   };
 };
 
