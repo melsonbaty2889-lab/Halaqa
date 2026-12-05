@@ -1,4 +1,6 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+/* src/hooks/useTeachers.ts */
+import { useCallback } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { normalizePhone } from '@/utils/formatters';
 
@@ -33,98 +35,90 @@ export interface Teacher {
 
 export interface UseTeachersProps {
   academyId?: string | null;
+  enabled?: boolean;
 }
 
-export interface UseTeachersReturn {
-  teachers: Teacher[];
-  loading: boolean;
-  error: string | null;
-  refetch: () => Promise<void>;
-  addTeacher: (teacherData: Partial<Teacher>) => Promise<Teacher | null>;
-  updateTeacher: (id: string, teacherData: Partial<Teacher>) => Promise<boolean>;
+export interface TeacherOperationResult<T = any> {
+  success: boolean;
+  data?: T;
+  error?: string;
 }
 
-export const useTeachers = ({ academyId }: UseTeachersProps = {}): UseTeachersReturn => {
-  const [teachers, setTeachers] = useState<Teacher[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const isMountedRef = useRef<boolean>(true);
+const isValidAcademyIdValue = (id?: string | null): id is string =>
+  Boolean(
+    id &&
+      id !== 'undefined' &&
+      id !== 'null' &&
+      id !== 'temp_no_academy' &&
+      typeof id === 'string' &&
+      id.trim() !== ''
+  );
 
-  const fetchTeachers = useCallback(async () => {
-    try {
-      if (isMountedRef.current) {
-        setLoading(true);
-        setError(null);
-      }
+const sanitizePayload = (data: Partial<Teacher>) => {
+  const payload = { ...data };
+  delete payload.country_code;
+  delete payload.academy_teachers;
+  delete payload.id;
+  delete payload.created_at;
+  delete payload.updated_at;
+  return payload;
+};
 
-      let fetchedTeachers: Teacher[] = [];
+export const useTeachers = ({ academyId, enabled = true }: UseTeachersProps = {}) => {
+  const queryClient = useQueryClient();
+  const hasAcademy = isValidAcademyIdValue(academyId);
+  const queryKey = ['teachers', hasAcademy ? academyId : 'all'];
 
-      if (academyId) {
-        // 1. جلب علاقات الأكاديمية أولاً لتجنب أي مشاكل في الـ Schema Cache للـ Joins
+  const {
+    data: teachers = [],
+    isLoading: loading,
+    error: queryError,
+    refetch,
+  } = useQuery({
+    queryKey,
+    queryFn: async (): Promise<Teacher[]> => {
+      if (hasAcademy) {
         const { data: relations, error: relError } = await supabase
           .from('academy_teachers')
           .select('teacher_id, is_active')
-          .eq('academy_id', academyId);
+          .eq('academy_id', academyId!);
 
         if (relError) throw relError;
 
         const teacherIds = (relations || []).map((r: any) => r.teacher_id);
+        if (teacherIds.length === 0) return [];
 
-        if (teacherIds.length > 0) {
-          const { data: teachersData, error: teachersError } = await supabase
-            .from('teachers')
-            .select('*')
-            .in('id', teacherIds)
-            .eq('is_archived', false)
-            .order('created_at', { ascending: false });
-
-          if (teachersError) throw teachersError;
-          fetchedTeachers = (teachersData || []) as Teacher[];
-        }
-      } else {
-        // 2. جلب كافة المعلمين في حال عدم تحديد أكاديمية
-        const { data, error: supabaseError } = await supabase
+        const { data: teachersData, error: teachersError } = await supabase
           .from('teachers')
           .select('*')
+          .in('id', teacherIds)
           .eq('is_archived', false)
           .order('created_at', { ascending: false });
 
-        if (supabaseError) throw supabaseError;
-        fetchedTeachers = (data || []) as Teacher[];
+        if (teachersError) throw teachersError;
+        return (teachersData || []) as Teacher[];
       }
 
-      if (isMountedRef.current) {
-        setTeachers(fetchedTeachers);
-      }
-    } catch (err: any) {
-      console.error('🚨 Error fetching teachers:', err);
-      if (isMountedRef.current) {
-        setError(err?.message || 'حدث خطأ أثناء جلب بيانات المعلمين');
-      }
-    } finally {
-      if (isMountedRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [academyId]);
+      const { data, error: supabaseError } = await supabase
+        .from('teachers')
+        .select('*')
+        .eq('is_archived', false)
+        .order('created_at', { ascending: false });
 
-  const sanitizePayload = (data: Partial<Teacher>) => {
-    const payload = { ...data };
-    delete payload.country_code;
-    delete payload.academy_teachers;
-    delete payload.id;
-    delete payload.created_at;
-    delete payload.updated_at;
-    return payload;
-  };
+      if (supabaseError) throw supabaseError;
+      return (data || []) as Teacher[];
+    },
+    enabled,
+    retry: 1,
+  });
 
-  const addTeacher = async (teacherData: Partial<Teacher>): Promise<Teacher | null> => {
-    try {
-      if (isMountedRef.current) setError(null);
-
-      const countryCode = teacherData.country_code || teacherData.country || 'EG';
+  const addTeacherMutation = useMutation({
+    mutationFn: async (teacherData: Partial<Teacher>): Promise<Teacher> => {
+      const countryCode = teacherData.country_code || teacherData.country || undefined;
       const normalizedPhone = teacherData.phone
-        ? normalizePhone(teacherData.phone, countryCode)
+        ? countryCode
+          ? normalizePhone(teacherData.phone, countryCode)
+          : normalizePhone(teacherData.phone)
         : null;
 
       const payload = sanitizePayload({
@@ -140,67 +134,100 @@ export const useTeachers = ({ academyId }: UseTeachersProps = {}): UseTeachersRe
 
       if (insertError) throw insertError;
 
-      if (academyId && newTeacher) {
+      if (hasAcademy && newTeacher) {
         const { error: relError } = await supabase
           .from('academy_teachers')
-          .insert([{ academy_id: academyId, teacher_id: newTeacher.id, is_active: true }]);
+          .insert([{ academy_id: academyId!, teacher_id: newTeacher.id, is_active: true }]);
 
         if (relError) throw relError;
       }
 
-      await fetchTeachers();
       return newTeacher as Teacher;
-    } catch (err: any) {
-      console.error('🚨 Error adding teacher:', err);
-      if (isMountedRef.current) {
-        setError(err?.message || 'حدث خطأ أثناء إضافة المعلم');
-      }
-      return null;
-    }
-  };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey });
+    },
+  });
 
-  const updateTeacher = async (id: string, teacherData: Partial<Teacher>): Promise<boolean> => {
-    try {
-      if (isMountedRef.current) setError(null);
-
-      const countryCode = teacherData.country_code || teacherData.country || 'EG';
+  const updateTeacherMutation = useMutation({
+    mutationFn: async ({
+      id,
+      teacherData,
+    }: {
+      id: string;
+      teacherData: Partial<Teacher>;
+    }): Promise<Teacher> => {
+      const countryCode = teacherData.country_code || teacherData.country || undefined;
       const normalizedPhone = teacherData.phone
-        ? normalizePhone(teacherData.phone, countryCode)
+        ? countryCode
+          ? normalizePhone(teacherData.phone, countryCode)
+          : normalizePhone(teacherData.phone)
         : teacherData.phone;
 
       const payload = sanitizePayload({
         ...teacherData,
-        ...(teacherData.phone && { phone: normalizedPhone }),
+        ...(teacherData.phone !== undefined && { phone: normalizedPhone }),
       });
 
-      const { error: updateError } = await supabase
+      const { data, error: updateError } = await supabase
         .from('teachers')
         .update(payload)
-        .eq('id', id);
+        .eq('id', id)
+        .select()
+        .single();
 
       if (updateError) throw updateError;
+      return data as Teacher;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey });
+    },
+  });
 
-      await fetchTeachers();
-      return true;
-    } catch (err: any) {
-      console.error('🚨 Error updating teacher:', err);
-      if (isMountedRef.current) {
-        setError(err?.message || 'حدث خطأ أثناء تحديث بيانات المعلم');
+  const addTeacher = useCallback(
+    async (teacherData: Partial<Teacher>): Promise<TeacherOperationResult<Teacher>> => {
+      try {
+        const created = await addTeacherMutation.mutateAsync(teacherData);
+        return { success: true, data: created };
+      } catch (err: any) {
+        console.error('🚨 Error adding teacher:', err);
+        return { success: false, error: err?.message || 'حدث خطأ أثناء إضافة المعلم' };
       }
-      return false;
-    }
+    },
+    [addTeacherMutation]
+  );
+
+  const updateTeacher = useCallback(
+    async (
+      id: string,
+      teacherData: Partial<Teacher>
+    ): Promise<TeacherOperationResult<Teacher>> => {
+      try {
+        const updated = await updateTeacherMutation.mutateAsync({ id, teacherData });
+        return { success: true, data: updated };
+      } catch (err: any) {
+        console.error('🚨 Error updating teacher:', err);
+        return { success: false, error: err?.message || 'حدث خطأ أثناء تحديث بيانات المعلم' };
+      }
+    },
+    [updateTeacherMutation]
+  );
+
+  const handleRefetch = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
+
+  return {
+    teachers,
+    loading,
+    error: queryError ? (queryError as Error).message : null,
+    refetch: handleRefetch,
+    addTeacher,
+    updateTeacher,
+    isAdding: addTeacherMutation.isPending,
+    isUpdating: updateTeacherMutation.isPending,
+    academyId: hasAcademy ? academyId! : null,
   };
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    fetchTeachers();
-
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, [fetchTeachers]);
-
-  return { teachers, loading, error, refetch: fetchTeachers, addTeacher, updateTeacher };
 };
 
 export default useTeachers;
