@@ -35,7 +35,8 @@ const INITIAL_FORM_DATA = {
 
 const ALLOWED_TEACHING_MODES = ['online', 'offline', 'hybrid'];
 
-const extractValue = (val) => (val && typeof val === 'object' && 'target' in val ? val.target.value : val);
+const extractValue = (val) =>
+  val && typeof val === 'object' && 'target' in val ? val.target.value : val;
 
 const parseTeacherPhone = (rawPhone) => {
   const clean = String(rawPhone || '').trim();
@@ -60,7 +61,9 @@ const mapTeacherToForm = (teacher) => {
   const { countryCode, phone } = parseTeacherPhone(teacher.phone);
   const mappedRole =
     meta.system_role ||
-    (teacher.specialization === 'manager' || teacher.specialization === 'admin' ? 'manager' : 'teacher');
+    (teacher.specialization === 'manager' || teacher.specialization === 'admin'
+      ? 'manager'
+      : 'teacher');
 
   return {
     name: teacher.name || '',
@@ -68,8 +71,10 @@ const mapTeacherToForm = (teacher) => {
     phone,
     countryCode,
     role: mappedRole,
-    title: teacher.specialization || meta.selected_title || '',
-    teachingMode: ALLOWED_TEACHING_MODES.includes(teacher.teaching_mode) ? teacher.teaching_mode : 'online',
+    title: meta.selected_title || teacher.specialization || '',
+    teachingMode: ALLOWED_TEACHING_MODES.includes(teacher.teaching_mode)
+      ? teacher.teaching_mode
+      : 'online',
     experienceYears:
       teacher.experience_years !== null && teacher.experience_years !== undefined
         ? String(teacher.experience_years)
@@ -83,7 +88,8 @@ const mapTeacherToForm = (teacher) => {
     ijazat: Array.isArray(teacher.ijazas) ? teacher.ijazas : [],
     compensationType: compType,
     hourlyRate: compType === 'hourly' && teacher.hourly_rate ? String(teacher.hourly_rate) : '',
-    monthlySalary: compType === 'monthly' && teacher.monthly_salary ? String(teacher.monthly_salary) : '',
+    monthlySalary:
+      compType === 'monthly' && teacher.monthly_salary ? String(teacher.monthly_salary) : '',
     currency: meta.currency || ''
   };
 };
@@ -116,10 +122,16 @@ export default function AddStaffModal({
   }, [isModalVisible, isEditMode, initialTeacher]);
 
   const titlesList = useMemo(() => getStaffTitles(t), [t]);
-  const allowedSpecializations = useMemo(() => titlesList.map((item) => item.value), [titlesList]);
+  const allowedSpecializations = useMemo(
+    () => titlesList.map((item) => item.value),
+    [titlesList]
+  );
   const timezoneOptions = useMemo(() => getTimezoneOptions(t), [t]);
   const ijazatOptions = useMemo(() => getIjazatOptions(t), [t]);
-  const allowedIjazaIds = useMemo(() => new Set(ijazatOptions.map((item) => item.id)), [ijazatOptions]);
+  const allowedIjazaIds = useMemo(
+    () => new Set(ijazatOptions.map((item) => item.id)),
+    [ijazatOptions]
+  );
   const currenciesList = useMemo(() => getCurrencies(t), [t]);
 
   const teachingModeOptions = useMemo(
@@ -215,7 +227,10 @@ export default function AddStaffModal({
     if (e?.preventDefault) e.preventDefault();
 
     if (!formData.name.trim()) {
-      setFeedback({ type: 'error', message: t('staff.errors.nameRequired', 'يرجى إدخال اسم الكادر كاملاً') });
+      setFeedback({
+        type: 'error',
+        message: t('staff.errors.nameRequired', 'يرجى إدخال اسم الكادر كاملاً')
+      });
       return;
     }
 
@@ -228,7 +243,9 @@ export default function AddStaffModal({
       if (submitCallback) {
         await submitCallback(formData, initialTeacher);
       } else {
-        const dbEmploymentType = ['volunteer', 'hourly', 'monthly'].includes(formData.compensationType)
+        const dbEmploymentType = ['volunteer', 'hourly', 'monthly'].includes(
+          formData.compensationType
+        )
           ? formData.compensationType
           : 'monthly';
 
@@ -251,7 +268,7 @@ export default function AddStaffModal({
         const fullPhoneNumber = normalizedPhone ? `+${normalizedPhone}` : rawPhone || null;
 
         const fallbackSpecialization = allowedSpecializations[0] || 'quran_teacher';
-        const rawTitle = formData.title || (formData.role === 'manager' ? 'manager' : fallbackSpecialization);
+        const rawTitle = formData.title || '';
         const validSpecialization = allowedSpecializations.includes(rawTitle)
           ? rawTitle
           : fallbackSpecialization;
@@ -292,7 +309,7 @@ export default function AddStaffModal({
             ...existingMeta,
             currency: formData.currency || null,
             system_role: formData.role || 'teacher',
-            selected_title: formData.title || null
+            selected_title: formData.title || validSpecialization
           }
         };
 
@@ -337,7 +354,9 @@ export default function AddStaffModal({
     } catch (err) {
       setFeedback({
         type: 'error',
-        message: err.message || t('common.errorOccurred', 'حدث خطأ أثناء حفظ البيانات، يرجى المحاولة لاحقاً')
+        message:
+          err.message ||
+          t('common.errorOccurred', 'حدث خطأ أثناء حفظ البيانات، يرجى المحاولة لاحقاً')
       });
     } finally {
       setLoading(false);
@@ -345,6 +364,13 @@ export default function AddStaffModal({
   };
 
   const selectPlaceholder = t('selectPlaceholder', 'اختر...');
+  const titleFieldLabel = t('staff.fields.title', 'الصفة / المسمى العلمي');
+  const teachingModeLabel = t('teachers.teachingMode', 'نظام التدريس');
+  const countryLabel = t('staff.fields.country', 'بلد الإقامة');
+  const timezoneLabel = t('staff.fields.timezone', 'المنطقة الزمنية');
+  const roleFieldLabel = t('staff.fields.role', 'صلاحيات لوحة التحكم');
+  const compensationLabel = t('staff.financial.title', 'المستحقات المالية');
+  const currencyLabel = t('staff.financial.currency', 'عملة التعامل');
   const isHourly = formData.compensationType === 'hourly';
   const SubmitIcon = isEditMode ? Save : UserPlus;
 
@@ -358,7 +384,11 @@ export default function AddStaffModal({
           : t('staff.addTitle', 'إضافة كادر تعليمي / إداري جديد')
       }
     >
-      <form onSubmit={onSubmitForm} className="flex flex-col flex-1 min-h-0 text-start" dir={isRtl ? 'rtl' : 'ltr'}>
+      <form
+        onSubmit={onSubmitForm}
+        className="flex flex-col flex-1 min-h-0 text-start"
+        dir={isRtl ? 'rtl' : 'ltr'}
+      >
         <div className="space-y-3.5 p-1 overflow-y-auto flex-1 pb-3">
           {feedback.message && (
             <div
@@ -380,16 +410,23 @@ export default function AddStaffModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
-                {t('staff.fields.fullName', 'الاسم الكامل')} <span className="text-semantic-actionPrimary">*</span>
+                {t('staff.fields.fullName', 'الاسم الكامل')}{' '}
+                <span className="text-semantic-actionPrimary">*</span>
               </label>
-              <Input type="text" required value={formData.name} onChange={(v) => handleChange('name', v)} />
+              <Input
+                type="text"
+                required
+                value={formData.name}
+                onChange={(v) => handleChange('name', v)}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
-                {t('staff.fields.title', 'الصفة / المسمى العلمي')}
+                {titleFieldLabel}
               </label>
               <Select
+                title={titleFieldLabel}
                 placeholder={selectPlaceholder}
                 value={formData.title}
                 onChange={(v) => handleChange('title', v)}
@@ -401,9 +438,10 @@ export default function AddStaffModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
-                {t('teachers.teachingMode', 'نظام التدريس')}
+                {teachingModeLabel}
               </label>
               <Select
+                title={teachingModeLabel}
                 placeholder={selectPlaceholder}
                 value={formData.teachingMode}
                 onChange={(v) => handleChange('teachingMode', v)}
@@ -428,9 +466,10 @@ export default function AddStaffModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
-                {t('staff.fields.country', 'بلد الإقامة')}
+                {countryLabel}
               </label>
               <Select
+                title={countryLabel}
                 placeholder={selectPlaceholder}
                 value={formData.country}
                 onChange={(v) => handleChange('country', v)}
@@ -440,9 +479,10 @@ export default function AddStaffModal({
 
             <div>
               <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
-                {t('staff.fields.timezone', 'المنطقة الزمنية')}
+                {timezoneLabel}
               </label>
               <Select
+                title={timezoneLabel}
                 placeholder={selectPlaceholder}
                 value={formData.timezone}
                 onChange={(v) => handleChange('timezone', v)}
@@ -456,7 +496,12 @@ export default function AddStaffModal({
               <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
                 {t('staff.fields.email', 'البريد الإلكتروني')}
               </label>
-              <Input type="email" value={formData.email} onChange={(v) => handleChange('email', v)} dir="ltr" />
+              <Input
+                type="email"
+                value={formData.email}
+                onChange={(v) => handleChange('email', v)}
+                dir="ltr"
+              />
             </div>
 
             <div>
@@ -476,9 +521,10 @@ export default function AddStaffModal({
           <div className="space-y-2.5">
             <div>
               <label className="block text-xs font-bold text-semantic-textPrimary mb-1">
-                {t('staff.fields.role', 'صلاحيات لوحة التحكم')}
+                {roleFieldLabel}
               </label>
               <Select
+                title={roleFieldLabel}
                 placeholder={selectPlaceholder}
                 value={formData.role}
                 onChange={(v) => handleChange('role', v)}
@@ -494,7 +540,10 @@ export default function AddStaffModal({
                 className="w-4 h-4 rounded border-semantic-borderInput bg-semantic-surfaceInput text-semantic-actionPrimary focus:ring-0 cursor-pointer shrink-0"
               />
               <span className="font-bold">
-                {t('teachers.isTeachingLabel', 'معلم مباشر (يُدرّس حلقات / طلاب فعلياً)')}
+                {t(
+                  'teachers.isTeachingLabel',
+                  'معلم مباشر (يُدرّس حلقات / طلاب فعلياً)'
+                )}
               </span>
             </label>
           </div>
@@ -534,11 +583,12 @@ export default function AddStaffModal({
           <div className="pt-1">
             <label className="text-xs font-bold text-semantic-textSecondary mb-2 flex items-center gap-1.5">
               <Wallet className="w-4 h-4 text-semantic-actionPrimary" />
-              <span>{t('staff.financial.title', 'المستحقات المالية')}</span>
+              <span>{compensationLabel}</span>
             </label>
 
             <div className="space-y-2.5">
               <Select
+                title={compensationLabel}
                 placeholder={selectPlaceholder}
                 value={formData.compensationType}
                 onChange={(v) => handleChange('compensationType', v)}
@@ -559,18 +609,27 @@ export default function AddStaffModal({
                       step="0.01"
                       placeholder={
                         isHourly
-                          ? t('staff.financial.hourlyPlaceholder', 'أدخل الأجر بالساعة (مثال: 50)')
-                          : t('staff.financial.monthlyPlaceholder', 'أدخل المبلغ (مثال: 3000)')
+                          ? t(
+                              'staff.financial.hourlyPlaceholder',
+                              'أدخل الأجر بالساعة (مثال: 50)'
+                            )
+                          : t(
+                              'staff.financial.monthlyPlaceholder',
+                              'أدخل المبلغ (مثال: 3000)'
+                            )
                       }
                       value={isHourly ? formData.hourlyRate : formData.monthlySalary}
-                      onChange={(v) => handleChange(isHourly ? 'hourlyRate' : 'monthlySalary', extractValue(v))}
+                      onChange={(v) =>
+                        handleChange(isHourly ? 'hourlyRate' : 'monthlySalary', extractValue(v))
+                      }
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-semantic-textSecondary mb-1">
-                      {t('staff.financial.currency', 'عملة التعامل')}
+                      {currencyLabel}
                     </label>
                     <Select
+                      title={currencyLabel}
                       placeholder={selectPlaceholder}
                       value={formData.currency}
                       onChange={(v) => handleChange('currency', v)}
@@ -597,7 +656,11 @@ export default function AddStaffModal({
             className={`${UI.btnPrimary} text-xs py-2.5 px-6 rounded-xl font-extrabold transition-opacity flex items-center gap-1.5 cursor-pointer`}
           >
             <SubmitIcon size={14} />
-            <span>{loading ? t('common.saving', 'جاري الحفظ...') : t('staff.actions.save', 'حفظ البيانات')}</span>
+            <span>
+              {loading
+                ? t('common.saving', 'جاري الحفظ...')
+                : t('staff.actions.save', 'حفظ البيانات')}
+            </span>
           </button>
         </div>
       </form>
