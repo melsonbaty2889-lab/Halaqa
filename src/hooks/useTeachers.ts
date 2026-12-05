@@ -7,26 +7,31 @@ import { normalizePhone } from '@/utils/formatters';
 export interface Teacher {
   id: string;
   user_id?: string | null;
+  academy_id?: string | null;
   name: string;
   phone?: string | null;
   email?: string | null;
-  title?: string | null;
   specialization?: string | null;
   bio?: Record<string, any> | null;
   ijazas?: string[];
+  languages?: string[];
   teaching_mode?: string;
   employment_type?: string;
   monthly_salary?: number;
   hourly_rate?: number;
-  vodafone_cash?: string | null;
+  mobile_wallet?: string | null;
   instapay_id?: string | null;
+  international_payout?: Record<string, any> | null;
   max_halaqas?: number;
   max_students?: number;
   experience_years?: number;
+  rating?: number;
   is_active?: boolean;
   is_teaching?: boolean;
   is_archived?: boolean;
   country?: string | null;
+  timezone?: string | null;
+  metadata?: Record<string, any> | null;
   created_at?: string;
   updated_at?: string;
   country_code?: string;
@@ -123,6 +128,7 @@ export const useTeachers = ({ academyId, enabled = true }: UseTeachersProps = {}
 
       const payload = sanitizePayload({
         ...teacherData,
+        ...(hasAcademy && !teacherData.academy_id ? { academy_id: academyId! } : {}),
         phone: normalizedPhone,
       });
 
