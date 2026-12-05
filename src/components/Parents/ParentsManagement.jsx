@@ -1,7 +1,7 @@
 /* src/components/Parents/ParentsManagement.jsx */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Users, Link2, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Users, Link2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
@@ -190,7 +190,6 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
   ];
 
   const dir = isRtl ? 'rtl' : 'ltr';
-  const BackIcon = isRtl ? ArrowRight : ArrowLeft;
 
   if (viewMode === 'link') {
     return (
@@ -201,6 +200,8 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
           icon={Link2}
           actionButtonText={t('parents.back_to_list', 'العودة لقائمة الأولياء')}
           onActionButtonClick={() => setViewMode('list')}
+          showToolbar={false}
+          showCounter={false}
           isRtl={isRtl}
           t={t}
         >
@@ -342,7 +343,6 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
           >
             <Link2 size={15} />
             <span>{t('parents.tab_link', 'ربط الأبناء')}</span>
-            <BackIcon size={13} className="opacity-70" />
           </button>
         </div>
 
