@@ -7,7 +7,7 @@ import { UI } from '@/theme/styles';
 import ParentModal from './ParentModal';
 import ParentStudentLink from './ParentStudentLink';
 
-export default function ParentsManagement({ academyId, isRtl = true }) {
+export default function ParentsManagement({ academyId, students = [], isRtl = true }) {
   const [activeTab, setActiveTab] = useState('list');
   const [parents, setParents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -48,22 +48,28 @@ export default function ParentsManagement({ academyId, isRtl = true }) {
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
-      className="w-full max-w-7xl mx-auto p-4 text-semantic-textPrimary font-['Cairo',system-ui,sans-serif] text-start space-y-5"
+      className="w-full max-w-7xl mx-auto p-3 sm:p-4 text-semantic-textPrimary font-['Cairo',system-ui,sans-serif] text-start space-y-4 sm:space-y-5"
     >
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h2 className="text-xl font-extrabold text-semantic-actionPrimary m-0">
-            شؤون أولياء الأمور
-          </h2>
-          <p className="text-xs text-semantic-textSecondary mt-1 mb-0">
-            إدارة بيانات الأولياء وربطهم بالطلاب المحفظين
-          </p>
+      <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <h2 className="text-lg sm:text-xl font-extrabold text-semantic-actionPrimary m-0 leading-snug">
+              شؤون أولياء الأمور
+            </h2>
+            <p className="text-xs sm:text-sm text-semantic-textSecondary m-0 leading-relaxed">
+              إدارة بيانات الأولياء وربطهم بالطلاب المحفظين
+            </p>
+          </div>
+
+          <div className="w-11 h-11 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard flex items-center justify-center text-semantic-actionPrimary shrink-0">
+            <Users size={20} />
+          </div>
         </div>
 
         <button
           type="button"
           onClick={handleOpenAdd}
-          className={`${UI.btnPrimary} px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer`}
+          className={`${UI.btnPrimary} w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer`}
         >
           <UserPlus size={16} />
           <span>إضافة ولي أمر</span>
@@ -153,7 +159,7 @@ export default function ParentsManagement({ academyId, isRtl = true }) {
           </div>
         </div>
       ) : (
-        <ParentStudentLink academyId={academyId} />
+        <ParentStudentLink academyId={academyId} students={students} isRtl={isRtl} />
       )}
 
       <ParentModal
@@ -162,6 +168,7 @@ export default function ParentsManagement({ academyId, isRtl = true }) {
         parentToEdit={parentToEdit}
         academyId={academyId}
         onSaved={fetchParents}
+        isRtl={isRtl}
       />
     </div>
   );
