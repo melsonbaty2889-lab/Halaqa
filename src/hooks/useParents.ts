@@ -216,6 +216,28 @@ export const useParents = (optionsOrAcademyId?: UseParentsOptions | string | nul
     },
   });
 
+  const toggleActiveMutation = useMutation({
+    mutationFn: async ({ parentId, isActive }: { parentId: string; isActive: boolean }) => {
+      const { data, error } = await supabase
+        .from('parents')
+        .update({
+          is_active: isActive,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', parentId)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data as Parent;
+    },
+    onSuccess: () => {
+      if (hasAcademy) {
+        queryClient.invalidateQueries({ queryKey: ['parents', academyId] });
+      }
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: async (parentId: string) => {
       const { error } = await supabase.from('parents').delete().eq('id', parentId);
@@ -247,6 +269,18 @@ export const useParents = (optionsOrAcademyId?: UseParentsOptions | string | nul
     [upsertParentMutation]
   );
 
+  const toggleParentActive = useCallback(
+    async (parentId: string, isActive: boolean): Promise<ParentOperationResult<Parent>> => {
+      try {
+        const updated = await toggleActiveMutation.mutateAsync({ parentId, isActive });
+        return { success: true, data: updated };
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'فشلت عملية تحديث حالة ولي الأمر' };
+      }
+    },
+    [toggleActiveMutation]
+  );
+
   const deleteParent = useCallback(
     async (parentId: string): Promise<ParentOperationResult> => {
       try {
@@ -271,8 +305,10 @@ export const useParents = (optionsOrAcademyId?: UseParentsOptions | string | nul
     setFilters,
     refetch: handleRefetch,
     upsertParent,
+    toggleParentActive,
     deleteParent,
     isUpserting: upsertParentMutation.isPending,
+    isTogglingActive: toggleActiveMutation.isPending,
     isDeleting: deleteMutation.isPending,
     academyId: hasAcademy ? academyId : null,
   };
