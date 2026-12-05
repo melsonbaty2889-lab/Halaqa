@@ -11,8 +11,52 @@ export interface UseParentsOptions {
   enabled?: boolean;
 }
 
-export const useParents = ({ academyId, initialFilters, enabled = true }: UseParentsOptions = {}) => {
+export interface ParentOperationResult<T = any> {
+  success: boolean;
+  data?: T;
+  error?: string;
+}
+
+const isValidAcademyId = (id?: string | null): id is string =>
+  Boolean(
+    id &&
+      id !== 'undefined' &&
+      id !== 'null' &&
+      id !== 'temp_no_academy' &&
+      typeof id === 'string' &&
+      id.trim() !== ''
+  );
+
+const resolveAcademyId = (propAcademyId?: string | null): string | null => {
+  if (isValidAcademyId(propAcademyId)) return propAcademyId;
+  if (typeof window !== 'undefined') {
+    const stored =
+      localStorage.getItem('active_academy_id') || localStorage.getItem('academy_id');
+    if (isValidAcademyId(stored)) return stored;
+  }
+  return null;
+};
+
+export const useParents = (optionsOrAcademyId?: UseParentsOptions | string | null) => {
   const queryClient = useQueryClient();
+
+  const propAcademyId =
+    typeof optionsOrAcademyId === 'string' || optionsOrAcademyId === null
+      ? optionsOrAcademyId
+      : (optionsOrAcademyId as UseParentsOptions)?.academyId;
+
+  const initialFilters =
+    typeof optionsOrAcademyId === 'object' && optionsOrAcademyId !== null
+      ? (optionsOrAcademyId as UseParentsOptions)?.initialFilters
+      : undefined;
+
+  const enabled =
+    typeof optionsOrAcademyId === 'object' && optionsOrAcademyId !== null
+      ? (optionsOrAcademyId as UseParentsOptions)?.enabled ?? true
+      : true;
+
+  const academyId = resolveAcademyId(propAcademyId);
+  const hasAcademy = isValidAcademyId(academyId);
 
   const [filters, setFilters] = useState<ParentFilters>({
     searchTerm: '',
@@ -20,15 +64,7 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
     ...initialFilters,
   });
 
-  const isValidAcademyId = Boolean(
-    academyId &&
-      academyId !== 'undefined' &&
-      academyId !== 'null' &&
-      typeof academyId === 'string' &&
-      academyId.trim() !== ''
-  );
-
-  const queryKey = ['parents', academyId || 'no-academy', filters];
+  const queryKey = ['parents', hasAcademy ? academyId : 'no-academy', filters];
 
   const {
     data: parents = [],
@@ -38,20 +74,12 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
   } = useQuery({
     queryKey,
     queryFn: async (): Promise<Parent[]> => {
-      if (!isValidAcademyId) return [];
+      if (!hasAcademy) return [];
 
       try {
         let query = supabase
           .from('parents')
-          .select(`
-            *,
-            students (
-              id,
-              name,
-              gender,
-              status
-            )
-          `)
+          .select('*')
           .eq('academy_id', academyId!);
 
         if (filters.preferred_language && filters.preferred_language !== 'all') {
@@ -64,20 +92,43 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
           const normalizedTerm = normalizePhone(rawTerm);
 
           query = query.or(
-            `name.ilike.${term},name->>ar.ilike.${term},name->>en.ilike.${term},phone.ilike.%${normalizedTerm}%,email.ilike.${term}`
+            `name.ilike.${term},phone.ilike.%${normalizedTerm}%,email.ilike.${term}`
           );
         }
 
         const { data, error } = await query.order('created_at', { ascending: false });
-
         if (error) throw error;
-        return (data as Parent[]) || [];
+
+        const list = (data as Parent[]) || [];
+        if (list.length === 0) return [];
+
+        const parentIds = list.map((p) => p.id).filter(Boolean);
+        const { data: guardianLinks } = await supabase
+          .from('student_guardians')
+          .select('parent_id, student_id, relationship_type, is_primary')
+          .in('parent_id', parentIds);
+
+        const linksByParent = new Map<string, any[]>();
+        (guardianLinks || []).forEach((link: any) => {
+          if (!link?.parent_id) return;
+          if (!linksByParent.has(link.parent_id)) linksByParent.set(link.parent_id, []);
+          linksByParent.get(link.parent_id)!.push(link);
+        });
+
+        return list.map((parent) => {
+          const links = linksByParent.get(parent.id) || [];
+          return {
+            ...parent,
+            guardian_links: links,
+            children_count: links.length,
+          } as Parent;
+        });
       } catch (err: any) {
         console.warn('Parents Query Error:', err?.message || err);
         return [];
       }
     },
-    enabled: isValidAcademyId && enabled,
+    enabled: hasAcademy && enabled,
     retry: 1,
   });
 
@@ -85,10 +136,23 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
     mutationFn: async (parentData: {
       name: string | Record<string, string>;
       phone: string;
-      email?: string;
-      country_code?: string;
+      email?: string | null;
+      country_code?: string | null;
+      preferred_language?: string;
+      is_active?: boolean;
     }) => {
-      if (!isValidAcademyId) throw new Error('Academy ID is missing or invalid');
+      const targetAcademyId = resolveAcademyId(academyId);
+      if (!isValidAcademyId(targetAcademyId)) {
+        throw new Error('Academy ID is missing or invalid');
+      }
+
+      const resolvedName =
+        typeof parentData.name === 'object' && parentData.name !== null
+          ? parentData.name.ar ||
+            parentData.name.en ||
+            Object.values(parentData.name).find((v) => typeof v === 'string' && v.trim()) ||
+            ''
+          : String(parentData.name || '').trim();
 
       const countryCode = parentData.country_code || undefined;
       const normalizedPhone = countryCode
@@ -98,23 +162,45 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
       const { data: existingParent } = await supabase
         .from('parents')
         .select('*')
-        .eq('academy_id', academyId!)
+        .eq('academy_id', targetAcademyId)
         .eq('phone', normalizedPhone)
         .maybeSingle();
 
       if (existingParent) {
-        return existingParent;
+        const { data: updatedParent, error: updateError } = await supabase
+          .from('parents')
+          .update({
+            name: resolvedName || existingParent.name,
+            email: parentData.email !== undefined ? parentData.email : existingParent.email,
+            country_code: countryCode || existingParent.country_code || null,
+            preferred_language:
+              parentData.preferred_language || existingParent.preferred_language || 'ar',
+            is_active:
+              typeof parentData.is_active === 'boolean'
+                ? parentData.is_active
+                : existingParent.is_active,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', existingParent.id)
+          .select()
+          .single();
+
+        if (updateError) throw updateError;
+        return updatedParent;
       }
 
       const { data: newParent, error } = await supabase
         .from('parents')
         .insert([
           {
-            academy_id: academyId!,
-            name: parentData.name,
+            academy_id: targetAcademyId,
+            name: resolvedName,
             phone: normalizedPhone,
             email: parentData.email || null,
             country_code: countryCode || null,
+            preferred_language: parentData.preferred_language || 'ar',
+            is_active:
+              typeof parentData.is_active === 'boolean' ? parentData.is_active : true,
           },
         ])
         .select()
@@ -124,7 +210,7 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
       return newParent;
     },
     onSuccess: () => {
-      if (isValidAcademyId) {
+      if (hasAcademy) {
         queryClient.invalidateQueries({ queryKey: ['parents', academyId] });
       }
     },
@@ -136,7 +222,7 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
       if (error) throw error;
     },
     onSuccess: () => {
-      if (isValidAcademyId) {
+      if (hasAcademy) {
         queryClient.invalidateQueries({ queryKey: ['parents', academyId] });
       }
     },
@@ -146,9 +232,11 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
     async (parentData: {
       name: string | Record<string, string>;
       phone: string;
-      email?: string;
-      country_code?: string;
-    }) => {
+      email?: string | null;
+      country_code?: string | null;
+      preferred_language?: string;
+      is_active?: boolean;
+    }): Promise<ParentOperationResult<Parent>> => {
       try {
         const result = await upsertParentMutation.mutateAsync(parentData);
         return { success: true, data: result };
@@ -160,7 +248,7 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
   );
 
   const deleteParent = useCallback(
-    async (parentId: string) => {
+    async (parentId: string): Promise<ParentOperationResult> => {
       try {
         await deleteMutation.mutateAsync(parentId);
         return { success: true };
@@ -171,18 +259,22 @@ export const useParents = ({ academyId, initialFilters, enabled = true }: UsePar
     [deleteMutation]
   );
 
+  const handleRefetch = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
+
   return {
     parents,
     loading,
     error: queryError ? (queryError as Error).message : null,
     filters,
     setFilters,
-    refetch,
+    refetch: handleRefetch,
     upsertParent,
     deleteParent,
     isUpserting: upsertParentMutation.isPending,
     isDeleting: deleteMutation.isPending,
-    academyId: isValidAcademyId ? academyId : null,
+    academyId: hasAcademy ? academyId : null,
   };
 };
 
