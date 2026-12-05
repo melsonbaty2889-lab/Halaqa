@@ -11,12 +11,13 @@ import ParentStudentLink from './ParentStudentLink';
 
 export default function ParentsManagement({ academyId, students = [], isRtl: propIsRtl }) {
   const { t, i18n } = useTranslation();
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
   const isRtl =
     typeof propIsRtl === 'boolean'
       ? propIsRtl
       : i18n?.dir
       ? i18n.dir() === 'rtl'
-      : true;
+      : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
 
   const [activeTab, setActiveTab] = useState('list');
   const [parents, setParents] = useState([]);
@@ -109,10 +110,12 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
     });
 
     if (sortBy === 'name') {
-      return [...list].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+      return [...list].sort((a, b) =>
+        (a.name || '').localeCompare(b.name || '', isRtl ? 'ar' : currentLang)
+      );
     }
     return list;
-  }, [parents, searchQuery, statusFilter, sortBy]);
+  }, [parents, searchQuery, statusFilter, sortBy, isRtl, currentLang]);
 
   const resetFilters = () => {
     setSearchQuery('');
@@ -135,8 +138,10 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
     { label: t('students.sort_name', 'ترتيب أبجدي'), value: 'name' }
   ];
 
+  const dir = isRtl ? 'rtl' : 'ltr';
+
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} className="font-cairo space-y-4">
+    <div dir={dir} className="font-cairo space-y-4">
       <PageLayout
         title={t('parents.title', 'شؤون أولياء الأمور')}
         subtitle={t('parents.subtitle', 'إدارة بيانات الأولياء وربطهم بالطلاب المحفظين')}
@@ -222,6 +227,8 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
             <>
               <div className="relative z-30 col-span-1">
                 <Select
+                  title={t('parents.filter_status_title', 'حالة ولي الأمر')}
+                  dir={dir}
                   value={statusFilter}
                   onChange={setStatusFilter}
                   options={statusOptions}
@@ -230,6 +237,8 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
               </div>
               <div className="relative z-20 col-span-1">
                 <Select
+                  title={t('students.sort_by', 'ترتيب حسب')}
+                  dir={dir}
                   value={sortBy}
                   onChange={setSortBy}
                   options={sortOptions}
@@ -244,7 +253,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
         hasActiveFilters={hasActiveFilters}
         onResetFilters={resetFilters}
         onRefresh={fetchParents}
-        countUnitText="ولي أمر"
+        countUnitText={t('parents.unit', 'ولي أمر')}
         isLoading={loading}
         isRtl={isRtl}
         t={t}
@@ -260,7 +269,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
             }`}
           >
             <Users size={15} />
-            <span>قائمة الأولياء</span>
+            <span>{t('parents.tab_list', 'قائمة الأولياء')}</span>
           </button>
           <button
             type="button"
@@ -272,7 +281,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
             }`}
           >
             <Link2 size={15} />
-            <span>ربط الأبناء</span>
+            <span>{t('parents.tab_link', 'ربط الأبناء')}</span>
           </button>
         </div>
 
@@ -299,7 +308,9 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
                                 : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/40'
                             }`}
                           >
-                            {isActive ? 'نشط' : 'غير نشط'}
+                            {isActive
+                              ? t('status_active', 'نشط')
+                              : t('status_inactive', 'غير نشط')}
                           </span>
                         </div>
 
@@ -310,7 +321,9 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
 
                         <div className="flex items-center gap-1.5 text-xs text-semantic-textSecondary truncate">
                           <Mail size={13} className="shrink-0 text-semantic-textMuted" />
-                          <span className="truncate">{p.email || 'غير مدخل'}</span>
+                          <span className="truncate">
+                            {p.email || t('parents.no_email', 'غير مدخل')}
+                          </span>
                         </div>
                       </div>
 
@@ -319,7 +332,11 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
                           type="button"
                           onClick={() => handleToggleActive(p)}
                           className="bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary hover:border-semantic-borderHover p-2 rounded-xl cursor-pointer transition"
-                          title={isActive ? 'تعطيل' : 'تفعيل'}
+                          title={
+                            isActive
+                              ? t('common.disable', 'تعطيل')
+                              : t('common.enable', 'تفعيل')
+                          }
                         >
                           {isActive ? <XCircle size={15} /> : <CheckCircle2 size={15} />}
                         </button>
@@ -327,7 +344,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
                           type="button"
                           onClick={() => handleOpenEdit(p)}
                           className="bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary hover:border-semantic-borderHover p-2 rounded-xl cursor-pointer transition"
-                          title="تعديل"
+                          title={t('common.edit', 'تعديل')}
                         >
                           <Edit3 size={15} />
                         </button>
@@ -343,7 +360,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
               <p className="text-semantic-textPrimary font-medium text-sm">
                 {hasActiveFilters
                   ? t('no_search_results', 'لم يتم العثور على نتائج تطابق بحثك.')
-                  : 'لا يوجد أولياء أمور مسجلين'}
+                  : t('parents.empty_list', 'لا يوجد أولياء أمور مسجلين')}
               </p>
             </div>
           )
