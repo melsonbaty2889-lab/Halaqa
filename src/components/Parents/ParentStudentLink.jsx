@@ -1,5 +1,6 @@
 /* src/components/Parents/ParentStudentLink.jsx */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { Search, Check, UserCheck } from 'lucide-react';
 import { formatName } from '@/utils/formatters';
@@ -16,7 +17,21 @@ const resolveStudentName = (rawName, isRtl = true) => {
   return typeof formatName === 'function' ? formatName(base, isRtl ? 'ar' : 'en') : String(base);
 };
 
-export default function ParentStudentLink({ academyId, students: propStudents = null, isRtl = true }) {
+export default function ParentStudentLink({
+  academyId,
+  students: propStudents = null,
+  isRtl: propIsRtl,
+  onLinksSaved
+}) {
+  const { t, i18n } = useTranslation();
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
+  const isRtl =
+    typeof propIsRtl === 'boolean'
+      ? propIsRtl
+      : i18n?.dir
+      ? i18n.dir() === 'rtl'
+      : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
+
   const [parents, setParents] = useState([]);
   const [students, setStudents] = useState(Array.isArray(propStudents) ? propStudents : []);
   const [selectedParentId, setSelectedParentId] = useState('');
@@ -112,24 +127,24 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
 
   const parentOptions = useMemo(
     () => [
-      { label: '-- اضغط لاختيار ولي أمر --', value: '' },
+      { label: t('parents.select_parent_placeholder', '-- اضغط لاختيار ولي أمر --'), value: '' },
       ...parents.map((p) => ({
         value: p.id,
         label: `${p.name} (${p.phone})`
       }))
     ],
-    [parents]
+    [parents, t]
   );
 
   const relationshipOptions = useMemo(
     () => [
-      { label: 'أب (Father)', value: 'father' },
-      { label: 'أم (Mother)', value: 'mother' },
-      { label: 'ولي أمر (Guardian)', value: 'guardian' },
-      { label: 'عم/خال (Uncle)', value: 'uncle' },
-      { label: 'آخر (Other)', value: 'other' }
+      { label: t('parents.rel_father', 'أب (Father)'), value: 'father' },
+      { label: t('parents.rel_mother', 'أم (Mother)'), value: 'mother' },
+      { label: t('parents.rel_guardian', 'ولي أمر (Guardian)'), value: 'guardian' },
+      { label: t('parents.rel_uncle', 'عم/خال (Uncle)'), value: 'uncle' },
+      { label: t('parents.rel_other', 'آخر (Other)'), value: 'other' }
     ],
-    []
+    [t]
   );
 
   const toggleStudentSelection = (studentId) => {
@@ -140,7 +155,10 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
 
   const handleSaveLinks = async () => {
     if (!selectedParentId) {
-      setStatusMsg({ type: 'error', text: 'يرجى اختيار ولي الأمر أولاً' });
+      setStatusMsg({
+        type: 'error',
+        text: t('parents.select_parent_required', 'يرجى اختيار ولي الأمر أولاً')
+      });
       return;
     }
 
@@ -186,11 +204,18 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
       }
 
       setInitialLinkedIds(selectedStudentIds);
-      setStatusMsg({ type: 'success', text: 'تم تحديث روابط الأبناء بنجاح!' });
-      fetchData();
+      setStatusMsg({
+        type: 'success',
+        text: t('parents.links_saved_success', 'تم تحديث روابط الأبناء بنجاح!')
+      });
+      await fetchData();
+      if (typeof onLinksSaved === 'function') onLinksSaved();
     } catch (err) {
       console.error('خطأ في حفظ العمليات:', err);
-      setStatusMsg({ type: 'error', text: `حدث خطأ أثناء حفظ التغييرات: ${err.message}` });
+      setStatusMsg({
+        type: 'error',
+        text: `${t('parents.links_save_error', 'حدث خطأ أثناء حفظ التغييرات')}: ${err.message}`
+      });
     } finally {
       setSaving(false);
     }
@@ -206,13 +231,13 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
   return (
     <div
       dir={dir}
-      className="w-full max-w-4xl mx-auto text-semantic-textPrimary font-['Cairo',system-ui,sans-serif] text-start"
+      className="w-full max-w-4xl mx-auto text-semantic-textPrimary font-cairo text-start"
     >
       {statusMsg && (
         <div
           className={`p-3 rounded-xl mb-4 text-xs font-bold border ${
             statusMsg.type === 'success'
-              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+              ? 'bg-semantic-successBg border-semantic-successBorder text-semantic-success'
               : 'bg-semantic-dangerBg border-semantic-danger/40 text-semantic-danger'
           }`}
         >
@@ -223,29 +248,29 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
       <div className="bg-semantic-surfaceCard p-4 rounded-2xl border border-semantic-borderCard mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5 relative z-20">
         <div>
           <label className="block text-xs font-bold text-semantic-textPrimary mb-1.5">
-            اختر ولي الأمر:
+            {t('parents.choose_parent', 'اختر ولي الأمر:')}
           </label>
           <Select
-            title="اختر ولي الأمر"
+            title={t('parents.choose_parent_title', 'اختر ولي الأمر')}
             dir={dir}
             value={selectedParentId}
             onChange={(val) => setSelectedParentId(val ?? '')}
             options={parentOptions}
-            placeholder="-- اضغط لاختيار ولي أمر --"
+            placeholder={t('parents.select_parent_placeholder', '-- اضغط لاختيار ولي أمر --')}
           />
         </div>
 
         <div>
           <label className="block text-xs font-bold text-semantic-textPrimary mb-1.5">
-            صلة القرابة:
+            {t('parents.relationship_type', 'صلة القرابة:')}
           </label>
           <Select
-            title="صلة القرابة"
+            title={t('parents.relationship_type_title', 'صلة القرابة')}
             dir={dir}
             value={relationshipType}
             onChange={(val) => setRelationshipType(val || 'father')}
             options={relationshipOptions}
-            placeholder="اختر صلة القرابة..."
+            placeholder={t('parents.select_relationship_placeholder', 'اختر صلة القرابة...')}
           />
         </div>
       </div>
@@ -254,20 +279,20 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
         <div className="bg-semantic-surfaceCard p-4 rounded-2xl border border-semantic-borderCard relative z-10">
           <div className="flex justify-between items-center mb-3">
             <h3 className="text-xs sm:text-sm font-bold text-semantic-textPrimary m-0">
-              حدد الطلاب التابعين لولي الأمر:
+              {t('parents.select_children_label', 'حدد الطلاب التابعين لولي الأمر:')}
             </h3>
             <span className="text-xs font-bold text-semantic-actionPrimary">
-              محدد ({selectedStudentIds.length})
+              {t('parents.selected_count', 'محدد')} ({selectedStudentIds.length})
             </span>
           </div>
 
           <div className="relative mb-3">
             <input
               type="text"
-              placeholder="بحث عن طالب..."
+              placeholder={t('parents.search_student_placeholder', 'بحث عن طالب...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full ps-3 pe-9 py-2 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-xs text-semantic-textPrimary focus:outline-none focus:border-semantic-actionPrimary"
+              className="w-full ps-3 pe-9 py-2 rounded-xl bg-semantic-surfaceInput border border-semantic-borderInput text-xs text-semantic-textPrimary focus:outline-none focus:border-semantic-actionPrimary"
             />
             <Search
               size={15}
@@ -278,7 +303,7 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
           <div className="max-h-64 overflow-y-auto flex flex-col gap-2 mb-4 pe-1">
             {loadingLinks ? (
               <div className="text-center py-4 text-semantic-textSecondary text-xs">
-                ⏳ جاري تحميل الروابط...
+                ⏳ {t('parents.loading_links', 'جاري تحميل الروابط...')}
               </div>
             ) : filteredStudents.length > 0 ? (
               filteredStudents.map((student) => {
@@ -290,14 +315,14 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
                     className={`px-3 py-2.5 rounded-xl cursor-pointer flex items-center justify-between transition border ${
                       isSelected
                         ? 'bg-semantic-actionPrimary/15 border-semantic-actionPrimary text-semantic-actionPrimary font-bold'
-                        : 'bg-semantic-surfaceInput border-semantic-borderCard text-semantic-textPrimary hover:bg-semantic-surfaceInput/80'
+                        : 'bg-semantic-surfaceInput border-semantic-borderInput text-semantic-textPrimary hover:border-semantic-borderHover'
                     }`}
                   >
                     <span className="text-xs sm:text-sm">{resolveStudentName(student.name, isRtl)}</span>
                     <div
                       className={`w-5 h-5 rounded-md flex items-center justify-center border ${
                         isSelected
-                          ? 'bg-semantic-actionPrimary border-semantic-actionPrimary text-slate-950'
+                          ? 'bg-semantic-actionPrimary border-semantic-actionPrimary text-semantic-textPrimary'
                           : 'bg-transparent border-semantic-borderInput'
                       }`}
                     >
@@ -308,7 +333,7 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
               })
             ) : (
               <div className="text-center py-4 text-semantic-textSecondary text-xs">
-                لا يوجد طلاب مطابقين للبحث
+                {t('parents.no_matching_students', 'لا يوجد طلاب مطابقين للبحث')}
               </div>
             )}
           </div>
@@ -320,7 +345,11 @@ export default function ParentStudentLink({ academyId, students: propStudents = 
             className={`${UI.btnPrimary} w-full py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer`}
           >
             <UserCheck size={16} />
-            <span>{saving ? 'جاري التحديث...' : 'حفظ عمليات الربط'}</span>
+            <span>
+              {saving
+                ? t('parents.updating_links', 'جاري التحديث...')
+                : t('parents.save_links', 'حفظ عمليات الربط')}
+            </span>
           </button>
         </div>
       )}
