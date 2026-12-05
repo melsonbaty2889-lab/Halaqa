@@ -3,7 +3,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { Student, StudentFilters } from '@/types/student';
-import { normalizePhone } from '@/utils/formatters';
 
 export interface UseStudentsOptions {
   academyId?: string | null;
@@ -186,10 +185,9 @@ export const useStudents = (
         if (debouncedSearchTerm && debouncedSearchTerm.trim() !== '') {
           const rawTerm = debouncedSearchTerm.trim();
           const term = `%${rawTerm}%`;
-          const normalizedTerm = normalizePhone(rawTerm);
 
           query = query.or(
-            `name->>ar.ilike.${term},name->>en.ilike.${term},name->>tr.ilike.${term},name->>fr.ilike.${term},name->>ur.ilike.${term},name->>id.ilike.${term},student_code.ilike.${term},phone.ilike.%${normalizedTerm}%`
+            `name->>ar.ilike.${term},name->>en.ilike.${term},name->>tr.ilike.${term},name->>fr.ilike.${term},name->>ur.ilike.${term},name->>id.ilike.${term},student_code.ilike.${term}`
           );
         }
 
