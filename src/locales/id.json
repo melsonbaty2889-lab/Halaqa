@@ -867,6 +867,7 @@
     "select_status_placeholder": "تصفية بحسب الحالة",
     "subtitle": "تنظيم وتوزيع الطلاب والمعلمين على الحلقات",
     "teacherAvailabilityTitle": "مواعيد توفر المعلم",
+    "teacherScheduleConflict": "تنبيه: يوجد تعارض مع حلقة أخرى للمعلم في نفس الموعد.",
     "title": "إدارة الحلقات والفصول",
     "total": "إجمالي الحلقات"
   },

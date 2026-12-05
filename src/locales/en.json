@@ -684,6 +684,7 @@
     "select_status": "Select status...",
     "subtitle": "Organize and assign students and teachers across halaqat",
     "teacherAvailabilityTitle": "مواعيد توفر المعلم",
+    "teacherScheduleConflict": "تنبيه: يوجد تعارض مع حلقة أخرى للمعلم في نفس الموعد.",
     "title": "Halaqat & Classes Management",
     "total": "Total Halaqat"
   },
