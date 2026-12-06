@@ -1,16 +1,17 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from "react"; 
+/* src/components/Main/MainApp.jsx */
+import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from "react";
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, AlertOctagon, MessageCircle, LogOut } from 'lucide-react';
 import useIsMobile from '@/hooks/useIsMobile';
 import { supabase } from '@/lib/supabase';
-import { useAcademy } from '@/context/AcademyContext'; 
+import { useAcademy } from '@/context/AcademyContext';
 import { useHalaqas } from '@/hooks/useHalaqas';
 import { ROLES } from '@/constants/roles';
 import { UI } from '@/theme/styles.js';
 import { PageSkeleton } from '@/components/UI/Skeleton';
 import Sidebar from '@/components/Sidebar/Sidebar';
 import BottomNav from '@/components/Sidebar/BottomNav';
-import Header from '@/components/Header/Header'; 
+import Header from '@/components/Header/Header';
 import Dashboard from '@/components/Dashboard/Dashboard';
 import SubscriptionPage from '@/components/SaaS/SubscriptionPage';
 import AffiliateRewards from '@/components/SaaS/AffiliateRewards';
@@ -38,7 +39,7 @@ const BlockedView = ({ academy, onLogout, isRtl = true }) => {
   const currentLang = i18n?.language || 'ar';
   const academyName = formatLocalizedText(academy?.name, currentLang) || t('common.academy', 'الأكاديمية');
   const blockReason = formatLocalizedText(
-    academy?.blocked_reason, 
+    academy?.blocked_reason,
     currentLang
   ) || t('blocked_view.default_reason', 'تم تعليق حساب الأكاديمية مؤقتاً من قبل إدارة المنصة بسبب مراجعة الاشتراك أو الحساب.');
 
@@ -93,7 +94,7 @@ const safeLazy = (importFn) => {
   return lazy(() =>
     importFn().catch((error) => {
       console.error("🚨 Lazy Load Error:", error);
-      return { 
+      return {
         default: () => (
           <div className="p-4 text-appError text-center font-semibold">
             تعذر تحميل هذا القسم، يرجى إعادة تنشيط الصفحة.
@@ -105,11 +106,11 @@ const safeLazy = (importFn) => {
 };
 
 const Students = safeLazy(() => import('@/components/Student/StudentsList.jsx'));
-const Teachers = safeLazy(() => import('@/components/Teachers/Teachers.jsx')); 
+const Teachers = safeLazy(() => import('@/components/Teachers/Teachers.jsx'));
 const Attendance = safeLazy(() => import('@/components/Attendance/Attendance.jsx'));
-const Exams = safeLazy(() => import('@/components/Exams/Exams.jsx')); 
+const Exams = safeLazy(() => import('@/components/Exams/Exams.jsx'));
 const Payments = safeLazy(() => import('@/components/Payments/StudentPayments.jsx'));
-const Settings = safeLazy(() => import('@/components/Settings/Settings.jsx')); 
+const Settings = safeLazy(() => import('@/components/Settings/Settings.jsx'));
 const CommunicationHub = safeLazy(() => import('@/components/Notifications/CommunicationHub.jsx'));
 const Reports = safeLazy(() => import('@/components/Reports/Reports.jsx'));
 const HalaqasManager = safeLazy(() => import('@/components/Halaqat/HalaqasManager.jsx'));
@@ -118,8 +119,55 @@ const ActivityAuditLogs = safeLazy(() => import('@/components/Logs/ActivityAudit
 const Parents = safeLazy(() => import('@/components/Parents/ParentsManagement.jsx'));
 const GamificationStreaks = safeLazy(() => import('@/components/Gamification/GamificationStreaks.jsx'));
 const InteractiveQuran = safeLazy(() => import('@/components/Quran/InteractiveQuran.jsx'));
+const AiRecitation = safeLazy(() => import('@/components/Quran/AiRecitation.jsx'));
 const Curriculum = safeLazy(() => import('@/components/Curriculum/CurriculumManagement.jsx'));
 const StudentDocuments = safeLazy(() => import('@/components/Student/StudentDocuments.jsx'));
+
+const QuranAndAiRecitationHub = ({ academyId, students, session, userRole, isRtl, countryCode }) => {
+  const { t } = useTranslation();
+  const [activeSubTab, setActiveSubTab] = useState('mushaf');
+
+  return (
+    <div className="space-y-4 font-cairo" dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className="flex flex-wrap gap-2 p-1 rounded-xl border border-semantic-borderCard w-fit backdrop-blur-md bg-semantic-surfaceCard">
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('mushaf')}
+          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            activeSubTab === 'mushaf'
+              ? 'bg-brandEmerald text-semantic-textPrimary shadow-lg'
+              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
+          }`}
+        >
+          {t('quranHub.mushafTab', { defaultValue: 'المصحف وأصوات القراء' })}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('ai_recitation')}
+          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            activeSubTab === 'ai_recitation'
+              ? 'bg-brandEmerald text-semantic-textPrimary shadow-lg'
+              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
+          }`}
+        >
+          {t('quranHub.aiRecitationTab', { defaultValue: 'التسميع بالذكاء الاصطناعي' })}
+        </button>
+      </div>
+
+      {activeSubTab === 'mushaf' ? (
+        <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />
+      ) : (
+        <AiRecitation
+          academyId={academyId}
+          students={students}
+          session={session}
+          userRole={userRole}
+          isRtl={isRtl}
+        />
+      )}
+    </div>
+  );
+};
 
 const CommunicationsAndReportsHub = ({ academyId, isRtl, students, countryCode }) => {
   const { t } = useTranslation();
@@ -131,8 +179,8 @@ const CommunicationsAndReportsHub = ({ academyId, isRtl, students, countryCode }
           type="button"
           onClick={() => setActiveSubTab('communications')}
           className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-            activeSubTab === 'communications' 
-              ? 'bg-brandEmerald text-white shadow-lg' 
+            activeSubTab === 'communications'
+              ? 'bg-brandEmerald text-white shadow-lg'
               : 'text-appText-sub hover:text-appText-main'
           }`}
         >
@@ -142,8 +190,8 @@ const CommunicationsAndReportsHub = ({ academyId, isRtl, students, countryCode }
           type="button"
           onClick={() => setActiveSubTab('reports')}
           className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-            activeSubTab === 'reports' 
-              ? 'bg-brandEmerald text-white shadow-lg' 
+            activeSubTab === 'reports'
+              ? 'bg-brandEmerald text-white shadow-lg'
               : 'text-appText-sub hover:text-appText-main'
           }`}
         >
@@ -204,7 +252,7 @@ const LogsAndAuditHub = ({ session, userRole, isRtl, initialSubTab = 'audit' }) 
 };
 
 export default function MainApp({ session, userRole, trialDaysLeft, isTrial = true, isActivated, onLogout }) {
-  const { t, i18n } = useTranslation(); 
+  const { t, i18n } = useTranslation();
   const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : true;
   const currentLang = i18n?.language || 'ar';
 
@@ -212,8 +260,8 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
   const { academy = null, academiesList = [], setAcademy = () => {} } = academyContext;
   const isMobile = useIsMobile(1024);
 
-  const cachedAcademyId = typeof window !== 'undefined' 
-    ? (localStorage.getItem('active_academy_id') || localStorage.getItem('academy_id')) 
+  const cachedAcademyId = typeof window !== 'undefined'
+    ? (localStorage.getItem('active_academy_id') || localStorage.getItem('academy_id'))
     : null;
 
   const academyId = academy?.id || session?.user?.user_metadata?.academy_id || cachedAcademyId || null;
@@ -226,12 +274,12 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
   }, [userId, academyId, normalizedRole]);
 
   const halaqasHook = useHalaqas({ academyId }) || {};
-  const { 
-    createHalaqa = async () => ({ success: false }), 
-    updateHalaqa = async () => ({ success: false }), 
-    toggleArchiveHalaqa = async () => ({ success: false }), 
-    filters = {}, 
-    setFilters = () => {} 
+  const {
+    createHalaqa = async () => ({ success: false }),
+    updateHalaqa = async () => ({ success: false }),
+    toggleArchiveHalaqa = async () => ({ success: false }),
+    filters = {},
+    setFilters = () => {}
   } = halaqasHook;
 
   const getDefaultTabForRole = useCallback((role) => {
@@ -285,19 +333,19 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
         // Ignored
       }
     }
-  }, [tabStorageKey, activeTab]); 
+  }, [tabStorageKey, activeTab]);
 
-  const [sidebarOpen, setSidebarOpen] = useState(false); 
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [students, setStudents] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [halaqas, setHalaqas] = useState([]);
-  const [completedExamsCount, setCompletedExamsCount] = useState(0); 
+  const [completedExamsCount, setCompletedExamsCount] = useState(0);
   const [loadingData, setLoadingData] = useState(true);
 
   const isPlatformAdmin = userRole === ROLES.SUPER_ADMIN || userRole === 'super_admin';
-  const [currency, setCurrency] = useState(academy?.currency || (isPlatformAdmin ? "EGP" : "USD"));         
-  const [timezone, setTimezone] = useState(academy?.timezone || (isPlatformAdmin ? "Africa/Cairo" : "UTC"));         
-  const [countryCode, setCountryCode] = useState(academy?.country_code || (isPlatformAdmin ? "EG" : "US"));   
+  const [currency, setCurrency] = useState(academy?.currency || (isPlatformAdmin ? "EGP" : "USD"));
+  const [timezone, setTimezone] = useState(academy?.timezone || (isPlatformAdmin ? "Africa/Cairo" : "UTC"));
+  const [countryCode, setCountryCode] = useState(academy?.country_code || (isPlatformAdmin ? "EG" : "US"));
   const [academyTime, setAcademyTime] = useState("");
 
   const fetchedAcademyIdRef = useRef(null);
@@ -327,9 +375,9 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
   const updateAcademyTime = useCallback(() => {
     try {
       const formatter = new Intl.DateTimeFormat(currentLang, {
-        timeZone: timezone || 'UTC', 
-        hour: '2-digit', 
-        minute: '2-digit', 
+        timeZone: timezone || 'UTC',
+        hour: '2-digit',
+        minute: '2-digit',
         hour12: true
       });
       setAcademyTime(formatter.format(new Date()));
@@ -362,7 +410,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       }
     }
     isFetchingRef.current = true;
-    
+
     if (!fetchedAcademyIdRef.current) {
       setLoadingData(true);
     }
@@ -378,7 +426,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       const [studentsRes, examsRes, teachersRes, halaqasRes] = await Promise.allSettled([
         supabase.from('students').select('*').eq('academy_id', targetAcademyId),
         supabase.from('exams').select('*', { count: 'exact', head: true }).eq('academy_id', targetAcademyId),
-        teacherIds.length > 0 
+        teacherIds.length > 0
           ? supabase.from('teachers').select('*').in('id', teacherIds)
           : Promise.resolve({ data: [] }),
         supabase.from('halaqas').select('*').eq('academy_id', targetAcademyId)
@@ -443,10 +491,10 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
 
   if (!loadingData && !isPlatformAdmin && isAcademyActive === false) {
     return (
-      <BlockedView 
-        academy={academy} 
-        onLogout={onLogout} 
-        isRtl={isRtl} 
+      <BlockedView
+        academy={academy}
+        onLogout={onLogout}
+        isRtl={isRtl}
       />
     );
   }
@@ -468,15 +516,15 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
     const resolvedName = formatLocalizedText(rawAcademyName, currentLang) || t('common.academy', 'الأكاديمية');
     const globalAdminLabel = t('dashboard.global_admin', 'إدارة المنصة العامة');
     return {
-      academyName: isPlatformAdmin 
-        ? globalAdminLabel 
+      academyName: isPlatformAdmin
+        ? globalAdminLabel
         : resolvedName,
-      role: userRole || 'staff', 
+      role: userRole || 'staff',
       is_activated: isAcademyActive,
       stats: {
         students: Array.isArray(students) ? students.length : 0,
         pending: Array.isArray(students) ? students.filter(s => s?.payment_status === 'unpaid' || s?.payment_status === 'pending').length : 0,
-        activeHalagas: Array.isArray(halaqas) ? halaqas.filter(h => !h?.is_archived).length : 0, 
+        activeHalagas: Array.isArray(halaqas) ? halaqas.filter(h => !h?.is_archived).length : 0,
         completedExams: completedExamsCount || 0
       }
     };
@@ -490,7 +538,16 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
 
     switch (activeTab) {
       case 'interactive_quran':
-        return <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
+        return (
+          <QuranAndAiRecitationHub
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={userRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
+        );
       case 'gamification':
       case 'gamification-streaks':
       case 'achievements':
@@ -501,31 +558,67 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       case 'badges':
         return <GamificationStreaks academyId={academyId} isRtl={isRtl} initialTab="badges" />;
       case 'dashboard':
-        return isAdmin 
+        return isAdmin
           ? <Dashboard session={session} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
-          : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
+          : (
+            <QuranAndAiRecitationHub
+              academyId={academyId}
+              students={students}
+              session={session}
+              userRole={userRole}
+              isRtl={isRtl}
+              countryCode={countryCode}
+            />
+          );
       case 'subscriptions':
       case 'upgrade':
-        return isAdmin 
+        return isAdmin
           ? <SubscriptionPage session={session} academyId={academyId} onBack={() => handleTabChange('dashboard')} />
-          : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
+          : (
+            <QuranAndAiRecitationHub
+              academyId={academyId}
+              students={students}
+              session={session}
+              userRole={userRole}
+              isRtl={isRtl}
+              countryCode={countryCode}
+            />
+          );
       case 'payments':
       case 'finance':
-        return isAdmin 
+        return isAdmin
           ? <Payments students={students} academyId={academyId} currency={currency} />
-          : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
+          : (
+            <QuranAndAiRecitationHub
+              academyId={academyId}
+              students={students}
+              session={session}
+              userRole={userRole}
+              isRtl={isRtl}
+              countryCode={countryCode}
+            />
+          );
       case 'settings':
         return isAdmin ? (
-          <Settings 
-            academyId={academyId} 
-            session={session} 
-            currentCurrency={currency} 
-            currentTimezone={timezone} 
-            currentCountryCode={countryCode} 
+          <Settings
+            academyId={academyId}
+            session={session}
+            currentCurrency={currency}
+            currentTimezone={timezone}
+            currentCountryCode={countryCode}
             onCurrencyChange={(c) => setCurrency(c)}
             onTimezoneChange={handleTimezoneUpdate}
           />
-        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
+        ) : (
+          <QuranAndAiRecitationHub
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={userRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
+        );
       case 'realtime-audit':
       case 'audit_logs':
         return isAdmin ? (
@@ -535,7 +628,16 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
             isRtl={isRtl}
             initialSubTab="audit"
           />
-        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
+        ) : (
+          <QuranAndAiRecitationHub
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={userRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
+        );
       case 'activity-logs':
       case 'activity_logs':
         return isAdmin ? (
@@ -545,39 +647,57 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
             isRtl={isRtl}
             initialSubTab="activity"
           />
-        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
+        ) : (
+          <QuranAndAiRecitationHub
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={userRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
+        );
       case 'teachers':
         return isAdmin ? (
-          <Teachers 
-            teachers={teachers} 
-            setTeachers={setTeachers} 
-            academyId={academyId} 
+          <Teachers
+            teachers={teachers}
+            setTeachers={setTeachers}
+            academyId={academyId}
             halaqas={enrichedHalaqas}
             onRefresh={() => fetchSubResources(academyId, true)}
             t={t}
             isRtl={isRtl}
           />
-        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
-        
-      case 'halaqas':           
+        ) : (
+          <QuranAndAiRecitationHub
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={userRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
+        );
+
+      case 'halaqas':
       case 'active-halaqas':
       case 'classes':
         return isTeacher ? (
-          <HalaqasManager 
-            halaqas={enrichedHalaqas} 
-            teachers={teachers} 
-            students={students} 
+          <HalaqasManager
+            halaqas={enrichedHalaqas}
+            teachers={teachers}
+            students={students}
             academyId={academyId}
             filters={filters}
             setFilters={setFilters}
             isLoading={false}
             onRefresh={() => fetchSubResources(academyId, true)}
-            error={null} 
-            isRtl={isRtl} 
-            isMobile={isMobile} 
+            error={null}
+            isRtl={isRtl}
+            isMobile={isMobile}
             onCreateHalaqa={async (data) => {
               const resolvedAcademyId = data?.academy_id || data?.academyId || academyId || session?.user?.user_metadata?.academy_id;
-              
+
               if (!resolvedAcademyId) {
                 console.error("🚨 Missing Academy ID in Create Halaqa:", { data, academyId, metadata: session?.user?.user_metadata });
                 alert('خطأ: لم يتم التعرف على معرف الأكاديمية النشطة. يرجى إعادة اختيار الأكاديمية أو تنشيط الصفحة.');
@@ -589,7 +709,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
                 academy_id: resolvedAcademyId,
                 academyId: resolvedAcademyId
               });
-              
+
               if (res && res.success !== false) {
                 fetchSubResources(academyId, true);
               }
@@ -618,60 +738,122 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
               handleTabChange('attendance');
             }}
           />
-        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
-        
+        ) : (
+          <QuranAndAiRecitationHub
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={userRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
+        );
+
       case 'attendance':
-        return isTeacher ? <Attendance students={students} academyId={academyId} timezone={timezone} halaqas={enrichedHalaqas} selectedHalaqaId={selectedHalaqaId} /> : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
+        return isTeacher ? (
+          <Attendance
+            students={students}
+            academyId={academyId}
+            timezone={timezone}
+            halaqas={enrichedHalaqas}
+            selectedHalaqaId={selectedHalaqaId}
+          />
+        ) : (
+          <QuranAndAiRecitationHub
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={userRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
+        );
       case 'exams':
-        return isTeacher ? <Exams students={students} academyId={academyId} /> : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
+        return isTeacher ? (
+          <Exams students={students} academyId={academyId} />
+        ) : (
+          <QuranAndAiRecitationHub
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={userRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
+        );
       case 'curriculum':
       case 'curricula':
       case 'curricula-islamic-studies':
       case 'curricula_islamic_studies':
         return isTeacher ? (
-          <Curriculum 
-            academyId={academyId} 
-            students={students} 
-            halaqas={halaqas} 
-            isRtl={isRtl} 
+          <Curriculum
+            academyId={academyId}
+            students={students}
+            halaqas={halaqas}
+            isRtl={isRtl}
           />
-        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
-        
+        ) : (
+          <QuranAndAiRecitationHub
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={userRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
+        );
+
       case 'students':
       case 'student-profile':
       case 'students-management':
         return isTeacher ? (
-          <Students 
-            students={students} 
-            setStudents={setStudents} 
-            academyId={academyId} 
-            halaqas={enrichedHalaqas} 
+          <Students
+            students={students}
+            setStudents={setStudents}
+            academyId={academyId}
+            halaqas={enrichedHalaqas}
             onDeleteStudent={handleDeleteStudent}
             onRefresh={() => fetchSubResources(academyId, true)}
           />
         ) : (
-          <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />
+          <QuranAndAiRecitationHub
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={userRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
         );
-        
+
       case 'parents':
       case 'parents-guardians':
       case 'parents-management':
         return isParent ? (
-          <Parents 
-            academyId={academyId} 
-            students={students} 
-            isRtl={isRtl} 
+          <Parents
+            academyId={academyId}
+            students={students}
+            isRtl={isRtl}
           />
-        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
+        ) : (
+          <QuranAndAiRecitationHub
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={userRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
+        );
       case 'documents':
       case 'student-documents':
       case 'documents-files':
         return (
-          <StudentDocuments 
-            academyId={academyId} 
-            students={students} 
-            teachers={teachers} 
-            isRtl={isRtl} 
+          <StudentDocuments
+            academyId={academyId}
+            students={students}
+            teachers={teachers}
+            isRtl={isRtl}
           />
         );
       case 'communications-reports':
@@ -682,14 +864,23 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       case 'affiliate-rewards':
         return <AffiliateRewards academyId={academyId} currency={currency} isRtl={isRtl} currentLang={currentLang} />;
       default:
-        return isAdmin 
+        return isAdmin
           ? <Dashboard session={session} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
-          : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
+          : (
+            <QuranAndAiRecitationHub
+              academyId={academyId}
+              students={students}
+              session={session}
+              userRole={userRole}
+              isRtl={isRtl}
+              countryCode={countryCode}
+            />
+          );
     }
   };
 
   return (
-    <div 
+    <div
       className={`relative flex w-full select-none bg-transparent text-appText-main font-cairo ${
         isMobile ? 'min-h-screen overflow-x-hidden' : 'h-dvh overflow-hidden'
       }`}
@@ -697,54 +888,55 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
     >
       <OriginalEmeraldBackground />
       {isMobile && sidebarOpen && (
-        <div 
+        <div
           onClick={() => setSidebarOpen(false)}
+          onTouchMove={(e) => e.preventDefault()}
           className="fixed inset-0 bg-dark-bg/80 backdrop-blur-sm z-40 transition-opacity duration-300"
         />
       )}
-      <Sidebar 
+      <Sidebar
         currentAcademyId={academyId}
         academy={academy}
         onSwitchAcademy={handleSwitchAcademy}
-        activeTab={activeTab} 
-        setActiveTab={handleTabChange} 
-        sidebarOpen={sidebarOpen} 
+        activeTab={activeTab}
+        setActiveTab={handleTabChange}
+        sidebarOpen={sidebarOpen}
         setSidebarOpen={setSidebarOpen}
-        isMobile={isMobile} 
-        isRtl={isRtl} 
-        t={t} 
-        userRole={userRole} 
-        trialDaysLeft={trialDaysLeft} 
+        isMobile={isMobile}
+        isRtl={isRtl}
+        t={t}
+        userRole={userRole}
+        trialDaysLeft={trialDaysLeft}
         isTrial={isTrial}
-        accountActivated={isAcademyActive} 
+        accountActivated={isAcademyActive}
         numberFormatter={numberFormatter}
-        timezone={timezone} 
+        timezone={timezone}
         academyTime={academyTime}
       />
-      <div 
+      <div
         className={`flex flex-col flex-1 min-w-0 w-full relative z-10 ${
           isMobile ? 'min-h-screen overflow-x-hidden' : 'h-full min-h-0 overflow-hidden'
         }`}
       >
-        <Header 
-          sidebarOpen={sidebarOpen} 
-          setSidebarOpen={setSidebarOpen} 
+        <Header
+          sidebarOpen={sidebarOpen}
+          setSidebarOpen={setSidebarOpen}
           toggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-          isMobile={isMobile} 
-          isRtl={isRtl} 
-          t={t} 
-          currency={currency} 
-          setCurrency={setCurrency} 
-          countryCode={countryCode} 
-          i18n={i18n} 
-          activeTab={activeTab} 
+          isMobile={isMobile}
+          isRtl={isRtl}
+          t={t}
+          currency={currency}
+          setCurrency={setCurrency}
+          countryCode={countryCode}
+          i18n={i18n}
+          activeTab={activeTab}
           setActiveTab={handleTabChange}
           userData={{
             name: session?.user?.user_metadata?.full_name || session?.user?.email || "",
             avatar: session?.user?.user_metadata?.avatar_url || ""
           }}
         />
-        <main 
+        <main
           className={`flex-1 min-h-0 w-full max-w-7xl mx-auto box-border overflow-y-auto ${
             isMobile ? 'px-3 sm:px-5 py-3 pb-20' : 'px-4 sm:px-6 py-4 pb-6'
           }`}
@@ -754,11 +946,11 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
           </Suspense>
         </main>
       </div>
-      <BottomNav 
-        activeTab={activeTab} 
-        setActiveTab={handleTabChange} 
-        setSidebarOpen={setSidebarOpen} 
-        isRtl={isRtl} 
+      <BottomNav
+        activeTab={activeTab}
+        setActiveTab={handleTabChange}
+        setSidebarOpen={setSidebarOpen}
+        isRtl={isRtl}
       />
     </div>
   );
