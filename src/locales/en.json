@@ -681,11 +681,13 @@
     "noAvailabilityForSelectedDays": "لا توجد فترات توفر مسجلة للمعلم في الأيام المختارة.",
     "noTeacherAvailability": "لا توجد فترات توفر مسجلة لهذا المعلم حالياً.",
     "outsideTeacherAvailability": "تنبيه: وقت الحلقة المختار يقع خارج حدود فترة توفر المعلم.",
+    "outsideTeacherAvailabilityBlock": "لا يمكن حفظ الحلقة لأن اليوم أو الوقت المختار خارج مواعيد توفر المعلم.",
     "search_placeholder": "Search by halaqa name...",
     "select_status": "Select status...",
     "subtitle": "Organize and assign students and teachers across halaqat",
     "teacherAvailabilityTitle": "مواعيد توفر المعلم",
     "teacherScheduleConflict": "تنبيه: يوجد تعارض مع حلقة أخرى للمعلم في نفس الموعد.",
+    "teacherScheduleConflictBlock": "لا يمكن حفظ الحلقة لوجود تعارض في الموعد مع حلقة أخرى للمعلم.",
     "title": "Halaqat & Classes Management",
     "total": "Total Halaqat"
   },
