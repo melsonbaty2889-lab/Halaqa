@@ -155,7 +155,27 @@ export default function AiRecitation({
 
       const { data, error } = await query;
       if (error) throw error;
-      setLogs(Array.isArray(data) ? data : []);
+
+      const rows = Array.isArray(data) ? data : [];
+      const enrichedLogs = await Promise.all(
+        rows.map(async (row) => {
+          if (!row.audio_url) return { ...row, playable_audio_url: null };
+          if (String(row.audio_url).startsWith('http') || String(row.audio_url).startsWith('blob:')) {
+            return { ...row, playable_audio_url: row.audio_url };
+          }
+
+          const { data: signedData } = await supabase.storage
+            .from('recordings')
+            .createSignedUrl(row.audio_url, 3600);
+
+          return {
+            ...row,
+            playable_audio_url: signedData?.signedUrl || null
+          };
+        })
+      );
+
+      setLogs(enrichedLogs);
     } catch (err) {
       console.error('Error loading ai_recitation_logs:', err);
     } finally {
@@ -344,7 +364,7 @@ export default function AiRecitation({
     setFeedback({ type: '', text: '' });
 
     try {
-      let uploadedAudioUrl = null;
+      let storedAudioPath = null;
 
       if (audioBlob) {
         const filePath = `${academyId}/${selectedStudentId}/${Date.now()}.webm`;
@@ -356,12 +376,7 @@ export default function AiRecitation({
           });
 
         if (uploadError) throw uploadError;
-
-        const { data: publicUrlData } = supabase.storage
-          .from('recordings')
-          .getPublicUrl(filePath);
-
-        uploadedAudioUrl = publicUrlData?.publicUrl || null;
+        storedAudioPath = filePath;
       }
 
       const evaluated = analysisResult || compareRecitation(transcript);
@@ -371,7 +386,7 @@ export default function AiRecitation({
         academy_id: academyId,
         student_id: selectedStudentId,
         surah_id: Number(selectedSurah),
-        audio_url: uploadedAudioUrl,
+        audio_url: storedAudioPath,
         ai_transcript: transcript.trim(),
         mistakes_detected: evaluated.mistakes_detected,
         accuracy_score: evaluated.accuracy_score,
@@ -778,6 +793,7 @@ export default function AiRecitation({
               const statusLabel = getStatusLabel(item.status);
               const isApproved = item.status === 'approved_by_teacher';
               const isRejected = item.status === 'rejected' || item.status === 'needs_re_recording';
+              const audioSource = item.playable_audio_url || item.audio_url;
 
               return (
                 <div
@@ -812,8 +828,8 @@ export default function AiRecitation({
                     </div>
                   </div>
 
-                  {item.audio_url && (
-                    <audio controls src={item.audio_url} className="w-full h-9 rounded-lg" />
+                  {audioSource && (
+                    <audio controls src={audioSource} className="w-full h-9 rounded-lg" />
                   )}
 
                   {item.ai_transcript && (
