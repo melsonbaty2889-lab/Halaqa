@@ -66,6 +66,7 @@ export default function AiRecitation({
 
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [isRecording, setIsRecording] = useState(false);
+  const [audioBlob, setAudioBlob] = useState(null);
   const [audioBlobUrl, setAudioBlobUrl] = useState('');
   const [transcript, setTranscript] = useState('');
   const [analysisResult, setAnalysisResult] = useState(null);
@@ -259,6 +260,7 @@ export default function AiRecitation({
         recorder.onstop = () => {
           const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
           const url = URL.createObjectURL(blob);
+          setAudioBlob(blob);
           setAudioBlobUrl(url);
           stream.getTracks().forEach((track) => track.stop());
         };
@@ -321,13 +323,14 @@ export default function AiRecitation({
 
   const handleReset = () => {
     setTranscript('');
+    setAudioBlob(null);
     setAudioBlobUrl('');
     setAnalysisResult(null);
     setFeedback({ type: '', text: '' });
   };
 
   const handleSaveLog = async () => {
-    if (!academyId || !selectedStudentId || !selectedSurah || (!transcript.trim() && !audioBlobUrl)) {
+    if (!academyId || !selectedStudentId || !selectedSurah || (!transcript.trim() && !audioBlob && !audioBlobUrl)) {
       setFeedback({
         type: 'error',
         text: t('aiRecitation.missingRequired', {
@@ -341,6 +344,26 @@ export default function AiRecitation({
     setFeedback({ type: '', text: '' });
 
     try {
+      let uploadedAudioUrl = null;
+
+      if (audioBlob) {
+        const filePath = `${academyId}/${selectedStudentId}/${Date.now()}.webm`;
+        const { error: uploadError } = await supabase.storage
+          .from('recordings')
+          .upload(filePath, audioBlob, {
+            contentType: 'audio/webm',
+            upsert: false
+          });
+
+        if (uploadError) throw uploadError;
+
+        const { data: publicUrlData } = supabase.storage
+          .from('recordings')
+          .getPublicUrl(filePath);
+
+        uploadedAudioUrl = publicUrlData?.publicUrl || null;
+      }
+
       const evaluated = analysisResult || compareRecitation(transcript);
       const surahObj = surahsList.find((s) => s.number === Number(selectedSurah));
 
@@ -348,7 +371,7 @@ export default function AiRecitation({
         academy_id: academyId,
         student_id: selectedStudentId,
         surah_id: Number(selectedSurah),
-        audio_url: audioBlobUrl || null,
+        audio_url: uploadedAudioUrl,
         ai_transcript: transcript.trim(),
         mistakes_detected: evaluated.mistakes_detected,
         accuracy_score: evaluated.accuracy_score,
@@ -788,6 +811,10 @@ export default function AiRecitation({
                       </span>
                     </div>
                   </div>
+
+                  {item.audio_url && (
+                    <audio controls src={item.audio_url} className="w-full h-9 rounded-lg" />
+                  )}
 
                   {item.ai_transcript && (
                     <p className="text-xs text-semantic-textSecondary leading-relaxed" dir="rtl">
