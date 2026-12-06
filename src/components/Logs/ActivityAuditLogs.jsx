@@ -25,41 +25,6 @@ import { toHumanValue } from './logs.config';
 
 const SUPPORTED_LANGS = ['ar', 'en', 'fr', 'tr', 'ur', 'id'];
 
-const ACTION_LABELS = {
-  test_activity_check: 'فحص تشغيلي لسجل النشاط',
-  login: 'تسجيل دخول إلى الحساب',
-  logout: 'تسجيل خروج من الحساب',
-  export_report: 'تصدير تقرير من النظام',
-  import_data: 'استيراد بيانات إلى النظام',
-  profile_updated: 'تحديث بيانات الملف الشخصي',
-  permission_changed: 'تعديل الصلاحيات أو الأدوار',
-  session_created: 'إنشاء جلسة دراسية',
-  payment_recorded: 'تسجيل عملية مالية',
-};
-
-const ENTITY_LABELS = {
-  system: 'النظام',
-  profiles: 'الملفات الشخصية',
-  academies: 'الأكاديميات',
-  halaqas: 'الحلقات',
-  students: 'الطلاب',
-  teachers: 'المعلمون',
-  attendance: 'الحضور والغياب',
-  payments: 'المدفوعات',
-  reports: 'التقارير',
-};
-
-const META_KEY_LABELS = {
-  note: 'ملاحظة',
-  reason: 'السبب',
-  target: 'الهدف',
-  status: 'الحالة',
-  count: 'العدد',
-  format: 'الصيغة',
-  page: 'الصفحة',
-  tab: 'التبويب',
-};
-
 const parseJsonSafe = (val) => {
   if (!val) return null;
   if (typeof val === 'object') return val;
@@ -338,9 +303,9 @@ export default function ActivityAuditLogs({
       if (directActor) return directActor;
       if (fromMeta) return fromMeta;
       if (log?.user_id) {
-        return `${safeT('common.user', 'مستخدم')} (${String(log.user_id).slice(0, 6)})`;
+        return `${safeT('common.user', 'User')} (${String(log.user_id).slice(0, 6)})`;
       }
-      return safeT('logs.systemUser', 'النظام الآلي');
+      return safeT('logs.systemUser', 'System');
     },
     [extractLocalized, safeT]
   );
@@ -351,15 +316,9 @@ export default function ActivityAuditLogs({
       const rawEntity = String(
         log?.entity_type || log?.target_table || meta.entity_type || meta.table_name || ''
       ).trim();
-      if (!rawEntity) return safeT('logs.generalEntity', 'النظام');
-      const mapFallback =
-        currentLang === 'ar' && ENTITY_LABELS[rawEntity]
-          ? ENTITY_LABELS[rawEntity]
-          : toHumanValue(rawEntity, t, currentLang);
-      return safeT(
-        `entities.${rawEntity}`,
-        safeT(`tables.${rawEntity}`, mapFallback)
-      );
+      if (!rawEntity) return safeT('logs.generalEntity', 'General');
+      const human = toHumanValue(rawEntity, t, currentLang);
+      return safeT(`entities.${rawEntity}`, safeT(`tables.${rawEntity}`, human));
     },
     [safeT, t, currentLang]
   );
@@ -379,15 +338,10 @@ export default function ActivityAuditLogs({
       const entity = resolveEntity(log);
       const rawAction = String(log?.action || '').trim();
       const actionText = rawAction
-        ? safeT(
-            `actions.${rawAction}`,
-            currentLang === 'ar' && ACTION_LABELS[rawAction]
-              ? ACTION_LABELS[rawAction]
-              : toHumanValue(rawAction, t, currentLang)
-          )
-        : safeT('logs.activityItem', 'نشاط في النظام');
+        ? safeT(`actions.${rawAction}`, toHumanValue(rawAction, t, currentLang))
+        : safeT('logs.activityItem', 'Activity');
 
-      return `${safeT('logs.sentence.insertPrefix', 'قام')} ${actor} — ${actionText} (${entity})`;
+      return `${actor} • ${actionText} (${entity})`;
     },
     [extractLocalized, resolveActor, resolveEntity, safeT, currentLang, t]
   );
@@ -396,12 +350,9 @@ export default function ActivityAuditLogs({
     (key) => {
       const cleanKey = String(key || '').trim();
       if (!cleanKey) return '';
-      if (currentLang === 'ar' && META_KEY_LABELS[cleanKey]) {
-        return META_KEY_LABELS[cleanKey];
-      }
       return safeT(`logs.meta.${cleanKey}`, toHumanValue(cleanKey, t, currentLang));
     },
-    [currentLang, safeT, t]
+    [safeT, t, currentLang]
   );
 
   const entityOptions = useMemo(() => {
@@ -483,21 +434,21 @@ export default function ActivityAuditLogs({
         <div className="flex items-center gap-2 min-w-0">
           <Activity className="w-5 h-5 text-semantic-actionPrimary shrink-0" />
           <h3 className="text-semantic-textPrimary font-bold text-sm sm:text-base truncate">
-            {safeT('logs.activityAndAuditTitle', 'سجلات النشاط والتدقيق')}
+            {safeT('logs.activityAndAuditTitle', 'Activity & Audit Logs')}
           </h3>
         </div>
 
         <div className="flex items-center gap-2.5 text-xs text-semantic-textSecondary shrink-0">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-semantic-success shrink-0" />
-            <span>{safeT('logs.securityMonitorActive', 'مراقب الأمان مفعل')}</span>
+            <span>{safeT('logs.securityMonitorActive', 'Security Monitor')}</span>
           </div>
           {!Array.isArray(externalLogs) && (
             <button
               type="button"
               onClick={fetchActivityLogs}
-              aria-label={safeT('common.refresh', 'تحديث')}
-              title={safeT('common.refresh', 'تحديث')}
+              aria-label={safeT('common.refresh', 'Refresh')}
+              title={safeT('common.refresh', 'Refresh')}
               className="p-1.5 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -506,7 +457,6 @@ export default function ActivityAuditLogs({
         </div>
       </div>
 
-      {/* بحث وفلترة سريعة */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div className="relative flex items-center">
           <Search
@@ -518,7 +468,7 @@ export default function ActivityAuditLogs({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={safeT('logs.activitySearchPlaceholder', 'ابحث بالنشاط أو المنفّذ أو التفاصيل...')}
+            placeholder={safeT('logs.activitySearchPlaceholder', 'Search...')}
             className={`w-full bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl py-2 text-xs text-semantic-textPrimary placeholder:text-semantic-textSecondary focus:outline-none focus:border-semantic-actionPrimary ${
               isRtl ? 'pr-8 pl-8' : 'pl-8 pr-8'
             }`}
@@ -527,7 +477,7 @@ export default function ActivityAuditLogs({
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              aria-label={safeT('common.clear', 'مسح')}
+              aria-label={safeT('common.clear', 'Clear')}
               className={`absolute ${
                 isRtl ? 'left-2.5' : 'right-2.5'
               } text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer`}
@@ -551,7 +501,7 @@ export default function ActivityAuditLogs({
             }`}
           >
             <option value="ALL">
-              {safeT('logs.allEntities', 'جميع الأقسام')} ({filteredLogs.length})
+              {safeT('logs.allEntities', 'All')} ({filteredLogs.length})
             </option>
             {entityOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -571,11 +521,11 @@ export default function ActivityAuditLogs({
         {loading ? (
           <div className="text-center py-8 text-semantic-textSecondary text-xs sm:text-sm flex flex-col items-center gap-2">
             <Loader2 className="w-5 h-5 animate-spin text-semantic-actionPrimary" />
-            <span>{safeT('logs.loading', 'جاري تحميل البيانات...')}</span>
+            <span>{safeT('logs.loading', 'Loading...')}</span>
           </div>
         ) : filteredLogs.length === 0 ? (
           <div className="text-center py-8 text-semantic-textSecondary text-xs sm:text-sm">
-            {safeT('logs.noActivityLogs', 'لا توجد سجلات نشاط مسجلة')}
+            {safeT('logs.noActivityLogs', 'No activity logs')}
           </div>
         ) : (
           filteredLogs.map((log, index) => {
@@ -652,7 +602,7 @@ export default function ActivityAuditLogs({
                         )}
                         {log?.entity_id && (
                           <span>
-                            {safeT('logs.entityId', 'المرجع')}: {String(log.entity_id).slice(0, 8)}
+                            {safeT('logs.entityId', 'ID')}: {String(log.entity_id).slice(0, 8)}
                           </span>
                         )}
                       </div>
@@ -665,12 +615,12 @@ export default function ActivityAuditLogs({
                         {copiedId === rowKey ? (
                           <>
                             <CheckCircle2 className="w-3 h-3 text-semantic-success" />
-                            <span>{safeT('logs.copied', 'تم النسخ')}</span>
+                            <span>{safeT('logs.copied', 'Copied')}</span>
                           </>
                         ) : (
                           <>
                             <Copy className="w-3 h-3" />
-                            <span>{safeT('logs.copyJson', 'نسخ JSON')}</span>
+                            <span>{safeT('logs.copyJson', 'JSON')}</span>
                           </>
                         )}
                       </button>
