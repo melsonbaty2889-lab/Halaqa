@@ -1148,6 +1148,10 @@
     "successUpdate": "تم تحديث البيانات بنجاح",
     "title": "تعديل الملف الشخصي"
   },
+  "quranHub": {
+    "aiRecitationTab": "التسميع بالذكاء الاصطناعي",
+    "mushafTab": "المصحف وأصوات القراء"
+  },
   "quranic": {
     "allowSelfReg": "",
     "hybrid": "",

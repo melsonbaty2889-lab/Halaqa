@@ -935,6 +935,10 @@
     "successUpdate": "Details updated successfully",
     "title": "Edit Profile"
   },
+  "quranHub": {
+    "aiRecitationTab": "التسميع بالذكاء الاصطناعي",
+    "mushafTab": "المصحف وأصوات القراء"
+  },
   "quranic": {
     "allowSelfReg": "Allow student self-registration",
     "hybrid": "Hybrid",
