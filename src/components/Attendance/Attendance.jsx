@@ -1,7 +1,18 @@
 // src/components/Attendance/Attendance.jsx
-import React, { useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Save, Loader2, GraduationCap, BookOpen, Calendar as CalendarIcon, Archive, Lock, Compass } from 'lucide-react';
+import {
+  Save,
+  Loader2,
+  GraduationCap,
+  BookOpen,
+  Calendar as CalendarIcon,
+  Archive,
+  Lock,
+  Compass,
+  ClipboardCheck,
+  Sparkles
+} from 'lucide-react';
 
 import { useAttendance } from '@/hooks/useAttendance';
 import PageLayout from '@/components/UI/PageLayout';
@@ -11,14 +22,16 @@ import { getTrackOptions } from '@/components/Halaqat/HalaqaConstants';
 
 import AttendanceCard from './AttendanceCard';
 import AttendanceStats from './AttendanceStats';
+import AiRecitation from '@/components/Quran/AiRecitation';
 
-export default function Attendance({ 
-  students = [], 
-  academyId, 
-  halaqas = [], 
-  selectedHalaqaId: initialSelectedHalaqaId = null 
+export default function Attendance({
+  students = [],
+  academyId,
+  halaqas = [],
+  selectedHalaqaId: initialSelectedHalaqaId = null
 }) {
   const { t, i18n } = useTranslation();
+  const [activeMode, setActiveMode] = useState('attendance');
 
   const {
     isRtl,
@@ -60,7 +73,7 @@ export default function Attendance({
     const dateObj = new Date(selectedDate);
     const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     const selectedDayName = dayNames[dateObj.getDay()];
-    
+
     return selectedHalaqa.days_of_week.some(d => String(d).toLowerCase() === selectedDayName);
   };
 
@@ -83,6 +96,14 @@ export default function Attendance({
       label: `${formatHalaqaName(h)} ${h.is_archived ? `(${t('common.archived', 'مؤرشفة')})` : ''}`
     }))
   ];
+
+  const recitationStudents = useMemo(() => {
+    if (!selectedHalaqaId) return students;
+    const matched = students.filter(
+      s => String(s.halaqa_id || s.halaqaId || '') === String(selectedHalaqaId)
+    );
+    return matched.length > 0 ? matched : students;
+  }, [students, selectedHalaqaId]);
 
   // 1️⃣ شبكة الإحصائيات
   const statsGridComponent = (
@@ -132,17 +153,21 @@ export default function Attendance({
       title={t('attendance.title', 'متابعة الجلسات والتحصيل')}
       subtitle={t('attendance.subtitle', 'إدارة وتوثيق سجلات التسميع والمراجعة والتقييم للطلاب')}
       icon={GraduationCap}
-      actionButtonText={t('attendance.markAllPresent', 'تسجيل حضور القائمة')}
-      onActionButtonClick={handleMarkAllPresent}
-      statsGrid={statsGridComponent}
-      searchQuery={searchQuery}
-      onSearchChange={setSearchQuery}
+      actionButtonText={
+        activeMode === 'attendance'
+          ? t('attendance.markAllPresent', 'تسجيل حضور القائمة')
+          : undefined
+      }
+      onActionButtonClick={activeMode === 'attendance' ? handleMarkAllPresent : undefined}
+      statsGrid={activeMode === 'attendance' ? statsGridComponent : undefined}
+      searchQuery={activeMode === 'attendance' ? searchQuery : undefined}
+      onSearchChange={activeMode === 'attendance' ? setSearchQuery : undefined}
       searchPlaceholder={t('attendance.searchPlaceholder', 'البحث باسم الطالب أو المعرف...')}
-      filtersChildren={filtersComponent}
+      filtersChildren={activeMode === 'attendance' ? filtersComponent : undefined}
       totalCount={students.length}
       filteredCount={filteredStudents.length}
       countUnitText={t('common.studentUnit', 'طالب')}
-      hasActiveFilters={Boolean(searchQuery || selectedHalaqaId)}
+      hasActiveFilters={activeMode === 'attendance' ? Boolean(searchQuery || selectedHalaqaId) : false}
       onResetFilters={() => {
         setSearchQuery('');
         setSelectedHalaqaId('');
@@ -151,105 +176,142 @@ export default function Attendance({
       t={t}
     >
       <div className="text-semantic-textPrimary pb-20 relative select-none" dir={isRtl ? 'rtl' : 'ltr'}>
-        
-        {/* شريط تنبيه الحلقة المؤرشفة */}
-        {isArchived && (
-          <div className="p-3.5 rounded-xl mb-4 bg-semantic-surfaceInput border border-semantic-borderCard text-semantic-textSecondary text-xs font-bold flex items-center gap-2.5 shadow-sm animate-fade-in">
-            <Archive className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
-            <span>
-              {t(
-                'attendance.archivedNotice', 
-                'هذه الحلقة مؤرشفة حالياً. يمكنك استعراض السجلات القديمة فقط، وتم إيقاف إمكانية تعديل الحضور أو تسجيل التسميع.'
-              )}
-            </span>
-          </div>
-        )}
+        {/* شريط التبديل بين التسميع والحضور والتسميع الذكي */}
+        <div className="flex flex-wrap gap-2 p-1 rounded-xl border border-semantic-borderCard w-fit bg-semantic-surfaceCard mb-4">
+          <button
+            type="button"
+            onClick={() => setActiveMode('attendance')}
+            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 ${
+              activeMode === 'attendance'
+                ? 'bg-brandEmerald text-semantic-textPrimary shadow-md'
+                : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
+            }`}
+          >
+            <ClipboardCheck className="w-4 h-4" />
+            <span>{t('attendance.dailyLogTab', 'التسميع والحضور')}</span>
+          </button>
 
-        {/* شريط توضيح المسار التعليمي للحلقة المحددة */}
-        {selectedHalaqaId && !isArchived && (
-          <div className="p-3 rounded-xl mb-4 bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textSecondary text-xs font-semibold flex items-center gap-2 shadow-sm animate-fade-in">
-            <Compass className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
-            <span>
-              {t('attendance.currentTrackBadge', 'المسار التعليمي للحلقة المحددة:')}{' '}
-              <strong className="text-semantic-textPrimary">{currentTrackLabel}</strong>
-            </span>
-          </div>
-        )}
+          <button
+            type="button"
+            onClick={() => setActiveMode('ai_recitation')}
+            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 ${
+              activeMode === 'ai_recitation'
+                ? 'bg-brandEmerald text-semantic-textPrimary shadow-md'
+                : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>{t('attendance.aiRecitationTab', 'التسميع بالذكاء الاصطناعي')}</span>
+          </button>
+        </div>
 
-        {/* رسائل التنبيه والنتائج */}
-        {message.text && (
-          <div className={`p-3.5 rounded-xl mb-4 text-xs font-bold border backdrop-blur-md animate-fade-in ${
-            message.type === 'success' 
-              ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder' 
-              : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
-          } ${isRtl ? 'text-right' : 'text-left'}`}>
-            {message.text}
-          </div>
-        )}
-
-        {/* قائمة بطاقات الطلاب */}
-        {loadingFetch ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-16">
-            <Loader2 className="w-8 h-8 animate-spin text-semantic-actionPrimary" />
-            <span className="text-xs text-semantic-textSecondary font-bold">{t('attendance.loadingData', 'جاري استرداد البيانات...')}</span>
-          </div>
+        {activeMode === 'ai_recitation' ? (
+          <AiRecitation
+            academyId={academyId}
+            students={recitationStudents}
+            isRtl={isRtl}
+          />
         ) : (
-          <div className="flex flex-col gap-3.5 mb-6">
-            {filteredStudents.length === 0 ? (
-              <div className="bg-semantic-surfaceCard rounded-2xl p-8 text-center border border-semantic-borderCard">
-                <p className="text-xs text-semantic-textSecondary font-bold m-0">
-                  {t('attendance.noStudentsFound', 'لا توجد بيانات مطابقة لمعايير البحث الحالية.')}
-                </p>
-              </div>
-            ) : (
-              filteredStudents.map(student => {
-                // إعداد بيانات الطالب مع توحيد المسار القادم من الحلقة أو الطالب
-                const studentWithTrack = {
-                  ...student,
-                  track: selectedHalaqa?.track || selectedHalaqa?.halaqa_track || student.track || 'hifz'
-                };
-
-                return (
-                  <div key={student.id} className={isArchived ? "pointer-events-none opacity-80" : ""}>
-                    <AttendanceCard 
-                      student={studentWithTrack}
-                      data={attendanceData[student.id] || {}}
-                      onChangeField={updateStudentField}
-                      isRtl={isRtl}
-                      t={t}
-                    />
-                  </div>
-                );
-              })
-            )}
-          </div>
-        )}
-
-        {/* الشريط الثابت للحفظ والاعتماد */}
-        {!loadingFetch && filteredStudents.length > 0 && (
-          <div className="sticky bottom-4 z-20 mt-6 backdrop-blur-lg bg-semantic-bgPage/85 p-2 rounded-2xl border border-semantic-borderCard shadow-xl">
-            {isArchived ? (
-              <div className="p-3.5 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-center text-xs text-semantic-textMuted font-extrabold flex items-center justify-center gap-2">
-                <Lock className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
-                <span>{t('attendance.archivedReadOnlyBtn', 'الحلقة مؤرشفة - السجل متاح للعرض فقط')}</span>
-              </div>
-            ) : (
-              <button 
-                type="button"
-                onClick={handleSaveAttendance}
-                disabled={isSaving}
-                className="w-full py-3 bg-semantic-actionPrimary hover:opacity-90 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-98 cursor-pointer"
-              >
-                {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />} 
+          <>
+            {/* شريط تنبيه الحلقة المؤرشفة */}
+            {isArchived && (
+              <div className="p-3.5 rounded-xl mb-4 bg-semantic-surfaceInput border border-semantic-borderCard text-semantic-textSecondary text-xs font-bold flex items-center gap-2.5 shadow-sm animate-fade-in">
+                <Archive className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
                 <span>
-                  {isSaving 
-                    ? t('attendance.saving', 'جاري توثيق واعتماد البيانات...') 
-                    : t('attendance.saveBtn', 'اعتماد وحفظ السجل اليومي الشامل للمجموعة')
-                  }
+                  {t(
+                    'attendance.archivedNotice',
+                    'هذه الحلقة مؤرشفة حالياً. يمكنك استعراض السجلات القديمة فقط، وتم إيقاف إمكانية تعديل الحضور أو تسجيل التسميع.'
+                  )}
                 </span>
-              </button>
+              </div>
             )}
-          </div>
+
+            {/* شريط توضيح المسار التعليمي للحلقة المحددة */}
+            {selectedHalaqaId && !isArchived && (
+              <div className="p-3 rounded-xl mb-4 bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textSecondary text-xs font-semibold flex items-center gap-2 shadow-sm animate-fade-in">
+                <Compass className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
+                <span>
+                  {t('attendance.currentTrackBadge', 'المسار التعليمي للحلقة المحددة:')}{' '}
+                  <strong className="text-semantic-textPrimary">{currentTrackLabel}</strong>
+                </span>
+              </div>
+            )}
+
+            {/* رسائل التنبيه والنتائج */}
+            {message.text && (
+              <div className={`p-3.5 rounded-xl mb-4 text-xs font-bold border backdrop-blur-md animate-fade-in ${
+                message.type === 'success'
+                  ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
+                  : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
+              } ${isRtl ? 'text-right' : 'text-left'}`}>
+                {message.text}
+              </div>
+            )}
+
+            {/* قائمة بطاقات الطلاب */}
+            {loadingFetch ? (
+              <div className="flex flex-col items-center justify-center gap-3 py-16">
+                <Loader2 className="w-8 h-8 animate-spin text-semantic-actionPrimary" />
+                <span className="text-xs text-semantic-textSecondary font-bold">{t('attendance.loadingData', 'جاري استرداد البيانات...')}</span>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3.5 mb-6">
+                {filteredStudents.length === 0 ? (
+                  <div className="bg-semantic-surfaceCard rounded-2xl p-8 text-center border border-semantic-borderCard">
+                    <p className="text-xs text-semantic-textSecondary font-bold m-0">
+                      {t('attendance.noStudentsFound', 'لا توجد بيانات مطابقة لمعايير البحث الحالية.')}
+                    </p>
+                  </div>
+                ) : (
+                  filteredStudents.map(student => {
+                    const studentWithTrack = {
+                      ...student,
+                      track: selectedHalaqa?.track || selectedHalaqa?.halaqa_track || student.track || 'hifz'
+                    };
+
+                    return (
+                      <div key={student.id} className={isArchived ? "pointer-events-none opacity-80" : ""}>
+                        <AttendanceCard
+                          student={studentWithTrack}
+                          data={attendanceData[student.id] || {}}
+                          onChangeField={updateStudentField}
+                          isRtl={isRtl}
+                          t={t}
+                        />
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {/* الشريط الثابت للحفظ والاعتماد */}
+            {!loadingFetch && filteredStudents.length > 0 && (
+              <div className="sticky bottom-4 z-20 mt-6 backdrop-blur-lg bg-semantic-bgPage/85 p-2 rounded-2xl border border-semantic-borderCard shadow-xl">
+                {isArchived ? (
+                  <div className="p-3.5 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-center text-xs text-semantic-textMuted font-extrabold flex items-center justify-center gap-2">
+                    <Lock className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
+                    <span>{t('attendance.archivedReadOnlyBtn', 'الحلقة مؤرشفة - السجل متاح للعرض فقط')}</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSaveAttendance}
+                    disabled={isSaving}
+                    className="w-full py-3 bg-semantic-actionPrimary hover:opacity-90 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-98 cursor-pointer"
+                  >
+                    {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+                    <span>
+                      {isSaving
+                        ? t('attendance.saving', 'جاري توثيق واعتماد البيانات...')
+                        : t('attendance.saveBtn', 'اعتماد وحفظ السجل اليومي الشامل للمجموعة')
+                      }
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
     </PageLayout>
