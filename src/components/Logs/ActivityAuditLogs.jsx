@@ -127,17 +127,6 @@ const humanizeTokenDynamic = (rawKey, t, currentLang) => {
   return toHumanValue(clean, t, currentLang);
 };
 
-const normalizeRoleKey = (log) => {
-  const meta = log?.metadata && typeof log.metadata === 'object' ? log.metadata : {};
-  const rawRole = String(log?.profiles?.role || meta.role || '').toLowerCase().trim();
-  if (rawRole.includes('super')) return 'admin';
-  if (rawRole.includes('admin')) return 'admin';
-  if (rawRole.includes('teacher')) return 'teacher';
-  if (rawRole.includes('student')) return 'student';
-  if (rawRole.includes('parent')) return 'parent';
-  return 'other';
-};
-
 export default function ActivityAuditLogs({
   logs: externalLogs,
   session,
@@ -166,7 +155,6 @@ export default function ActivityAuditLogs({
   const [expandedLogId, setExpandedLogId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedEntity, setSelectedEntity] = useState('ALL');
-  const [selectedRole, setSelectedRole] = useState('ALL');
 
   const safeT = useCallback(
     (key, fallback = '') => {
@@ -489,17 +477,6 @@ export default function ActivityAuditLogs({
     return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
   }, [activeLogs, resolveEntity]);
 
-  const roleFilters = useMemo(
-    () => [
-      { id: 'ALL', label: safeT('logs.roleAll', 'الجميع') },
-      { id: 'teacher', label: safeT('roles.teacher', 'المعلمون') },
-      { id: 'student', label: safeT('roles.student', 'الطلاب') },
-      { id: 'parent', label: safeT('roles.parent', 'أولياء الأمور') },
-      { id: 'admin', label: safeT('roles.admin', 'الإدارة') },
-    ],
-    [safeT]
-  );
-
   const filteredLogs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return activeLogs.filter((log) => {
@@ -512,10 +489,6 @@ export default function ActivityAuditLogs({
         return false;
       }
 
-      if (selectedRole !== 'ALL' && normalizeRoleKey(log) !== selectedRole) {
-        return false;
-      }
-
       if (!q) return true;
       const line = String(resolveActivityLine(log)).toLowerCase();
       const entity = String(resolveEntity(log)).toLowerCase();
@@ -523,7 +496,7 @@ export default function ActivityAuditLogs({
 
       return line.includes(q) || entity.includes(q) || metaStr.includes(q);
     });
-  }, [activeLogs, searchQuery, selectedEntity, selectedRole, resolveActivityLine, resolveEntity]);
+  }, [activeLogs, searchQuery, selectedEntity, resolveActivityLine, resolveEntity]);
 
   const formatTimestamp = useCallback(
     (ts) => {
@@ -545,20 +518,15 @@ export default function ActivityAuditLogs({
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
-      className="w-full bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 shadow-main flex flex-col gap-3.5 text-start"
+      className="w-full bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 shadow-main flex flex-col gap-3 text-start"
     >
-      {/* العنوان */}
+      {/* العنوان المختصر */}
       <div className="flex items-center justify-between border-b border-semantic-borderCard pb-3 gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <Activity className="w-5 h-5 text-semantic-success shrink-0" />
-          <div className="min-w-0">
-            <h3 className="text-semantic-textPrimary font-bold text-sm sm:text-base truncate">
-              {safeT('logs.simpleActivityTitle', 'سجل الأنشطة العامة')}
-            </h3>
-            <p className="text-[11px] text-semantic-textSecondary truncate">
-              {safeT('logs.simpleActivitySubtitle', 'متابعة سريعة لحركات المعلمين والطلاب وأولياء الأمور')}
-            </p>
-          </div>
+          <h3 className="text-semantic-textPrimary font-bold text-sm sm:text-base truncate">
+            {safeT('logs.simpleActivityTitle', 'سجل الأنشطة العامة')}
+          </h3>
         </div>
 
         {!Array.isArray(externalLogs) && (
@@ -574,28 +542,7 @@ export default function ActivityAuditLogs({
         )}
       </div>
 
-      {/* فلتر حسب نوع الشخص */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-        {roleFilters.map((item) => {
-          const active = selectedRole === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSelectedRole(item.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer border ${
-                active
-                  ? 'bg-semantic-actionPrimary text-semantic-textPrimary border-semantic-actionPrimary'
-                  : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:text-semantic-textPrimary'
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* البحث والقسم */}
+      {/* بحث واختيار القسم فقط */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div className="relative flex items-center">
           <Search
@@ -647,7 +594,7 @@ export default function ActivityAuditLogs({
         </div>
       </div>
 
-      {/* الأسطر والبطاقات البسيطة */}
+      {/* قائمة الأنشطة */}
       <div className="flex flex-col gap-2 max-h-[460px] overflow-y-auto">
         {loading ? (
           <div className="text-center py-8 text-semantic-textSecondary text-xs sm:text-sm flex flex-col items-center gap-2">
