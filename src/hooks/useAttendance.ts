@@ -1,11 +1,8 @@
 // src/hooks/useAttendance.ts
-
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { getOrCreateSession } from '@/lib/sessionService';
-
 // ── Constants ───────────────────────────────────────────────────
-
 export const DEFAULT_STATS = {
   total: 0,
   present: 0,
@@ -14,9 +11,7 @@ export const DEFAULT_STATS = {
   excused: 0,
   rate: 0,
 };
-
 // ── Types & Interfaces ──────────────────────────────────────────
-
 export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
 
 export interface StudentNameObject {
