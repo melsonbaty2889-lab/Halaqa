@@ -954,6 +954,7 @@
     "activityItem": "نشاط مسجل",
     "generalEntity": "النظام",
     "noActivityLogs": "لا توجد سجلات نشاط مسجلة",
+    "onlyTechnicalChanges": "جميع الحقول المعدلة ذات طابع تقني داخلي",
     "securityMonitorActive": "مراقب الأمان مفعل",
     "systemUser": "النظام الآلي"
   },
