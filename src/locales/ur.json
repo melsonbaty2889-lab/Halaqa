@@ -953,7 +953,9 @@
   "logs": {
     "activityAndAuditTitle": "سجلات النشاط والتدقيق",
     "activityItem": "نشاط مسجل",
+    "activitySearchPlaceholder": "ابحث بالنشاط أو المنفّذ أو التفاصيل...",
     "activityTabTitle": "سجل الأنشطة العامة",
+    "allEntities": "جميع الأقسام",
     "auditTabTitle": "سجل العمليات والتعديلات",
     "copied": "تم النسخ",
     "copyJson": "نسخ JSON",
@@ -964,6 +966,9 @@
     "onlyTechnicalChanges": "جميع الحقول المعدلة ذات طابع تقني داخلي",
     "onlyTechnicalFieldsChanged": "جميع الحقول المعدلة ذات طابع تقني داخلي",
     "securityMonitorActive": "مراقب الأمان مفعل",
+    "sentence": {
+      "insertPrefix": "قام"
+    },
     "systemUser": "النظام الآلي"
   },
   "maxStudents": "السعة الأقصى للطلاب",
