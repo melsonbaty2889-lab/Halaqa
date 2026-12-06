@@ -114,6 +114,7 @@ const CommunicationHub = safeLazy(() => import('@/components/Notifications/Commu
 const Reports = safeLazy(() => import('@/components/Reports/Reports.jsx'));
 const HalaqasManager = safeLazy(() => import('@/components/Halaqat/HalaqasManager.jsx'));
 const RealtimeAudit = safeLazy(() => import('@/components/Logs/RealtimeAudit.jsx'));
+const ActivityAuditLogs = safeLazy(() => import('@/components/Logs/ActivityAuditLogs.jsx'));
 const Parents = safeLazy(() => import('@/components/Parents/ParentsManagement.jsx'));
 const GamificationStreaks = safeLazy(() => import('@/components/Gamification/GamificationStreaks.jsx'));
 const InteractiveQuran = safeLazy(() => import('@/components/Quran/InteractiveQuran.jsx'));
@@ -153,6 +154,50 @@ const CommunicationsAndReportsHub = ({ academyId, isRtl, students, countryCode }
         <CommunicationHub currentAcademyId={academyId} isRtl={isRtl} />
       ) : (
         <Reports students={students} academyId={academyId} countryCode={countryCode} />
+      )}
+    </div>
+  );
+};
+
+const LogsAndAuditHub = ({ session, userRole, isRtl, initialSubTab = 'audit' }) => {
+  const { t } = useTranslation();
+  const [activeSubTab, setActiveSubTab] = useState(initialSubTab);
+
+  useEffect(() => {
+    setActiveSubTab(initialSubTab);
+  }, [initialSubTab]);
+
+  return (
+    <div className="space-y-4 font-cairo" dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className="flex flex-wrap gap-2 p-1 rounded-xl border border-appBorder-card w-fit backdrop-blur-md bg-dark-card/60">
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('audit')}
+          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            activeSubTab === 'audit'
+              ? 'bg-brandEmerald text-white shadow-lg'
+              : 'text-appText-sub hover:text-appText-main'
+          }`}
+        >
+          {t('logs.auditTabTitle', 'سجل العمليات والتعديلات')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('activity')}
+          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            activeSubTab === 'activity'
+              ? 'bg-brandEmerald text-white shadow-lg'
+              : 'text-appText-sub hover:text-appText-main'
+          }`}
+        >
+          {t('logs.activityTabTitle', 'سجل الأنشطة العامة')}
+        </button>
+      </div>
+
+      {activeSubTab === 'audit' ? (
+        <RealtimeAudit session={session} userRole={userRole} />
+      ) : (
+        <ActivityAuditLogs session={session} userRole={userRole} isRtl={isRtl} />
       )}
     </div>
   );
@@ -483,7 +528,24 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
         ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'realtime-audit':
       case 'audit_logs':
-        return isAdmin ? <RealtimeAudit session={session} userRole={userRole} /> : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
+        return isAdmin ? (
+          <LogsAndAuditHub
+            session={session}
+            userRole={userRole}
+            isRtl={isRtl}
+            initialSubTab="audit"
+          />
+        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
+      case 'activity-logs':
+      case 'activity_logs':
+        return isAdmin ? (
+          <LogsAndAuditHub
+            session={session}
+            userRole={userRole}
+            isRtl={isRtl}
+            initialSubTab="activity"
+          />
+        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'teachers':
         return isAdmin ? (
           <Teachers 
