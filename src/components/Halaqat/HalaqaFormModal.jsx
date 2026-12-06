@@ -367,11 +367,6 @@ export default function HalaqaFormModal({
       return;
     }
 
-    const formattedName =
-      typeof formData?.name === 'object' && formData?.name !== null
-        ? { ...formData.name, [currentLang]: rawName, ar: rawName }
-        : { [currentLang]: rawName, ar: rawName };
-
     const cleanDays = Array.from(
       new Set(
         (Array.isArray(formData?.days_of_week) ? formData.days_of_week : []).map(
@@ -379,6 +374,42 @@ export default function HalaqaFormModal({
         )
       )
     ).filter(Boolean);
+
+    if (formData?.teacher_id) {
+      const evaluation = checkHalaqaAgainstTeacherSchedule({
+        startTime,
+        endTime,
+        daysOfWeek: cleanDays,
+        availabilitySlots,
+        existingHalaqas: teacherHalaqas,
+        excludeHalaqaId: formData?.id || null
+      });
+
+      if (evaluation.hasConflict) {
+        setTimeError(
+          t(
+            'halaqas.teacherScheduleConflictBlock',
+            'لا يمكن حفظ الحلقة لوجود تعارض في الموعد مع حلقة أخرى للمعلم.'
+          )
+        );
+        return;
+      }
+
+      if (availabilitySlots.length > 0 && evaluation.outsideAvailability) {
+        setTimeError(
+          t(
+            'halaqas.outsideTeacherAvailabilityBlock',
+            'لا يمكن حفظ الحلقة لأن اليوم أو الوقت المختار خارج مواعيد توفر المعلم.'
+          )
+        );
+        return;
+      }
+    }
+
+    const formattedName =
+      typeof formData?.name === 'object' && formData?.name !== null
+        ? { ...formData.name, [currentLang]: rawName, ar: rawName }
+        : { [currentLang]: rawName, ar: rawName };
 
     const payload = {
       ...formData,
