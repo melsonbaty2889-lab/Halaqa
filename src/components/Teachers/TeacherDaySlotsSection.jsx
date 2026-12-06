@@ -186,23 +186,26 @@ export default function TeacherDaySlotsSection({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
                   <button
                     type="button"
+                    disabled={loading}
                     onClick={() => onStartEdit(item)}
-                    className="p-1.5 rounded-lg bg-semantic-surfaceInput text-semantic-textPrimary hover:bg-semantic-borderCard transition-colors cursor-pointer"
+                    className="px-2 py-1 rounded-lg bg-semantic-surfaceInput text-semantic-textPrimary hover:bg-semantic-borderCard disabled:opacity-50 transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-bold"
                     title={t('common.edit', 'تعديل')}
                   >
-                    <Pencil className="w-3.5 h-3.5" />
+                    <Pencil className="w-3 h-3 shrink-0" />
+                    <span>{t('common.edit', 'تعديل')}</span>
                   </button>
 
                   <button
                     type="button"
+                    disabled={loading}
                     onClick={() => onToggleSlotActive(item)}
-                    className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`px-2 py-1 rounded-lg disabled:opacity-50 transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-bold border ${
                       isSlotActive
-                        ? 'bg-semantic-successBg text-semantic-success hover:bg-semantic-success/20'
-                        : 'bg-semantic-surfaceInput text-semantic-textSecondary hover:bg-semantic-borderCard'
+                        ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder/30 hover:bg-semantic-success/20'
+                        : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderCard hover:bg-semantic-borderCard'
                     }`}
                     title={
                       isSlotActive
@@ -210,16 +213,23 @@ export default function TeacherDaySlotsSection({
                         : t('common.inactive', 'غير نشط')
                     }
                   >
-                    <Power className="w-3.5 h-3.5" />
+                    <Power className="w-3 h-3 shrink-0" />
+                    <span>
+                      {isSlotActive
+                        ? t('common.active', 'نشط')
+                        : t('common.inactive', 'غير نشط')}
+                    </span>
                   </button>
 
                   <button
                     type="button"
+                    disabled={loading}
                     onClick={() => onArchiveSlot(item.id)}
-                    className="p-1.5 rounded-lg bg-semantic-dangerBg text-semantic-danger hover:bg-semantic-danger/20 transition-colors cursor-pointer"
-                    title={t('common.delete', 'حذف')}
+                    className="px-2 py-1 rounded-lg bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/30 hover:bg-semantic-danger/20 disabled:opacity-50 transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-bold"
+                    title={t('teachers.archive', 'أرشفة')}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-3 h-3 shrink-0" />
+                    <span>{t('teachers.archive', 'أرشفة')}</span>
                   </button>
                 </div>
               </div>
@@ -269,4 +279,4 @@ export default function TeacherDaySlotsSection({
       )}
     </div>
   );
-                      }
+}
