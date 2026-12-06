@@ -1,4 +1,5 @@
 /* src/components/Main/MainApp.jsx */
+
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from "react";
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, AlertOctagon, MessageCircle, LogOut } from 'lucide-react';
@@ -119,55 +120,8 @@ const ActivityAuditLogs = safeLazy(() => import('@/components/Logs/ActivityAudit
 const Parents = safeLazy(() => import('@/components/Parents/ParentsManagement.jsx'));
 const GamificationStreaks = safeLazy(() => import('@/components/Gamification/GamificationStreaks.jsx'));
 const InteractiveQuran = safeLazy(() => import('@/components/Quran/InteractiveQuran.jsx'));
-const AiRecitation = safeLazy(() => import('@/components/Quran/AiRecitation.jsx'));
 const Curriculum = safeLazy(() => import('@/components/Curriculum/CurriculumManagement.jsx'));
 const StudentDocuments = safeLazy(() => import('@/components/Student/StudentDocuments.jsx'));
-
-const QuranAndAiRecitationHub = ({ academyId, students, session, userRole, isRtl, countryCode }) => {
-  const { t } = useTranslation();
-  const [activeSubTab, setActiveSubTab] = useState('mushaf');
-
-  return (
-    <div className="space-y-4 font-cairo" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className="flex flex-wrap gap-2 p-1 rounded-xl border border-semantic-borderCard w-fit backdrop-blur-md bg-semantic-surfaceCard">
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('mushaf')}
-          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-            activeSubTab === 'mushaf'
-              ? 'bg-brandEmerald text-semantic-textPrimary shadow-lg'
-              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-          }`}
-        >
-          {t('quranHub.mushafTab', { defaultValue: 'المصحف وأصوات القراء' })}
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('ai_recitation')}
-          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-            activeSubTab === 'ai_recitation'
-              ? 'bg-brandEmerald text-semantic-textPrimary shadow-lg'
-              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-          }`}
-        >
-          {t('quranHub.aiRecitationTab', { defaultValue: 'التسميع بالذكاء الاصطناعي' })}
-        </button>
-      </div>
-
-      {activeSubTab === 'mushaf' ? (
-        <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />
-      ) : (
-        <AiRecitation
-          academyId={academyId}
-          students={students}
-          session={session}
-          userRole={userRole}
-          isRtl={isRtl}
-        />
-      )}
-    </div>
-  );
-};
 
 const CommunicationsAndReportsHub = ({ academyId, isRtl, students, countryCode }) => {
   const { t } = useTranslation();
@@ -538,16 +492,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
 
     switch (activeTab) {
       case 'interactive_quran':
-        return (
-          <QuranAndAiRecitationHub
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={userRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        return <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'gamification':
       case 'gamification-streaks':
       case 'achievements':
@@ -560,44 +505,17 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       case 'dashboard':
         return isAdmin
           ? <Dashboard session={session} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
-          : (
-            <QuranAndAiRecitationHub
-              academyId={academyId}
-              students={students}
-              session={session}
-              userRole={userRole}
-              isRtl={isRtl}
-              countryCode={countryCode}
-            />
-          );
+          : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'subscriptions':
       case 'upgrade':
         return isAdmin
           ? <SubscriptionPage session={session} academyId={academyId} onBack={() => handleTabChange('dashboard')} />
-          : (
-            <QuranAndAiRecitationHub
-              academyId={academyId}
-              students={students}
-              session={session}
-              userRole={userRole}
-              isRtl={isRtl}
-              countryCode={countryCode}
-            />
-          );
+          : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'payments':
       case 'finance':
         return isAdmin
           ? <Payments students={students} academyId={academyId} currency={currency} />
-          : (
-            <QuranAndAiRecitationHub
-              academyId={academyId}
-              students={students}
-              session={session}
-              userRole={userRole}
-              isRtl={isRtl}
-              countryCode={countryCode}
-            />
-          );
+          : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'settings':
         return isAdmin ? (
           <Settings
@@ -609,16 +527,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
             onCurrencyChange={(c) => setCurrency(c)}
             onTimezoneChange={handleTimezoneUpdate}
           />
-        ) : (
-          <QuranAndAiRecitationHub
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={userRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'realtime-audit':
       case 'audit_logs':
         return isAdmin ? (
@@ -628,16 +537,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
             isRtl={isRtl}
             initialSubTab="audit"
           />
-        ) : (
-          <QuranAndAiRecitationHub
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={userRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'activity-logs':
       case 'activity_logs':
         return isAdmin ? (
@@ -647,16 +547,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
             isRtl={isRtl}
             initialSubTab="activity"
           />
-        ) : (
-          <QuranAndAiRecitationHub
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={userRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'teachers':
         return isAdmin ? (
           <Teachers
@@ -668,16 +559,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
             t={t}
             isRtl={isRtl}
           />
-        ) : (
-          <QuranAndAiRecitationHub
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={userRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
 
       case 'halaqas':
       case 'active-halaqas':
@@ -738,49 +620,12 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
               handleTabChange('attendance');
             }}
           />
-        ) : (
-          <QuranAndAiRecitationHub
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={userRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
 
       case 'attendance':
-        return isTeacher ? (
-          <Attendance
-            students={students}
-            academyId={academyId}
-            timezone={timezone}
-            halaqas={enrichedHalaqas}
-            selectedHalaqaId={selectedHalaqaId}
-          />
-        ) : (
-          <QuranAndAiRecitationHub
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={userRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        return isTeacher ? <Attendance students={students} academyId={academyId} timezone={timezone} halaqas={enrichedHalaqas} selectedHalaqaId={selectedHalaqaId} /> : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'exams':
-        return isTeacher ? (
-          <Exams students={students} academyId={academyId} />
-        ) : (
-          <QuranAndAiRecitationHub
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={userRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        return isTeacher ? <Exams students={students} academyId={academyId} /> : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'curriculum':
       case 'curricula':
       case 'curricula-islamic-studies':
@@ -792,16 +637,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
             halaqas={halaqas}
             isRtl={isRtl}
           />
-        ) : (
-          <QuranAndAiRecitationHub
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={userRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
 
       case 'students':
       case 'student-profile':
@@ -816,14 +652,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
             onRefresh={() => fetchSubResources(academyId, true)}
           />
         ) : (
-          <QuranAndAiRecitationHub
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={userRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
+          <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />
         );
 
       case 'parents':
@@ -835,16 +664,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
             students={students}
             isRtl={isRtl}
           />
-        ) : (
-          <QuranAndAiRecitationHub
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={userRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'documents':
       case 'student-documents':
       case 'documents-files':
@@ -866,16 +686,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       default:
         return isAdmin
           ? <Dashboard session={session} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
-          : (
-            <QuranAndAiRecitationHub
-              academyId={academyId}
-              students={students}
-              session={session}
-              userRole={userRole}
-              isRtl={isRtl}
-              countryCode={countryCode}
-            />
-          );
+          : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
     }
   };
 
