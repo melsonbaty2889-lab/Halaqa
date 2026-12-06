@@ -953,6 +953,8 @@
   "logs": {
     "activityAndAuditTitle": "سجلات النشاط والتدقيق",
     "activityItem": "نشاط مسجل",
+    "activityTabTitle": "سجل الأنشطة العامة",
+    "auditTabTitle": "سجل العمليات والتعديلات",
     "copied": "تم النسخ",
     "copyJson": "نسخ JSON",
     "entityId": "Entity",
