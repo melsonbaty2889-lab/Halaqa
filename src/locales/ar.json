@@ -737,12 +737,16 @@
     "generalEntity": "النظام",
     "loading": "جاري تحميل البيانات...",
     "noActivityLogs": "لا توجد سجلات نشاط مسجلة",
+    "noExtraDetails": "لا توجد تفاصيل إضافية لهذا النشاط.",
     "onlyTechnicalChanges": "جميع الحقول المعدلة ذات طابع تقني داخلي",
     "onlyTechnicalFieldsChanged": "جميع الحقول المعدلة ذات طابع تقني داخلي",
+    "roleAll": "الجميع",
     "securityMonitorActive": "مراقب الأمان مفعل",
     "sentence": {
       "insertPrefix": "قام"
     },
+    "simpleActivitySubtitle": "متابعة سريعة لحركات المعلمين والطلاب وأولياء الأمور",
+    "simpleActivityTitle": "سجل الأنشطة العامة",
     "systemUser": "النظام الآلي"
   },
   "maxStudentsLabel": "الحد الأقصى للطلاب",
