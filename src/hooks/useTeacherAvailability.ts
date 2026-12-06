@@ -31,7 +31,7 @@ export interface HalaqaScheduleItem {
   start_time?: string | null;
   end_time?: string | null;
   is_archived?: boolean;
-  is_active?: boolean;
+  status?: 'active' | 'paused' | string | null;
 }
 
 export interface UseTeacherAvailabilityOptions {
@@ -108,7 +108,7 @@ export const useTeacherAvailability = ({
       const halaqasQuery = supabase
         .from('halaqas')
         .select(
-          'id, name, teacher_id, academy_id, days_of_week, start_time, end_time, is_archived, is_active'
+          'id, name, teacher_id, academy_id, days_of_week, start_time, end_time, is_archived, status'
         )
         .eq('teacher_id', teacherId!)
         .eq('is_archived', false);
