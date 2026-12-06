@@ -1,5 +1,4 @@
 /* src/components/UI/PageLayout.jsx */
-
 import React from 'react';
 import { ListFilter, FilterX, RefreshCw } from 'lucide-react';
 
@@ -31,6 +30,7 @@ export default function PageLayout({
   // 5. المحتوى والتحكم
   children,
   isLoading = false,
+  hideToolbar = false,
   isRtl = true,
   t = (s) => s
 }) {
@@ -71,65 +71,67 @@ export default function PageLayout({
       {statsGrid}
 
       {/* 3. شريط البحث والفلترة الموحد */}
-      <div className="bg-semantic-surfaceCard/60 p-3 sm:p-4 rounded-2xl border border-semantic-borderCard space-y-3 shadow-md relative z-20">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-          {onSearchChange && (
-            <div className="relative w-full col-span-2 md:col-span-1 z-10">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder={searchPlaceholder || t('common.search', 'البحث...')}
-                className="w-full bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl px-3 py-2 text-xs sm:text-sm text-semantic-textPrimary placeholder-semantic-textSecondary focus:outline-none focus:border-semantic-actionPrimary transition-colors"
-              />
-            </div>
-          )}
+      {!hideToolbar && (
+        <div className="bg-semantic-surfaceCard/60 p-3 sm:p-4 rounded-2xl border border-semantic-borderCard space-y-3 shadow-md relative z-20">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+            {onSearchChange && (
+              <div className="relative w-full col-span-2 md:col-span-1 z-10">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder={searchPlaceholder || t('common.search', 'البحث...')}
+                  className="w-full bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl px-3 py-2 text-xs sm:text-sm text-semantic-textPrimary placeholder-semantic-textSecondary focus:outline-none focus:border-semantic-actionPrimary transition-colors"
+                />
+              </div>
+            )}
 
-          {filtersChildren}
-        </div>
+            {filtersChildren}
+          </div>
 
-        {/* سطر التذييل الموحد القياسي بنسبة 100% لجميع الشاشات */}
-        <div className="flex items-center justify-between text-xs text-semantic-textSecondary pt-2 px-1 border-t border-semantic-borderCard/40 relative z-0">
-          <span className="flex items-center gap-1.5 font-medium">
-            <ListFilter className="w-3.5 h-3.5 text-semantic-actionPrimary" />
-            <span>
-              {`عرض ${filteredCount} من إجمالي ${totalCount} ${countUnitText}`}
+          {/* سطر التذييل الموحد القياسي بنسبة 100% لجميع الشاشات */}
+          <div className="flex items-center justify-between text-xs text-semantic-textSecondary pt-2 px-1 border-t border-semantic-borderCard/40 relative z-0">
+            <span className="flex items-center gap-1.5 font-medium">
+              <ListFilter className="w-3.5 h-3.5 text-semantic-actionPrimary" />
+              <span>
+                {`عرض ${filteredCount} من إجمالي ${totalCount} ${countUnitText}`}
+              </span>
             </span>
-          </span>
 
-          <div className="flex items-center gap-3">
-            {hasActiveFilters && onResetFilters && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onResetFilters();
-                }}
-                className="flex items-center gap-1 text-semantic-actionPrimary hover:underline font-medium transition-colors cursor-pointer"
-              >
-                <FilterX className="w-3.5 h-3.5" />
-                <span>{t('common.reset_filters', 'إلغاء الفلاتر')}</span>
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {hasActiveFilters && onResetFilters && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onResetFilters();
+                  }}
+                  className="flex items-center gap-1 text-semantic-actionPrimary hover:underline font-medium transition-colors cursor-pointer"
+                >
+                  <FilterX className="w-3.5 h-3.5" />
+                  <span>{t('common.reset_filters', 'إلغاء الفلاتر')}</span>
+                </button>
+              )}
 
-            {onRefresh && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation(); // 👈 منع انتشار الحدث لأي نموذج أب وتفادي إعادة التحميل الكامل
-                  onRefresh();
-                }}
-                className="flex items-center gap-1 text-semantic-textSecondary hover:text-semantic-textPrimary transition-colors cursor-pointer p-1 rounded-lg hover:bg-semantic-surfaceInput"
-                title={t('common.refresh', 'تحديث البيانات')}
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-              </button>
-            )}
+              {onRefresh && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation(); // 👈 منع انتشار الحدث لأي نموذج أب وتفادي إعادة التحميل الكامل
+                    onRefresh();
+                  }}
+                  className="flex items-center gap-1 text-semantic-textSecondary hover:text-semantic-textPrimary transition-colors cursor-pointer p-1 rounded-lg hover:bg-semantic-surfaceInput"
+                  title={t('common.refresh', 'تحديث البيانات')}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* 4. محتوى الصفحة أو حالة التحميل */}
       {isLoading ? (
