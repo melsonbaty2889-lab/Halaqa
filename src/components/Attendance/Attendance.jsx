@@ -150,9 +150,17 @@ export default function Attendance({
 
   return (
     <PageLayout
-      title={t('attendance.title', 'متابعة الجلسات والتحصيل')}
-      subtitle={t('attendance.subtitle', 'إدارة وتوثيق سجلات التسميع والمراجعة والتقييم للطلاب')}
-      icon={GraduationCap}
+      title={
+        activeMode === 'ai_recitation'
+          ? t('attendance.aiRecitationTab', 'التسميع بالذكاء الاصطناعي')
+          : t('attendance.title', 'متابعة الجلسات والتحصيل')
+      }
+      subtitle={
+        activeMode === 'ai_recitation'
+          ? t('aiRecitation.subtitle', 'تسجيل وتحليل تلاوة الطلاب ومطابقتها بالنص القرآني')
+          : t('attendance.subtitle', 'إدارة وتوثيق سجلات التسميع والمراجعة والتقييم للطلاب')
+      }
+      icon={activeMode === 'ai_recitation' ? Sparkles : GraduationCap}
       actionButtonText={
         activeMode === 'attendance'
           ? t('attendance.markAllPresent', 'تسجيل حضور القائمة')
