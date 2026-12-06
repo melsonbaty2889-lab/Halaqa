@@ -513,24 +513,6 @@ export default function AiRecitation({
   return (
     <div className="space-y-5 font-cairo max-w-5xl mx-auto" dir={isRtl ? 'rtl' : 'ltr'}>
       <div className={`${UI.card} space-y-5`}>
-        <div className="flex items-center justify-between gap-3 flex-wrap border-b border-semantic-borderCard pb-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-semantic-successBg border border-semantic-successBorder flex items-center justify-center text-semantic-success shrink-0">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className={UI.title}>
-                {t('aiRecitation.title', { defaultValue: 'التسميع الذكي بالذكاء الاصطناعي' })}
-              </h2>
-              <p className={UI.subtitle}>
-                {t('aiRecitation.subtitle', {
-                  defaultValue: 'سجّل تلاوتك ليتم تحليلها ومقارنتها بالنص القرآني وتسجيلها للمراجعة'
-                })}
-              </p>
-            </div>
-          </div>
-        </div>
-
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
