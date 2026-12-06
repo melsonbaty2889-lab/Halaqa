@@ -172,6 +172,7 @@ export default function Attendance({
         setSearchQuery('');
         setSelectedHalaqaId('');
       }}
+      hideToolbar={activeMode === 'ai_recitation'}
       isRtl={isRtl}
       t={t}
     >
