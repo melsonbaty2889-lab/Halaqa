@@ -25,6 +25,90 @@ import { toHumanValue } from './logs.config';
 
 const SUPPORTED_LANGS = ['ar', 'en', 'fr', 'tr', 'ur', 'id'];
 
+const WORD_TOKENS_AR = {
+  test: 'فحص',
+  activity: 'نشاط',
+  activities: 'الأنشطة',
+  audit: 'تدقيق',
+  log: 'سجل',
+  logs: 'السجلات',
+  check: 'تحقق',
+  verify: 'تأكيد',
+  system: 'النظام',
+  general: 'عام',
+  user: 'مستخدم',
+  users: 'المستخدمون',
+  profile: 'الملف الشخصي',
+  profiles: 'الملفات الشخصية',
+  academy: 'الأكاديمية',
+  academies: 'الأكاديميات',
+  halaqa: 'الحلقة',
+  halaqas: 'الحلقات',
+  student: 'الطالب',
+  students: 'الطلاب',
+  teacher: 'المعلم',
+  teachers: 'المعلمون',
+  parent: 'ولي الأمر',
+  parents: 'أولياء الأمور',
+  attendance: 'الحضور والغياب',
+  exam: 'الاختبار',
+  exams: 'الاختبارات',
+  payment: 'المدفوعات',
+  payments: 'المدفوعات',
+  report: 'التقرير',
+  reports: 'التقارير',
+  setting: 'الإعدادات',
+  settings: 'الإعدادات',
+  role: 'الدور',
+  roles: 'الأدوار',
+  permission: 'الصلاحية',
+  permissions: 'الصلاحيات',
+  login: 'تسجيل دخول',
+  logout: 'تسجيل خروج',
+  create: 'إنشاء',
+  created: 'تم إنشاء',
+  add: 'إضافة',
+  added: 'تمت إضافة',
+  update: 'تحديث',
+  updated: 'تم تحديث',
+  edit: 'تعديل',
+  edited: 'تم تعديل',
+  delete: 'حذف',
+  deleted: 'تم حذف',
+  archive: 'أرشفة',
+  archived: 'تمت أرشفة',
+  restore: 'استعادة',
+  restored: 'تمت استعادة',
+  export: 'تصدير',
+  exported: 'تم تصدير',
+  import: 'استيراد',
+  imported: 'تم استيراد',
+  send: 'إرسال',
+  sent: 'تم إرسال',
+  notification: 'الإشعارات',
+  notifications: 'الإشعارات',
+  note: 'ملاحظة',
+  notes: 'الملاحظات',
+  reason: 'السبب',
+  status: 'الحالة',
+  type: 'النوع',
+  id: 'المعرف',
+  name: 'الاسم',
+  title: 'العنوان',
+  description: 'الوصف',
+  message: 'الرسالة',
+  date: 'التاريخ',
+  time: 'الوقت',
+  amount: 'المبلغ',
+  count: 'العدد',
+  ip: 'عنوان الشبكة',
+  device: 'الجهاز',
+  browser: 'المتصفح',
+  source: 'المصدر',
+  target: 'الهدف',
+  details: 'التفاصيل',
+};
+
 const parseJsonSafe = (val) => {
   if (!val) return null;
   if (typeof val === 'object') return val;
@@ -42,6 +126,30 @@ const parseJsonSafe = (val) => {
     }
   }
   return null;
+};
+
+const humanizeTokenDynamic = (rawKey, t, currentLang, safeT) => {
+  const clean = String(rawKey || '').trim();
+  if (!clean) return '';
+
+  const parts = clean
+    .replace(/([a-z])([A-Z])/g, '$1_$2')
+    .replace(/[^a-zA-Z0-9\u0600-\u06FF]+/g, '_')
+    .split('_')
+    .map((p) => p.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (parts.length === 0) return toHumanValue(clean, t, currentLang);
+
+  if (currentLang === 'ar') {
+    const mapped = parts.map((part) => WORD_TOKENS_AR[part] || part);
+    const hasArabic = mapped.some((w) => /[\u0600-\u06FF]/.test(w));
+    if (hasArabic) {
+      return mapped.join(' ');
+    }
+  }
+
+  return toHumanValue(clean, t, currentLang);
 };
 
 export default function ActivityAuditLogs({
@@ -317,8 +425,18 @@ export default function ActivityAuditLogs({
         log?.entity_type || log?.target_table || meta.entity_type || meta.table_name || ''
       ).trim();
       if (!rawEntity) return safeT('logs.generalEntity', 'General');
-      const human = toHumanValue(rawEntity, t, currentLang);
-      return safeT(`entities.${rawEntity}`, safeT(`tables.${rawEntity}`, human));
+
+      const translatedKey = `entities.${rawEntity}`;
+      const translatedTable = `tables.${rawEntity}`;
+      const human = humanizeTokenDynamic(rawEntity, t, currentLang, safeT);
+
+      const fromEntities = safeT(translatedKey, '');
+      if (fromEntities && fromEntities !== translatedKey) return fromEntities;
+
+      const fromTables = safeT(translatedTable, '');
+      if (fromTables && fromTables !== translatedTable) return fromTables;
+
+      return human;
     },
     [safeT, t, currentLang]
   );
@@ -337,9 +455,16 @@ export default function ActivityAuditLogs({
       const actor = resolveActor(log);
       const entity = resolveEntity(log);
       const rawAction = String(log?.action || '').trim();
-      const actionText = rawAction
-        ? safeT(`actions.${rawAction}`, toHumanValue(rawAction, t, currentLang))
-        : safeT('logs.activityItem', 'Activity');
+
+      let actionText = safeT('logs.activityItem', 'Activity');
+      if (rawAction) {
+        const actionKey = `actions.${rawAction}`;
+        const translatedAction = safeT(actionKey, '');
+        actionText =
+          translatedAction && translatedAction !== actionKey
+            ? translatedAction
+            : humanizeTokenDynamic(rawAction, t, currentLang, safeT);
+      }
 
       return `${actor} • ${actionText} (${entity})`;
     },
@@ -350,7 +475,10 @@ export default function ActivityAuditLogs({
     (key) => {
       const cleanKey = String(key || '').trim();
       if (!cleanKey) return '';
-      return safeT(`logs.meta.${cleanKey}`, toHumanValue(cleanKey, t, currentLang));
+      const metaKey = `logs.meta.${cleanKey}`;
+      const translated = safeT(metaKey, '');
+      if (translated && translated !== metaKey) return translated;
+      return humanizeTokenDynamic(cleanKey, t, currentLang, safeT);
     },
     [safeT, t, currentLang]
   );
@@ -532,6 +660,8 @@ export default function ActivityAuditLogs({
             const rowKey = log?.id || log?.entity_id || `${log?.created_at || 'row'}-${index}`;
             const isExpanded = expandedLogId === rowKey;
             const formattedTime = formatTimestamp(log?.created_at);
+            const actorName = resolveActor(log);
+            const hasActorInSentence = String(resolveSentence(log)).includes(actorName);
             const metaEntries = Object.entries(log?.metadata || {}).filter(
               ([k, v]) =>
                 v !== null &&
@@ -558,18 +688,20 @@ export default function ActivityAuditLogs({
                         {resolveSentence(log)}
                       </span>
                       <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-[11px] text-semantic-textSecondary">
-                        <span className="flex items-center gap-1">
-                          <User className="w-3 h-3 text-semantic-textMuted shrink-0" />
-                          <span>{resolveActor(log)}</span>
-                        </span>
+                        {!hasActorInSentence && actorName && (
+                          <span className="flex items-center gap-1 whitespace-nowrap">
+                            <User className="w-3 h-3 text-semantic-textMuted shrink-0" />
+                            <span>{actorName}</span>
+                          </span>
+                        )}
                         {formattedTime && (
-                          <span className="flex items-center gap-1 font-mono">
+                          <span className="flex items-center gap-1 whitespace-nowrap">
                             <Clock className="w-3 h-3 text-semantic-textMuted shrink-0" />
                             <span>{formattedTime}</span>
                           </span>
                         )}
                         {log?.ip_address && (
-                          <span className="flex items-center gap-1 font-mono">
+                          <span className="flex items-center gap-1 font-mono whitespace-nowrap">
                             <Globe className="w-3 h-3 text-semantic-textMuted shrink-0" />
                             <span>{String(log.ip_address)}</span>
                           </span>
