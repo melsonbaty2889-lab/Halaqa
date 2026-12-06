@@ -2,12 +2,12 @@
 import React, { useCallback } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { 
-  LayoutDashboard, 
-  Users, 
-  BookOpen, 
-  Sparkles, 
-  Menu 
+import {
+  LayoutDashboard,
+  Users,
+  BookOpen,
+  Sparkles,
+  Menu
 } from 'lucide-react';
 import { colors as C } from '@/theme/colors';
 
@@ -16,7 +16,6 @@ const BottomNav = ({ userPlan, setActiveTab, setSidebarOpen }) => {
   const { slug } = useParams();
   const isRtl = i18n.dir ? i18n.dir() === 'rtl' : true;
 
-  // دالة الترجمة الآمنة المتوافقة مع دليل التعديلات
   const safeT = useCallback((key, fallback) => {
     if (typeof t === 'function') {
       return t(key, { defaultValue: fallback || key });
@@ -24,48 +23,46 @@ const BottomNav = ({ userPlan, setActiveTab, setSidebarOpen }) => {
     return fallback || key;
   }, [t]);
 
-  // التحقق مما إذا كان الحساب في الفترة التجريبية
   const isTrial = userPlan === 'trial' || userPlan === 'تجريبي';
 
-  // صياغة المسار بناءً على وجود slug الأكاديمية
   const getPath = (tabId) => {
+    const cleanTab = String(tabId || '').replace(/^\/+/, '');
     if (slug) {
-      return `/${slug}/${tabId}`;
+      return `/${slug}/${cleanTab}`;
     }
-    return `/${tabId}`;
+    return `/${cleanTab}`;
   };
 
-  // قائمة أزرار الشريط السفلي متطابقة مع المعرفات المسجلة في Sidebar
   const navItems = [
-    { 
+    {
       id: 'dashboard',
-      label: safeT('bottomNav.home', 'الرئيسية'), 
-      icon: LayoutDashboard, 
-      path: getPath('dashboard') 
+      label: safeT('bottomNav.home', 'الرئيسية'),
+      icon: LayoutDashboard,
+      path: getPath('dashboard')
     },
-    { 
+    {
       id: 'students',
-      label: safeT('bottomNav.students', 'الطلاب'), 
-      icon: Users, 
-      path: getPath('students') 
+      label: safeT('bottomNav.students', 'الطلاب'),
+      icon: Users,
+      path: getPath('students')
     },
-    { 
-      id: 'halaqat',
-      label: safeT('bottomNav.halaqat', 'الحلقات'), 
-      icon: BookOpen, 
-      path: getPath('halaqat') 
+    {
+      id: 'halaqas',
+      label: safeT('bottomNav.halaqat', 'الحلقات'),
+      icon: BookOpen,
+      path: getPath('halaqas')
     },
-    ...(isTrial ? [{ 
+    ...(isTrial ? [{
       id: 'upgrade',
-      label: safeT('bottomNav.upgrade', 'الترقية'), 
-      icon: Sparkles, 
-      path: getPath('upgrade') 
+      label: safeT('bottomNav.upgrade', 'الترقية'),
+      icon: Sparkles,
+      path: getPath('upgrade')
     }] : []),
-    { 
+    {
       id: 'more',
-      label: safeT('bottomNav.more', 'المزيد'), 
-      icon: Menu, 
-      path: 'more' // زر فتح القائمة الجانبية
+      label: safeT('bottomNav.more', 'المزيد'),
+      icon: Menu,
+      path: 'more'
     },
   ];
 
@@ -84,13 +81,13 @@ const BottomNav = ({ userPlan, setActiveTab, setSidebarOpen }) => {
   };
 
   return (
-    <nav 
+    <nav
       aria-label={safeT('bottomNav.accessibilityLabel', 'شريط التنقل السفلي')}
       className="md:hidden fixed bottom-0 inset-x-0 z-40 px-2 py-1 backdrop-blur-md transition-colors duration-200"
       dir={isRtl ? 'rtl' : 'ltr'}
       style={{
-        backgroundColor: C.dark?.card || '#0f172a',
-        borderColor: C.dark?.cardBorder || 'rgba(255, 255, 255, 0.1)',
+        backgroundColor: C.dark?.card || 'var(--color-surface-card)',
+        borderColor: C.dark?.cardBorder || 'var(--color-border-card)',
         borderTopWidth: '1px',
         borderTopStyle: 'solid',
         paddingBottom: 'calc(4px + env(safe-area-inset-bottom, 0px))'
@@ -99,7 +96,7 @@ const BottomNav = ({ userPlan, setActiveTab, setSidebarOpen }) => {
       <div className="flex items-center justify-around max-w-md mx-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
-          
+
           if (item.id === 'more') {
             return (
               <button
@@ -110,7 +107,7 @@ const BottomNav = ({ userPlan, setActiveTab, setSidebarOpen }) => {
                 className="flex flex-col items-center justify-center w-full py-1.5 text-xs transition-colors duration-200 border-0 bg-transparent cursor-pointer"
                 style={{
                   minHeight: '44px',
-                  color: C.text?.muted || '#94a3b8'
+                  color: C.text?.muted || 'var(--color-text-muted)'
                 }}
               >
                 <Icon className="w-5 h-5 mb-1 shrink-0" />
@@ -128,7 +125,7 @@ const BottomNav = ({ userPlan, setActiveTab, setSidebarOpen }) => {
               className="flex flex-col items-center justify-center w-full py-1.5 text-xs transition-colors duration-200"
               style={({ isActive }) => ({
                 minHeight: '44px',
-                color: isActive ? (C.emerald?.light || C.amber?.DEFAULT || '#10b981') : (C.text?.muted || '#94a3b8'),
+                color: isActive ? (C.emerald?.light || 'var(--emerald-light)') : (C.text?.muted || 'var(--color-text-muted)'),
                 fontWeight: isActive ? '700' : '500'
               })}
             >
