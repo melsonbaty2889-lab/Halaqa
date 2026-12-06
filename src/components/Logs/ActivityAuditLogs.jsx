@@ -14,13 +14,51 @@ import {
   CheckCircle2,
   Globe,
   Hash,
-  Loader2
+  Loader2,
+  Search,
+  Layers,
+  X
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
 import { toHumanValue } from './logs.config';
 
 const SUPPORTED_LANGS = ['ar', 'en', 'fr', 'tr', 'ur', 'id'];
+
+const ACTION_LABELS = {
+  test_activity_check: 'فحص تشغيلي لسجل النشاط',
+  login: 'تسجيل دخول إلى الحساب',
+  logout: 'تسجيل خروج من الحساب',
+  export_report: 'تصدير تقرير من النظام',
+  import_data: 'استيراد بيانات إلى النظام',
+  profile_updated: 'تحديث بيانات الملف الشخصي',
+  permission_changed: 'تعديل الصلاحيات أو الأدوار',
+  session_created: 'إنشاء جلسة دراسية',
+  payment_recorded: 'تسجيل عملية مالية',
+};
+
+const ENTITY_LABELS = {
+  system: 'النظام',
+  profiles: 'الملفات الشخصية',
+  academies: 'الأكاديميات',
+  halaqas: 'الحلقات',
+  students: 'الطلاب',
+  teachers: 'المعلمون',
+  attendance: 'الحضور والغياب',
+  payments: 'المدفوعات',
+  reports: 'التقارير',
+};
+
+const META_KEY_LABELS = {
+  note: 'ملاحظة',
+  reason: 'السبب',
+  target: 'الهدف',
+  status: 'الحالة',
+  count: 'العدد',
+  format: 'الصيغة',
+  page: 'الصفحة',
+  tab: 'التبويب',
+};
 
 const parseJsonSafe = (val) => {
   if (!val) return null;
@@ -68,6 +106,8 @@ export default function ActivityAuditLogs({
   const [loading, setLoading] = useState(!Array.isArray(externalLogs));
   const [expandedLogId, setExpandedLogId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedEntity, setSelectedEntity] = useState('ALL');
 
   const safeT = useCallback(
     (key, fallback = '') => {
@@ -285,24 +325,6 @@ export default function ActivityAuditLogs({
     return fetchedLogs;
   }, [externalLogs, fetchedLogs]);
 
-  const resolveDescription = useCallback(
-    (log) => {
-      const meta = log?.metadata && typeof log.metadata === 'object' ? log.metadata : {};
-      const direct =
-        extractLocalized(log?.action_description) ||
-        extractLocalized(meta.action_description) ||
-        extractLocalized(meta.description) ||
-        extractLocalized(meta.message);
-
-      if (direct) return direct;
-      if (log?.action) {
-        return safeT(`actions.${log.action}`, String(log.action));
-      }
-      return safeT('logs.activityItem', 'نشاط مسجل');
-    },
-    [extractLocalized, safeT]
-  );
-
   const resolveActor = useCallback(
     (log) => {
       const meta = log?.metadata && typeof log.metadata === 'object' ? log.metadata : {};
@@ -326,16 +348,102 @@ export default function ActivityAuditLogs({
   const resolveEntity = useCallback(
     (log) => {
       const meta = log?.metadata && typeof log.metadata === 'object' ? log.metadata : {};
-      const rawEntity =
-        log?.entity_type || log?.target_table || meta.entity_type || meta.table_name;
+      const rawEntity = String(
+        log?.entity_type || log?.target_table || meta.entity_type || meta.table_name || ''
+      ).trim();
       if (!rawEntity) return safeT('logs.generalEntity', 'النظام');
+      const mapFallback =
+        currentLang === 'ar' && ENTITY_LABELS[rawEntity]
+          ? ENTITY_LABELS[rawEntity]
+          : toHumanValue(rawEntity, t, currentLang);
       return safeT(
         `entities.${rawEntity}`,
-        safeT(`tables.${rawEntity}`, toHumanValue(rawEntity, t, currentLang))
+        safeT(`tables.${rawEntity}`, mapFallback)
       );
     },
     [safeT, t, currentLang]
   );
+
+  const resolveSentence = useCallback(
+    (log) => {
+      const meta = log?.metadata && typeof log.metadata === 'object' ? log.metadata : {};
+      const direct =
+        extractLocalized(log?.action_description) ||
+        extractLocalized(meta.action_description) ||
+        extractLocalized(meta.description) ||
+        extractLocalized(meta.message);
+
+      if (direct) return direct;
+
+      const actor = resolveActor(log);
+      const entity = resolveEntity(log);
+      const rawAction = String(log?.action || '').trim();
+      const actionText = rawAction
+        ? safeT(
+            `actions.${rawAction}`,
+            currentLang === 'ar' && ACTION_LABELS[rawAction]
+              ? ACTION_LABELS[rawAction]
+              : toHumanValue(rawAction, t, currentLang)
+          )
+        : safeT('logs.activityItem', 'نشاط في النظام');
+
+      return `${safeT('logs.sentence.insertPrefix', 'قام')} ${actor} — ${actionText} (${entity})`;
+    },
+    [extractLocalized, resolveActor, resolveEntity, safeT, currentLang, t]
+  );
+
+  const resolveMetaLabel = useCallback(
+    (key) => {
+      const cleanKey = String(key || '').trim();
+      if (!cleanKey) return '';
+      if (currentLang === 'ar' && META_KEY_LABELS[cleanKey]) {
+        return META_KEY_LABELS[cleanKey];
+      }
+      return safeT(`logs.meta.${cleanKey}`, toHumanValue(cleanKey, t, currentLang));
+    },
+    [currentLang, safeT, t]
+  );
+
+  const entityOptions = useMemo(() => {
+    const map = new Map();
+    activeLogs.forEach((log) => {
+      const meta = log?.metadata && typeof log.metadata === 'object' ? log.metadata : {};
+      const raw = String(
+        log?.entity_type || log?.target_table || meta.entity_type || meta.table_name || ''
+      ).trim();
+      if (raw && !map.has(raw)) {
+        map.set(raw, resolveEntity(log));
+      }
+    });
+    return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
+  }, [activeLogs, resolveEntity]);
+
+  const filteredLogs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return activeLogs.filter((log) => {
+      const meta = log?.metadata && typeof log.metadata === 'object' ? log.metadata : {};
+      const rawEntity = String(
+        log?.entity_type || log?.target_table || meta.entity_type || meta.table_name || ''
+      ).trim();
+
+      if (selectedEntity !== 'ALL' && rawEntity !== selectedEntity) {
+        return false;
+      }
+
+      if (!q) return true;
+      const sentence = String(resolveSentence(log)).toLowerCase();
+      const actor = String(resolveActor(log)).toLowerCase();
+      const entity = String(resolveEntity(log)).toLowerCase();
+      const metaStr = JSON.stringify(meta).toLowerCase();
+
+      return (
+        sentence.includes(q) ||
+        actor.includes(q) ||
+        entity.includes(q) ||
+        metaStr.includes(q)
+      );
+    });
+  }, [activeLogs, searchQuery, selectedEntity, resolveSentence, resolveActor, resolveEntity]);
 
   const formatTimestamp = useCallback(
     (ts) => {
@@ -369,19 +477,19 @@ export default function ActivityAuditLogs({
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
-      className="w-full bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-5 shadow-2xl flex flex-col gap-4 text-start"
+      className="w-full bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col gap-3.5 text-start"
     >
       <div className="flex items-center justify-between border-b border-semantic-borderCard pb-3 gap-2 flex-wrap">
         <div className="flex items-center gap-2 min-w-0">
           <Activity className="w-5 h-5 text-semantic-actionPrimary shrink-0" />
-          <h3 className="text-semantic-textPrimary font-bold text-base truncate">
+          <h3 className="text-semantic-textPrimary font-bold text-sm sm:text-base truncate">
             {safeT('logs.activityAndAuditTitle', 'سجلات النشاط والتدقيق')}
           </h3>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-semantic-textSecondary shrink-0">
+        <div className="flex items-center gap-2.5 text-xs text-semantic-textSecondary shrink-0">
           <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-semantic-success" />
+            <ShieldCheck className="w-4 h-4 text-semantic-success shrink-0" />
             <span>{safeT('logs.securityMonitorActive', 'مراقب الأمان مفعل')}</span>
           </div>
           {!Array.isArray(externalLogs) && (
@@ -398,23 +506,88 @@ export default function ActivityAuditLogs({
         </div>
       </div>
 
+      {/* بحث وفلترة سريعة */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="relative flex items-center">
+          <Search
+            className={`w-3.5 h-3.5 absolute ${
+              isRtl ? 'right-3' : 'left-3'
+            } text-semantic-textSecondary pointer-events-none`}
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={safeT('logs.activitySearchPlaceholder', 'ابحث بالنشاط أو المنفّذ أو التفاصيل...')}
+            className={`w-full bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl py-2 text-xs text-semantic-textPrimary placeholder:text-semantic-textSecondary focus:outline-none focus:border-semantic-actionPrimary ${
+              isRtl ? 'pr-8 pl-8' : 'pl-8 pr-8'
+            }`}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label={safeT('common.clear', 'مسح')}
+              className={`absolute ${
+                isRtl ? 'left-2.5' : 'right-2.5'
+              } text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer`}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="relative flex items-center">
+          <Layers
+            className={`w-3.5 h-3.5 absolute ${
+              isRtl ? 'right-3' : 'left-3'
+            } text-semantic-textSecondary pointer-events-none`}
+          />
+          <select
+            value={selectedEntity}
+            onChange={(e) => setSelectedEntity(e.target.value)}
+            className={`w-full bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl py-2 text-xs text-semantic-textPrimary focus:outline-none appearance-none cursor-pointer ${
+              isRtl ? 'pr-8 pl-7' : 'pl-8 pr-7'
+            }`}
+          >
+            <option value="ALL">
+              {safeT('logs.allEntities', 'جميع الأقسام')} ({filteredLogs.length})
+            </option>
+            {entityOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className={`w-3.5 h-3.5 absolute ${
+              isRtl ? 'left-2.5' : 'right-2.5'
+            } text-semantic-textSecondary pointer-events-none`}
+          />
+        </div>
+      </div>
+
       <div className="flex flex-col gap-2 max-h-[460px] overflow-y-auto">
         {loading ? (
-          <div className="text-center py-8 text-semantic-textSecondary text-sm flex flex-col items-center gap-2">
+          <div className="text-center py-8 text-semantic-textSecondary text-xs sm:text-sm flex flex-col items-center gap-2">
             <Loader2 className="w-5 h-5 animate-spin text-semantic-actionPrimary" />
             <span>{safeT('logs.loading', 'جاري تحميل البيانات...')}</span>
           </div>
-        ) : activeLogs.length === 0 ? (
-          <div className="text-center py-8 text-semantic-textSecondary text-sm">
+        ) : filteredLogs.length === 0 ? (
+          <div className="text-center py-8 text-semantic-textSecondary text-xs sm:text-sm">
             {safeT('logs.noActivityLogs', 'لا توجد سجلات نشاط مسجلة')}
           </div>
         ) : (
-          activeLogs.map((log, index) => {
+          filteredLogs.map((log, index) => {
             const rowKey = log?.id || log?.entity_id || `${log?.created_at || 'row'}-${index}`;
             const isExpanded = expandedLogId === rowKey;
             const formattedTime = formatTimestamp(log?.created_at);
             const metaEntries = Object.entries(log?.metadata || {}).filter(
-              ([, v]) => v !== null && v !== undefined && v !== ''
+              ([k, v]) =>
+                v !== null &&
+                v !== undefined &&
+                v !== '' &&
+                !['actor_name', 'user_name', 'action_description', 'description', 'message'].includes(k)
             );
 
             return (
@@ -424,39 +597,39 @@ export default function ActivityAuditLogs({
               >
                 <div
                   onClick={() => setExpandedLogId(isExpanded ? null : rowKey)}
-                  className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:bg-semantic-surfaceInput transition-colors"
+                  className="p-3 flex items-center justify-between gap-2.5 cursor-pointer hover:bg-semantic-surfaceInput transition-colors"
                 >
-                  <div className="flex items-start gap-3 min-w-0">
+                  <div className="flex items-start gap-2.5 min-w-0">
                     <div className="p-2 rounded-lg bg-semantic-actionPrimary/10 text-semantic-actionPrimary mt-0.5 shrink-0">
                       <FileText className="w-4 h-4" />
                     </div>
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <span className="text-xs font-bold text-semantic-textPrimary truncate">
-                        {resolveDescription(log)}
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <span className="text-xs sm:text-sm font-bold text-semantic-textPrimary leading-snug">
+                        {resolveSentence(log)}
                       </span>
-                      <div className="flex items-center flex-wrap gap-3 text-[11px] text-semantic-textSecondary mt-1">
+                      <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-[11px] text-semantic-textSecondary">
                         <span className="flex items-center gap-1">
-                          <User className="w-3 h-3 text-semantic-textMuted" />
-                          {resolveActor(log)}
+                          <User className="w-3 h-3 text-semantic-textMuted shrink-0" />
+                          <span>{resolveActor(log)}</span>
                         </span>
                         {formattedTime && (
                           <span className="flex items-center gap-1 font-mono">
-                            <Clock className="w-3 h-3 text-semantic-textMuted" />
-                            {formattedTime}
+                            <Clock className="w-3 h-3 text-semantic-textMuted shrink-0" />
+                            <span>{formattedTime}</span>
                           </span>
                         )}
                         {log?.ip_address && (
                           <span className="flex items-center gap-1 font-mono">
-                            <Globe className="w-3 h-3 text-semantic-textMuted" />
-                            {String(log.ip_address)}
+                            <Globe className="w-3 h-3 text-semantic-textMuted shrink-0" />
+                            <span>{String(log.ip_address)}</span>
                           </span>
                         )}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                    <span className="px-2.5 py-1 rounded-md text-[10px] font-semibold bg-semantic-surfaceCard text-semantic-textSecondary border border-semantic-borderCard">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-semantic-surfaceCard text-semantic-textSecondary border border-semantic-borderCard whitespace-nowrap">
                       {resolveEntity(log)}
                     </span>
                     {isExpanded ? (
@@ -474,17 +647,12 @@ export default function ActivityAuditLogs({
                         {log?.id && (
                           <span className="flex items-center gap-1">
                             <Hash className="w-3 h-3 text-semantic-textMuted" />
-                            ID: {String(log.id).slice(0, 8)}
+                            <span>{String(log.id).slice(0, 8)}</span>
                           </span>
                         )}
                         {log?.entity_id && (
                           <span>
-                            {safeT('logs.entityId', 'Entity')}: {String(log.entity_id).slice(0, 8)}
-                          </span>
-                        )}
-                        {log?.action && (
-                          <span className="text-semantic-actionPrimary font-semibold">
-                            {String(log.action)}
+                            {safeT('logs.entityId', 'المرجع')}: {String(log.entity_id).slice(0, 8)}
                           </span>
                         )}
                       </div>
@@ -492,7 +660,7 @@ export default function ActivityAuditLogs({
                       <button
                         type="button"
                         onClick={(e) => handleCopyJson(e, log, rowKey)}
-                        className="flex items-center gap-1 px-2 py-1 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput text-[10px] font-semibold text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer"
+                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput text-[10px] font-bold text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer"
                       >
                         {copiedId === rowKey ? (
                           <>
@@ -515,7 +683,9 @@ export default function ActivityAuditLogs({
                             key={k}
                             className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput text-[11px]"
                           >
-                            <span className="text-semantic-textSecondary truncate">{k}</span>
+                            <span className="text-semantic-textSecondary truncate">
+                              {resolveMetaLabel(k)}
+                            </span>
                             <span className="text-semantic-textPrimary font-semibold truncate">
                               {toHumanValue(v, t, currentLang)}
                             </span>
