@@ -1,54 +1,76 @@
 // src/components/Logs/CompactDiffViewer.jsx
-import React from 'react';
+import React, { useMemo, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ArrowLeftRight } from 'lucide-react';
-import { TECHNICAL_KEYS, toHumanValue } from './logs.config';
+import { TECHNICAL_KEYS, SUPPORTED_LANGS, toHumanValue } from './logs.config';
 
-// دالة مساعدة لضمان تحويل أي قيمة (حتى الكائنات) إلى نص صريح وآمن
-const formatSafeDisplay = (val, t) => {
-  const humanValue = toHumanValue(val, t);
-  
-  if (humanValue === null || humanValue === undefined) return '—';
-  if (typeof humanValue === 'object') {
-    if (typeof humanValue.full_name === 'string') return humanValue.full_name;
-    if (typeof humanValue.name === 'string') return humanValue.name;
-    if (typeof humanValue.title === 'string') return humanValue.title;
-    if (typeof humanValue.ar === 'string') return humanValue.ar;
-    if (typeof humanValue.en === 'string') return humanValue.en;
-    
-    try {
-      return JSON.stringify(humanValue);
-    } catch {
-      return '—';
-    }
-  }
-  
-  return String(humanValue);
-};
+export default function CompactDiffViewer({ log, isAdvancedMode, onlyChanged, t: propT }) {
+  const { t: hookT, i18n } = useTranslation();
+  const translateFn = typeof propT === 'function' ? propT : hookT;
 
-export default function CompactDiffViewer({ log, isAdvancedMode, onlyChanged, t }) {
+  const currentLang = useMemo(() => {
+    const rawLang = String(i18n?.language || 'ar').toLowerCase();
+    const matched = SUPPORTED_LANGS.find((code) => rawLang.startsWith(code));
+    return matched || 'ar';
+  }, [i18n?.language]);
+
+  const formatSafeDisplay = useCallback(
+    (val) => {
+      const humanValue = toHumanValue(val, translateFn, currentLang);
+      if (humanValue === null || humanValue === undefined) return '—';
+      if (typeof humanValue === 'object') {
+        try {
+          return JSON.stringify(humanValue);
+        } catch {
+          return '—';
+        }
+      }
+      return String(humanValue);
+    },
+    [translateFn, currentLang]
+  );
+
+  const getLabel = useCallback(
+    (key) => {
+      if (!key) return '';
+      if (typeof translateFn === 'function') {
+        const res = translateFn(`fields.${key}`, { defaultValue: key });
+        if (typeof res === 'string' && res.trim() !== '') return res;
+        if (res && typeof res === 'object') {
+          return res[currentLang] || res.ar || res.en || key;
+        }
+      }
+      return key;
+    },
+    [translateFn, currentLang]
+  );
+
+  const getText = useCallback(
+    (key, fallback) => {
+      if (typeof translateFn === 'function') {
+        const res = translateFn(key, { defaultValue: fallback });
+        if (typeof res === 'string' && res.trim() !== '') return res;
+        if (res && typeof res === 'object') {
+          return res[currentLang] || res.ar || res.en || fallback;
+        }
+      }
+      return fallback;
+    },
+    [translateFn, currentLang]
+  );
+
   const isUpdate = log?.operation === 'UPDATE' && log?.old_data && log?.new_data;
 
-  // دالة مساعدة لضمان إرجاع نص دائماً للتسميات (Labels)
-  const getLabel = (key) => {
-    if (!key) return '';
-    const fieldTranslation = t?.fields?.[key];
-    if (fieldTranslation) {
-      if (typeof fieldTranslation === 'string') return fieldTranslation;
-      if (typeof fieldTranslation === 'object') {
-        return fieldTranslation.ar || fieldTranslation.en || key;
-      }
-    }
-    return key;
-  };
-
   if (isUpdate) {
-    const allKeys = Array.from(new Set([...Object.keys(log.old_data || {}), ...Object.keys(log.new_data || {})]));
+    const allKeys = Array.from(
+      new Set([...Object.keys(log.old_data || {}), ...Object.keys(log.new_data || {})])
+    );
 
     const filteredKeys = allKeys.filter((key) => {
       if (!isAdvancedMode && TECHNICAL_KEYS.includes(key)) return false;
 
-      const oldVal = formatSafeDisplay(log.old_data?.[key], t);
-      const newVal = formatSafeDisplay(log.new_data?.[key], t);
+      const oldVal = formatSafeDisplay(log.old_data?.[key]);
+      const newVal = formatSafeDisplay(log.new_data?.[key]);
       const isChanged = oldVal !== newVal;
 
       if (onlyChanged && !isChanged) return false;
@@ -57,31 +79,34 @@ export default function CompactDiffViewer({ log, isAdvancedMode, onlyChanged, t 
 
     if (filteredKeys.length === 0) {
       return (
-        <div className="text-[11px] text-[var(--text-sub,#94A3B8)] text-center py-2">
-          جميع الحقول المعدلة ذات طابع تقني داخلي
+        <div className="text-[11px] text-semantic-textSecondary text-center py-2">
+          {getText('logs.onlyTechnicalFieldsChanged', 'جميع الحقول المعدلة ذات طابع تقني داخلي')}
         </div>
       );
     }
 
     return (
       <div className="space-y-1.5">
-        <div className="divide-y divide-[var(--border-card,rgba(255,255,255,0.08))] border border-[var(--border-card,rgba(255,255,255,0.08))] rounded-xl bg-[var(--surface-card,rgba(15,23,42,0.85))] overflow-hidden">
+        <div className="divide-y divide-semantic-borderCard border border-semantic-borderCard rounded-xl bg-semantic-surfaceCard overflow-hidden">
           {filteredKeys.map((key) => {
-            const oldVal = formatSafeDisplay(log.old_data?.[key], t);
-            const newVal = formatSafeDisplay(log.new_data?.[key], t);
+            const oldVal = formatSafeDisplay(log.old_data?.[key]);
+            const newVal = formatSafeDisplay(log.new_data?.[key]);
             const label = getLabel(key);
 
             return (
-              <div key={key} className="p-2.5 text-xs flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
-                <span className="text-[var(--text-sub,#94A3B8)] font-medium text-[11px]">
+              <div
+                key={key}
+                className="p-2.5 text-xs flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <span className="text-semantic-textSecondary font-medium text-[11px]">
                   {label}:
                 </span>
                 <div className="flex items-center gap-2 text-[11px] font-mono">
-                  <span className="line-through text-red-400 bg-red-950/30 px-2 py-0.5 rounded border border-red-900/30">
+                  <span className="line-through text-semantic-danger bg-semantic-dangerBg px-2 py-0.5 rounded border border-semantic-danger/30">
                     {oldVal}
                   </span>
-                  <ArrowLeftRight size={12} className="text-[var(--text-sub,#94A3B8)] shrink-0" />
-                  <span className="text-[var(--primary)] font-bold bg-[var(--primary)]/10 px-2 py-0.5 rounded border border-[var(--primary)]/20">
+                  <ArrowLeftRight size={12} className="text-semantic-textSecondary shrink-0" />
+                  <span className="text-semantic-actionPrimary font-bold bg-semantic-actionPrimary/10 px-2 py-0.5 rounded border border-semantic-actionPrimary/25">
                     {newVal}
                   </span>
                 </div>
@@ -97,7 +122,7 @@ export default function CompactDiffViewer({ log, isAdvancedMode, onlyChanged, t 
   const entries = Object.entries(displayData).filter(([key, val]) => {
     if (!isAdvancedMode) {
       if (TECHNICAL_KEYS.includes(key)) return false;
-      const strVal = formatSafeDisplay(val, t);
+      const strVal = formatSafeDisplay(val);
       if (!strVal || strVal === 'false' || strVal === '0' || strVal === '—') return false;
     }
     return true;
@@ -107,14 +132,17 @@ export default function CompactDiffViewer({ log, isAdvancedMode, onlyChanged, t 
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
       {entries.map(([key, val]) => {
         const label = getLabel(key);
-        const formattedVal = formatSafeDisplay(val, t);
+        const formattedVal = formatSafeDisplay(val);
 
         return (
-          <div key={key} className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-card,rgba(15,23,42,0.85))] border border-[var(--border-card,rgba(255,255,255,0.08))] text-xs">
-            <span className="text-[var(--text-sub,#94A3B8)] text-[11px] font-medium">
+          <div
+            key={key}
+            className="flex items-center justify-between p-2.5 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard text-xs"
+          >
+            <span className="text-semantic-textSecondary text-[11px] font-medium">
               {label}
             </span>
-            <span className="font-semibold text-[var(--text-main,#FFFFFF)] text-[11px] truncate max-w-[180px]">
+            <span className="font-semibold text-semantic-textPrimary text-[11px] truncate max-w-[180px]">
               {formattedVal}
             </span>
           </div>
