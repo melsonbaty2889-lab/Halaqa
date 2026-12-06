@@ -415,6 +415,7 @@
     "unspecified": "Unspecified",
     "upload": "Upload",
     "uploading": "Uploading...",
+    "user": "مستخدم",
     "view": "View",
     "viewAll": "View All",
     "years_old": "years old",
@@ -751,6 +752,14 @@
     "title": "Join an Academy"
   },
   "loading": "Loading data...",
+  "logs": {
+    "activityAndAuditTitle": "سجلات النشاط والتدقيق",
+    "activityItem": "نشاط مسجل",
+    "generalEntity": "النظام",
+    "noActivityLogs": "لا توجد سجلات نشاط مسجلة",
+    "securityMonitorActive": "مراقب الأمان مفعل",
+    "systemUser": "النظام الآلي"
+  },
   "maxStudentsLabel": "Max Students",
   "menu": {
     "items": {

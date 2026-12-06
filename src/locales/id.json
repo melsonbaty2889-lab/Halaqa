@@ -500,6 +500,7 @@
     "upgradeAccount": "ترقية الحساب",
     "upload": "رفع",
     "uploading": "جاري الرفع...",
+    "user": "مستخدم",
     "view": "عرض",
     "viewAll": "عرض الكل",
     "whatsapp": "مراسلة عبر واتساب",
@@ -948,6 +949,14 @@
     "title": "الانضمام إلى أكاديمية"
   },
   "loading": "جاري تحميل البيانات...",
+  "logs": {
+    "activityAndAuditTitle": "سجلات النشاط والتدقيق",
+    "activityItem": "نشاط مسجل",
+    "generalEntity": "النظام",
+    "noActivityLogs": "لا توجد سجلات نشاط مسجلة",
+    "securityMonitorActive": "مراقب الأمان مفعل",
+    "systemUser": "النظام الآلي"
+  },
   "maxStudents": "السعة الأقصى للطلاب",
   "maxStudentsLabel": "الحد الأقصى للطلاب",
   "maxStudentsPlaceholder": "أدخل السعة القصوى",
