@@ -2,18 +2,11 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ShieldCheck,
   Activity,
-  User,
   Clock,
-  FileText,
   RefreshCw,
   ChevronDown,
   ChevronUp,
-  Copy,
-  CheckCircle2,
-  Globe,
-  Hash,
   Loader2,
   Search,
   Layers,
@@ -29,15 +22,10 @@ const WORD_TOKENS_AR = {
   test: 'فحص',
   activity: 'نشاط',
   activities: 'الأنشطة',
-  audit: 'تدقيق',
-  log: 'سجل',
-  logs: 'السجلات',
   check: 'تحقق',
-  verify: 'تأكيد',
   system: 'النظام',
   general: 'عام',
   user: 'مستخدم',
-  users: 'المستخدمون',
   profile: 'الملف الشخصي',
   profiles: 'الملفات الشخصية',
   academy: 'الأكاديمية',
@@ -59,54 +47,42 @@ const WORD_TOKENS_AR = {
   reports: 'التقارير',
   setting: 'الإعدادات',
   settings: 'الإعدادات',
-  role: 'الدور',
-  roles: 'الأدوار',
-  permission: 'الصلاحية',
-  permissions: 'الصلاحيات',
-  login: 'تسجيل دخول',
-  logout: 'تسجيل خروج',
-  create: 'إنشاء',
-  created: 'تم إنشاء',
-  add: 'إضافة',
-  added: 'تمت إضافة',
-  update: 'تحديث',
-  updated: 'تم تحديث',
-  edit: 'تعديل',
-  edited: 'تم تعديل',
+  login: 'سجل دخول',
+  logout: 'سجل خروج',
+  signin: 'سجل دخول',
+  signout: 'سجل خروج',
+  create: 'أنشأ',
+  created: 'أنشأ',
+  add: 'أضاف',
+  added: 'أضاف',
+  update: 'عدّل',
+  updated: 'عدّل',
+  edit: 'عدّل',
+  edited: 'عدّل',
   delete: 'حذف',
-  deleted: 'تم حذف',
-  archive: 'أرشفة',
-  archived: 'تمت أرشفة',
-  restore: 'استعادة',
-  restored: 'تمت استعادة',
-  export: 'تصدير',
-  exported: 'تم تصدير',
-  import: 'استيراد',
-  imported: 'تم استيراد',
-  send: 'إرسال',
-  sent: 'تم إرسال',
-  notification: 'الإشعارات',
-  notifications: 'الإشعارات',
+  deleted: 'حذف',
+  archive: 'أرشف',
+  archived: 'أرشف',
+  restore: 'استعاد',
+  restored: 'استعاد',
+  export: 'صدّر',
+  exported: 'صدّر',
+  import: 'استورد',
+  imported: 'استورد',
+  send: 'أرسل',
+  sent: 'أرسل',
   note: 'ملاحظة',
-  notes: 'الملاحظات',
   reason: 'السبب',
   status: 'الحالة',
-  type: 'النوع',
-  id: 'المعرف',
-  name: 'الاسم',
-  title: 'العنوان',
-  description: 'الوصف',
-  message: 'الرسالة',
-  date: 'التاريخ',
-  time: 'الوقت',
-  amount: 'المبلغ',
-  count: 'العدد',
-  ip: 'عنوان الشبكة',
-  device: 'الجهاز',
-  browser: 'المتصفح',
-  source: 'المصدر',
-  target: 'الهدف',
   details: 'التفاصيل',
+};
+
+const ROLE_LABELS_AR = {
+  admin: 'إدارة',
+  super_admin: 'إدارة عليا',
+  teacher: 'معلم',
+  student: 'طالب',
+  parent: 'ولي أمر',
 };
 
 const parseJsonSafe = (val) => {
@@ -128,7 +104,7 @@ const parseJsonSafe = (val) => {
   return null;
 };
 
-const humanizeTokenDynamic = (rawKey, t, currentLang, safeT) => {
+const humanizeTokenDynamic = (rawKey, t, currentLang) => {
   const clean = String(rawKey || '').trim();
   if (!clean) return '';
 
@@ -143,13 +119,23 @@ const humanizeTokenDynamic = (rawKey, t, currentLang, safeT) => {
 
   if (currentLang === 'ar') {
     const mapped = parts.map((part) => WORD_TOKENS_AR[part] || part);
-    const hasArabic = mapped.some((w) => /[\u0600-\u06FF]/.test(w));
-    if (hasArabic) {
+    if (mapped.some((w) => /[\u0600-\u06FF]/.test(w))) {
       return mapped.join(' ');
     }
   }
 
   return toHumanValue(clean, t, currentLang);
+};
+
+const normalizeRoleKey = (log) => {
+  const meta = log?.metadata && typeof log.metadata === 'object' ? log.metadata : {};
+  const rawRole = String(log?.profiles?.role || meta.role || '').toLowerCase().trim();
+  if (rawRole.includes('super')) return 'admin';
+  if (rawRole.includes('admin')) return 'admin';
+  if (rawRole.includes('teacher')) return 'teacher';
+  if (rawRole.includes('student')) return 'student';
+  if (rawRole.includes('parent')) return 'parent';
+  return 'other';
 };
 
 export default function ActivityAuditLogs({
@@ -178,9 +164,9 @@ export default function ActivityAuditLogs({
   const [fetchedLogs, setFetchedLogs] = useState([]);
   const [loading, setLoading] = useState(!Array.isArray(externalLogs));
   const [expandedLogId, setExpandedLogId] = useState(null);
-  const [copiedId, setCopiedId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedEntity, setSelectedEntity] = useState('ALL');
+  const [selectedRole, setSelectedRole] = useState('ALL');
 
   const safeT = useCallback(
     (key, fallback = '') => {
@@ -401,21 +387,30 @@ export default function ActivityAuditLogs({
   const resolveActor = useCallback(
     (log) => {
       const meta = log?.metadata && typeof log.metadata === 'object' ? log.metadata : {};
-      const fromProfile =
-        extractLocalized(log?.profiles?.full_name) || extractLocalized(log?.profiles?.name);
-      const fromMeta =
-        extractLocalized(meta.actor_name) || extractLocalized(meta.user_name);
-      const directActor = extractLocalized(log?.actor_name);
+      const name =
+        extractLocalized(log?.profiles?.full_name) ||
+        extractLocalized(log?.profiles?.name) ||
+        extractLocalized(log?.actor_name) ||
+        extractLocalized(meta.actor_name) ||
+        extractLocalized(meta.user_name);
 
-      if (fromProfile) return fromProfile;
-      if (directActor) return directActor;
-      if (fromMeta) return fromMeta;
-      if (log?.user_id) {
-        return `${safeT('common.user', 'User')} (${String(log.user_id).slice(0, 6)})`;
+      const rawRole = String(log?.profiles?.role || meta.role || '').toLowerCase().trim();
+      const roleLabel =
+        currentLang === 'ar' && ROLE_LABELS_AR[rawRole]
+          ? ROLE_LABELS_AR[rawRole]
+          : rawRole
+            ? safeT(`roles.${rawRole}`, '')
+            : '';
+
+      if (name) {
+        return roleLabel ? `${name} (${roleLabel})` : name;
       }
-      return safeT('logs.systemUser', 'System');
+      if (log?.user_id) {
+        return safeT('common.user', 'مستخدم');
+      }
+      return safeT('logs.systemUser', 'النظام');
     },
-    [extractLocalized, safeT]
+    [extractLocalized, currentLang, safeT]
   );
 
   const resolveEntity = useCallback(
@@ -424,24 +419,22 @@ export default function ActivityAuditLogs({
       const rawEntity = String(
         log?.entity_type || log?.target_table || meta.entity_type || meta.table_name || ''
       ).trim();
-      if (!rawEntity) return safeT('logs.generalEntity', 'General');
+      if (!rawEntity) return safeT('logs.generalEntity', 'عام');
 
       const translatedKey = `entities.${rawEntity}`;
-      const translatedTable = `tables.${rawEntity}`;
-      const human = humanizeTokenDynamic(rawEntity, t, currentLang, safeT);
-
       const fromEntities = safeT(translatedKey, '');
       if (fromEntities && fromEntities !== translatedKey) return fromEntities;
 
+      const translatedTable = `tables.${rawEntity}`;
       const fromTables = safeT(translatedTable, '');
       if (fromTables && fromTables !== translatedTable) return fromTables;
 
-      return human;
+      return humanizeTokenDynamic(rawEntity, t, currentLang);
     },
     [safeT, t, currentLang]
   );
 
-  const resolveSentence = useCallback(
+  const resolveActivityLine = useCallback(
     (log) => {
       const meta = log?.metadata && typeof log.metadata === 'object' ? log.metadata : {};
       const direct =
@@ -453,22 +446,21 @@ export default function ActivityAuditLogs({
       if (direct) return direct;
 
       const actor = resolveActor(log);
-      const entity = resolveEntity(log);
       const rawAction = String(log?.action || '').trim();
 
-      let actionText = safeT('logs.activityItem', 'Activity');
+      let actionText = safeT('logs.activityItem', 'قام بنشاط');
       if (rawAction) {
         const actionKey = `actions.${rawAction}`;
         const translatedAction = safeT(actionKey, '');
         actionText =
           translatedAction && translatedAction !== actionKey
             ? translatedAction
-            : humanizeTokenDynamic(rawAction, t, currentLang, safeT);
+            : humanizeTokenDynamic(rawAction, t, currentLang);
       }
 
-      return `${actor} • ${actionText} (${entity})`;
+      return `${actor} — ${actionText}`;
     },
-    [extractLocalized, resolveActor, resolveEntity, safeT, currentLang, t]
+    [extractLocalized, resolveActor, safeT, currentLang, t]
   );
 
   const resolveMetaLabel = useCallback(
@@ -478,7 +470,7 @@ export default function ActivityAuditLogs({
       const metaKey = `logs.meta.${cleanKey}`;
       const translated = safeT(metaKey, '');
       if (translated && translated !== metaKey) return translated;
-      return humanizeTokenDynamic(cleanKey, t, currentLang, safeT);
+      return humanizeTokenDynamic(cleanKey, t, currentLang);
     },
     [safeT, t, currentLang]
   );
@@ -497,6 +489,17 @@ export default function ActivityAuditLogs({
     return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
   }, [activeLogs, resolveEntity]);
 
+  const roleFilters = useMemo(
+    () => [
+      { id: 'ALL', label: safeT('logs.roleAll', 'الجميع') },
+      { id: 'teacher', label: safeT('roles.teacher', 'المعلمون') },
+      { id: 'student', label: safeT('roles.student', 'الطلاب') },
+      { id: 'parent', label: safeT('roles.parent', 'أولياء الأمور') },
+      { id: 'admin', label: safeT('roles.admin', 'الإدارة') },
+    ],
+    [safeT]
+  );
+
   const filteredLogs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return activeLogs.filter((log) => {
@@ -509,27 +512,24 @@ export default function ActivityAuditLogs({
         return false;
       }
 
+      if (selectedRole !== 'ALL' && normalizeRoleKey(log) !== selectedRole) {
+        return false;
+      }
+
       if (!q) return true;
-      const sentence = String(resolveSentence(log)).toLowerCase();
-      const actor = String(resolveActor(log)).toLowerCase();
+      const line = String(resolveActivityLine(log)).toLowerCase();
       const entity = String(resolveEntity(log)).toLowerCase();
       const metaStr = JSON.stringify(meta).toLowerCase();
 
-      return (
-        sentence.includes(q) ||
-        actor.includes(q) ||
-        entity.includes(q) ||
-        metaStr.includes(q)
-      );
+      return line.includes(q) || entity.includes(q) || metaStr.includes(q);
     });
-  }, [activeLogs, searchQuery, selectedEntity, resolveSentence, resolveActor, resolveEntity]);
+  }, [activeLogs, searchQuery, selectedEntity, selectedRole, resolveActivityLine, resolveEntity]);
 
   const formatTimestamp = useCallback(
     (ts) => {
       if (!ts) return '';
       try {
         return new Date(ts).toLocaleString(currentLang, {
-          year: 'numeric',
           month: 'short',
           day: 'numeric',
           hour: '2-digit',
@@ -542,72 +542,81 @@ export default function ActivityAuditLogs({
     [currentLang]
   );
 
-  const handleCopyJson = useCallback((e, log, rowKey) => {
-    e.stopPropagation();
-    try {
-      navigator.clipboard?.writeText(JSON.stringify(log, null, 2));
-      setCopiedId(rowKey);
-      setTimeout(() => setCopiedId(null), 2000);
-    } catch {
-      // تجاهل خطأ النسخ
-    }
-  }, []);
-
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
-      className="w-full bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-col gap-3.5 text-start"
+      className="w-full bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 shadow-main flex flex-col gap-3.5 text-start"
     >
-      <div className="flex items-center justify-between border-b border-semantic-borderCard pb-3 gap-2 flex-wrap">
+      {/* العنوان */}
+      <div className="flex items-center justify-between border-b border-semantic-borderCard pb-3 gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Activity className="w-5 h-5 text-semantic-actionPrimary shrink-0" />
-          <h3 className="text-semantic-textPrimary font-bold text-sm sm:text-base truncate">
-            {safeT('logs.activityAndAuditTitle', 'Activity & Audit Logs')}
-          </h3>
+          <Activity className="w-5 h-5 text-semantic-success shrink-0" />
+          <div className="min-w-0">
+            <h3 className="text-semantic-textPrimary font-bold text-sm sm:text-base truncate">
+              {safeT('logs.simpleActivityTitle', 'سجل الأنشطة العامة')}
+            </h3>
+            <p className="text-[11px] text-semantic-textSecondary truncate">
+              {safeT('logs.simpleActivitySubtitle', 'متابعة سريعة لحركات المعلمين والطلاب وأولياء الأمور')}
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2.5 text-xs text-semantic-textSecondary shrink-0">
-          <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-semantic-success shrink-0" />
-            <span>{safeT('logs.securityMonitorActive', 'Security Monitor')}</span>
-          </div>
-          {!Array.isArray(externalLogs) && (
-            <button
-              type="button"
-              onClick={fetchActivityLogs}
-              aria-label={safeT('common.refresh', 'Refresh')}
-              title={safeT('common.refresh', 'Refresh')}
-              className="p-1.5 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary transition-colors cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            </button>
-          )}
-        </div>
+        {!Array.isArray(externalLogs) && (
+          <button
+            type="button"
+            onClick={fetchActivityLogs}
+            aria-label={safeT('common.refresh', 'تحديث')}
+            title={safeT('common.refresh', 'تحديث')}
+            className="p-2 rounded-xl bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary transition-colors cursor-pointer shrink-0"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        )}
       </div>
 
+      {/* فلتر حسب نوع الشخص */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        {roleFilters.map((item) => {
+          const active = selectedRole === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSelectedRole(item.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors cursor-pointer border ${
+                active
+                  ? 'bg-semantic-actionPrimary text-semantic-textPrimary border-semantic-actionPrimary'
+                  : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:text-semantic-textPrimary'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* البحث والقسم */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <div className="relative flex items-center">
           <Search
             className={`w-3.5 h-3.5 absolute ${
-              isRtl ? 'right-3' : 'left-3'
+              isRtl ? 'end-3' : 'start-3'
             } text-semantic-textSecondary pointer-events-none`}
           />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={safeT('logs.activitySearchPlaceholder', 'Search...')}
-            className={`w-full bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl py-2 text-xs text-semantic-textPrimary placeholder:text-semantic-textSecondary focus:outline-none focus:border-semantic-actionPrimary ${
-              isRtl ? 'pr-8 pl-8' : 'pl-8 pr-8'
-            }`}
+            placeholder={safeT('logs.activitySearchPlaceholder', 'ابحث بالاسم أو النشاط...')}
+            className="app-input text-xs"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              aria-label={safeT('common.clear', 'Clear')}
+              aria-label={safeT('common.clear', 'مسح')}
               className={`absolute ${
-                isRtl ? 'left-2.5' : 'right-2.5'
+                isRtl ? 'start-2.5' : 'end-2.5'
               } text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer`}
             >
               <X className="w-3.5 h-3.5" />
@@ -618,18 +627,16 @@ export default function ActivityAuditLogs({
         <div className="relative flex items-center">
           <Layers
             className={`w-3.5 h-3.5 absolute ${
-              isRtl ? 'right-3' : 'left-3'
+              isRtl ? 'end-3' : 'start-3'
             } text-semantic-textSecondary pointer-events-none`}
           />
           <select
             value={selectedEntity}
             onChange={(e) => setSelectedEntity(e.target.value)}
-            className={`w-full bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl py-2 text-xs text-semantic-textPrimary focus:outline-none appearance-none cursor-pointer ${
-              isRtl ? 'pr-8 pl-7' : 'pl-8 pr-7'
-            }`}
+            className="app-input text-xs appearance-none cursor-pointer"
           >
             <option value="ALL">
-              {safeT('logs.allEntities', 'All')} ({filteredLogs.length})
+              {safeT('logs.allEntities', 'كل الأقسام')} ({filteredLogs.length})
             </option>
             {entityOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -637,128 +644,72 @@ export default function ActivityAuditLogs({
               </option>
             ))}
           </select>
-          <ChevronDown
-            className={`w-3.5 h-3.5 absolute ${
-              isRtl ? 'left-2.5' : 'right-2.5'
-            } text-semantic-textSecondary pointer-events-none`}
-          />
         </div>
       </div>
 
+      {/* الأسطر والبطاقات البسيطة */}
       <div className="flex flex-col gap-2 max-h-[460px] overflow-y-auto">
         {loading ? (
           <div className="text-center py-8 text-semantic-textSecondary text-xs sm:text-sm flex flex-col items-center gap-2">
             <Loader2 className="w-5 h-5 animate-spin text-semantic-actionPrimary" />
-            <span>{safeT('logs.loading', 'Loading...')}</span>
+            <span>{safeT('logs.loading', 'جاري التحميل...')}</span>
           </div>
         ) : filteredLogs.length === 0 ? (
           <div className="text-center py-8 text-semantic-textSecondary text-xs sm:text-sm">
-            {safeT('logs.noActivityLogs', 'No activity logs')}
+            {safeT('logs.noActivityLogs', 'لا توجد أنشطة مسجلة حالياً')}
           </div>
         ) : (
           filteredLogs.map((log, index) => {
             const rowKey = log?.id || log?.entity_id || `${log?.created_at || 'row'}-${index}`;
             const isExpanded = expandedLogId === rowKey;
             const formattedTime = formatTimestamp(log?.created_at);
-            const actorName = resolveActor(log);
-            const hasActorInSentence = String(resolveSentence(log)).includes(actorName);
             const metaEntries = Object.entries(log?.metadata || {}).filter(
               ([k, v]) =>
                 v !== null &&
                 v !== undefined &&
                 v !== '' &&
-                !['actor_name', 'user_name', 'action_description', 'description', 'message'].includes(k)
+                !['actor_name', 'user_name', 'role', 'action_description', 'description', 'message'].includes(k)
             );
 
             return (
               <div
                 key={rowKey}
-                className="rounded-xl bg-semantic-surfaceInput/60 border border-semantic-borderCard overflow-hidden"
+                className="rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard overflow-hidden"
               >
-                <div
+                <button
+                  type="button"
                   onClick={() => setExpandedLogId(isExpanded ? null : rowKey)}
-                  className="p-3 flex items-center justify-between gap-2.5 cursor-pointer hover:bg-semantic-surfaceInput transition-colors"
+                  className="w-full p-3 flex items-center justify-between gap-2.5 text-start cursor-pointer hover:bg-semantic-surfaceSecondary/40 transition-colors"
                 >
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <div className="p-2 rounded-lg bg-semantic-actionPrimary/10 text-semantic-actionPrimary mt-0.5 shrink-0">
-                      <FileText className="w-4 h-4" />
-                    </div>
-                    <div className="flex flex-col gap-1 min-w-0">
-                      <span className="text-xs sm:text-sm font-bold text-semantic-textPrimary leading-snug">
-                        {resolveSentence(log)}
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <span className="text-xs sm:text-sm font-bold text-semantic-textPrimary leading-snug">
+                      {resolveActivityLine(log)}
+                    </span>
+                    <div className="flex items-center flex-wrap gap-2 text-[11px] text-semantic-textSecondary">
+                      <span className="px-2 py-0.5 rounded-md bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textSecondary font-semibold">
+                        {resolveEntity(log)}
                       </span>
-                      <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-[11px] text-semantic-textSecondary">
-                        {!hasActorInSentence && actorName && (
-                          <span className="flex items-center gap-1 whitespace-nowrap">
-                            <User className="w-3 h-3 text-semantic-textMuted shrink-0" />
-                            <span>{actorName}</span>
-                          </span>
-                        )}
-                        {formattedTime && (
-                          <span className="flex items-center gap-1 whitespace-nowrap">
-                            <Clock className="w-3 h-3 text-semantic-textMuted shrink-0" />
-                            <span>{formattedTime}</span>
-                          </span>
-                        )}
-                        {log?.ip_address && (
-                          <span className="flex items-center gap-1 font-mono whitespace-nowrap">
-                            <Globe className="w-3 h-3 text-semantic-textMuted shrink-0" />
-                            <span>{String(log.ip_address)}</span>
-                          </span>
-                        )}
-                      </div>
+                      {formattedTime && (
+                        <span className="flex items-center gap-1 whitespace-nowrap">
+                          <Clock className="w-3 h-3 text-semantic-textMuted shrink-0" />
+                          <span>{formattedTime}</span>
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-semantic-surfaceCard text-semantic-textSecondary border border-semantic-borderCard whitespace-nowrap">
-                      {resolveEntity(log)}
-                    </span>
+                  <div className="shrink-0 text-semantic-textSecondary">
                     {isExpanded ? (
-                      <ChevronUp className="w-4 h-4 text-semantic-textSecondary" />
+                      <ChevronUp className="w-4 h-4" />
                     ) : (
-                      <ChevronDown className="w-4 h-4 text-semantic-textSecondary" />
+                      <ChevronDown className="w-4 h-4" />
                     )}
                   </div>
-                </div>
+                </button>
 
                 {isExpanded && (
-                  <div className="p-3 border-t border-semantic-borderCard bg-semantic-surfaceCard/90 space-y-2.5 text-xs">
-                    <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] text-semantic-textSecondary">
-                      <div className="flex items-center gap-3 flex-wrap font-mono">
-                        {log?.id && (
-                          <span className="flex items-center gap-1">
-                            <Hash className="w-3 h-3 text-semantic-textMuted" />
-                            <span>{String(log.id).slice(0, 8)}</span>
-                          </span>
-                        )}
-                        {log?.entity_id && (
-                          <span>
-                            {safeT('logs.entityId', 'ID')}: {String(log.entity_id).slice(0, 8)}
-                          </span>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={(e) => handleCopyJson(e, log, rowKey)}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput text-[10px] font-bold text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer"
-                      >
-                        {copiedId === rowKey ? (
-                          <>
-                            <CheckCircle2 className="w-3 h-3 text-semantic-success" />
-                            <span>{safeT('logs.copied', 'Copied')}</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3 h-3" />
-                            <span>{safeT('logs.copyJson', 'JSON')}</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    {metaEntries.length > 0 && (
+                  <div className="px-3 pb-3 pt-2 border-t border-semantic-borderCard bg-semantic-surfaceCard space-y-2 text-xs">
+                    {metaEntries.length > 0 ? (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                         {metaEntries.map(([k, v]) => (
                           <div
@@ -773,6 +724,10 @@ export default function ActivityAuditLogs({
                             </span>
                           </div>
                         ))}
+                      </div>
+                    ) : (
+                      <div className="text-[11px] text-semantic-textSecondary">
+                        {safeT('logs.noExtraDetails', 'لا توجد تفاصيل إضافية لهذا النشاط.')}
                       </div>
                     )}
                   </div>
