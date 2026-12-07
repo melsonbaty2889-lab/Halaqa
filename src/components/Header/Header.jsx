@@ -8,6 +8,7 @@ import { Menu, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
 import { useNotifications } from '@/hooks/useNotifications';
+import { sanitizeRole } from '@/constants/roles';
 
 import NotificationMenu from './NotificationMenu';
 import ProfileMenu from './ProfileMenu';
@@ -60,7 +61,14 @@ export default function Header({
   const [currentUserEmail, setCurrentUserEmail] = useState('');
   const [currentUserPhone, setCurrentUserPhone] = useState('');
   const [currentUserGender, setCurrentUserGender] = useState('');
-  const [currentUserRole, setCurrentUserRole] = useState(userRole);
+  const [currentUserRole, setCurrentUserRole] = useState(() => sanitizeRole(userRole) || userRole || null);
+
+  useEffect(() => {
+    const cleanPropRole = sanitizeRole(userRole);
+    if (cleanPropRole) {
+      setCurrentUserRole(cleanPropRole);
+    }
+  }, [userRole]);
 
   // استدعاء هوك الإشعارات الموحد بأمان
   const { 
@@ -129,8 +137,9 @@ export default function Header({
             .eq('id', user.id)
             .maybeSingle();
 
-          if (profile?.role && isSubscribed) {
-            setCurrentUserRole(profile.role);
+          const resolvedRole = sanitizeRole(profile?.role || userRole);
+          if (resolvedRole && isSubscribed) {
+            setCurrentUserRole(resolvedRole);
           }
 
           let extractedName = '';
@@ -170,7 +179,7 @@ export default function Header({
     return () => {
       isSubscribed = false;
     };
-  }, [currentLanguage]);
+  }, [currentLanguage, userRole]);
 
   // تحديث البروفايل
   const handleSaveProfile = async ({ name, email, currentPassword, newPassword, phone, gender }) => {
