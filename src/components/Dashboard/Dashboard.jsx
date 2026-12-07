@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { getDashboardStats } from '@/lib/dashboardService';
 import { useAcademy } from '@/context/AcademyContext';
+import { ROLES, sanitizeRole, isSuperAdmin as checkIsSuperAdmin } from '@/constants/roles';
 import { UI } from '@/theme/styles';
 
 import { ShieldCheck, Loader2, Plus, ArrowRight, ArrowLeft } from 'lucide-react';
@@ -34,7 +35,6 @@ export default function Dashboard({
 }) {
   const { i18n, t } = useTranslation();
   
-  // 🛡️ استخراج سياق الأكاديمية مع تحصين كامل ضد القيم الفارغة والجلوس في اللحظات الأولى من التسجيل
   const academyContext = useAcademy() || {};
   const { academy, currentAcademy, academyId: contextAcademyId } = academyContext;
 
@@ -60,6 +60,9 @@ export default function Dashboard({
     topPerformers: []
   });
 
+  const cleanRole = useMemo(() => sanitizeRole(userRole) || ROLES.ADMIN, [userRole]);
+  const isSuperAdmin = checkIsSuperAdmin(cleanRole);
+
   const safeText = useCallback((val, fallback = '') => {
     if (val === null || val === undefined) return fallback;
     if (typeof val === 'string' || typeof val === 'number') return String(val);
@@ -78,8 +81,6 @@ export default function Dashboard({
     return fallback;
   }, [currentLang]);
 
-  const isSuperAdmin = userRole === 'super_admin';
-
   useEffect(() => {
     const handleAcademySelect = (event) => {
       if (event?.detail) {
@@ -93,7 +94,6 @@ export default function Dashboard({
     };
   }, []);
 
-  // 🛡️ تجميع المعرّف النهائي بطريقة مضادة للانهيار والتأخير
   const academyId = selectedAdminAcademy?.id || 
                     contextAcademyId || 
                     academy?.id || 
@@ -116,10 +116,14 @@ export default function Dashboard({
   }, [rawUserName, safeText, t]);
 
   const fetchDashboardData = useCallback(async (showOverlay = true) => {
+    if (isSuperAdmin && !selectedAdminAcademy) {
+      setLoading(false);
+      return;
+    }
     if (showOverlay) setLoading(true);
     try {
       const profile = { 
-        role: selectedAdminAcademy ? 'academy_admin' : userRole, 
+        role: selectedAdminAcademy ? ROLES.ADMIN : cleanRole, 
         academy_id: academyId 
       };
       const data = await getDashboardStats(supabase, profile);
@@ -131,7 +135,7 @@ export default function Dashboard({
     } finally {
       setLoading(false);
     }
-  }, [userRole, academyId, selectedAdminAcademy]);
+  }, [cleanRole, academyId, selectedAdminAcademy, isSuperAdmin]);
 
   useEffect(() => {
     fetchDashboardData(true);
@@ -195,8 +199,8 @@ export default function Dashboard({
           isRtl={isRtl} 
           academyName={String(displayName || '')} 
           onLogout={() => supabase?.auth?.signOut?.()} 
-          onSelectAcademy={(academy) => {
-            setSelectedAdminAcademy(academy);
+          onSelectAcademy={(academyItem) => {
+            setSelectedAdminAcademy(academyItem);
           }}
         />
       </Suspense>
@@ -206,12 +210,11 @@ export default function Dashboard({
   return (
     <div className={`w-full px-2.5 py-3 sm:p-5 pb-20 space-y-3 bg-transparent text-semantic-textPrimary min-h-screen ${isRtl ? 'rtl text-start' : 'ltr text-start'}`}>
       
-      {/* تنبيه مسؤول النظام */}
       {isSuperAdmin && selectedAdminAcademy && (
         <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border bg-semantic-actionPrimary/10 border-semantic-actionPrimary/30 text-semantic-actionPrimary">
           <span className="text-xs font-bold flex items-center gap-2">
             <ShieldCheck size={16} />
-            <span>{t('dashboard.currentAcademy', 'الأكاديمية الحالية')}: {displayName}</span>
+            <span>{t('dashboard.currentAcademy', 'الأكاديمية الحالية')}: {safeText(selectedAdminAcademy?.name, displayName)}</span>
           </span>
           <button
             type="button"
@@ -225,10 +228,8 @@ export default function Dashboard({
         </div>
       )}
 
-      {/* 1. كارت الترحيب المحسن بدون حشو أو شارات مكررة */}
-      <WelcomeHeader displayName={displayName} userRole={userRole} t={t} />
+      <WelcomeHeader displayName={displayName} userRole={cleanRole} t={t} />
 
-      {/* 2. زر الإجراء الرئيسي */}
       <section className="w-full">
         <button 
           type="button"
@@ -241,16 +242,13 @@ export default function Dashboard({
         </button>
       </section>
 
-      {/* 3. الإحصائيات */}
-      <StatsOverview stats={stats} userRole={userRole} t={t} />
+      <StatsOverview stats={stats} userRole={cleanRole} t={t} />
       
-      {/* 4. أبطال اليوم والطلاب الغائبون */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
         <TopPerformersCard topPerformers={stats.topPerformers} setActiveTab={setActiveTab} t={t} />
         <AtRiskStudentsCard atRiskStudents={stats.atRiskStudents} setActiveTab={setActiveTab} t={t} />
       </section>
 
-      {/* 5. الحلقات النشطة */}
       <ActiveHalaqasSection 
         activeHalaqasData={stats.activeHalaqasData} 
         safeText={safeText} 
