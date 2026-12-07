@@ -315,7 +315,7 @@ export default function MainContent() {
                       <ProtectedRoute allowedRoles={Object.values(ROLES || {})}>
                         <MainApp
                           session={user ? { user } : null}
-                          userRole={(activeRole || 'student').toString().toLowerCase().trim()}
+                          userRole={(activeRole || ROLES.STUDENT).toString().toLowerCase().trim()}
                         />
                       </ProtectedRoute>
                     ) : null
@@ -328,7 +328,7 @@ export default function MainContent() {
                       <ProtectedRoute allowedRoles={Object.values(ROLES || {})}>
                         <MainApp
                           session={user ? { user } : null}
-                          userRole={(activeRole || 'student').toString().toLowerCase().trim()}
+                          userRole={(activeRole || ROLES.STUDENT).toString().toLowerCase().trim()}
                         />
                       </ProtectedRoute>
                     ) : null
