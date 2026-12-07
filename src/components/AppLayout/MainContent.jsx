@@ -114,8 +114,7 @@ export default function MainContent() {
   }, [academy, t]);
 
   const activeRole = userRole || profile?.role || user?.user_metadata?.role;
-  const isExplicitRoleRoute =
-    typeof window !== 'undefined' && window.location.pathname === '/select-role';
+  const isExplicitRoleRoute = location.pathname === '/select-role';
   const pendingFlag =
     typeof window !== 'undefined' && localStorage.getItem('pending_role_selection') === 'true';
   const isNeedsRoleSelection =
@@ -258,7 +257,7 @@ export default function MainContent() {
           )}
 
           {appState === 'SUPER_ADMIN' && !isNeedsRoleSelection && (
-            <ProtectedRoute allowedRoles={[ROLES?.SUPER_ADMIN || 'super_admin']}>
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
               <AdminDashboard session={{ user }} onLogout={logout} />
             </ProtectedRoute>
           )}
