@@ -30,7 +30,7 @@ export const getSafeText = (val, defaultVal = '') => {
   return String(val);
 };
 
-// 📊 1. جلب بيانات الإحصائيات العامة والأكاديميات (مع ربط التواريخ والأشتراكات)
+// 📊 1. جلب بيانات الإحصائيات العامة والأكاديميات (مع ربط التواريخ والاشتراكات)
 export const fetchAdminDashboardData = async ({ activeTab, sortBy }) => {
   const [
     { count: totalCount },
@@ -76,7 +76,7 @@ export const fetchAdminDashboardData = async ({ activeTab, sortBy }) => {
         expires_at,
         trial_ends_at,
         created_at,
-        plan_tier,
+        plan_duration,
         price,
         currency
       )
@@ -150,7 +150,7 @@ export const fetchAcademyDeepDetails = async (academyId) => {
     { data: paymentsData }
   ] = await Promise.all([
     supabase.from('students').select('*', { count: 'exact', head: true }).eq('academy_id', academyId),
-    supabase.from('classes').select('*', { count: 'exact', head: true }).eq('academy_id', academyId),
+    supabase.from('halaqas').select('*', { count: 'exact', head: true }).eq('academy_id', academyId),
     supabase.from('saas_subscriptions').select('*').eq('academy_id', academyId).order('created_at', { ascending: false })
   ]);
 
@@ -245,7 +245,7 @@ export const extendAcademySubscription = async (academyId, daysToAdd) => {
         status: 'active',
         expires_at: newExpiry.toISOString(),
         trial_ends_at: null,
-        plan_tier: 'standard',
+        plan_duration: 'monthly',
         price: 0,
         currency: 'EGP',
         created_at: now.toISOString(),
