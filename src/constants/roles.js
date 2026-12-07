@@ -40,15 +40,19 @@ export const ROLE_ROUTES = Object.freeze({
 export const DEFAULT_ROUTE = '/';
 
 // 6. دالة مساعدة لتنظيف مسمى الدور وتوحيده
-export const sanitizeRole = (role) => (typeof role === 'string' ? role.toLowerCase().trim() : '');
+export const sanitizeRole = (role) => {
+  if (!role || typeof role !== 'string') return null;
+  const clean = role.toLowerCase().trim();
+  return Object.values(ROLES).includes(clean) ? clean : null;
+};
 
 // 7. التحقق من صلاحية الدور للاختيار من التسجيل العام
 export const isValidSelectableRole = (role) => {
   const cleanRole = sanitizeRole(role);
-  return SELECTABLE_ROLES.includes(cleanRole);
+  return Boolean(cleanRole) && SELECTABLE_ROLES.includes(cleanRole);
 };
 
-// 8. دوال مساعدة للتحقق من الصلاحيات
+// 8. دوال مساعدة للتحقق من الصلاحيات والملكية
 export const isSuperAdmin = (role) => sanitizeRole(role) === ROLES.SUPER_ADMIN;
 export const isAdmin = (role) => sanitizeRole(role) === ROLES.ADMIN;
 export const isManager = (role) => sanitizeRole(role) === ROLES.MANAGER;
@@ -56,9 +60,16 @@ export const isTeacher = (role) => sanitizeRole(role) === ROLES.TEACHER;
 export const isStudent = (role) => sanitizeRole(role) === ROLES.STUDENT;
 export const isParent = (role) => sanitizeRole(role) === ROLES.PARENT;
 
+export const isAcademyOwner = (academy, userId) => {
+  if (!academy || !userId) return false;
+  return academy.owner_id === userId;
+};
+
 // 9. دالة جلب المسار بناءً على الدور وحالة وجود الأكاديمية
-export const getRouteForRole = (role, hasAcademy = false) => {
+export const getRouteForRole = (role, hasAcademy = false, isLoading = false) => {
+  if (isLoading) return null;
   const cleanRole = sanitizeRole(role);
+  if (!cleanRole) return DEFAULT_ROUTE;
   if (!hasAcademy && ONBOARDING_ROLE_ROUTES[cleanRole]) {
     return ONBOARDING_ROLE_ROUTES[cleanRole];
   }
