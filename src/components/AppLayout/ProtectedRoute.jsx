@@ -1,10 +1,16 @@
 // src/components/AppLayout/ProtectedRoute.jsx
-
 import React from 'react';
 import { useParams, Navigate, useLocation } from 'react-router-dom';
 import { Loader2, CreditCard } from 'lucide-react';
 import { useAcademy } from '@/context/AcademyContext';
 import { useSubscription } from '@/hooks/useSubscription';
+import {
+  ROLES,
+  ONBOARDING_ROLE_ROUTES,
+  sanitizeRole,
+  isSuperAdmin,
+  isAdmin,
+} from '@/constants/roles';
 
 const getText = (tFunc, key, fallback) => {
   if (typeof tFunc === 'function') {
@@ -19,7 +25,6 @@ export default function ProtectedRoute({ allowedRoles = [], children }) {
   const { slug } = useParams();
   const location = useLocation();
 
-  // 1. جلب حالة الاشتراك للأكاديمية الحالية
   const { isActive, isPending, loading: subLoading } = useSubscription(academy?.id);
 
   if (appState === 'LOADING' || (subLoading && academy?.id)) {
@@ -30,32 +35,42 @@ export default function ProtectedRoute({ allowedRoles = [], children }) {
     );
   }
 
-  // 2. استخراج دور المستخدم
   const rawRole = userRole || profile?.role;
 
   if (profile && !rawRole) {
-    return <Navigate to="/select-role" replace />;
+    return location.pathname !== '/select-role' ? (
+      <Navigate to="/select-role" replace />
+    ) : (
+      children
+    );
   }
 
-  const currentRole = rawRole ? rawRole.toString().toLowerCase().trim() : 'guest';
+  const currentRole = sanitizeRole(rawRole);
 
-  if (currentRole === 'guest') {
-    return <Navigate to="/login" replace />;
+  if (!currentRole) {
+    return location.pathname !== '/login' ? (
+      <Navigate to="/login" replace />
+    ) : (
+      children
+    );
   }
 
-  // 3. التوجيه الذكي للأكاديمية (Onboarding)
+  const onboardingPaths = Object.values(ONBOARDING_ROLE_ROUTES);
   const isOnboardingPage =
+    onboardingPaths.some((path) => location.pathname.includes(path)) ||
     location.pathname.includes('/select-role') ||
     location.pathname.includes('/create-academy') ||
     location.pathname.includes('/join-academy');
 
-  const hasAcademy = academy?.id && academy?.id !== 'default';
+  const hasAcademy = Boolean(academy?.id && academy?.id !== 'default');
 
-  if (!hasAcademy && !isOnboardingPage && currentRole !== 'super_admin') {
-    if (currentRole === 'admin' || currentRole === 'academy_admin') {
-      return <Navigate to="/create-academy" replace />;
-    } else {
-      return <Navigate to="/join-academy" replace />;
+  if (!hasAcademy && !isOnboardingPage && !isSuperAdmin(currentRole)) {
+    const targetOnboarding = isAdmin(currentRole)
+      ? ONBOARDING_ROLE_ROUTES[ROLES.ADMIN]
+      : ONBOARDING_ROLE_ROUTES[currentRole] || '/join-academy';
+
+    if (location.pathname !== targetOnboarding) {
+      return <Navigate to={targetOnboarding} replace />;
     }
   }
 
@@ -65,38 +80,36 @@ export default function ProtectedRoute({ allowedRoles = [], children }) {
 
   const fallbackHomeRoute = currentSlug ? `/${currentSlug}` : '/';
 
-  // 4. التحقق من الصلاحيات
-  const normalizedAllowed = allowedRoles.map((r) => (r || '').toString().toLowerCase().trim());
+  const normalizedAllowed = allowedRoles
+    .map((r) => sanitizeRole(r))
+    .filter(Boolean);
+
   const isAllowed =
     normalizedAllowed.length === 0 ||
     normalizedAllowed.includes(currentRole) ||
-    currentRole === 'admin' ||
-    currentRole === 'academy_admin' ||
-    currentRole === 'super_admin';
+    isAdmin(currentRole) ||
+    isSuperAdmin(currentRole);
 
   if (!isAllowed && location.pathname !== fallbackHomeRoute) {
     return <Navigate to={fallbackHomeRoute} replace />;
   }
 
-  // 5. التحقق من رابط الأكاديمية (Slug) مع السماح للمعلمين والمديرين بالمرور
   const isCorrectAcademy =
     !slug ||
     !currentSlug ||
     slug === currentSlug ||
     academy?.id === 'default' ||
-    currentRole === 'super_admin' ||
-    currentRole === 'admin' ||
-    currentRole === 'academy_admin' ||
-    currentRole === 'teacher';
+    isSuperAdmin(currentRole) ||
+    isAdmin(currentRole) ||
+    currentRole === ROLES.TEACHER;
 
   if (!isCorrectAcademy && location.pathname !== fallbackHomeRoute) {
     return <Navigate to={fallbackHomeRoute} replace />;
   }
 
-  // 6. فحص صلاحية الاشتراك لمدير الأكاديمية فقط (مع استثناء السوبر أدمن وصفحة الاشتراك)
   const isSubscriptionPage =
     location.pathname.includes('/subscription') || location.pathname.includes('/billing');
-  const isAcademyOwnerOrAdmin = currentRole === 'admin' || currentRole === 'academy_admin';
+  const isAcademyOwnerOrAdmin = isAdmin(currentRole);
 
   if (isAcademyOwnerOrAdmin && !isSubscriptionPage && hasAcademy) {
     if (!isActive && !isPending) {
