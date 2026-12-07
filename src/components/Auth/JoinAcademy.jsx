@@ -8,12 +8,13 @@ import LanguageSwitcher from '@/components/UI/LanguageSwitcher';
 import { PrimaryButton } from '@/components/UI/AuthButtons';
 import Toast from '@/components/UI/Toast';
 import { useToast } from '@/hooks/useToast';
+import { ROLES, sanitizeRole } from '@/constants/roles';
 import { LogOut, Building2, KeyRound, AlertCircle } from 'lucide-react';
 
 export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
   const { t, i18n } = useTranslation();
   const { toastState, showToast, hideToast } = useToast();
-  const { profile, userRole } = useAcademy() || {};
+  const { profile, userRole, refreshStatus, logout } = useAcademy() || {};
 
   const [inviteCode, setInviteCode] = useState('');
   const [loading, setLoading] = useState(false);
@@ -23,6 +24,23 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
   const rtlLanguages = ['ar', 'ur'];
   const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : rtlLanguages.includes(currentLangCode);
   const appSubtitle = APP_SUBTITLES[currentLangCode] || APP_SUBTITLES.ar;
+
+  const handleLogoutClick = async () => {
+    try {
+      if (typeof onLogout === 'function') {
+        await onLogout();
+        return;
+      }
+      if (typeof logout === 'function') {
+        await logout();
+      } else {
+        await supabase.auth.signOut();
+      }
+    } catch (err) {
+      console.error('Logout error:', err);
+      showToast(t('auth.logout_error', 'تعذر تسجيل الخروج، حاول مرة أخرى'), 'error');
+    }
+  };
 
   const handleJoin = async (e) => {
     e.preventDefault();
@@ -57,10 +75,7 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
         .eq('id', user.id)
         .maybeSingle();
 
-      const effectiveRole = (userProfile?.role || profile?.role || userRole || 'student')
-        .toString()
-        .toLowerCase()
-        .trim();
+      const effectiveRole = sanitizeRole(userProfile?.role || profile?.role || userRole) || ROLES.STUDENT;
 
       const { error: updateError } = await supabase
         .from('profiles')
@@ -69,7 +84,7 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
 
       if (updateError) throw updateError;
 
-      if (effectiveRole === 'teacher') {
+      if (effectiveRole === ROLES.TEACHER) {
         let { data: existingTeacher } = await supabase
           .from('teachers')
           .select('id')
@@ -114,6 +129,10 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
               { onConflict: 'academy_id,teacher_id' }
             );
         }
+      }
+
+      if (typeof refreshStatus === 'function') {
+        await refreshStatus();
       }
 
       showToast(t('join_academy.success', 'تم الانضمام للأكاديمية بنجاح!'), 'success');
@@ -177,7 +196,7 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
 
         <div className="mt-6 text-center">
           <button
-            onClick={onLogout}
+            onClick={handleLogoutClick}
             type="button"
             className="inline-flex items-center gap-2 text-xs font-bold text-semantic-danger hover:underline cursor-pointer bg-transparent border-none"
           >
