@@ -131,6 +131,7 @@
   "attendance": {
     "absent": "Absent",
     "absentReasonPlaceholder": "Enter absence reason (optional)...",
+    "addStudentsHint": "يمكنك إضافة الطلاب من قسم «الطلاب» ثم العودة لتسجيل الحضور والتسميع.",
     "aiRecitationTab": "التسميع بالذكاء الاصطناعي",
     "allHalaqas": "All Halaqas & Groups",
     "archivedNotice": "This halaqa is currently archived. You can view past records only; editing attendance or recording recitation is disabled.",
@@ -154,6 +155,7 @@
     "markAllPresent": "Mark List Present",
     "new_memorization": "New Memorization",
     "newMemorization": "New Memorization",
+    "noAcademyStudents": "لا يوجد طلاب مسجلون في هذه الأكاديمية حتى الآن.",
     "noStudentsFound": "No records match the current search criteria.",
     "notesPlaceholder": "Daily performance notes...",
     "officialDay": "Scheduled session day for this halaqa",
@@ -174,6 +176,7 @@
     "tilawahAmount": "Recitation & Reading Correction Amount",
     "title": "Sessions & Progress Tracking",
     "totalStudents": "Total Students",
+    "tryResetFiltersHint": "جرّب تغيير الحلقة أو تاريخ الجلسة أو إلغاء الفلاتر.",
     "whatsapp": "WhatsApp"
   },
   "audienceAll": "All Audiences",
