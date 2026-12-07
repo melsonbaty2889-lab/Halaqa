@@ -511,10 +511,11 @@ export default function AiRecitation({
   );
 
   return (
-    <div className="space-y-5 font-cairo max-w-5xl mx-auto" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className={`${UI.card} space-y-5`}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
+    <div className="space-y-4 font-cairo max-w-5xl mx-auto" dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className={`${UI.card} space-y-4`}>
+        {/* شبكة اختيار الطالب والسورة والآيات متجاوبة مع الموبايل */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="col-span-2 lg:col-span-1">
             <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
               {t('aiRecitation.selectStudent', { defaultValue: 'اختر الطالب' })}
             </label>
@@ -534,7 +535,7 @@ export default function AiRecitation({
             </select>
           </div>
 
-          <div>
+          <div className="col-span-2 lg:col-span-1">
             <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
               {t('aiRecitation.selectSurah', { defaultValue: 'اختر السورة' })}
             </label>
@@ -551,7 +552,7 @@ export default function AiRecitation({
             </select>
           </div>
 
-          <div>
+          <div className="col-span-1">
             <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
               {t('aiRecitation.fromAyah', { defaultValue: 'من آية' })}
             </label>
@@ -569,7 +570,7 @@ export default function AiRecitation({
             />
           </div>
 
-          <div>
+          <div className="col-span-1">
             <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
               {t('aiRecitation.toAyah', { defaultValue: 'إلى آية' })}
             </label>
@@ -591,6 +592,7 @@ export default function AiRecitation({
           </div>
         </div>
 
+        {/* النص القرآني المطلوب للتسميع */}
         <div className="bg-semantic-surfaceInput border border-semantic-borderCard rounded-xl p-4 space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-semantic-textSecondary">
             <BookOpen className="w-4 h-4 text-semantic-actionPrimary" />
@@ -616,37 +618,42 @@ export default function AiRecitation({
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row items-center gap-3">
-          {!isRecording ? (
-            <button type="button" onClick={startRecording} className={UI.btnPrimary}>
-              <Mic className="w-4 h-4" />
-              <span>
-                {t('aiRecitation.startRecording', { defaultValue: 'بدء التسجيل الصوتي' })}
-              </span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={stopRecording}
-              className="w-full bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/40 font-bold text-sm py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Square className="w-4 h-4 fill-current" />
-              <span>
-                {t('aiRecitation.stopRecording', { defaultValue: 'إيقاف وتحليل التلاوة' })}
-              </span>
-            </button>
-          )}
+        {/* أزرار التحكم بالتسجيل والتحليل */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <div className="col-span-2 sm:col-span-1">
+            {!isRecording ? (
+              <button type="button" onClick={startRecording} className={UI.btnPrimary}>
+                <Mic className="w-4 h-4 shrink-0" />
+                <span>
+                  {t('aiRecitation.startRecording', { defaultValue: 'بدء التسجيل الصوتي' })}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={stopRecording}
+                className="w-full bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/40 font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Square className="w-4 h-4 fill-current shrink-0" />
+                <span>
+                  {t('aiRecitation.stopRecording', { defaultValue: 'إيقاف وتحليل التلاوة' })}
+                </span>
+              </button>
+            )}
+          </div>
 
           <button type="button" onClick={handleAnalyzeManual} className={UI.btnSecondary}>
-            <Sparkles className="w-4 h-4 text-semantic-actionPrimary" />
-            <span>
+            <Sparkles className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
+            <span className="truncate">
               {t('aiRecitation.analyzeBtn', { defaultValue: 'تحليل ومقارنة التلاوة' })}
             </span>
           </button>
 
           <button type="button" onClick={handleReset} className={UI.btnSecondary}>
-            <RotateCcw className="w-4 h-4" />
-            <span>{t('aiRecitation.resetBtn', { defaultValue: 'إعادة المحاولة' })}</span>
+            <RotateCcw className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              {t('aiRecitation.resetBtn', { defaultValue: 'إعادة المحاولة' })}
+            </span>
           </button>
         </div>
 
