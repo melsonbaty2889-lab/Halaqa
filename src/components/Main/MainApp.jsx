@@ -1,13 +1,12 @@
 /* src/components/Main/MainApp.jsx */
-
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from "react";
 import { useTranslation } from 'react-i18next';
-import { RefreshCw, AlertOctagon, MessageCircle, LogOut } from 'lucide-react';
+import { AlertOctagon, MessageCircle, LogOut } from 'lucide-react';
 import useIsMobile from '@/hooks/useIsMobile';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
 import { useHalaqas } from '@/hooks/useHalaqas';
-import { ROLES } from '@/constants/roles';
+import { ROLES, sanitizeRole, isSuperAdmin, isAdmin as checkIsAdmin } from '@/constants/roles';
 import { UI } from '@/theme/styles.js';
 import { PageSkeleton } from '@/components/UI/Skeleton';
 import Sidebar from '@/components/Sidebar/Sidebar';
@@ -219,9 +218,9 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
     : null;
 
   const academyId = academy?.id || session?.user?.user_metadata?.academy_id || cachedAcademyId || null;
-  const isAcademyActive = academy?.is_active ?? true;
+  const isAcademyActive = isActivated ?? academy?.is_active ?? true;
   const userId = session?.user?.id || 'guest';
-  const normalizedRole = (userRole || 'admin').toString().toLowerCase().trim();
+  const normalizedRole = sanitizeRole(userRole) || ROLES.ADMIN;
 
   const tabStorageKey = useMemo(() => {
     return `smart_halaqa_tab:${userId}:${academyId || 'none'}:${normalizedRole}`;
@@ -237,16 +236,17 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
   } = halaqasHook;
 
   const getDefaultTabForRole = useCallback((role) => {
-    const r = (role || 'admin').toString().toLowerCase().trim();
-    switch (r) {
-      case 'super_admin':
-      case 'admin':
+    const cleanRole = sanitizeRole(role) || ROLES.ADMIN;
+    switch (cleanRole) {
+      case ROLES.SUPER_ADMIN:
+      case ROLES.ADMIN:
+      case ROLES.MANAGER:
         return 'dashboard';
-      case 'teacher':
+      case ROLES.TEACHER:
         return 'halaqas';
-      case 'student':
+      case ROLES.STUDENT:
         return 'interactive_quran';
-      case 'parent':
+      case ROLES.PARENT:
         return 'parents';
       default:
         return 'dashboard';
@@ -296,7 +296,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
   const [completedExamsCount, setCompletedExamsCount] = useState(0);
   const [loadingData, setLoadingData] = useState(true);
 
-  const isPlatformAdmin = userRole === ROLES.SUPER_ADMIN || userRole === 'super_admin';
+  const isPlatformAdmin = isSuperAdmin(normalizedRole);
   const [currency, setCurrency] = useState(academy?.currency || (isPlatformAdmin ? "EGP" : "USD"));
   const [timezone, setTimezone] = useState(academy?.timezone || (isPlatformAdmin ? "Africa/Cairo" : "UTC"));
   const [countryCode, setCountryCode] = useState(academy?.country_code || (isPlatformAdmin ? "EG" : "US"));
@@ -473,7 +473,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       academyName: isPlatformAdmin
         ? globalAdminLabel
         : resolvedName,
-      role: userRole || 'staff',
+      role: normalizedRole || 'staff',
       is_activated: isAcademyActive,
       stats: {
         students: Array.isArray(students) ? students.length : 0,
@@ -482,13 +482,14 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
         completedExams: completedExamsCount || 0
       }
     };
-  }, [isPlatformAdmin, academy?.name, currentLang, userRole, isAcademyActive, students, halaqas, completedExamsCount, t]);
+  }, [isPlatformAdmin, academy?.name, currentLang, normalizedRole, isAcademyActive, students, halaqas, completedExamsCount, t]);
 
   const renderActiveTabContent = () => {
-    const role = (userRole || 'admin').toString().toLowerCase().trim();
-    const isAdmin = role === 'admin' || role === 'super_admin';
-    const isTeacher = role === 'teacher' || isAdmin;
-    const isParent = role === 'parent' || isAdmin;
+    const isAdmin = checkIsAdmin(normalizedRole) || isSuperAdmin(normalizedRole);
+    const isManagerRole = normalizedRole === ROLES.MANAGER;
+    const isStaffOrAdmin = isAdmin || isManagerRole;
+    const isTeacher = normalizedRole === ROLES.TEACHER || isStaffOrAdmin;
+    const isParent = normalizedRole === ROLES.PARENT || isStaffOrAdmin;
 
     switch (activeTab) {
       case 'interactive_quran':
@@ -503,7 +504,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       case 'badges':
         return <GamificationStreaks academyId={academyId} isRtl={isRtl} initialTab="badges" />;
       case 'dashboard':
-        return isAdmin
+        return isStaffOrAdmin
           ? <Dashboard session={session} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
           : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'subscriptions':
@@ -513,7 +514,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
           : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'payments':
       case 'finance':
-        return isAdmin
+        return isStaffOrAdmin
           ? <Payments students={students} academyId={academyId} currency={currency} />
           : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'settings':
@@ -530,26 +531,26 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
         ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'realtime-audit':
       case 'audit_logs':
-        return isAdmin ? (
+        return isStaffOrAdmin ? (
           <LogsAndAuditHub
             session={session}
-            userRole={userRole}
+            userRole={normalizedRole}
             isRtl={isRtl}
             initialSubTab="audit"
           />
         ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'activity-logs':
       case 'activity_logs':
-        return isAdmin ? (
+        return isStaffOrAdmin ? (
           <LogsAndAuditHub
             session={session}
-            userRole={userRole}
+            userRole={normalizedRole}
             isRtl={isRtl}
             initialSubTab="activity"
           />
         ) : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'teachers':
-        return isAdmin ? (
+        return isStaffOrAdmin ? (
           <Teachers
             teachers={teachers}
             setTeachers={setTeachers}
@@ -684,7 +685,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       case 'affiliate-rewards':
         return <AffiliateRewards academyId={academyId} currency={currency} isRtl={isRtl} currentLang={currentLang} />;
       default:
-        return isAdmin
+        return isStaffOrAdmin
           ? <Dashboard session={session} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
           : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
     }
@@ -716,7 +717,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
         isMobile={isMobile}
         isRtl={isRtl}
         t={t}
-        userRole={userRole}
+        userRole={normalizedRole}
         trialDaysLeft={trialDaysLeft}
         isTrial={isTrial}
         accountActivated={isAcademyActive}
