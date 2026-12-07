@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
+import { ROLES } from '@/constants/roles';
 
 const AcademyContext = createContext(null);
 
@@ -343,13 +344,15 @@ export const AcademyProvider = ({ children }) => {
               localStorage.removeItem('academy_id');
             }
 
-            if (detectedRole === 'admin') {
-              setAppState('NO_ACADEMY');
-            } else if (['teacher', 'student', 'parent'].includes(detectedRole)) {
-              setAppState('JOIN_ACADEMY');
-            } else {
-              setAppState('FULLY_ACTIVE');
-            }
+            if (detectedRole === ROLES.ADMIN) {
+  setAppState('NO_ACADEMY');
+} else if (
+  [ROLES.MANAGER, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT].includes(detectedRole)
+) {
+  setAppState('JOIN_ACADEMY');
+} else {
+  setAppState('FULLY_ACTIVE');
+}
           }
         }
       } catch (e) {
