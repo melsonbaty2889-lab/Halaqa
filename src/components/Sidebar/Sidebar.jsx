@@ -6,6 +6,7 @@ import { formatHijriDate } from '@/utils/dateUtils';
 import { useAcademy } from '@/context/AcademyContext';
 import { useSubscription } from '@/hooks/useSubscription';
 import { getMenuSections } from '@/constants/sidebarMenu';
+import { ROLES, sanitizeRole } from '@/constants/roles';
 
 import AcademySelector from './AcademySelector';
 import SidebarWidget from './SidebarWidget';
@@ -27,7 +28,7 @@ export default function Sidebar({
   t,
   trialDaysLeft = 0,
   academyTime,
-  userRole = 'admin'
+  userRole = ROLES.ADMIN
 }) {
   const navigate = useNavigate();
   const { slug } = useParams();
@@ -50,9 +51,13 @@ export default function Sidebar({
     return fallback || key;
   }, [t]);
 
+  const cleanUserRole = useMemo(() => {
+    return sanitizeRole(userRole) || ROLES.ADMIN;
+  }, [userRole]);
+
   const menuSections = useMemo(() => {
-    return getMenuSections(safeT, userRole);
-  }, [safeT, userRole]);
+    return getMenuSections(safeT, cleanUserRole);
+  }, [safeT, cleanUserRole]);
 
   const [openSectionId, setOpenSectionId] = useState(null);
 
@@ -181,7 +186,7 @@ export default function Sidebar({
     return daysRemaining ?? trialDaysLeft ?? 0;
   }, [daysRemaining, trialDaysLeft]);
 
-  //  تحديد شارات الحالة الموحدة بالاعتماد على التوكنز وعرض اسم الخطة بدقة
+  // تحديد شارات الحالة الموحدة بالاعتماد على التوكنز وعرض اسم الخطة بدقة
   const statusBadge = useMemo(() => {
     if (!currentAcademy) return null;
 
