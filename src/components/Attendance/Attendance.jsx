@@ -11,7 +11,8 @@ import {
   Lock,
   Compass,
   ClipboardCheck,
-  Sparkles
+  Sparkles,
+  Users
 } from 'lucide-react';
 
 import { useAttendance } from '@/hooks/useAttendance';
@@ -105,6 +106,8 @@ export default function Attendance({
     return matched.length > 0 ? matched : students;
   }, [students, selectedHalaqaId]);
 
+  const hasActiveFilters = Boolean(searchQuery || selectedHalaqaId);
+
   // 1️⃣ شبكة الإحصائيات
   const statsGridComponent = (
     <AttendanceStats stats={stats} />
@@ -175,7 +178,7 @@ export default function Attendance({
       totalCount={students.length}
       filteredCount={filteredStudents.length}
       countUnitText={t('common.studentUnit', 'طالب')}
-      hasActiveFilters={activeMode === 'attendance' ? Boolean(searchQuery || selectedHalaqaId) : false}
+      hasActiveFilters={activeMode === 'attendance' ? hasActiveFilters : false}
       onResetFilters={() => {
         setSearchQuery('');
         setSelectedHalaqaId('');
@@ -186,7 +189,7 @@ export default function Attendance({
     >
       <div className="text-semantic-textPrimary pb-20 relative select-none" dir={isRtl ? 'rtl' : 'ltr'}>
         {/* شريط التبديل بين التسميع والحضور والتسميع الذكي */}
-        <div className="flex flex-wrap gap-2 p-1 rounded-xl border border-semantic-borderCard w-fit bg-semantic-surfaceCard mb-4">
+        <div className="flex flex-wrap items-center gap-2 p-1 rounded-xl border border-semantic-borderCard w-fit bg-semantic-surfaceCard mb-4 shadow-sm">
           <button
             type="button"
             onClick={() => setActiveMode('attendance')}
@@ -266,9 +269,19 @@ export default function Attendance({
             ) : (
               <div className="flex flex-col gap-3.5 mb-6">
                 {filteredStudents.length === 0 ? (
-                  <div className="bg-semantic-surfaceCard rounded-2xl p-8 text-center border border-semantic-borderCard">
-                    <p className="text-xs text-semantic-textSecondary font-bold m-0">
-                      {t('attendance.noStudentsFound', 'لا توجد بيانات مطابقة لمعايير البحث الحالية.')}
+                  <div className="bg-semantic-surfaceCard rounded-2xl p-8 text-center border border-semantic-borderCard space-y-2">
+                    <div className="w-10 h-10 rounded-full bg-semantic-surfaceInput border border-semantic-borderCard flex items-center justify-center mx-auto text-semantic-textSecondary">
+                      <Users className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs sm:text-sm text-semantic-textPrimary font-bold m-0">
+                      {students.length === 0
+                        ? t('attendance.noAcademyStudents', 'لا يوجد طلاب مسجلون في هذه الأكاديمية حتى الآن.')
+                        : t('attendance.noStudentsFound', 'لا توجد بيانات مطابقة لمعايير البحث الحالية.')}
+                    </p>
+                    <p className="text-xs text-semantic-textSecondary m-0">
+                      {students.length === 0
+                        ? t('attendance.addStudentsHint', 'يمكنك إضافة الطلاب من قسم «الطلاب» ثم العودة لتسجيل الحضور والتسميع.')
+                        : t('attendance.tryResetFiltersHint', 'جرّب تغيير الحلقة أو تاريخ الجلسة أو إلغاء الفلاتر.')}
                     </p>
                   </div>
                 ) : (
@@ -325,4 +338,4 @@ export default function Attendance({
       </div>
     </PageLayout>
   );
-}
+    }
