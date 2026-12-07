@@ -1,9 +1,11 @@
+// src/components/Auth/RoleSelectionGuard.jsx
 import React from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAcademy } from '@/context/AcademyContext';
+import { ROLES, sanitizeRole, getRouteForRole } from '@/constants/roles';
 
-const VALID_ROLES = ['super_admin', 'admin', 'teacher', 'student', 'parent'];
+const VALID_ROLES = Object.values(ROLES);
 
 const getText = (tFunc, key, fallback) => {
   if (typeof tFunc === 'function') {
@@ -14,7 +16,7 @@ const getText = (tFunc, key, fallback) => {
 };
 
 export default function RoleSelectionGuard() {
-  const { profile, appState, userRole, t } = useAcademy();
+  const { user, profile, academy, appState, userRole, t } = useAcademy();
 
   if (appState === 'LOADING' || !appState) {
     return (
@@ -28,16 +30,19 @@ export default function RoleSelectionGuard() {
     );
   }
 
-  if (!profile) {
+  if (!user && !profile) {
     return <Navigate to="/login" replace />;
   }
 
-  const currentRole = (userRole || profile?.role || '').toString().toLowerCase().trim();
-  const hasValidRole = VALID_ROLES.includes(currentRole);
-  const isRoleExplicitlySelected = profile?.metadata?.role_selected === true;
+  const currentRole = sanitizeRole(userRole || profile?.role || user?.user_metadata?.role);
+  const hasValidRole = Boolean(currentRole) && VALID_ROLES.includes(currentRole);
+  const isRoleExplicitlySelected =
+    user?.user_metadata?.role_selected === true ||
+    profile?.metadata?.role_selected === true;
 
   if (hasValidRole && isRoleExplicitlySelected) {
-    return <Navigate to="/" replace />;
+    const targetRoute = getRouteForRole(currentRole, Boolean(academy?.id));
+    return <Navigate to={targetRoute || '/'} replace />;
   }
 
   return <Outlet />;
