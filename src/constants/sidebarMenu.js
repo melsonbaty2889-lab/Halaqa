@@ -52,7 +52,7 @@ export const getMenuSections = (t, userRole = 'admin') => {
         },
         { 
           id: 'interactive_quran', 
-          label: safeT('menu.items.interactive_quran', 'المصحف والتسميع الذكي'), 
+          label: safeT('menu.items.interactive_quran', 'المصحف'), 
           icon: BookMarked, 
           roles: ['admin', 'super_admin', 'teacher', 'student', 'parent'] 
         },
