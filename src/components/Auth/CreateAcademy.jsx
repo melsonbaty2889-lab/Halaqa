@@ -15,7 +15,7 @@ import { Building2, CheckCircle2, Globe, AlertCircle, LogOut } from 'lucide-reac
 export default function CreateAcademy({ onSubmitAcademy }) {
   const { t, i18n } = useTranslation();
   const { toastState, showToast, hideToast } = useToast();
-  const { refreshStatus } = useAcademy() || {};
+  const { refreshStatus, logout } = useAcademy() || {};
 
   const currentLang = i18n?.language?.split('-')[0] || 'ar';
   const isRtl = ['ar', 'ur'].includes(currentLang);
@@ -91,7 +91,11 @@ export default function CreateAcademy({ onSubmitAcademy }) {
     if (isLoggingOut || isSubmitting) return;
     setIsLoggingOut(true);
     try {
-      await supabase.auth.signOut();
+      if (typeof logout === 'function') {
+        await logout();
+      } else {
+        await supabase.auth.signOut();
+      }
     } catch (err) {
       console.error('Logout error:', err);
       showToast(t('errors.generic', 'حدث خطأ أثناء تسجيل الخروج'), 'error');
