@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Building2, LogOut, Search, RefreshCw, 
   CheckCircle, CreditCard, FileText, ExternalLink, CheckCircle2, XCircle
@@ -15,6 +15,7 @@ import {
 
 import { supabase } from '@/lib/supabase';
 import { UI } from '@/theme/styles';
+import { ROLES } from '@/constants/roles';
 
 import AdminStatsCards from './AdminStatsCards';
 import AcademyCard from './AcademyCard';
@@ -49,10 +50,31 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
   const [processingId, setProcessingId] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
 
-  const loadData = async () => {
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const showToast = useCallback((text, type = 'info') => {
+    if (!isMountedRef.current) return;
+    setToastMessage({ text: getSafeText(text), type });
+    setTimeout(() => {
+      if (isMountedRef.current) {
+        setToastMessage(null);
+      }
+    }, 3500);
+  }, []);
+
+  const loadData = useCallback(async () => {
+    if (!isMountedRef.current) return;
     setLoading(true);
     try {
       const data = await fetchAdminDashboardData({ activeTab, sortBy });
+      if (!isMountedRef.current) return;
       setStats({
         totalAcademiesCount: data.totalAcademiesCount || 0,
         pendingCount: data.pendingCount || 0,
@@ -65,13 +87,15 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     } catch (err) {
       showToast(err.message || 'خطأ في جلب البيانات', 'error');
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, [activeTab, sortBy, showToast]);
 
   useEffect(() => {
     loadData();
-  }, [activeTab, sortBy]);
+  }, [loadData]);
 
   // 🔄 الاستماع للتحديثات اللحظية (Realtime) آمن من التضارب والتكرار
   useEffect(() => {
@@ -88,12 +112,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
         supabase.removeChannel(channel);
       }
     };
-  }, []);
-
-  const showToast = (text, type = 'info') => {
-    setToastMessage({ text: getSafeText(text), type });
-    setTimeout(() => setToastMessage(null), 3500);
-  };
+  }, [loadData]);
 
   // 🎯 تفعيل طلب الاشتراك المعلق
   const handleApproveSubscription = async (sub) => {
@@ -130,7 +149,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     } catch (err) {
       showToast('خطأ أثناء التفعيل: ' + err.message, 'error');
     } finally {
-      setProcessingId(null);
+      if (isMountedRef.current) setProcessingId(null);
     }
   };
 
@@ -157,7 +176,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     } catch (err) {
       showToast('خطأ أثناء الرفض: ' + err.message, 'error');
     } finally {
-      setProcessingId(null);
+      if (isMountedRef.current) setProcessingId(null);
     }
   };
 
@@ -166,11 +185,11 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     setAcademyStatsLoading(true);
     try {
       const details = await fetchAcademyDeepDetails(academy.id);
-      setDeepStats(details);
+      if (isMountedRef.current) setDeepStats(details);
     } catch (err) {
       showToast('تعذر جلب تفاصيل الأكاديمية', 'error');
     } finally {
-      setAcademyStatsLoading(false);
+      if (isMountedRef.current) setAcademyStatsLoading(false);
     }
   };
 
@@ -183,7 +202,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     } catch (err) {
       showToast('حدث خطأ أثناء تعديل الحالة', 'error');
     } finally {
-      setProcessingId(null);
+      if (isMountedRef.current) setProcessingId(null);
     }
   };
 
@@ -193,12 +212,12 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     try {
       await updateAcademyStatus(selectedAcademyIds, isActivate);
       showToast(isActivate ? 'تم تفعيل الأكاديميات المحددة' : 'تم حظر الأكاديميات المحددة', 'success');
-      setSelectedAcademyIds([]);
+      if (isMountedRef.current) setSelectedAcademyIds([]);
       loadData();
     } catch (err) {
       showToast('خطأ في التنفيذ الجماعي', 'error');
     } finally {
-      setProcessingId(null);
+      if (isMountedRef.current) setProcessingId(null);
     }
   };
 
@@ -207,12 +226,12 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     try {
       await extendAcademySubscription(academyId, days);
       showToast('تم تمديد الاشتراك بنجاح', 'success');
-      setExtendModalAcademy(null);
+      if (isMountedRef.current) setExtendModalAcademy(null);
       loadData();
     } catch (err) {
       showToast('فشل تمديد الاشتراك', 'error');
     } finally {
-      setProcessingId(null);
+      if (isMountedRef.current) setProcessingId(null);
     }
   };
 
@@ -222,7 +241,8 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     try {
       const cleanPhone = await saveOwnerPhone(phoneModalData.ownerId, inputPhone);
       showToast('تم حفظ رقم الهاتف بنجاح', 'success');
-      
+      if (!isMountedRef.current) return;
+
       setAcademies(prev => prev.map(a => 
         a.owner_id === phoneModalData.ownerId 
           ? { ...a, ownerProfile: { ...a.ownerProfile, phone: cleanPhone } } 
@@ -239,7 +259,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     } catch (err) {
       showToast('حدث خطأ في حفظ الرقم', 'error');
     } finally {
-      setProcessingId(null);
+      if (isMountedRef.current) setProcessingId(null);
     }
   };
 
@@ -248,6 +268,12 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     const cleanPhone = String(phone).replace(/\D/g, '');
     const msg = encodeURIComponent(`مرحباً أستاذ/ة، بخصوص أكاديمية (${getSafeText(name)}) في منصة مقرأة...`);
     window.open(`https://wa.me/${cleanPhone}?text=${msg}`, '_blank');
+  };
+
+  const handleSelectAcademyItem = (academyItem) => {
+    if (typeof onSelectAcademy === 'function') {
+      onSelectAcademy(academyItem, ROLES.ADMIN);
+    }
   };
 
   const filteredAcademies = academies.filter(a => {
@@ -476,7 +502,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
                 });
                 setInputPhone(getSafeText(acad.ownerProfile?.phone));
               }}
-              onSelectAcademy={onSelectAcademy}
+              onSelectAcademy={handleSelectAcademyItem}
               processingId={processingId}
               getSafeText={getSafeText}
             />
