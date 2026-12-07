@@ -1,5 +1,5 @@
 // src/components/Sidebar/BottomNav.jsx
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,8 +10,9 @@ import {
   Menu
 } from 'lucide-react';
 import { colors as C } from '@/theme/colors';
+import { ROLES, sanitizeRole, isAdmin, isSuperAdmin } from '@/constants/roles';
 
-const BottomNav = ({ userPlan, setActiveTab, setSidebarOpen }) => {
+const BottomNav = ({ userPlan, userRole, setActiveTab, setSidebarOpen }) => {
   const { t, i18n } = useTranslation();
   const { slug } = useParams();
   const isRtl = i18n.dir ? i18n.dir() === 'rtl' : true;
@@ -23,48 +24,68 @@ const BottomNav = ({ userPlan, setActiveTab, setSidebarOpen }) => {
     return fallback || key;
   }, [t]);
 
+  const cleanRole = sanitizeRole(userRole) || ROLES.ADMIN;
+  const hasStaffOrAdminAccess =
+    isAdmin(cleanRole) ||
+    isSuperAdmin(cleanRole) ||
+    cleanRole === ROLES.MANAGER ||
+    cleanRole === ROLES.TEACHER;
+
   const isTrial = userPlan === 'trial' || userPlan === 'تجريبي';
 
-  const getPath = (tabId) => {
+  const getPath = useCallback((tabId) => {
     const cleanTab = String(tabId || '').replace(/^\/+/, '');
     if (slug) {
       return `/${slug}/${cleanTab}`;
     }
     return `/${cleanTab}`;
-  };
+  }, [slug]);
 
-  const navItems = [
-    {
-      id: 'dashboard',
-      label: safeT('bottomNav.home', 'الرئيسية'),
-      icon: LayoutDashboard,
-      path: getPath('dashboard')
-    },
-    {
-      id: 'students',
-      label: safeT('bottomNav.students', 'الطلاب'),
-      icon: Users,
-      path: getPath('students')
-    },
-    {
-      id: 'halaqas',
-      label: safeT('bottomNav.halaqat', 'الحلقات'),
-      icon: BookOpen,
-      path: getPath('halaqas')
-    },
-    ...(isTrial ? [{
-      id: 'upgrade',
-      label: safeT('bottomNav.upgrade', 'الترقية'),
-      icon: Sparkles,
-      path: getPath('upgrade')
-    }] : []),
-    {
+  const navItems = useMemo(() => {
+    const items = [
+      {
+        id: 'dashboard',
+        label: safeT('bottomNav.home', 'الرئيسية'),
+        icon: LayoutDashboard,
+        path: getPath('dashboard')
+      }
+    ];
+
+    if (hasStaffOrAdminAccess) {
+      items.push(
+        {
+          id: 'students',
+          label: safeT('bottomNav.students', 'الطلاب'),
+          icon: Users,
+          path: getPath('students')
+        },
+        {
+          id: 'halaqas',
+          label: safeT('bottomNav.halaqat', 'الحلقات'),
+          icon: BookOpen,
+          path: getPath('halaqas')
+        }
+      );
+    }
+
+    if (isTrial) {
+      items.push({
+        id: 'upgrade',
+        label: safeT('bottomNav.upgrade', 'الترقية'),
+        icon: Sparkles,
+        path: getPath('upgrade')
+      });
+    }
+
+    items.push({
       id: 'more',
       label: safeT('bottomNav.more', 'المزيد'),
       icon: Menu,
       path: 'more'
-    },
-  ];
+    });
+
+    return items;
+  }, [safeT, getPath, hasStaffOrAdminAccess, isTrial]);
 
   const handleItemClick = (e, item) => {
     if (item.id === 'more') {
