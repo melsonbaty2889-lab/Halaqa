@@ -43,7 +43,8 @@ export default function MainContent() {
   useDocumentTitle();
   const location = useLocation();
 
-  const { appState, user, profile, academy, logout, refreshStatus, userRole, t } = useAcademy();
+  const { appState, user, profile, academy, setAcademy, logout, refreshStatus, userRole, t } =
+    useAcademy();
   const [authView, setAuthView] = useState('login');
   const [prefilledEmail, setPrefilledEmail] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -258,7 +259,15 @@ export default function MainContent() {
 
           {appState === 'SUPER_ADMIN' && !isNeedsRoleSelection && (
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
-              <AdminDashboard session={{ user }} onLogout={logout} />
+              <AdminDashboard
+                session={{ user }}
+                onLogout={logout}
+                onSelectAcademy={(selectedAcademy) => {
+                  if (selectedAcademy?.id && typeof setAcademy === 'function') {
+                    setAcademy(selectedAcademy);
+                  }
+                }}
+              />
             </ProtectedRoute>
           )}
 
@@ -287,55 +296,54 @@ export default function MainContent() {
             />
           )}
 
-          {(appState === 'FULLY_ACTIVE' || appState === 'SUPER_ADMIN' || isExplicitRoleRoute) &&
-            !isNeedsRoleSelection && (
-              <Routes>
-                <Route
-                  path="/select-role"
-                  element={
-                    activeRole ? (
-                      <Navigate to={`/${academy?.slug || cachedSlug || 'dashboard'}`} replace />
-                    ) : (
-                      <RoleSelectionPage onRoleSelected={() => refreshStatus?.()} />
-                    )
-                  }
-                />
-                <Route
-                  path="/subscription"
-                  element={
+          {(appState === 'FULLY_ACTIVE' || isExplicitRoleRoute) && !isNeedsRoleSelection && (
+            <Routes>
+              <Route
+                path="/select-role"
+                element={
+                  activeRole ? (
+                    <Navigate to={`/${academy?.slug || cachedSlug || 'dashboard'}`} replace />
+                  ) : (
+                    <RoleSelectionPage onRoleSelected={() => refreshStatus?.()} />
+                  )
+                }
+              />
+              <Route
+                path="/subscription"
+                element={
+                  <ProtectedRoute allowedRoles={Object.values(ROLES || {})}>
+                    <SubscriptionPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/:slug/*"
+                element={
+                  appState === 'FULLY_ACTIVE' ? (
                     <ProtectedRoute allowedRoles={Object.values(ROLES || {})}>
-                      <SubscriptionPage />
+                      <MainApp
+                        session={user ? { user } : null}
+                        userRole={(activeRole || ROLES.STUDENT).toString().toLowerCase().trim()}
+                      />
                     </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/:slug/*"
-                  element={
-                    appState === 'FULLY_ACTIVE' || appState === 'SUPER_ADMIN' ? (
-                      <ProtectedRoute allowedRoles={Object.values(ROLES || {})}>
-                        <MainApp
-                          session={user ? { user } : null}
-                          userRole={(activeRole || ROLES.STUDENT).toString().toLowerCase().trim()}
-                        />
-                      </ProtectedRoute>
-                    ) : null
-                  }
-                />
-                <Route
-                  path="/*"
-                  element={
-                    appState === 'FULLY_ACTIVE' || appState === 'SUPER_ADMIN' ? (
-                      <ProtectedRoute allowedRoles={Object.values(ROLES || {})}>
-                        <MainApp
-                          session={user ? { user } : null}
-                          userRole={(activeRole || ROLES.STUDENT).toString().toLowerCase().trim()}
-                        />
-                      </ProtectedRoute>
-                    ) : null
-                  }
-                />
-              </Routes>
-            )}
+                  ) : null
+                }
+              />
+              <Route
+                path="/*"
+                element={
+                  appState === 'FULLY_ACTIVE' ? (
+                    <ProtectedRoute allowedRoles={Object.values(ROLES || {})}>
+                      <MainApp
+                        session={user ? { user } : null}
+                        userRole={(activeRole || ROLES.STUDENT).toString().toLowerCase().trim()}
+                      />
+                    </ProtectedRoute>
+                  ) : null
+                }
+              />
+            </Routes>
+          )}
 
           {![
             'LOADING',
