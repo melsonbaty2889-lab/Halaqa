@@ -5,7 +5,7 @@ import { Loader2, Clock, LogOut, AlertTriangle, RefreshCw, ShieldAlert } from 'l
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
-import { ROLES } from '@/constants/roles';
+import { ROLES, isSuperAdmin } from '@/constants/roles';
 
 import ProtectedRoute from './ProtectedRoute';
 
@@ -43,8 +43,18 @@ export default function MainContent() {
   useDocumentTitle();
   const location = useLocation();
 
-  const { appState, user, profile, academy, setAcademy, logout, refreshStatus, userRole, t } =
-    useAcademy();
+  const {
+    appState,
+    user,
+    profile,
+    academy,
+    isImpersonatingAcademy,
+    setAcademy,
+    logout,
+    refreshStatus,
+    userRole,
+    t,
+  } = useAcademy();
   const [authView, setAuthView] = useState('login');
   const [prefilledEmail, setPrefilledEmail] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -115,11 +125,24 @@ export default function MainContent() {
   }, [academy, t]);
 
   const activeRole = userRole || profile?.role || user?.user_metadata?.role;
+  const isUserSuperAdmin = isSuperAdmin(activeRole);
+
+  useEffect(() => {
+    if (isUserSuperAdmin && typeof window !== 'undefined') {
+      localStorage.removeItem('pending_role_selection');
+    }
+  }, [isUserSuperAdmin]);
+
   const isExplicitRoleRoute = location.pathname === '/select-role';
   const pendingFlag =
     typeof window !== 'undefined' && localStorage.getItem('pending_role_selection') === 'true';
   const isNeedsRoleSelection =
-    !!user && (pendingFlag || !activeRole || appState === 'ROLE_SELECTION' || isExplicitRoleRoute);
+    !isUserSuperAdmin &&
+    !!user &&
+    (pendingFlag || !activeRole || appState === 'ROLE_SELECTION' || isExplicitRoleRoute);
+
+  const isSuperAdminViewingAcademy =
+    appState === 'SUPER_ADMIN' && Boolean(isImpersonatingAcademy && academy?.id);
 
   return (
     <Suspense
@@ -257,7 +280,7 @@ export default function MainContent() {
             </div>
           )}
 
-          {appState === 'SUPER_ADMIN' && !isNeedsRoleSelection && (
+          {appState === 'SUPER_ADMIN' && !isNeedsRoleSelection && !isSuperAdminViewingAcademy && (
             <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
               <AdminDashboard
                 session={{ user }}
@@ -267,6 +290,16 @@ export default function MainContent() {
                     setAcademy(selectedAcademy);
                   }
                 }}
+              />
+            </ProtectedRoute>
+          )}
+
+          {isSuperAdminViewingAcademy && !isNeedsRoleSelection && (
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <MainApp
+                session={user ? { user } : null}
+                userRole={ROLES.SUPER_ADMIN}
+                onLogout={logout}
               />
             </ProtectedRoute>
           )}
@@ -324,6 +357,7 @@ export default function MainContent() {
                       <MainApp
                         session={user ? { user } : null}
                         userRole={(activeRole || ROLES.STUDENT).toString().toLowerCase().trim()}
+                        onLogout={logout}
                       />
                     </ProtectedRoute>
                   ) : null
@@ -337,6 +371,7 @@ export default function MainContent() {
                       <MainApp
                         session={user ? { user } : null}
                         userRole={(activeRole || ROLES.STUDENT).toString().toLowerCase().trim()}
+                        onLogout={logout}
                       />
                     </ProtectedRoute>
                   ) : null
