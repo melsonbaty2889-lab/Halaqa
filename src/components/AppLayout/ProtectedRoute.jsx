@@ -21,13 +21,20 @@ const getText = (tFunc, key, fallback) => {
 };
 
 export default function ProtectedRoute({ allowedRoles = [], children }) {
-  const { profile, appState, academy, userRole, t } = useAcademy();
+  const { profile, appState, academy, academyId: contextAcademyId, userRole, t } = useAcademy();
   const { slug } = useParams();
   const location = useLocation();
 
-  const { isActive, isPending, loading: subLoading } = useSubscription(academy?.id);
+  const effectiveAcademyId =
+    academy?.id && academy?.id !== 'default'
+      ? academy.id
+      : contextAcademyId && contextAcademyId !== 'default'
+      ? contextAcademyId
+      : null;
 
-  if (appState === 'LOADING' || (subLoading && academy?.id)) {
+  const { isActive, isPending, loading: subLoading } = useSubscription(effectiveAcademyId);
+
+  if (appState === 'LOADING' || (subLoading && effectiveAcademyId)) {
     return (
       <div className="bg-semantic-bgPage min-h-screen flex justify-center items-center text-semantic-actionPrimary">
         <Loader2 className="animate-spin" size={28} />
@@ -62,7 +69,7 @@ export default function ProtectedRoute({ allowedRoles = [], children }) {
     location.pathname.includes('/create-academy') ||
     location.pathname.includes('/join-academy');
 
-  const hasAcademy = Boolean(academy?.id && academy?.id !== 'default');
+  const hasAcademy = Boolean(effectiveAcademyId);
 
   if (!hasAcademy && !isOnboardingPage && !isSuperAdmin(currentRole)) {
     const targetOnboarding = isAdmin(currentRole)
@@ -109,7 +116,7 @@ export default function ProtectedRoute({ allowedRoles = [], children }) {
 
   const isSubscriptionPage =
     location.pathname.includes('/subscription') || location.pathname.includes('/billing');
-  const isAcademyOwnerOrAdmin = isAdmin(currentRole);
+  const isAcademyOwnerOrAdmin = isAdmin(currentRole) && !isSuperAdmin(currentRole);
 
   if (isAcademyOwnerOrAdmin && !isSubscriptionPage && hasAcademy) {
     if (!isActive && !isPending) {
