@@ -51,25 +51,25 @@ const BlockedView = ({ academy, onLogout, isRtl = true }) => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative z-10 bg-dark-bg" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className="max-w-md w-full bg-dark-card border border-appError/30 rounded-2xl p-6 text-center shadow-2xl space-y-5">
-        <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto bg-appError/10 text-appError">
+    <div className="min-h-screen flex items-center justify-center p-4 relative z-10 bg-dark-bg font-cairo" dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className="max-w-md w-full card-surface border border-semantic-danger/30 rounded-2xl p-6 text-center shadow-main space-y-5">
+        <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto bg-semantic-dangerBg text-semantic-danger">
           <AlertOctagon size={36} />
         </div>
         <div>
           <h2 className={UI.title}>
             {t('blocked_view.title', 'تم تعليق حساب الأكاديمية')}
           </h2>
-          <p className="text-sm font-semibold text-appError mt-1">{academyName}</p>
+          <p className="text-sm font-semibold text-semantic-danger mt-1">{academyName}</p>
         </div>
-        <div className="bg-dark-bg border border-appBorder-card p-4 rounded-xl text-xs leading-relaxed text-start text-appText-sub">
+        <div className="bg-semantic-surfaceInput border border-semantic-borderCard p-4 rounded-xl text-xs leading-relaxed text-start text-semantic-textSecondary">
           {blockReason}
         </div>
         <div className="space-y-2 pt-2">
           <button
             type="button"
             onClick={handleSupportContact}
-            className="w-full border-0 py-3 rounded-xl font-bold text-xs cursor-pointer flex items-center justify-center gap-2 transition-colors bg-brandEmerald text-white hover:bg-brandEmerald-dark"
+            className="w-full border-0 py-3 rounded-xl font-bold text-xs cursor-pointer flex items-center justify-center gap-2 transition-colors bg-semantic-success hover:bg-brandEmerald-dark text-semantic-textPrimary"
           >
             <MessageCircle size={18} />
             {t('blocked_view.whatsapp_button', 'التواصل مع الإدارة عبر الواتساب')}
@@ -96,8 +96,8 @@ const safeLazy = (importFn) => {
       console.error("🚨 Lazy Load Error:", error);
       return {
         default: () => (
-          <div className="p-4 text-appError text-center font-semibold">
-            تعذر تحميل هذا القسم، يرجى إعادة تنشيط الصفحة.
+          <div className="p-4 text-semantic-danger text-center font-semibold font-cairo">
+            {t ? t('system.section_load_error', 'تعذر تحميل هذا القسم، يرجى إعادة تنشيط الصفحة.') : 'تعذر تحميل هذا القسم، يرجى إعادة تنشيط الصفحة.'}
           </div>
         )
       };
@@ -127,14 +127,14 @@ const CommunicationsAndReportsHub = ({ academyId, isRtl, students, countryCode }
   const [activeSubTab, setActiveSubTab] = useState('communications');
   return (
     <div className="space-y-6 font-cairo">
-      <div className="flex gap-2 p-1 rounded-xl border border-appBorder-card w-fit backdrop-blur-md bg-dark-card/60">
+      <div className="flex gap-2 p-1 rounded-xl border border-semantic-borderCard w-fit backdrop-blur-md bg-semantic-surfaceCard/60">
         <button
           type="button"
           onClick={() => setActiveSubTab('communications')}
           className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
             activeSubTab === 'communications'
-              ? 'bg-brandEmerald text-white shadow-lg'
-              : 'text-appText-sub hover:text-appText-main'
+              ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
+              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
           }`}
         >
           {t('hub.communications', 'مركز التواصل والإشعارات')}
@@ -144,8 +144,8 @@ const CommunicationsAndReportsHub = ({ academyId, isRtl, students, countryCode }
           onClick={() => setActiveSubTab('reports')}
           className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
             activeSubTab === 'reports'
-              ? 'bg-brandEmerald text-white shadow-lg'
-              : 'text-appText-sub hover:text-appText-main'
+              ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
+              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
           }`}
         >
           {t('hub.reports', 'التقارير الذكية')}
@@ -170,14 +170,14 @@ const LogsAndAuditHub = ({ session, userRole, isRtl, initialSubTab = 'audit' }) 
 
   return (
     <div className="space-y-4 font-cairo" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className="flex flex-wrap gap-2 p-1 rounded-xl border border-appBorder-card w-fit backdrop-blur-md bg-dark-card/60">
+      <div className="flex flex-wrap gap-2 p-1 rounded-xl border border-semantic-borderCard w-fit backdrop-blur-md bg-semantic-surfaceCard/60">
         <button
           type="button"
           onClick={() => setActiveSubTab('audit')}
           className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
             activeSubTab === 'audit'
-              ? 'bg-brandEmerald text-white shadow-lg'
-              : 'text-appText-sub hover:text-appText-main'
+              ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
+              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
           }`}
         >
           {t('logs.auditTabTitle', 'سجل العمليات والتعديلات')}
@@ -187,8 +187,8 @@ const LogsAndAuditHub = ({ session, userRole, isRtl, initialSubTab = 'audit' }) 
           onClick={() => setActiveSubTab('activity')}
           className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
             activeSubTab === 'activity'
-              ? 'bg-brandEmerald text-white shadow-lg'
-              : 'text-appText-sub hover:text-appText-main'
+              ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
+              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
           }`}
         >
           {t('logs.activityTabTitle', 'سجل الأنشطة العامة')}
@@ -607,8 +607,8 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
 
               if (!resolvedAcademyId) {
                 console.error("🚨 Missing Academy ID in Create Halaqa:", { data, academyId, metadata: session?.user?.user_metadata });
-                alert('خطأ: لم يتم التعرف على معرف الأكاديمية النشطة. يرجى إعادة اختيار الأكاديمية أو تنشيط الصفحة.');
-                return { success: false, error: 'معرف الأكاديمية غير صالح أو مفقود' };
+                alert(t('halaqa.missing_academy_error', 'خطأ: لم يتم التعرف على معرف الأكاديمية النشطة. يرجى إعادة اختيار الأكاديمية أو تنشيط الصفحة.'));
+                return { success: false, error: t('halaqa.invalid_academy_id', 'معرف الأكاديمية غير صالح أو مفقود') };
               }
 
               const res = await createHalaqa({
@@ -717,7 +717,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
 
   return (
     <div
-      className={`relative flex w-full select-none bg-transparent text-appText-main font-cairo ${
+      className={`relative flex w-full select-none bg-transparent text-semantic-textPrimary font-cairo ${
         isMobile ? 'min-h-screen overflow-x-hidden' : 'h-dvh overflow-hidden'
       }`}
       dir={isRtl ? 'rtl' : 'ltr'}
@@ -727,7 +727,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
         <div
           onClick={() => setSidebarOpen(false)}
           onTouchMove={(e) => e.preventDefault()}
-          className="fixed inset-0 bg-dark-bg/80 backdrop-blur-sm z-40 transition-opacity duration-300"
+          className="fixed inset-0 bg-semantic-bgPage/80 backdrop-blur-sm z-40 transition-opacity duration-300"
         />
       )}
       <Sidebar
@@ -778,20 +778,23 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
           }`}
         >
           {isPlatformAdmin && isImpersonatingAcademy && (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-300">
-              <span className="text-xs font-bold flex items-center gap-2">
-                <ShieldCheck size={15} className="shrink-0" />
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-semantic-actionPrimary/40 bg-semantic-surfaceSecondary text-semantic-textPrimary shadow-main">
+              <div className="text-xs font-bold flex flex-wrap items-center gap-2">
+                <ShieldCheck size={16} className="shrink-0 text-semantic-actionPrimary" />
                 <span>
                   {t('superAdmin.viewingAcademy', 'استعراض أكاديمية')}:{' '}
-                  <strong className="text-white">
+                  <strong className="text-semantic-actionPrimary">
                     {formatLocalizedText(academy?.name, currentLang) || t('common.academy', 'الأكاديمية')}
                   </strong>
                 </span>
-              </span>
+                <span className="text-[11px] font-medium text-semantic-textSecondary">
+                  — {t('superAdmin.editWarning', 'أي تعديل هنا سيُحفظ مباشرة في بيانات الأكاديمية.')}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={handleReturnToSuperAdmin}
-                className="flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/30 transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover text-semantic-textPrimary border border-semantic-borderCard transition-colors cursor-pointer shrink-0"
               >
                 {isRtl ? <ArrowRight size={14} /> : <ArrowLeft size={14} />}
                 <span>{t('superAdmin.returnToGlobalAdmin', 'العودة للوحة المدير العام')}</span>
