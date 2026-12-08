@@ -54,6 +54,8 @@ export default function InteractiveQuran({
 
   const [selectedSurah, setSelectedSurah] = useState(1);
   const [selectedPage, setSelectedPage] = useState(1);
+  const [pageLoading, setPageLoading] = useState(false);
+  const [pageError, setPageError] = useState(false);
   const [selectedReciter, setSelectedReciter] = useState(RECITERS[0]);
   const [selectedTranslation, setSelectedTranslation] = useState(TRANSLATION_LANGS[0].code);
   const [surahsList, setSurahsList] = useState([]);
@@ -74,6 +76,12 @@ export default function InteractiveQuran({
   const [searchSurahQuery, setSearchSurahQuery] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef(null);
+
+  useEffect(() => {
+    if (viewMode !== 'page') return;
+    setPageLoading(true);
+    setPageError(false);
+  }, [selectedPage, viewMode]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -463,16 +471,54 @@ export default function InteractiveQuran({
               {/* عرض المصحف المصور */}
               {viewMode === 'page' && (
                 <div className="flex flex-col items-center justify-center gap-4">
-                  <div className="relative rounded-2xl overflow-hidden border border-semantic-borderCard shadow-main bg-semantic-surfaceInput p-2 max-w-lg w-full">
-                    <img
-                      src={`https://quran-images-api.vercel.app/images/page/${String(selectedPage).padStart(3, '0')}.png`}
-                      alt={t('quran.pageAlt', 'صفحة المصحف {{page}}', { page: selectedPage })}
-                      className="w-full h-auto object-contain rounded-lg"
-                      onError={(e) => {
-                        e.currentTarget.src = `https://cdn.quran.com/images/page/${selectedPage}.png`;
-                      }}
-                    />
+                  <div className="relative rounded-2xl overflow-hidden border border-semantic-borderCard shadow-main bg-semantic-surfaceInput p-2 max-w-lg w-full min-h-[260px] flex flex-col items-center justify-center">
+                    {pageLoading && !pageError && (
+                      <div className="flex flex-col items-center justify-center gap-2 text-semantic-textSecondary py-10">
+                        <Loader2 className="w-7 h-7 animate-spin text-semantic-actionPrimary" />
+                        <span className="text-xs font-semibold">
+                          {t('quran.loadingPage', 'جاري تحميل صفحة المصحف...')}
+                        </span>
+                      </div>
+                    )}
+
+                    {pageError ? (
+                      <div className="flex flex-col items-center justify-center gap-3 text-center p-6">
+                        <p className="text-xs text-semantic-danger font-bold m-0">
+                          {t('quran.pageLoadError', 'تعذر تحميل صورة الصفحة حالياً.')}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPageError(false);
+                            setPageLoading(true);
+                            setSelectedPage((p) => p);
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg bg-semantic-surfaceSecondary text-semantic-textPrimary border border-semantic-borderInput text-xs font-semibold cursor-pointer"
+                        >
+                          {t('quran.retryPage', 'إعادة المحاولة')}
+                        </button>
+                      </div>
+                    ) : (
+                      <img
+                        key={`${selectedPage}-${pageError ? 'err' : 'ok'}`}
+                        src={`https://quran-images-api.vercel.app/images/page/${String(selectedPage).padStart(3, '0')}.png`}
+                        alt={t('quran.pageAlt', 'صفحة المصحف {{page}}', { page: selectedPage })}
+                        className={`w-full h-auto object-contain rounded-lg ${pageLoading ? 'hidden' : 'block'}`}
+                        onLoad={() => setPageLoading(false)}
+                        onError={(e) => {
+                          const img = e.currentTarget;
+                          if (!img.dataset.fallbackUsed) {
+                            img.dataset.fallbackUsed = '1';
+                            img.src = `https://cdn.quran.com/images/page/${selectedPage}.png`;
+                          } else {
+                            setPageLoading(false);
+                            setPageError(true);
+                          }
+                        }}
+                      />
+                    )}
                   </div>
+
                   <div className="flex items-center justify-between w-full max-w-lg px-2 text-xs text-semantic-textSecondary">
                     <button
                       type="button"
