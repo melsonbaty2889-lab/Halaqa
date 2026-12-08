@@ -51,6 +51,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
   const [toastMessage, setToastMessage] = useState(null);
 
   const isMountedRef = useRef(true);
+  const hasLoadedOnceRef = useRef(false);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -69,9 +70,11 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     }, 3500);
   }, []);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (showSpinner = false) => {
     if (!isMountedRef.current) return;
-    setLoading(true);
+    if (showSpinner || !hasLoadedOnceRef.current) {
+      setLoading(true);
+    }
     try {
       const data = await fetchAdminDashboardData({ activeTab, sortBy });
       if (!isMountedRef.current) return;
@@ -84,6 +87,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
       });
       setPendingSubscriptions(data.pendingSubscriptions || []);
       setAcademies(data.academies || []);
+      hasLoadedOnceRef.current = true;
     } catch (err) {
       showToast(err.message || 'خطأ في جلب البيانات', 'error');
     } finally {
@@ -94,7 +98,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
   }, [activeTab, sortBy, showToast]);
 
   useEffect(() => {
-    loadData();
+    loadData(true);
   }, [loadData]);
 
   // 🔄 الاستماع للتحديثات اللحظية (Realtime) آمن من التضارب والتكرار
@@ -103,8 +107,8 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     const channel = supabase.channel(channelName);
 
     channel
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'saas_subscriptions' }, () => loadData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'academies' }, () => loadData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'saas_subscriptions' }, () => loadData(false))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'academies' }, () => loadData(false))
       .subscribe();
 
     return () => {
@@ -121,7 +125,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
       const now = new Date();
       const expiresAt = new Date(now);
 
-      const isYearly = sub.plan_duration === 'yearly' || sub.plan_tier === 'yearly';
+      const isYearly = sub.plan_duration === 'yearly';
       const safeDuration = isYearly ? 'yearly' : 'monthly';
 
       if (isYearly) {
@@ -134,7 +138,6 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
         .from('saas_subscriptions')
         .update({
           status: 'active',
-          plan_tier: safeDuration,
           plan_duration: safeDuration,
           starts_at: now.toISOString(),
           expires_at: expiresAt.toISOString(),
@@ -145,7 +148,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
       if (error) throw error;
 
       showToast('تم تفعيل اشتراك الأكاديمية بنجاح!', 'success');
-      loadData();
+      loadData(false);
     } catch (err) {
       showToast('خطأ أثناء التفعيل: ' + err.message, 'error');
     } finally {
@@ -172,7 +175,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
       if (error) throw error;
 
       showToast('تم رفض طلب الاشتراك', 'info');
-      loadData();
+      loadData(false);
     } catch (err) {
       showToast('خطأ أثناء الرفض: ' + err.message, 'error');
     } finally {
@@ -198,7 +201,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     try {
       await updateAcademyStatus(academyId, !currentStatus);
       showToast(!currentStatus ? 'تم تفعيل الأكاديمية' : 'تم حظر الأكاديمية', 'success');
-      loadData();
+      loadData(false);
     } catch (err) {
       showToast('حدث خطأ أثناء تعديل الحالة', 'error');
     } finally {
@@ -213,7 +216,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
       await updateAcademyStatus(selectedAcademyIds, isActivate);
       showToast(isActivate ? 'تم تفعيل الأكاديميات المحددة' : 'تم حظر الأكاديميات المحددة', 'success');
       if (isMountedRef.current) setSelectedAcademyIds([]);
-      loadData();
+      loadData(false);
     } catch (err) {
       showToast('خطأ في التنفيذ الجماعي', 'error');
     } finally {
@@ -227,7 +230,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
       await extendAcademySubscription(academyId, days);
       showToast('تم تمديد الاشتراك بنجاح', 'success');
       if (isMountedRef.current) setExtendModalAcademy(null);
-      loadData();
+      loadData(false);
     } catch (err) {
       showToast('فشل تمديد الاشتراك', 'error');
     } finally {
@@ -286,7 +289,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
   });
 
   return (
-    <div className="min-h-screen bg-semantic-bgPage text-semantic-textPrimary p-4 md:p-6 font-cairo" dir="rtl">
+    <div className="w-full bg-semantic-bgPage text-semantic-textPrimary p-3 sm:p-5 rounded-2xl font-cairo" dir="rtl">
       
       {/* Toast Message */}
       {toastMessage && (
@@ -310,11 +313,11 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
         </div>
 
         <div className="flex items-center gap-2">
-          <button onClick={loadData} className="p-2 card-surface hover:border-semantic-borderHover rounded-lg text-semantic-textSecondary transition-colors cursor-pointer" title="تحديث البيانات">
+          <button type="button" onClick={() => loadData(true)} className="p-2 card-surface hover:border-semantic-borderHover rounded-lg text-semantic-textSecondary transition-colors cursor-pointer" title="تحديث البيانات">
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
           </button>
           {onLogout && (
-            <button onClick={onLogout} className="flex items-center gap-1.5 bg-semantic-dangerBg hover:opacity-90 text-semantic-danger border border-semantic-danger/30 px-3 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer">
+            <button type="button" onClick={onLogout} className="flex items-center gap-1.5 bg-semantic-dangerBg hover:opacity-90 text-semantic-danger border border-semantic-danger/30 px-3 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer">
               <LogOut size={15} /> خروج
             </button>
           )}
@@ -339,16 +342,16 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
 
         <div className="flex gap-2 items-center flex-wrap">
           <div className="flex bg-semantic-surfaceInput p-1 rounded-lg border border-semantic-borderInput text-xs">
-            <button onClick={() => setActiveTab('all')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${activeTab === 'all' ? 'bg-semantic-surfaceCard text-semantic-textPrimary shadow-sm' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
+            <button type="button" onClick={() => setActiveTab('all')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${activeTab === 'all' ? 'bg-semantic-surfaceCard text-semantic-textPrimary shadow-sm' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
               الكل
             </button>
-            <button onClick={() => setActiveTab('active')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${activeTab === 'active' ? 'bg-semantic-successBg text-semantic-success shadow-sm' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
+            <button type="button" onClick={() => setActiveTab('active')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${activeTab === 'active' ? 'bg-semantic-successBg text-semantic-success shadow-sm' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
               النشطة
             </button>
-            <button onClick={() => setActiveTab('blocked')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${activeTab === 'blocked' ? 'bg-semantic-dangerBg text-semantic-danger shadow-sm' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
+            <button type="button" onClick={() => setActiveTab('blocked')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${activeTab === 'blocked' ? 'bg-semantic-dangerBg text-semantic-danger shadow-sm' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
               المحظورة
             </button>
-            <button onClick={() => setActiveTab('pending_subscriptions')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${activeTab === 'pending_subscriptions' ? 'bg-amber-500/20 text-amber-400 shadow-sm' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
+            <button type="button" onClick={() => setActiveTab('pending_subscriptions')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${activeTab === 'pending_subscriptions' ? 'bg-amber-500/20 text-amber-400 shadow-sm' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
               <CreditCard size={14} />
               طلبات معلقة
               {pendingSubscriptions.length > 0 && (
@@ -378,10 +381,10 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
             {`تم تحديد ${selectedAcademyIds.length} أكاديمية`}
           </span>
           <div className="flex gap-2">
-            <button onClick={() => handleBulkStatus(true)} disabled={processingId === 'bulk'} className="bg-semantic-success hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all">
+            <button type="button" onClick={() => handleBulkStatus(true)} disabled={processingId === 'bulk'} className="bg-semantic-success hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all">
               تفعيل الكل
             </button>
-            <button onClick={() => handleBulkStatus(false)} disabled={processingId === 'bulk'} className="bg-semantic-danger hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all">
+            <button type="button" onClick={() => handleBulkStatus(false)} disabled={processingId === 'bulk'} className="bg-semantic-danger hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all">
               حظر الكل
             </button>
           </div>
@@ -389,7 +392,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
       )}
 
       {/* Main Content */}
-      {loading ? (
+      {loading && !hasLoadedOnceRef.current ? (
         <div className="text-center py-20 text-semantic-textMuted text-xs">
           <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-semantic-actionPrimary" />
           جاري جلب البيانات...
@@ -451,6 +454,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
                     )}
 
                     <button
+                      type="button"
                       onClick={() => handleRejectSubscription(sub)}
                       disabled={processingId === sub.id}
                       className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-semantic-danger bg-semantic-dangerBg border border-semantic-danger/30 hover:opacity-90 transition-all cursor-pointer"
@@ -460,6 +464,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => handleApproveSubscription(sub)}
                       disabled={processingId === sub.id}
                       className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-slate-950 bg-emerald-400 hover:bg-emerald-300 transition-all cursor-pointer shadow-md"
