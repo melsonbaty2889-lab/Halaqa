@@ -1169,6 +1169,7 @@
     "ayahsCount": "عدد الآيات:",
     "fatiha": "سورة الفاتحة",
     "loadingPage": "جاري تحميل صفحة المصحف...",
+    "loadingPageTextFallback": "جاري عرض نص الصفحة كبديل...",
     "meccan": "مكيّة",
     "medinan": "مدنيّة",
     "mushafPageView": "المصحف المصور (المعتمد)",
