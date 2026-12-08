@@ -2,7 +2,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
-import { ROLES } from '@/constants/roles';
+import { ROLES, sanitizeRole, isSuperAdmin } from '@/constants/roles';
 
 const AcademyContext = createContext(null);
 
@@ -253,25 +253,41 @@ export const AcademyProvider = ({ children }) => {
 
         if (profError || !activeProfile) {
           console.error('🚨 تعذر جلب البروفايل:', profError);
+          const metaRole = sanitizeRole(currentUser?.user_metadata?.role);
+          if (metaRole && isSuperAdmin(metaRole)) {
+            if (isMounted.current) {
+              setUserRole(ROLES.SUPER_ADMIN);
+              setAcademy(null);
+              setAppState('SUPER_ADMIN');
+            }
+            return;
+          }
           if (isMounted.current) {
-            setUserRole(currentUser?.user_metadata?.role || null);
+            setUserRole(metaRole || null);
             setAppState('ROLE_SELECTION');
           }
           return;
         }
 
+        const sanitizedProfileRole = sanitizeRole(activeProfile.role);
+
         if (isMounted.current) {
           setProfile(activeProfile);
-          setUserRole(activeProfile.role || null);
+          setUserRole(sanitizedProfileRole || null);
         }
 
-        if (!activeProfile.role) {
+        if (!sanitizedProfileRole) {
           if (isMounted.current) setAppState('ROLE_SELECTION');
           return;
         }
 
-        if (activeProfile.role === 'super_admin') {
-          if (isMounted.current) setAppState('SUPER_ADMIN');
+        if (isSuperAdmin(sanitizedProfileRole)) {
+          if (isMounted.current) {
+            setUserRole(ROLES.SUPER_ADMIN);
+            setAcademy(null);
+            setAcademiesList([]);
+            setAppState('SUPER_ADMIN');
+          }
           return;
         }
 
@@ -282,7 +298,7 @@ export const AcademyProvider = ({ children }) => {
         }
 
         let targetAcademy = null;
-        const detectedRole = activeProfile.role;
+        const detectedRole = sanitizedProfileRole;
 
         if (activeProfile.academy_id) {
           const { data: profileAcademy } = await supabase
@@ -294,7 +310,7 @@ export const AcademyProvider = ({ children }) => {
           if (profileAcademy) targetAcademy = profileAcademy;
         }
 
-        if (!targetAcademy && activeProfile.role === 'admin') {
+        if (!targetAcademy && detectedRole === ROLES.ADMIN) {
           const { data: ownedAcademies } = await supabase
             .from('academies')
             .select('*')
@@ -316,7 +332,7 @@ export const AcademyProvider = ({ children }) => {
           }
         }
 
-        if (targetAcademy?.id && detectedRole === 'teacher') {
+        if (targetAcademy?.id && detectedRole === ROLES.TEACHER) {
           await ensureTeacherRecordExists(currentUser, activeProfile, targetAcademy.id);
         }
 
@@ -345,14 +361,14 @@ export const AcademyProvider = ({ children }) => {
             }
 
             if (detectedRole === ROLES.ADMIN) {
-  setAppState('NO_ACADEMY');
-} else if (
-  [ROLES.MANAGER, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT].includes(detectedRole)
-) {
-  setAppState('JOIN_ACADEMY');
-} else {
-  setAppState('FULLY_ACTIVE');
-}
+              setAppState('NO_ACADEMY');
+            } else if (
+              [ROLES.MANAGER, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT].includes(detectedRole)
+            ) {
+              setAppState('JOIN_ACADEMY');
+            } else {
+              setAppState('JOIN_ACADEMY');
+            }
           }
         }
       } catch (e) {
@@ -499,7 +515,10 @@ export const AcademyProvider = ({ children }) => {
     }
   };
 
-  const resolvedAcademyId = academy?.id || profile?.academy_id || cachedAcademyId || null;
+  const isPlatformSuperAdmin = isSuperAdmin(sanitizeRole(userRole || profile?.role));
+  const resolvedAcademyId = isPlatformSuperAdmin
+    ? (academy?.id || null)
+    : (academy?.id || profile?.academy_id || cachedAcademyId || null);
 
   const contextValue = useMemo(
     () => ({
