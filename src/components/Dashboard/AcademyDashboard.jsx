@@ -11,7 +11,7 @@ import {
   BarChart2
 } from 'lucide-react';
 
-import HalaqasManager from '@/HalaqasManager';
+import { ActiveHalaqasSection } from './subcomponents/ActiveHalaqasSection';
 import AchievementChart from '@/components/Gamification/AchievementChart';
 
 export default function AcademyDashboard({ 
@@ -76,6 +76,7 @@ export default function AcademyDashboard({
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
           <button 
+            type="button"
             onClick={() => setActiveTab && setActiveTab('attendance')} 
             aria-label={translate('dashboard.action_attendance', 'رصد التحضير والتسميع اليومي')}
             className="btn-primary flex items-center justify-start gap-3 min-h-[48px]"
@@ -89,6 +90,7 @@ export default function AcademyDashboard({
           </button>
 
           <button 
+            type="button"
             onClick={() => setActiveTab && setActiveTab('exams')} 
             aria-label={translate('dashboard.action_exams', 'الاختبارات والترقيات')}
             className="btn-secondary flex items-center justify-start gap-3 min-h-[48px]"
@@ -102,6 +104,7 @@ export default function AcademyDashboard({
           </button>
 
           <button 
+            type="button"
             onClick={() => setActiveTab && setActiveTab('reports')} 
             aria-label={translate('dashboard.action_reports', 'تقارير أولياء الأمور')}
             className="btn-secondary flex items-center justify-start gap-3 min-h-[48px]"
@@ -202,7 +205,12 @@ export default function AcademyDashboard({
 
       {/* 🟢 المكونات التفاعلية المكملة */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <ActiveHalaqas isRtl={isRtl} t={t} halaqas={stats.activeHalaqasData} />
+        <ActiveHalaqasSection
+          isRtl={isRtl}
+          t={t}
+          activeHalaqasData={stats.activeHalaqasData}
+          setActiveTab={setActiveTab}
+        />
         <AchievementChart isRtl={isRtl} />
       </section>
     </div>
