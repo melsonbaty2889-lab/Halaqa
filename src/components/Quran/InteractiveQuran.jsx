@@ -19,6 +19,7 @@ import {
   Mic
 } from 'lucide-react';
 import { UI } from '@/theme/styles.js';
+import { toArabicIndic, getMushafPageSources, cleanAyahText } from '@/utils/quranUtils';
 import AiRecitation from '@/components/Quran/AiRecitation';
 
 // قائمة القراء المعتمدين بروايات متعددة وروابط EveryAyah المستقرة 100%
@@ -39,19 +40,6 @@ const TRANSLATION_LANGS = [
   { code: 'ur.jalandhry', name: 'اردو' }
 ];
 
-const getMushafPageSources = (pageNum) => {
-  const p = Number(pageNum) || 1;
-  const padded = String(p).padStart(3, '0');
-  return [
-    `https://everyayah.com/data/pageimages/page${padded}.png`,
-    `https://everyayah.com/data/pageimages/page${p}.png`,
-    `https://quran-images-api.vercel.app/images/page/${padded}.png`,
-    `https://cdn.quran.com/images/page/${p}.png`
-  ];
-};
-
-const toArabicIndic = (num) => String(num ?? '').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
-
 export default function InteractiveQuran({
   academyId,
   students = [],
@@ -67,6 +55,9 @@ export default function InteractiveQuran({
   const [pageSourceIndex, setPageSourceIndex] = useState(0);
   const [pageLoading, setPageLoading] = useState(false);
   const [pageError, setPageError] = useState(false);
+  const [fallbackPageAyahs, setFallbackPageAyahs] = useState([]);
+  const [loadingFallbackPage, setLoadingFallbackPage] = useState(false);
+
   const [selectedReciter, setSelectedReciter] = useState(RECITERS[0]);
   const [selectedTranslation, setSelectedTranslation] = useState(TRANSLATION_LANGS[0].code);
   const [surahsList, setSurahsList] = useState([]);
@@ -93,7 +84,31 @@ export default function InteractiveQuran({
     setPageSourceIndex(0);
     setPageLoading(true);
     setPageError(false);
+    setFallbackPageAyahs([]);
   }, [selectedPage, viewMode]);
+
+  useEffect(() => {
+    if (viewMode !== 'page' || !pageError) return;
+    let active = true;
+    setLoadingFallbackPage(true);
+
+    fetch(`https://api.alquran.cloud/v1/page/${selectedPage}/quran-uthmani`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        if (data?.code === 200 && Array.isArray(data.data?.ayahs)) {
+          setFallbackPageAyahs(data.data.ayahs);
+        }
+        setLoadingFallbackPage(false);
+      })
+      .catch(() => {
+        if (active) setLoadingFallbackPage(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [viewMode, pageError, selectedPage]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -116,17 +131,6 @@ export default function InteractiveQuran({
       .replace(/^سورة\s+/, '')
       .trim();
     return `سورة ${cleaned}`;
-  };
-
-  const cleanAyahText = (text, ayahNumber) => {
-    if (!text) return '';
-    if (ayahNumber === 1 && selectedSurah !== 1 && selectedSurah !== 9) {
-      return text.replace(
-        /^(بِسْمِ \u0627\u0644\u0644\u0651\u064E\u0647\u0650 \u0627\u0644\u0631\u0651\u064E\u062d\u0651\u064E\u0625\u0645\u0670\u0646\u0650 \u0627\u0644\u0631\u0651\u064E\u062d\u0650\u064A\u0645\u0650|بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ)\s*/,
-        ''
-      );
-    }
-    return text;
   };
 
   const stopAudio = () => {
@@ -250,6 +254,7 @@ export default function InteractiveQuran({
   const handleRetryPage = () => {
     setPageError(false);
     setPageLoading(true);
+    setFallbackPageAyahs([]);
     setPageSourceIndex(0);
   };
 
@@ -503,7 +508,7 @@ export default function InteractiveQuran({
                     )}
 
                     {pageError ? (
-                      <div className="flex flex-col items-center justify-center gap-3 text-center p-6">
+                      <div className="flex flex-col items-center justify-center gap-3 text-center p-4 w-full">
                         <p className="text-xs text-semantic-danger font-bold m-0">
                           {t('quran.pageLoadError', 'تعذر تحميل صورة الصفحة حالياً.')}
                         </p>
@@ -514,6 +519,31 @@ export default function InteractiveQuran({
                         >
                           {t('quran.retryPage', 'إعادة المحاولة')}
                         </button>
+
+                        {loadingFallbackPage ? (
+                          <div className="flex items-center gap-2 text-xs text-semantic-textSecondary py-4">
+                            <Loader2 className="w-4 h-4 animate-spin text-semantic-actionPrimary" />
+                            <span>{t('quran.loadingPageTextFallback', 'جاري عرض نص الصفحة كبديل...')}</span>
+                          </div>
+                        ) : fallbackPageAyahs.length > 0 ? (
+                          <div
+                            className="w-full text-justify text-semantic-textPrimary text-xl leading-[2.4] p-3 rounded-xl bg-semantic-surfaceSecondary/60 border border-semantic-borderCard mt-2"
+                            style={{ fontFamily: "'Amiri Quran', serif" }}
+                            dir="rtl"
+                          >
+                            {fallbackPageAyahs.map((ayah) => (
+                              <React.Fragment key={ayah.number}>
+                                <span>{ayah.text}</span>
+                                <span
+                                  className="inline-block mx-1 text-semantic-success text-sm select-none font-sans"
+                                  dir="ltr"
+                                >
+                                  ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾
+                                </span>
+                              </React.Fragment>
+                            ))}
+                          </div>
+                        ) : null}
                       </div>
                     ) : (
                       <img
@@ -568,7 +598,7 @@ export default function InteractiveQuran({
                   dir="rtl"
                 >
                   {surahDetail?.ayahs?.map((ayah) => {
-                    const cleanedText = cleanAyahText(ayah.text, ayah.numberInSurah);
+                    const cleanedText = cleanAyahText(ayah.text, ayah.numberInSurah, selectedSurah);
                     const isHidden = hiddenAyahs[ayah.numberInSurah];
 
                     return (
@@ -601,7 +631,7 @@ export default function InteractiveQuran({
               {(viewMode === 'tafsir' || viewMode === 'translation') && (
                 <div className="space-y-4">
                   {surahDetail?.ayahs?.map((ayah, index) => {
-                    const cleanedText = cleanAyahText(ayah.text, ayah.numberInSurah);
+                    const cleanedText = cleanAyahText(ayah.text, ayah.numberInSurah, selectedSurah);
                     const extraAyah =
                       viewMode === 'tafsir'
                         ? tafsirData[selectedSurah]?.[index]
