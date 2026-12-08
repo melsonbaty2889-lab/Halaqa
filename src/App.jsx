@@ -16,6 +16,7 @@ const safeLazy = (importFn) => {
             <div className="text-appError font-bold text-lg">تعذر تحميل هذا القسم من التطبيق</div>
             <p className="text-xs text-appText-sub">يرجى التحقق من اتصال الإنترنت أو إعادة تحميل الصفحة.</p>
             <button
+              type="button"
               onClick={() => window.location.reload()}
               className="px-4 py-2 bg-brandEmerald text-white rounded-xl text-xs font-bold"
             >
@@ -157,7 +158,7 @@ export default function App() {
 
   return (
     <GlobalErrorBoundary>
-      <div className="relative min-h-screen bg-transparent text-white font-cairo overflow-hidden">
+      <div className="relative min-h-screen bg-transparent text-white font-cairo overflow-x-clip">
         <GlobalEmeraldBackground />
 
         <div className="relative z-10 min-h-screen flex flex-col bg-transparent pb-24 md:pb-0">
