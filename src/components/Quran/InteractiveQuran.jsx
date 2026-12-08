@@ -1,4 +1,3 @@
-// src/components/InteractiveQuran.jsx
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -40,6 +39,17 @@ const TRANSLATION_LANGS = [
   { code: 'ur.jalandhry', name: 'اردو' }
 ];
 
+const getMushafPageSources = (pageNum) => {
+  const p = Number(pageNum) || 1;
+  const padded = String(p).padStart(3, '0');
+  return [
+    `https://everyayah.com/data/pageimages/page${padded}.png`,
+    `https://everyayah.com/data/pageimages/page${p}.png`,
+    `https://quran-images-api.vercel.app/images/page/${padded}.png`,
+    `https://cdn.quran.com/images/page/${p}.png`
+  ];
+};
+
 const toArabicIndic = (num) => String(num ?? '').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 
 export default function InteractiveQuran({
@@ -54,6 +64,7 @@ export default function InteractiveQuran({
 
   const [selectedSurah, setSelectedSurah] = useState(1);
   const [selectedPage, setSelectedPage] = useState(1);
+  const [pageSourceIndex, setPageSourceIndex] = useState(0);
   const [pageLoading, setPageLoading] = useState(false);
   const [pageError, setPageError] = useState(false);
   const [selectedReciter, setSelectedReciter] = useState(RECITERS[0]);
@@ -79,6 +90,7 @@ export default function InteractiveQuran({
 
   useEffect(() => {
     if (viewMode !== 'page') return;
+    setPageSourceIndex(0);
     setPageLoading(true);
     setPageError(false);
   }, [selectedPage, viewMode]);
@@ -231,6 +243,15 @@ export default function InteractiveQuran({
       String(s.englishName || '').toLowerCase().includes(query)
     );
   });
+
+  const pageSources = getMushafPageSources(selectedPage);
+  const currentPageSrc = pageSources[pageSourceIndex] || pageSources[0];
+
+  const handleRetryPage = () => {
+    setPageError(false);
+    setPageLoading(true);
+    setPageSourceIndex(0);
+  };
 
   return (
     <div
@@ -488,11 +509,7 @@ export default function InteractiveQuran({
                         </p>
                         <button
                           type="button"
-                          onClick={() => {
-                            setPageError(false);
-                            setPageLoading(true);
-                            setSelectedPage((p) => p);
-                          }}
+                          onClick={handleRetryPage}
                           className="px-3.5 py-1.5 rounded-lg bg-semantic-surfaceSecondary text-semantic-textPrimary border border-semantic-borderInput text-xs font-semibold cursor-pointer"
                         >
                           {t('quran.retryPage', 'إعادة المحاولة')}
@@ -500,16 +517,14 @@ export default function InteractiveQuran({
                       </div>
                     ) : (
                       <img
-                        key={`${selectedPage}-${pageError ? 'err' : 'ok'}`}
-                        src={`https://quran-images-api.vercel.app/images/page/${String(selectedPage).padStart(3, '0')}.png`}
+                        key={`${selectedPage}-${pageSourceIndex}`}
+                        src={currentPageSrc}
                         alt={t('quran.pageAlt', 'صفحة المصحف {{page}}', { page: selectedPage })}
                         className={`w-full h-auto object-contain rounded-lg ${pageLoading ? 'hidden' : 'block'}`}
                         onLoad={() => setPageLoading(false)}
-                        onError={(e) => {
-                          const img = e.currentTarget;
-                          if (!img.dataset.fallbackUsed) {
-                            img.dataset.fallbackUsed = '1';
-                            img.src = `https://cdn.quran.com/images/page/${selectedPage}.png`;
+                        onError={() => {
+                          if (pageSourceIndex + 1 < pageSources.length) {
+                            setPageSourceIndex((prev) => prev + 1);
                           } else {
                             setPageLoading(false);
                             setPageError(true);
