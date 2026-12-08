@@ -22,7 +22,7 @@ const SubscriptionPage = lazy(() => import('@/components/SaaS/SubscriptionPage')
 
 const getText = (tFunc, key, fallback) => {
   if (typeof tFunc === 'function') {
-    const res = tFunc(key, fallback);
+    const res = tFunc(key, { defaultValue: fallback });
     if (res && res !== key) return res;
   }
   return fallback;
@@ -30,9 +30,9 @@ const getText = (tFunc, key, fallback) => {
 
 const FullPageLoader = ({ label }) => {
   return (
-    <div className="bg-transparent min-h-screen flex flex-col items-center justify-center text-semantic-actionPrimary gap-3">
+    <div className="bg-transparent min-h-screen flex flex-col items-center justify-center text-semantic-actionPrimary gap-3 font-cairo">
       <Loader2 className="animate-spin" size={32} />
-      <span className="text-xs text-semantic-textSecondary font-['Cairo',system-ui,sans-serif]">
+      <span className="text-xs text-semantic-textSecondary">
         {label}
       </span>
     </div>
@@ -190,8 +190,8 @@ export default function MainContent() {
           )}
 
           {appState === 'PENDING_APPROVAL' && !isNeedsRoleSelection && (
-            <div className="min-h-screen flex items-center justify-center bg-transparent p-5 font-['Cairo',system-ui,sans-serif]">
-              <div className="w-full max-w-lg bg-semantic-surfaceCard p-10 rounded-[20px] text-center border border-semantic-borderCard">
+            <div className="min-h-screen flex items-center justify-center bg-transparent p-5 font-cairo">
+              <div className="w-full max-w-lg card-surface p-10 rounded-[20px] text-center border border-semantic-borderCard shadow-main">
                 <Clock size={40} className="text-semantic-actionPrimary mx-auto mb-5" />
                 <h2 className="text-semantic-textPrimary text-xl font-bold mb-4">
                   {getText(t, 'approval.pending_title', 'طلبك قيد المراجعة')}
@@ -210,7 +210,7 @@ export default function MainContent() {
                     disabled={isRefreshing}
                     aria-label={getText(t, 'approval.refresh_status', 'تحديث حالة الطلب')}
                     title={getText(t, 'approval.refresh_status', 'تحديث حالة الطلب')}
-                    className="px-5 min-h-[44px] bg-gradient-to-b from-[#E67E00] to-[#D97706] text-semantic-textPrimary rounded-lg font-bold flex items-center gap-2 cursor-pointer transition-all active:scale-[0.99] disabled:opacity-50"
+                    className="btn-primary !w-auto px-5 min-h-[44px] disabled:opacity-50"
                   >
                     <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
                     {isRefreshing
@@ -223,7 +223,7 @@ export default function MainContent() {
                     onClick={logout}
                     aria-label={getText(t, 'common.logout', 'تسجيل الخروج')}
                     title={getText(t, 'common.logout', 'تسجيل الخروج')}
-                    className="px-5 min-h-[44px] bg-transparent text-semantic-danger border border-semantic-danger rounded-lg font-bold flex items-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
+                    className="px-5 min-h-[44px] bg-transparent text-semantic-danger border border-semantic-danger rounded-xl font-bold flex items-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
                   >
                     <LogOut size={16} />
                     {getText(t, 'common.logout', 'تسجيل الخروج')}
@@ -234,8 +234,8 @@ export default function MainContent() {
           )}
 
           {appState === 'SUSPENDED' && !isNeedsRoleSelection && (
-            <div className="min-h-screen flex items-center justify-center bg-transparent p-5 font-['Cairo',system-ui,sans-serif]">
-              <div className="w-full max-w-lg bg-semantic-surfaceCard p-10 rounded-[20px] text-center border border-semantic-borderCard">
+            <div className="min-h-screen flex items-center justify-center bg-transparent p-5 font-cairo">
+              <div className="w-full max-w-lg card-surface p-10 rounded-[20px] text-center border border-semantic-borderCard shadow-main">
                 <div className="bg-semantic-dangerBg w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5 text-semantic-danger">
                   <ShieldAlert size={36} />
                 </div>
@@ -246,7 +246,7 @@ export default function MainContent() {
                   <span className="text-xs text-semantic-textSecondary block mb-1">
                     {getText(t, 'suspension.reason_label', 'سبب الإيقاف:')}
                   </span>
-                  <p className="text-[#FCA5A5] m-0 text-sm leading-relaxed">
+                  <p className="text-semantic-danger m-0 text-sm leading-relaxed">
                     {getSuspensionReason()}
                   </p>
                 </div>
@@ -257,7 +257,7 @@ export default function MainContent() {
                     disabled={isRefreshing}
                     aria-label={getText(t, 'common.refresh', 'إعادة التحديث')}
                     title={getText(t, 'common.refresh', 'إعادة التحديث')}
-                    className="px-5 min-h-[44px] bg-gradient-to-b from-[#E67E00] to-[#D97706] text-semantic-textPrimary rounded-lg font-bold flex items-center gap-2 cursor-pointer transition-all active:scale-[0.99] disabled:opacity-50"
+                    className="btn-primary !w-auto px-5 min-h-[44px] disabled:opacity-50"
                   >
                     <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
                     {isRefreshing
@@ -270,7 +270,7 @@ export default function MainContent() {
                     onClick={logout}
                     aria-label={getText(t, 'common.logout', 'تسجيل الخروج')}
                     title={getText(t, 'common.logout', 'تسجيل الخروج')}
-                    className="px-5 min-h-[44px] bg-transparent text-semantic-danger border border-semantic-danger rounded-lg font-bold flex items-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
+                    className="px-5 min-h-[44px] bg-transparent text-semantic-danger border border-semantic-danger rounded-xl font-bold flex items-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
                   >
                     <LogOut size={16} />
                     {getText(t, 'common.logout', 'تسجيل الخروج')}
@@ -392,7 +392,7 @@ export default function MainContent() {
             'FULLY_ACTIVE',
           ].includes(appState) &&
             !isNeedsRoleSelection && (
-              <div className="bg-transparent min-h-screen flex flex-col justify-center items-center text-semantic-textPrimary font-['Cairo',system-ui,sans-serif] p-5 text-center">
+              <div className="bg-transparent min-h-screen flex flex-col justify-center items-center text-semantic-textPrimary font-cairo p-5 text-center">
                 <AlertTriangle size={40} className="text-semantic-danger mb-4" />
                 <h2 className="mb-2 text-xl font-bold">
                   {getText(t, 'system.unknown_state_title', 'عذراً، حالة النظام غير معرفة')}
@@ -406,7 +406,7 @@ export default function MainContent() {
                   onClick={logout}
                   aria-label={getText(t, 'common.logout', 'تسجيل الخروج')}
                   title={getText(t, 'common.logout', 'تسجيل الخروج')}
-                  className="bg-gradient-to-b from-[#E67E00] to-[#D97706] text-semantic-textPrimary px-6 min-h-[44px] border-none rounded-md cursor-pointer font-bold transition-all active:scale-[0.99]"
+                  className="btn-primary !w-auto px-6 min-h-[44px]"
                 >
                   {getText(t, 'common.logout', 'تسجيل الخروج')}
                 </button>
