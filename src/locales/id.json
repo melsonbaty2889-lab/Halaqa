@@ -1568,6 +1568,7 @@
     "registrationDate": "تاريخ التسجيل:",
     "returnToGlobalAdmin": "العودة للوحة المدير العام",
     "saveAndActivateWhatsapp": "حفظ وتفعيل الواتساب",
+    "selectedDurationLabel": "المدة المحددة: {{days}} يوم — اضغط تأكيد للتطبيق",
     "statusActive": "نشط",
     "statusBlocked": "محظور",
     "statusPending": "معلق",
