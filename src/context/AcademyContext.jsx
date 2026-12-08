@@ -145,6 +145,7 @@ export const AcademyProvider = ({ children }) => {
   const [academiesList, setAcademiesList] = useState([]);
   const [userRole, setUserRole] = useState(null);
   const [appState, setAppState] = useState('LOADING');
+  const [isImpersonatingAcademy, setIsImpersonatingAcademy] = useState(false);
 
   const isMounted = useRef(true);
   const isFetchingRef = useRef(false);
@@ -199,6 +200,7 @@ export const AcademyProvider = ({ children }) => {
       localStorage.removeItem('current_academy_slug');
       localStorage.removeItem('active_academy_id');
       localStorage.removeItem('academy_id');
+      localStorage.removeItem('pending_role_selection');
       try {
         Object.keys(localStorage).forEach((key) => {
           if (key === 'smart_halaqa_tab' || key.startsWith('smart_halaqa_tab:')) {
@@ -223,6 +225,7 @@ export const AcademyProvider = ({ children }) => {
       setAcademy(null);
       setAcademiesList([]);
       setUserRole(null);
+      setIsImpersonatingAcademy(false);
       setAppState('UNAUTHENTICATED');
     }
   }, []);
@@ -251,13 +254,20 @@ export const AcademyProvider = ({ children }) => {
           .eq('id', currentUser.id)
           .maybeSingle();
 
+        const metaRole = sanitizeRole(currentUser?.user_metadata?.role);
+
         if (profError || !activeProfile) {
           console.error('🚨 تعذر جلب البروفايل:', profError);
-          const metaRole = sanitizeRole(currentUser?.user_metadata?.role);
           if (metaRole && isSuperAdmin(metaRole)) {
+            if (typeof window !== 'undefined') {
+              localStorage.removeItem('pending_role_selection');
+              localStorage.removeItem('active_academy_id');
+              localStorage.removeItem('academy_id');
+            }
             if (isMounted.current) {
               setUserRole(ROLES.SUPER_ADMIN);
               setAcademy(null);
+              setIsImpersonatingAcademy(false);
               setAppState('SUPER_ADMIN');
             }
             return;
@@ -269,7 +279,24 @@ export const AcademyProvider = ({ children }) => {
           return;
         }
 
-        const sanitizedProfileRole = sanitizeRole(activeProfile.role);
+        const sanitizedProfileRole = sanitizeRole(activeProfile.role) || metaRole;
+
+        if (isSuperAdmin(sanitizedProfileRole)) {
+          if (typeof window !== 'undefined') {
+            localStorage.removeItem('pending_role_selection');
+            localStorage.removeItem('active_academy_id');
+            localStorage.removeItem('academy_id');
+          }
+          if (isMounted.current) {
+            setProfile(activeProfile);
+            setUserRole(ROLES.SUPER_ADMIN);
+            setAcademy(null);
+            setAcademiesList([]);
+            setIsImpersonatingAcademy(false);
+            setAppState('SUPER_ADMIN');
+          }
+          return;
+        }
 
         if (isMounted.current) {
           setProfile(activeProfile);
@@ -278,16 +305,6 @@ export const AcademyProvider = ({ children }) => {
 
         if (!sanitizedProfileRole) {
           if (isMounted.current) setAppState('ROLE_SELECTION');
-          return;
-        }
-
-        if (isSuperAdmin(sanitizedProfileRole)) {
-          if (isMounted.current) {
-            setUserRole(ROLES.SUPER_ADMIN);
-            setAcademy(null);
-            setAcademiesList([]);
-            setAppState('SUPER_ADMIN');
-          }
           return;
         }
 
@@ -517,8 +534,31 @@ export const AcademyProvider = ({ children }) => {
 
   const isPlatformSuperAdmin = isSuperAdmin(sanitizeRole(userRole || profile?.role));
   const resolvedAcademyId = isPlatformSuperAdmin
-    ? (academy?.id || null)
+    ? (isImpersonatingAcademy ? academy?.id || null : null)
     : (academy?.id || profile?.academy_id || cachedAcademyId || null);
+
+  const handleSetAcademy = useCallback(
+    (newAcademy) => {
+      if (typeof window !== 'undefined') {
+        if (newAcademy?.id) {
+          localStorage.setItem('active_academy_id', newAcademy.id);
+          localStorage.setItem('academy_id', newAcademy.id);
+          if (newAcademy.slug) {
+            localStorage.setItem('current_academy_slug', newAcademy.slug);
+          }
+        } else if (newAcademy === null) {
+          localStorage.removeItem('active_academy_id');
+          localStorage.removeItem('academy_id');
+          localStorage.removeItem('current_academy_slug');
+        }
+      }
+      setAcademy(newAcademy);
+      if (isPlatformSuperAdmin) {
+        setIsImpersonatingAcademy(Boolean(newAcademy?.id));
+      }
+    },
+    [isPlatformSuperAdmin]
+  );
 
   const contextValue = useMemo(
     () => ({
@@ -528,21 +568,11 @@ export const AcademyProvider = ({ children }) => {
       academiesList,
       userRole,
       appState,
+      isImpersonatingAcademy,
       academyId: resolvedAcademyId,
       academyid: resolvedAcademyId,
       activeAcademyId: resolvedAcademyId,
-      setAcademy: (newAcademy) => {
-        if (typeof window !== 'undefined') {
-          if (newAcademy?.id) {
-            localStorage.setItem('active_academy_id', newAcademy.id);
-            localStorage.setItem('academy_id', newAcademy.id);
-          } else if (newAcademy === null) {
-            localStorage.removeItem('active_academy_id');
-            localStorage.removeItem('academy_id');
-          }
-        }
-        setAcademy(newAcademy);
-      },
+      setAcademy: handleSetAcademy,
       updateAcademyState,
       getAcademyName,
       logout,
@@ -555,7 +585,9 @@ export const AcademyProvider = ({ children }) => {
       academiesList,
       userRole,
       appState,
+      isImpersonatingAcademy,
       resolvedAcademyId,
+      handleSetAcademy,
       updateAcademyState,
       getAcademyName,
       logout,
@@ -581,6 +613,7 @@ export const useAcademy = () => {
       academiesList: [],
       userRole: null,
       appState: 'LOADING',
+      isImpersonatingAcademy: false,
       academyId: fallbackId,
       academyid: fallbackId,
       activeAcademyId: fallbackId,
