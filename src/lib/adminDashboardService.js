@@ -1,9 +1,9 @@
 import { supabase } from '@/lib/supabase';
 
-// 🛡️ دالة مساعدة لمعالجة النصوص والأسماء باللغة العربية حصراً
+// 🛡️ دالة مساعدة لمعالجة النصوص والأسماء بدقة
 export const getSafeText = (val, defaultVal = '') => {
   if (val === null || val === undefined) return defaultVal;
-  
+
   let parsed = val;
   if (typeof val === 'string') {
     try {
@@ -46,9 +46,8 @@ export const fetchAdminDashboardData = async ({ activeTab, sortBy }) => {
     supabase.from('saas_subscriptions').select('price, currency, status')
   ]);
 
-  // 💰 تجميع الإيرادات مقسمة حسب كل عملة لضمان الدقة المالية
   const revenueByCurrency = (allSubsForRevenue || [])
-    .filter(sub => sub.status === 'active' || sub.status === 'approved' || sub.status === 'completed')
+    .filter((sub) => sub.status === 'active' || sub.status === 'approved' || sub.status === 'completed')
     .reduce((acc, sub) => {
       const currency = (sub.currency || 'EGP').trim().toUpperCase();
       const price = Number(sub.price) || 0;
@@ -64,7 +63,6 @@ export const fetchAdminDashboardData = async ({ activeTab, sortBy }) => {
 
   if (subErr) throw subErr;
 
-  // 🔄 جلب الأكاديميات مع ترتيب الاشتراكات المرفقة تنازلياً للحصول على أحدث اشتراك دائماً
   let acadQuery = supabase
     .from('academies')
     .select(`
@@ -72,6 +70,7 @@ export const fetchAdminDashboardData = async ({ activeTab, sortBy }) => {
       saas_subscriptions (
         id,
         academy_id,
+        payer_id,
         status,
         expires_at,
         trial_ends_at,
@@ -92,14 +91,14 @@ export const fetchAdminDashboardData = async ({ activeTab, sortBy }) => {
     acadQuery = acadQuery.order('created_at', { ascending: false });
   } else if (sortBy === 'created_at_asc') {
     acadQuery = acadQuery.order('created_at', { ascending: true });
-  } else if (sortBy === 'trial_ends_asc') {
-    acadQuery = acadQuery.order('trial_ends_at', { ascending: true, nullsFirst: false });
+  } else {
+    acadQuery = acadQuery.order('created_at', { ascending: false });
   }
 
   const { data: acadData, error: acadErr } = await acadQuery;
   if (acadErr) throw acadErr;
 
-  const ownerIds = [...new Set((acadData || []).map(a => a.owner_id).filter(Boolean))];
+  const ownerIds = [...new Set((acadData || []).map((a) => a.owner_id).filter(Boolean))];
   let profilesMap = {};
 
   if (ownerIds.length > 0) {
@@ -116,8 +115,7 @@ export const fetchAdminDashboardData = async ({ activeTab, sortBy }) => {
     }
   }
 
-  // 🛠️ ترتيب اشتراكات كل أكاديمية تنازلياً وتمرير تاريخ أحدث اشتراك مباشر
-  const enrichedAcademies = (acadData || []).map(acad => {
+  const enrichedAcademies = (acadData || []).map((acad) => {
     const rawSubs = Array.isArray(acad.saas_subscriptions) ? acad.saas_subscriptions : [];
     const sortedSubs = [...rawSubs].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     const latestSub = sortedSubs.length > 0 ? sortedSubs[0] : null;
@@ -125,11 +123,19 @@ export const fetchAdminDashboardData = async ({ activeTab, sortBy }) => {
     return {
       ...acad,
       saas_subscriptions: sortedSubs,
-      expires_at: latestSub?.expires_at || acad.expires_at || null,
-      trial_ends_at: latestSub?.trial_ends_at || acad.trial_ends_at || null,
+      expires_at: latestSub?.expires_at || null,
+      trial_ends_at: latestSub?.trial_ends_at || null,
       ownerProfile: profilesMap[acad.owner_id] || null
     };
   });
+
+  if (sortBy === 'trial_ends_asc') {
+    enrichedAcademies.sort((a, b) => {
+      const aTime = a.trial_ends_at ? new Date(a.trial_ends_at).getTime() : Number.POSITIVE_INFINITY;
+      const bTime = b.trial_ends_at ? new Date(b.trial_ends_at).getTime() : Number.POSITIVE_INFINITY;
+      return aTime - bTime;
+    });
+  }
 
   return {
     totalAcademiesCount: totalCount || 0,
@@ -163,7 +169,7 @@ export const fetchAcademyDeepDetails = async (academyId) => {
 
 // 📱 3. حفظ رقم هاتف المالك
 export const saveOwnerPhone = async (ownerId, phone) => {
-  const cleanPhone = phone.replace(/\D/g, '');
+  const cleanPhone = String(phone || '').replace(/\D/g, '');
   const { error } = await supabase
     .from('profiles')
     .update({ phone: cleanPhone })
@@ -234,7 +240,19 @@ export const extendAcademySubscription = async (academyId, daysToAdd) => {
       if (error) throw error;
     }
   } else {
-    // إنشاء سجل جديد في حالة الأكاديميات التي لا تملك اشتراكاً سابقاً
+    const { data: acadRow } = await supabase
+      .from('academies')
+      .select('owner_id')
+      .eq('id', academyId)
+      .maybeSingle();
+
+    const { data: authData } = await supabase.auth.getUser();
+    const payerId = acadRow?.owner_id || authData?.user?.id;
+
+    if (!payerId) {
+      throw new Error('تعذر تحديد معرف الدافع (payer_id) لإنشاء اشتراك جديد.');
+    }
+
     const newExpiry = new Date();
     newExpiry.setDate(newExpiry.getDate() + addedDays);
 
@@ -242,6 +260,7 @@ export const extendAcademySubscription = async (academyId, daysToAdd) => {
       .from('saas_subscriptions')
       .insert({
         academy_id: academyId,
+        payer_id: payerId,
         status: 'active',
         expires_at: newExpiry.toISOString(),
         trial_ends_at: null,
