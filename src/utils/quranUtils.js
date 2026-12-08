@@ -17,15 +17,15 @@ const JUZ_NAMES_AR = [
  */
 export const getQuranProgress = (index, lang = 'ar') => {
   const isAr = lang === 'ar';
-  
+
   if (!index || index < 1 || index > 240) {
-    return { 
-      juz: 0, 
-      hizb: 0, 
-      quarterInHizb: 0, 
-      percentage: 0, 
+    return {
+      juz: 0,
+      hizb: 0,
+      quarterInHizb: 0,
+      percentage: 0,
       formattedPercent: formatPercent(0, isAr ? 'ar-EG' : 'en-US'),
-      text: isAr ? 'لم يبدأ بعد' : 'Not started yet' 
+      text: isAr ? 'لم يبدأ بعد' : 'Not started yet'
     };
   }
 
@@ -34,16 +34,16 @@ export const getQuranProgress = (index, lang = 'ar') => {
   const hizb = Math.ceil(index / 4);
   const quarterInHizb = index % 4 === 0 ? 4 : index % 4;
 
-  const juzText = isAr 
-    ? `الجزء ${JUZ_NAMES_AR[juz - 1] || juz}` 
+  const juzText = isAr
+    ? `الجزء ${JUZ_NAMES_AR[juz - 1] || juz}`
     : `Juz ${juz}`;
-    
-  const hizbText = isAr 
-    ? `الحزب ${formatNumber(hizb, 'ar-EG')}` 
+
+  const hizbText = isAr
+    ? `الحزب ${formatNumber(hizb, 'ar-EG')}`
     : `Hizb ${hizb}`;
 
-  const quarterText = isAr 
-    ? `الربع ${formatNumber(quarterInHizb, 'ar-EG')}` 
+  const quarterText = isAr
+    ? `الربع ${formatNumber(quarterInHizb, 'ar-EG')}`
     : `Quarter ${quarterInHizb}`;
 
   return {
