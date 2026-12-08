@@ -127,6 +127,11 @@
     "name": "Smart Halaqa Pro",
     "title": "الحلقة الذكية"
   },
+  "approval": {
+    "pending_desc": "حسابك وأكاديميتك قيد التدقيق والموافقة من قبل الإدارة العامة للمنصة.",
+    "pending_title": "طلبك قيد المراجعة",
+    "refresh_status": "تحديث حالة الطلب"
+  },
   "archived": "مؤرشفة",
   "attendance": {
     "absent": "الغائبون",
@@ -387,6 +392,7 @@
     "back": "رجوع",
     "cancel": "إلغاء",
     "change": "تغيير",
+    "checking": "جاري التحقق...",
     "clear": "مسح",
     "close": "إغلاق",
     "confirm": "تأكيد",
@@ -1297,6 +1303,15 @@
     "whatsappContact": "تواصل واتساب",
     "whatsappDirect": "تواصل مباشر عبر الواتساب",
     "withoutOwner": "بدون مالك"
+  },
+  "suspension": {
+    "default_reason": "تم إيقاف هذه الأكاديمية مؤقتاً من قبل إدارة المنصة.",
+    "reason_label": "سبب الإيقاف:",
+    "title": "تم إيقاف حساب الأكاديمية"
+  },
+  "system": {
+    "loading": "جاري تحميل المنظومة...",
+    "unknown_state_title": "عذراً، حالة النظام غير معرفة"
   },
   "targetAudienceLabel": "الفئة المستهدفة",
   "teacher": {
