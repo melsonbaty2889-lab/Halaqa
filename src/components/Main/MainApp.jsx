@@ -213,14 +213,19 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
   const { academy = null, academiesList = [], setAcademy = () => {} } = academyContext;
   const isMobile = useIsMobile(1024);
 
+  const normalizedRole = sanitizeRole(userRole) || ROLES.ADMIN;
+  const isPlatformAdmin = isSuperAdmin(normalizedRole);
+
   const cachedAcademyId = typeof window !== 'undefined'
     ? (localStorage.getItem('active_academy_id') || localStorage.getItem('academy_id'))
     : null;
 
-  const academyId = academy?.id || session?.user?.user_metadata?.academy_id || cachedAcademyId || null;
+  const academyId = isPlatformAdmin
+    ? (academy?.id || null)
+    : (academy?.id || session?.user?.user_metadata?.academy_id || cachedAcademyId || null);
+
   const isAcademyActive = isActivated ?? academy?.is_active ?? true;
   const userId = session?.user?.id || 'guest';
-  const normalizedRole = sanitizeRole(userRole) || ROLES.ADMIN;
 
   const tabStorageKey = useMemo(() => {
     return `smart_halaqa_tab:${userId}:${academyId || 'none'}:${normalizedRole}`;
@@ -296,7 +301,6 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
   const [completedExamsCount, setCompletedExamsCount] = useState(0);
   const [loadingData, setLoadingData] = useState(true);
 
-  const isPlatformAdmin = isSuperAdmin(normalizedRole);
   const [currency, setCurrency] = useState(academy?.currency || (isPlatformAdmin ? "EGP" : "USD"));
   const [timezone, setTimezone] = useState(academy?.timezone || (isPlatformAdmin ? "Africa/Cairo" : "UTC"));
   const [countryCode, setCountryCode] = useState(academy?.country_code || (isPlatformAdmin ? "EG" : "US"));
@@ -354,6 +358,11 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
 
   const fetchSubResources = useCallback(async (targetAcademyId, forceRefresh = false) => {
     if (!targetAcademyId) {
+      fetchedAcademyIdRef.current = null;
+      setStudents([]);
+      setTeachers([]);
+      setHalaqas([]);
+      setCompletedExamsCount(0);
       setLoadingData(false);
       return;
     }
@@ -413,6 +422,11 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
     if (academyId) {
       fetchSubResources(academyId);
     } else {
+      fetchedAcademyIdRef.current = null;
+      setStudents([]);
+      setTeachers([]);
+      setHalaqas([]);
+      setCompletedExamsCount(0);
       setLoadingData(false);
     }
 
@@ -443,7 +457,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
     }
   }, []);
 
-  if (!loadingData && !isPlatformAdmin && isAcademyActive === false) {
+  if (!loadingData && !isPlatformAdmin && academyId && isAcademyActive === false) {
     return (
       <BlockedView
         academy={academy}
@@ -476,13 +490,13 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       role: normalizedRole || 'staff',
       is_activated: isAcademyActive,
       stats: {
-        students: Array.isArray(students) ? students.length : 0,
-        pending: Array.isArray(students) ? students.filter(s => s?.payment_status === 'unpaid' || s?.payment_status === 'pending').length : 0,
-        activeHalagas: Array.isArray(halaqas) ? halaqas.filter(h => !h?.is_archived).length : 0,
-        completedExams: completedExamsCount || 0
+        students: academyId && Array.isArray(students) ? students.length : 0,
+        pending: academyId && Array.isArray(students) ? students.filter(s => s?.payment_status === 'unpaid' || s?.payment_status === 'pending').length : 0,
+        activeHalagas: academyId && Array.isArray(halaqas) ? halaqas.filter(h => !h?.is_archived).length : 0,
+        completedExams: academyId ? (completedExamsCount || 0) : 0
       }
     };
-  }, [isPlatformAdmin, academy?.name, currentLang, normalizedRole, isAcademyActive, students, halaqas, completedExamsCount, t]);
+  }, [isPlatformAdmin, academy?.name, currentLang, normalizedRole, isAcademyActive, academyId, students, halaqas, completedExamsCount, t]);
 
   const renderActiveTabContent = () => {
     const isAdmin = checkIsAdmin(normalizedRole) || isSuperAdmin(normalizedRole);
@@ -505,7 +519,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
         return <GamificationStreaks academyId={academyId} isRtl={isRtl} initialTab="badges" />;
       case 'dashboard':
         return isStaffOrAdmin
-          ? <Dashboard session={session} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
+          ? <Dashboard session={session} userRole={normalizedRole} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
           : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
       case 'subscriptions':
       case 'upgrade':
@@ -686,7 +700,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
         return <AffiliateRewards academyId={academyId} currency={currency} isRtl={isRtl} currentLang={currentLang} />;
       default:
         return isStaffOrAdmin
-          ? <Dashboard session={session} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
+          ? <Dashboard session={session} userRole={normalizedRole} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
           : <InteractiveQuran isRtl={isRtl} countryCode={countryCode} />;
     }
   };
