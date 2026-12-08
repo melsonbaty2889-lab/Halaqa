@@ -1316,6 +1316,7 @@
     "extend14Days": "+14 يوماً",
     "extend30Days": "+30 يوماً",
     "extend7Days": "+7 أيام",
+    "extendingSubscription": "جاري تحديث مدة الاشتراك...",
     "extendSubscriptionTitle": "تمديد اشتراك الأكاديمية",
     "noOwnerPhone": "لا يوجد رقم هاتف مسجل للمالك",
     "noSubscriptionsHistory": "لا يوجد سجل مدفوعات أو اشتراكات حتى الآن",
