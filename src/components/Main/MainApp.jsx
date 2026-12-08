@@ -1,7 +1,7 @@
 /* src/components/Main/MainApp.jsx */
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from "react";
 import { useTranslation } from 'react-i18next';
-import { AlertOctagon, MessageCircle, LogOut } from 'lucide-react';
+import { AlertOctagon, MessageCircle, LogOut, ArrowRight, ArrowLeft, ShieldCheck } from 'lucide-react';
 import useIsMobile from '@/hooks/useIsMobile';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
@@ -210,7 +210,12 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
   const currentLang = i18n?.language || 'ar';
 
   const academyContext = useAcademy() || {};
-  const { academy = null, academiesList = [], setAcademy = () => {} } = academyContext;
+  const {
+    academy = null,
+    academiesList = [],
+    setAcademy = () => {},
+    isImpersonatingAcademy = false,
+  } = academyContext;
   const isMobile = useIsMobile(1024);
 
   const normalizedRole = sanitizeRole(userRole) || ROLES.ADMIN;
@@ -442,6 +447,11 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
     }
   }, [academyId, academiesList, setAcademy]);
 
+  const handleReturnToSuperAdmin = useCallback(() => {
+    fetchedAcademyIdRef.current = null;
+    setAcademy(null);
+  }, [setAcademy]);
+
   const handleDeleteStudent = useCallback(async (studentId) => {
     try {
       const { error } = await supabase
@@ -484,7 +494,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
     const resolvedName = formatLocalizedText(rawAcademyName, currentLang) || t('common.academy', 'الأكاديمية');
     const globalAdminLabel = t('dashboard.global_admin', 'إدارة المنصة العامة');
     return {
-      academyName: isPlatformAdmin
+      academyName: isPlatformAdmin && !isImpersonatingAcademy
         ? globalAdminLabel
         : resolvedName,
       role: normalizedRole || 'staff',
@@ -496,7 +506,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
         completedExams: academyId ? (completedExamsCount || 0) : 0
       }
     };
-  }, [isPlatformAdmin, academy?.name, currentLang, normalizedRole, isAcademyActive, academyId, students, halaqas, completedExamsCount, t]);
+  }, [isPlatformAdmin, isImpersonatingAcademy, academy?.name, currentLang, normalizedRole, isAcademyActive, academyId, students, halaqas, completedExamsCount, t]);
 
   const renderActiveTabContent = () => {
     const isAdmin = checkIsAdmin(normalizedRole) || isSuperAdmin(normalizedRole);
@@ -767,6 +777,28 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
             isMobile ? 'px-3 sm:px-5 py-3 pb-20' : 'px-4 sm:px-6 py-4 pb-6'
           }`}
         >
+          {isPlatformAdmin && isImpersonatingAcademy && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-300">
+              <span className="text-xs font-bold flex items-center gap-2">
+                <ShieldCheck size={15} className="shrink-0" />
+                <span>
+                  {t('superAdmin.viewingAcademy', 'استعراض أكاديمية')}:{' '}
+                  <strong className="text-white">
+                    {formatLocalizedText(academy?.name, currentLang) || t('common.academy', 'الأكاديمية')}
+                  </strong>
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={handleReturnToSuperAdmin}
+                className="flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/30 transition-colors cursor-pointer"
+              >
+                {isRtl ? <ArrowRight size={14} /> : <ArrowLeft size={14} />}
+                <span>{t('superAdmin.returnToGlobalAdmin', 'العودة للوحة المدير العام')}</span>
+              </button>
+            </div>
+          )}
+
           <Suspense fallback={<PageSkeleton />}>
             {loadingData ? <PageSkeleton /> : renderActiveTabContent()}
           </Suspense>
