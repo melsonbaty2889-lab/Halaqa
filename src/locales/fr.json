@@ -1540,6 +1540,12 @@
     "txIdPlaceholder": "أدخل رقم المعاملة أو اسم المحوِّل"
   },
   "superAdmin": {
+    "customDaysLabel": "عدد أيام مخصص:",
+    "customDaysPlaceholder": "مثال: 60",
+    "extend14Days": "+14 يوماً",
+    "extend30Days": "+30 يوماً",
+    "extend7Days": "+7 أيام",
+    "extendSubscriptionTitle": "تمديد اشتراك الأكاديمية",
     "returnToGlobalAdmin": "العودة للوحة المدير العام",
     "viewingAcademy": "استعراض أكاديمية"
   },
