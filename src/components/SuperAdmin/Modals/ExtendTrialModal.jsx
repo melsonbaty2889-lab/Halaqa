@@ -1,18 +1,31 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Clock, X } from 'lucide-react';
+import { Clock, X, Check } from 'lucide-react';
 import { UI } from '@/theme/styles';
 
 export default function ExtendTrialModal({
   extendModalAcademy,
   onClose,
   onExtend,
-  getSafeText
+  getSafeText,
+  processingId
 }) {
   const { t } = useTranslation();
   const [customDays, setCustomDays] = useState('');
+  const [selectedDays, setSelectedDays] = useState(null);
+
+  useEffect(() => {
+    setSelectedDays(null);
+    setCustomDays('');
+  }, [extendModalAcademy?.id]);
 
   if (!extendModalAcademy) return null;
+
+  const isExtending =
+    Boolean(processingId) &&
+    (processingId === extendModalAcademy.id ||
+      processingId === `extend-${extendModalAcademy.id}` ||
+      processingId === 'extend');
 
   const resolveSafeText = (val, defaultVal = '') => {
     if (typeof getSafeText === 'function') {
@@ -24,18 +37,26 @@ export default function ExtendTrialModal({
     return String(val);
   };
 
+  const presetOptions = [
+    { days: 7, label: t('superAdmin.extend7Days', '+7 أيام') },
+    { days: 14, label: t('superAdmin.extend14Days', '+14 يوماً') },
+    { days: 30, label: t('superAdmin.extend30Days', '+30 يوماً') }
+  ];
+
+  const handlePresetExtend = (days) => {
+    setSelectedDays(days);
+    if (typeof onExtend === 'function') {
+      onExtend(extendModalAcademy.id, days);
+    }
+  };
+
   const handleCustomSubmit = (e) => {
     e.preventDefault();
     const days = parseInt(customDays, 10);
     if (Number.isFinite(days) && days > 0 && typeof onExtend === 'function') {
+      setSelectedDays(days);
       onExtend(extendModalAcademy.id, days);
       setCustomDays('');
-    }
-  };
-
-  const handlePresetExtend = (days) => {
-    if (typeof onExtend === 'function') {
-      onExtend(extendModalAcademy.id, days);
     }
   };
 
@@ -49,8 +70,9 @@ export default function ExtendTrialModal({
         <button
           type="button"
           onClick={onClose}
+          disabled={isExtending}
           aria-label={t('common.close', 'إغلاق')}
-          className="absolute top-4 end-4 text-semantic-textMuted hover:text-semantic-textPrimary transition-colors cursor-pointer"
+          className="absolute top-4 end-4 text-semantic-textMuted hover:text-semantic-textPrimary disabled:opacity-40 transition-colors cursor-pointer"
         >
           <X size={18} />
         </button>
@@ -71,30 +93,33 @@ export default function ExtendTrialModal({
 
         {/* خيارات الأيام السريعة */}
         <div className="grid grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={() => handlePresetExtend(7)}
-            className="p-2.5 rounded-xl cursor-pointer font-bold text-xs transition-all bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textPrimary hover:border-semantic-borderHover active:scale-[0.98]"
-          >
-            {t('superAdmin.extend7Days', '+7 أيام')}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handlePresetExtend(14)}
-            className="p-2.5 rounded-xl cursor-pointer font-bold text-xs transition-all bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textPrimary hover:border-semantic-borderHover active:scale-[0.98]"
-          >
-            {t('superAdmin.extend14Days', '+14 يوماً')}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handlePresetExtend(30)}
-            className="p-2.5 rounded-xl cursor-pointer font-bold text-xs transition-all bg-semantic-surfaceSecondary border border-semantic-actionPrimary/40 text-semantic-actionPrimary hover:border-semantic-actionPrimary active:scale-[0.98]"
-          >
-            {t('superAdmin.extend30Days', '+30 يوماً')}
-          </button>
+          {presetOptions.map(({ days, label }) => {
+            const isSelected = selectedDays === days;
+            return (
+              <button
+                key={days}
+                type="button"
+                disabled={isExtending}
+                onClick={() => handlePresetExtend(days)}
+                aria-pressed={isSelected}
+                className={`p-2.5 rounded-xl cursor-pointer font-bold text-xs transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-1 ${
+                  isSelected
+                    ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary ring-2 ring-semantic-actionPrimary/40 shadow-main'
+                    : 'bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textPrimary hover:border-semantic-borderHover'
+                }`}
+              >
+                {isSelected && <Check size={13} className="shrink-0" />}
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
+
+        {isExtending && (
+          <p className="m-0 text-[11px] font-semibold text-semantic-actionPrimary">
+            {t('superAdmin.extendingSubscription', 'جاري تحديث مدة الاشتراك...')}
+          </p>
+        )}
 
         {/* إدخال عدد أيام مخصص */}
         <form onSubmit={handleCustomSubmit} className="pt-3 border-t border-semantic-borderCard space-y-2">
@@ -105,17 +130,23 @@ export default function ExtendTrialModal({
             <input
               type="number"
               min="1"
+              disabled={isExtending}
               placeholder={t('superAdmin.customDaysPlaceholder', 'مثال: 60')}
               value={customDays}
-              onChange={(e) => setCustomDays(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setCustomDays(val);
+                const parsed = parseInt(val, 10);
+                setSelectedDays(Number.isFinite(parsed) && parsed > 0 ? parsed : null);
+              }}
               className={`${UI.input} flex-1 text-xs`}
             />
             <button
               type="submit"
-              disabled={!customDays}
+              disabled={!customDays || isExtending}
               className="px-4 py-2 bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover disabled:opacity-40 text-semantic-textPrimary rounded-xl text-xs font-bold transition-all cursor-pointer"
             >
-              {t('common.confirm', 'تأكيد')}
+              {isExtending ? '...' : t('common.confirm', 'تأكيد')}
             </button>
           </div>
         </form>
@@ -124,7 +155,8 @@ export default function ExtendTrialModal({
         <button
           type="button"
           onClick={onClose}
-          className="w-full bg-transparent border-0 text-semantic-textMuted hover:text-semantic-textPrimary cursor-pointer text-xs transition-colors py-1"
+          disabled={isExtending}
+          className="w-full bg-transparent border-0 text-semantic-textMuted hover:text-semantic-textPrimary disabled:opacity-40 cursor-pointer text-xs transition-colors py-1"
         >
           {t('common.cancel', 'إلغاء')}
         </button>
