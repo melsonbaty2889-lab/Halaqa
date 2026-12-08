@@ -522,6 +522,8 @@
     "emptyHalaqas": "All live halaqas are currently completed. You can start a new halaqa or review today's schedule.",
     "global_admin": "Global Platform Administration",
     "loadingSuperAdmin": "Loading global dashboard...",
+    "noAcademySelectedDesc": "يرجى إنشاء أكاديمية أو الانضمام إلى أكاديمية أولاً لعرض مؤشرات الأداء.",
+    "noAcademySelectedTitle": "لا توجد أكاديمية مرتبطة أو مختارة",
     "platformAdmin": "Platform Admin",
     "sections": {
       "activeHalaqas": "Active Halaqas"
