@@ -29,7 +29,9 @@ export default function Attendance({
   students = [],
   academyId,
   halaqas = [],
-  selectedHalaqaId: initialSelectedHalaqaId = null
+  selectedHalaqaId: initialSelectedHalaqaId = null,
+  session,
+  userRole
 }) {
   const { t, i18n } = useTranslation();
   const [activeMode, setActiveMode] = useState('attendance');
@@ -221,6 +223,8 @@ export default function Attendance({
           <AiRecitation
             academyId={academyId}
             students={recitationStudents}
+            session={session}
+            userRole={userRole}
             isRtl={isRtl}
           />
         ) : (
@@ -338,4 +342,4 @@ export default function Attendance({
       </div>
     </PageLayout>
   );
-    }
+}
