@@ -35,6 +35,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
   const [academies, setAcademies] = useState([]);
   const [pendingSubscriptions, setPendingSubscriptions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [hasInitialData, setHasInitialData] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState('all');
@@ -88,6 +89,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
       setPendingSubscriptions(data.pendingSubscriptions || []);
       setAcademies(data.academies || []);
       hasLoadedOnceRef.current = true;
+      setHasInitialData(true);
     } catch (err) {
       showToast(err.message || 'خطأ في جلب البيانات', 'error');
     } finally {
@@ -98,7 +100,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
   }, [activeTab, sortBy, showToast]);
 
   useEffect(() => {
-    loadData(true);
+    loadData(!hasLoadedOnceRef.current);
   }, [loadData]);
 
   // 🔄 الاستماع للتحديثات اللحظية (Realtime) آمن من التضارب والتكرار
@@ -288,6 +290,35 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     return nameStr.includes(q) || ownerNameStr.includes(q) || ownerEmailStr.includes(q);
   });
 
+  if (loading && !hasInitialData) {
+    return (
+      <div className="w-full bg-semantic-bgPage text-semantic-textPrimary p-4 sm:p-6 rounded-2xl font-cairo" dir="rtl">
+        <div className="flex justify-between items-center mb-6 card-surface p-4 rounded-2xl border border-semantic-borderCard">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 font-bold">
+              <Building2 size={22} />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-semantic-textPrimary m-0">لوحة تحكم المدير العام</h1>
+              <p className="text-xs text-semantic-textSecondary m-0">إدارة أكاديميات منصة مقرأة والاشتراكات</p>
+            </div>
+          </div>
+
+          {onLogout && (
+            <button type="button" onClick={onLogout} className="flex items-center gap-1.5 bg-semantic-dangerBg hover:opacity-90 text-semantic-danger border border-semantic-danger/30 px-3 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer">
+              <LogOut size={15} /> خروج
+            </button>
+          )}
+        </div>
+
+        <div className="text-center py-20 text-semantic-textMuted text-xs">
+          <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-semantic-actionPrimary" />
+          جاري جلب البيانات...
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full bg-semantic-bgPage text-semantic-textPrimary p-3 sm:p-5 rounded-2xl font-cairo" dir="rtl">
       
@@ -392,12 +423,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
       )}
 
       {/* Main Content */}
-      {loading && !hasLoadedOnceRef.current ? (
-        <div className="text-center py-20 text-semantic-textMuted text-xs">
-          <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-semantic-actionPrimary" />
-          جاري جلب البيانات...
-        </div>
-      ) : activeTab === 'pending_subscriptions' ? (
+      {activeTab === 'pending_subscriptions' ? (
         pendingSubscriptions.length === 0 ? (
           <div className="card-surface p-12 text-center text-semantic-textMuted text-xs space-y-2 rounded-2xl border border-semantic-borderCard">
             <CheckCircle size={36} className="mx-auto text-semantic-success/40" />
