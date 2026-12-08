@@ -43,21 +43,24 @@ export default function ExtendTrialModal({
     { days: 30, label: t('superAdmin.extend30Days', '+30 يوماً') }
   ];
 
-  const handlePresetExtend = (days) => {
-    setSelectedDays(days);
-    if (typeof onExtend === 'function') {
-      onExtend(extendModalAcademy.id, days);
-    }
+  const handleSelectPreset = (days) => {
+    setCustomDays('');
+    setSelectedDays((prev) => (prev === days ? null : days));
   };
 
-  const handleCustomSubmit = (e) => {
+  const handleCustomChange = (e) => {
+    const val = e.target.value;
+    setCustomDays(val);
+    const parsed = parseInt(val, 10);
+    setSelectedDays(Number.isFinite(parsed) && parsed > 0 ? parsed : null);
+  };
+
+  const handleConfirmExtend = (e) => {
     e.preventDefault();
-    const days = parseInt(customDays, 10);
-    if (Number.isFinite(days) && days > 0 && typeof onExtend === 'function') {
-      setSelectedDays(days);
-      onExtend(extendModalAcademy.id, days);
-      setCustomDays('');
+    if (!Number.isFinite(selectedDays) || selectedDays <= 0 || typeof onExtend !== 'function') {
+      return;
     }
+    onExtend(extendModalAcademy.id, selectedDays);
   };
 
   return (
@@ -91,16 +94,16 @@ export default function ExtendTrialModal({
           </p>
         </div>
 
-        {/* خيارات الأيام السريعة */}
+        {/* خيارات الأيام السريعة (تحديد فقط دون تطبيق فوري) */}
         <div className="grid grid-cols-3 gap-2">
           {presetOptions.map(({ days, label }) => {
-            const isSelected = selectedDays === days;
+            const isSelected = selectedDays === days && customDays === '';
             return (
               <button
                 key={days}
                 type="button"
                 disabled={isExtending}
-                onClick={() => handlePresetExtend(days)}
+                onClick={() => handleSelectPreset(days)}
                 aria-pressed={isSelected}
                 className={`p-2.5 rounded-xl cursor-pointer font-bold text-xs transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-1 ${
                   isSelected
@@ -115,14 +118,8 @@ export default function ExtendTrialModal({
           })}
         </div>
 
-        {isExtending && (
-          <p className="m-0 text-[11px] font-semibold text-semantic-actionPrimary">
-            {t('superAdmin.extendingSubscription', 'جاري تحديث مدة الاشتراك...')}
-          </p>
-        )}
-
-        {/* إدخال عدد أيام مخصص */}
-        <form onSubmit={handleCustomSubmit} className="pt-3 border-t border-semantic-borderCard space-y-2">
+        {/* إدخال عدد أيام مخصص وتأكيد المدة المختارة */}
+        <form onSubmit={handleConfirmExtend} className="pt-3 border-t border-semantic-borderCard space-y-2">
           <label className="block text-xs font-medium text-semantic-textSecondary text-start">
             {t('superAdmin.customDaysLabel', 'عدد أيام مخصص:')}
           </label>
@@ -133,22 +130,25 @@ export default function ExtendTrialModal({
               disabled={isExtending}
               placeholder={t('superAdmin.customDaysPlaceholder', 'مثال: 60')}
               value={customDays}
-              onChange={(e) => {
-                const val = e.target.value;
-                setCustomDays(val);
-                const parsed = parseInt(val, 10);
-                setSelectedDays(Number.isFinite(parsed) && parsed > 0 ? parsed : null);
-              }}
+              onChange={handleCustomChange}
               className={`${UI.input} flex-1 text-xs`}
             />
             <button
               type="submit"
-              disabled={!customDays || isExtending}
-              className="px-4 py-2 bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover disabled:opacity-40 text-semantic-textPrimary rounded-xl text-xs font-bold transition-all cursor-pointer"
+              disabled={!selectedDays || isExtending}
+              className="px-4 py-2 bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover disabled:opacity-40 text-semantic-textPrimary rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
             >
               {isExtending ? '...' : t('common.confirm', 'تأكيد')}
             </button>
           </div>
+
+          {selectedDays && !isExtending && (
+            <p className="m-0 text-[11px] font-semibold text-semantic-textSecondary text-start">
+              {t('superAdmin.selectedDurationLabel', 'المدة المحددة: {{days}} يوم — اضغط تأكيد للتطبيق', {
+                days: selectedDays
+              })}
+            </p>
+          )}
         </form>
 
         {/* زر الإلغاء */}
