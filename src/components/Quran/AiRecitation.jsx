@@ -75,6 +75,7 @@ export default function AiRecitation({
 
   const [logs, setLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
+  const [logsError, setLogsError] = useState('');
   const [reviewNotes, setReviewNotes] = useState({});
   const [updatingLogId, setUpdatingLogId] = useState(null);
 
@@ -141,6 +142,7 @@ export default function AiRecitation({
   const fetchRecitationLogs = useCallback(async () => {
     if (!academyId) return;
     setLoadingLogs(true);
+    setLogsError('');
     try {
       let query = supabase
         .from('ai_recitation_logs')
@@ -178,10 +180,16 @@ export default function AiRecitation({
       setLogs(enrichedLogs);
     } catch (err) {
       console.error('Error loading ai_recitation_logs:', err);
+      setLogsError(
+        err?.message ||
+          t('aiRecitation.loadLogsError', {
+            defaultValue: 'تعذر تحميل سجل التسميعات الذكية.'
+          })
+      );
     } finally {
       setLoadingLogs(false);
     }
-  }, [academyId, canReviewLogs, selectedStudentId]);
+  }, [academyId, canReviewLogs, selectedStudentId, t]);
 
   useEffect(() => {
     fetchRecitationLogs();
@@ -198,7 +206,7 @@ export default function AiRecitation({
   }, [targetAyahsSlice]);
 
   const compareRecitation = useCallback(
-    (spokenText) => {
+    (spokenText, hasAudio = false) => {
       const normalizedTarget = normalizeQuranText(targetQuranText);
       const normalizedSpoken = normalizeQuranText(spokenText);
 
@@ -206,12 +214,13 @@ export default function AiRecitation({
       const spokenWords = normalizedSpoken ? normalizedSpoken.split(' ') : [];
 
       if (targetWords.length === 0) {
-        return { accuracy_score: 0, mistakes_detected: [] };
+        return { accuracy_score: 0, confidence_score: 0, mistakes_detected: [] };
       }
 
       if (spokenWords.length === 0) {
         return {
           accuracy_score: 0,
+          confidence_score: hasAudio ? 0.35 : 0.1,
           mistakes_detected: targetWords.slice(0, 5).map((word, idx) => ({
             position: idx + 1,
             expected: word,
@@ -253,8 +262,15 @@ export default function AiRecitation({
         Math.min(100, Number(((matchedCount / targetWords.length) * 100).toFixed(2)))
       );
 
+      const coverageRatio = Math.min(1, spokenWords.length / targetWords.length);
+      const rawConfidence = (accuracy / 100) * 0.7 + coverageRatio * 0.3;
+      const confidenceScore = Number(
+        Math.max(0.1, Math.min(0.99, rawConfidence)).toFixed(2)
+      );
+
       return {
         accuracy_score: accuracy,
+        confidence_score: confidenceScore,
         mistakes_detected: mistakes
       };
     },
@@ -332,13 +348,13 @@ export default function AiRecitation({
     setIsRecording(false);
 
     if (transcript.trim()) {
-      setAnalysisResult(compareRecitation(transcript));
+      setAnalysisResult(compareRecitation(transcript, true));
     }
   };
 
   const handleAnalyzeManual = () => {
     setFeedback({ type: '', text: '' });
-    setAnalysisResult(compareRecitation(transcript));
+    setAnalysisResult(compareRecitation(transcript, Boolean(audioBlob || audioBlobUrl)));
   };
 
   const handleReset = () => {
@@ -379,7 +395,8 @@ export default function AiRecitation({
         storedAudioPath = filePath;
       }
 
-      const evaluated = analysisResult || compareRecitation(transcript);
+      const evaluated =
+        analysisResult || compareRecitation(transcript, Boolean(storedAudioPath || audioBlobUrl));
       const surahObj = surahsList.find((s) => s.number === Number(selectedSurah));
 
       const payload = {
@@ -390,6 +407,7 @@ export default function AiRecitation({
         ai_transcript: transcript.trim(),
         mistakes_detected: evaluated.mistakes_detected,
         accuracy_score: evaluated.accuracy_score,
+        confidence_score: evaluated.confidence_score,
         status: 'pending_review'
       };
 
@@ -414,7 +432,8 @@ export default function AiRecitation({
             surah_name: surahObj?.name || String(selectedSurah),
             from_ayah: Number(fromAyah),
             to_ayah: Number(toAyah),
-            accuracy_score: evaluated.accuracy_score
+            accuracy_score: evaluated.accuracy_score,
+            confidence_score: evaluated.confidence_score
           }
         }
       ]);
@@ -443,12 +462,14 @@ export default function AiRecitation({
 
     try {
       const noteText = (reviewNotes[logId] || '').trim();
+      const reviewedAt = new Date().toISOString();
       const { error } = await supabase
         .from('ai_recitation_logs')
         .update({
           status: newStatus,
           teacher_notes: noteText || null,
-          reviewed_by: session?.user?.id || null
+          reviewed_by: session?.user?.id || null,
+          reviewed_at: reviewedAt
         })
         .eq('id', logId)
         .eq('academy_id', academyId);
@@ -464,7 +485,8 @@ export default function AiRecitation({
           entity_id: logId,
           details: {
             status: newStatus,
-            teacher_notes: noteText || null
+            teacher_notes: noteText || null,
+            reviewed_at: reviewedAt
           }
         }
       ]);
@@ -770,6 +792,8 @@ export default function AiRecitation({
           <div className="py-6 flex justify-center text-semantic-actionPrimary">
             <Loader2 className="w-6 h-6 animate-spin" />
           </div>
+        ) : logsError ? (
+          <div className={`${UI.errorText} text-center py-4`}>{logsError}</div>
         ) : logs.length === 0 ? (
           <p className="text-xs text-semantic-textSecondary text-center py-6">
             {t('aiRecitation.noLogs', {
