@@ -117,37 +117,43 @@ export function useSubscription(explicitAcademyId?: string | null): UseSubscript
       if (subRes.error) throw subRes.error;
 
       const subData = subRes.data as SaasSubscription | null;
-      const academyData = academyRes.data;
+      const academyIsActive = academyRes.data?.is_active !== false;
 
-      // استدعاء RPC للحسابات
-      const { data: rpcData } = await supabase
-        .rpc('get_academy_subscription_status', { target_academy_id: academyId });
-
-      const computed = Array.isArray(rpcData) && rpcData.length > 0 ? rpcData[0] : null;
+      let computed: any = null;
+      try {
+        const { data: rpcData } = await supabase
+          .rpc('get_academy_subscription_status', { target_academy_id: academyId });
+        computed = Array.isArray(rpcData) && rpcData.length > 0 ? rpcData[0] : null;
+      } catch {
+        computed = null;
+      }
 
       setSubscription(subData);
 
-      // حساب احتياطي مباشر
       const now = new Date();
-      const targetExpiryStr = subData?.expires_at || subData?.trial_ends_at;
+      const isTrialStatus = subData?.status === 'trial';
+      const targetExpiryStr = isTrialStatus
+        ? (subData?.trial_ends_at || subData?.expires_at)
+        : (subData?.expires_at || subData?.trial_ends_at);
 
       let calcDays = 0;
-      let calcIsActive = Boolean(academyData?.is_active);
-      let calcIsTrial = false;
+      let hasValidTime = false;
 
       if (targetExpiryStr) {
         const expiryDate = new Date(targetExpiryStr);
         const diffTime = expiryDate.getTime() - now.getTime();
         calcDays = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
-        calcIsActive = diffTime > 0 || Boolean(academyData?.is_active);
-        calcIsTrial = !subData?.expires_at && Boolean(subData?.trial_ends_at);
+        hasValidTime = diffTime > 0;
       }
 
-      const finalIsActive = computed ? Boolean(computed.is_active) : calcIsActive;
+      const calcIsActive = academyIsActive && (subData?.status === 'active' ? hasValidTime || !targetExpiryStr : hasValidTime);
+
+      const finalIsActive = computed ? Boolean(computed.is_active) && academyIsActive : calcIsActive;
+      const finalIsTrial = computed ? Boolean(computed.is_trial) : (isTrialStatus && hasValidTime);
 
       setComputedData({
         isActive: finalIsActive,
-        isTrial: computed ? Boolean(computed.is_trial) : calcIsTrial,
+        isTrial: finalIsTrial,
         daysRemaining: computed ? Number(computed.days_remaining) || 0 : calcDays,
         status: computed?.status || subData?.status || (finalIsActive ? 'active' : 'trial'),
       });
