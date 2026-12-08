@@ -12,17 +12,20 @@ export default function SidebarWidget({
   isRtl,
   effectiveDaysLeft,
   preferredCalendar = 'gregorian',
+  isSuperAdmin = false,
   t
 }) {
   const { i18n } = useTranslation();
-  
+
   const currentLang = useMemo(() => {
     const rawLang = i18n.language || (isRtl ? 'ar' : 'en');
     return rawLang.split('-')[0].toLowerCase();
   }, [i18n.language, isRtl]);
 
   const translate = (key, fallback) => {
-    if (typeof t === 'function') return t(key, fallback);
+    if (typeof t === 'function') {
+      return t(key, { defaultValue: fallback });
+    }
     return fallback;
   };
 
@@ -33,7 +36,7 @@ export default function SidebarWidget({
 
   const { formattedTime, primaryDate, secondaryDate } = useMemo(() => {
     let timeStr = '';
-    
+
     if (academyTime) {
       if (currentLang === 'ar') timeStr = toArNums(academyTime);
       else if (currentLang === 'ur') timeStr = toUrNums(academyTime);
@@ -55,12 +58,12 @@ export default function SidebarWidget({
   const isLifetime = effectiveDaysLeft === Infinity;
 
   return (
-    <div 
+    <div
       className="p-2.5 rounded-xl mb-3 flex items-center justify-between gap-2 shadow-sm backdrop-blur-md select-none bg-semantic-surfaceCard border border-semantic-borderCard transition-colors duration-200"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      {/* التوقيت - تم إزالة font-mono لتوحيد خط المشروع الرئيسي */}
-      <div 
+      {/* التوقيت */}
+      <div
         className="flex items-center gap-1.5 text-[11.5px] font-bold shrink-0 text-brandEmerald-light"
         title={translate('common.currentTime', 'الوقت الحالي')}
       >
@@ -70,14 +73,14 @@ export default function SidebarWidget({
 
       {/* التاريخ الرئيسي المعتمد والتاريخ الثانوي */}
       <div className="flex flex-col items-center justify-center min-w-0 flex-1 px-1 text-center">
-        <span 
-          dir="auto" 
+        <span
+          dir="auto"
           className="text-[11.5px] font-bold leading-tight whitespace-nowrap text-brandEmerald-light"
         >
           {primaryDate}
         </span>
-        <span 
-          dir="auto" 
+        <span
+          dir="auto"
           className="text-[10px] font-medium leading-tight whitespace-nowrap opacity-90 text-semantic-textMuted"
         >
           {secondaryDate}
@@ -85,18 +88,18 @@ export default function SidebarWidget({
       </div>
 
       {/* زر الترقية */}
-      {!isLifetime && (
+      {!isLifetime && !isSuperAdmin && (
         <button
           type="button"
           onClick={() => {
             if (typeof setActiveTab === 'function') setActiveTab('subscriptions');
             if (isMobile && typeof setSidebarOpen === 'function') setSidebarOpen(false);
           }}
-          aria-label={translate('common.upgrade', isRtl ? 'ترقية الحساب' : 'Upgrade Account')}
+          aria-label={translate('common.upgradeAccount', 'ترقية الحساب')}
           className="px-2.5 py-1 bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover text-semantic-textPrimary border-0 rounded-lg font-bold text-[11px] cursor-pointer flex items-center gap-1 shrink-0 shadow-[0_2px_8px_var(--color-action-primary-glow)] hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-semantic-actionPrimary/50 transition-all duration-150"
         >
           <Zap size={11} className="fill-current shrink-0 text-semantic-textPrimary" aria-hidden="true" />
-          <span>{translate('common.upgrade', isRtl ? 'ترقية' : 'Upgrade')}</span>
+          <span>{translate('common.upgrade', 'ترقية')}</span>
         </button>
       )}
     </div>
