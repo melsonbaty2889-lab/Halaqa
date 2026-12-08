@@ -82,3 +82,38 @@ export const formatJuzName = (juzNumber, lang = 'ar') => {
   }
   return `Juz ${num}`;
 };
+
+/**
+ * 4. تحويل الأرقام إلى أرقام عربية هندية
+ */
+export const toArabicIndic = (num) => {
+  return String(num ?? '').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+};
+
+/**
+ * 5. مصادر صور صفحات المصحف المصور (1 - 604)
+ */
+export const getMushafPageSources = (pageNum) => {
+  const p = Math.max(1, Math.min(604, Number(pageNum) || 1));
+  const padded = String(p).padStart(3, '0');
+  return [
+    `https://everyayah.com/data/pageimages/page${padded}.png`,
+    `https://everyayah.com/data/pageimages/page${p}.png`,
+    `https://quran-images-api.vercel.app/images/page/${padded}.png`,
+    `https://cdn.quran.com/images/page/${p}.png`
+  ];
+};
+
+/**
+ * 6. إزالة البسملة المكررة من مطلع الآية الأولى (باستثناء الفاتحة والتوبة)
+ */
+export const cleanAyahText = (text, ayahNumber, surahNumber) => {
+  if (!text) return '';
+  if (ayahNumber === 1 && surahNumber !== 1 && surahNumber !== 9) {
+    return text.replace(
+      /^(بِسْمِ \u0627\u0644\u0644\u0651\u064E\u0647\u0650 \u0627\u0644\u0631\u0651\u064E\u062d\u0651\u064E\u0625\u0645\u0670\u0646\u0650 \u0627\u0644\u0631\u0651\u064E\u062d\u0650\u064A\u0645\u0650|بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ)\s*/,
+      ''
+    );
+  }
+  return text;
+};
