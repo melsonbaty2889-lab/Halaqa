@@ -1535,6 +1535,10 @@
     "txIdLabel": "رقم عملية التحويل / المرجع (اختياري)",
     "txIdPlaceholder": "أدخل رقم المعاملة أو اسم المحوِّل"
   },
+  "superAdmin": {
+    "returnToGlobalAdmin": "العودة للوحة المدير العام",
+    "viewingAcademy": "استعراض أكاديمية"
+  },
   "switchToActiveBtn": "الانتقال إلى الحلقات النشطة",
   "switchToArchivedBtn": "الانتقال إلى التبويب المؤرشف",
   "targetAudience": "الفئة المستهدفة",

@@ -1288,6 +1288,10 @@
     "txIdLabel": "Transfer / Reference Number (Optional)",
     "txIdPlaceholder": "Enter transaction ID or sender name"
   },
+  "superAdmin": {
+    "returnToGlobalAdmin": "العودة للوحة المدير العام",
+    "viewingAcademy": "استعراض أكاديمية"
+  },
   "targetAudienceLabel": "Target Audience",
   "teacher": {
     "name": "Teacher"

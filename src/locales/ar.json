@@ -1252,6 +1252,10 @@
     "txIdLabel": "رقم عملية التحويل / المرجع (اختياري)",
     "txIdPlaceholder": "أدخل رقم المعاملة أو اسم المحوِّل"
   },
+  "superAdmin": {
+    "returnToGlobalAdmin": "العودة للوحة المدير العام",
+    "viewingAcademy": "استعراض أكاديمية"
+  },
   "targetAudienceLabel": "الفئة المستهدفة",
   "teacher": {
     "name": "المعلم"
