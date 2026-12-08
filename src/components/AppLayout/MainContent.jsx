@@ -1,6 +1,7 @@
 /* src/components/AppLayout/MainContent.jsx */
 import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Loader2, Clock, LogOut, AlertTriangle, RefreshCw, ShieldAlert } from 'lucide-react';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { supabase } from '@/lib/supabase';
@@ -20,14 +21,6 @@ const CreateAcademy = lazy(() => import('@/components/Auth/CreateAcademy'));
 const AdminDashboard = lazy(() => import('@/components/SuperAdmin/AdminDashboard'));
 const SubscriptionPage = lazy(() => import('@/components/SaaS/SubscriptionPage'));
 
-const getText = (tFunc, key, fallback) => {
-  if (typeof tFunc === 'function') {
-    const res = tFunc(key, { defaultValue: fallback });
-    if (res && res !== key) return res;
-  }
-  return fallback;
-};
-
 const FullPageLoader = ({ label }) => {
   return (
     <div className="bg-transparent min-h-screen flex flex-col items-center justify-center text-semantic-actionPrimary gap-3 font-cairo">
@@ -42,6 +35,7 @@ const FullPageLoader = ({ label }) => {
 export default function MainContent() {
   useDocumentTitle();
   const location = useLocation();
+  const { t } = useTranslation();
 
   const {
     appState,
@@ -53,7 +47,6 @@ export default function MainContent() {
     logout,
     refreshStatus,
     userRole,
-    t,
   } = useAcademy();
   const [authView, setAuthView] = useState('login');
   const [prefilledEmail, setPrefilledEmail] = useState('');
@@ -111,11 +104,7 @@ export default function MainContent() {
   const getSuspensionReason = useCallback(() => {
     const reason = academy?.suspension_reason || academy?.status_reason;
     if (!reason) {
-      return getText(
-        t,
-        'suspension.default_reason',
-        'تم إيقاف هذه الأكاديمية مؤقتاً من قبل إدارة المنصة.'
-      );
+      return t('suspension.default_reason', 'تم إيقاف هذه الأكاديمية مؤقتاً من قبل إدارة المنصة.');
     }
 
     if (typeof reason === 'object' && reason !== null) {
@@ -147,7 +136,7 @@ export default function MainContent() {
   return (
     <Suspense
       fallback={
-        <FullPageLoader label={getText(t, 'system.loading', 'جاري تحميل المنظومة...')} />
+        <FullPageLoader label={t('system.loading', 'جاري تحميل المنظومة...')} />
       }
     >
       {isUpdatePasswordRoute ? (
@@ -160,7 +149,7 @@ export default function MainContent() {
       ) : (
         <>
           {(appState === 'LOADING' || !appState) && (
-            <FullPageLoader label={getText(t, 'system.loading', 'جاري تحميل المنظومة...')} />
+            <FullPageLoader label={t('system.loading', 'جاري تحميل المنظومة...')} />
           )}
 
           {appState === 'UNAUTHENTICATED' && !isNeedsRoleSelection && (
@@ -194,39 +183,35 @@ export default function MainContent() {
               <div className="w-full max-w-lg card-surface p-10 rounded-[20px] text-center border border-semantic-borderCard shadow-main">
                 <Clock size={40} className="text-semantic-actionPrimary mx-auto mb-5" />
                 <h2 className="text-semantic-textPrimary text-xl font-bold mb-4">
-                  {getText(t, 'approval.pending_title', 'طلبك قيد المراجعة')}
+                  {t('approval.pending_title', 'طلبك قيد المراجعة')}
                 </h2>
                 <p className="text-semantic-textSecondary mb-6 leading-relaxed">
-                  {getText(
-                    t,
-                    'approval.pending_desc',
-                    'حسابك وأكاديميتك قيد التدقيق والموافقة من قبل الإدارة العامة للمنصة.'
-                  )}
+                  {t('approval.pending_desc', 'حسابك وأكاديميتك قيد التدقيق والموافقة من قبل الإدارة العامة للمنصة.')}
                 </p>
                 <div className="flex gap-3 justify-center flex-wrap">
                   <button
                     type="button"
                     onClick={handleManualRefresh}
                     disabled={isRefreshing}
-                    aria-label={getText(t, 'approval.refresh_status', 'تحديث حالة الطلب')}
-                    title={getText(t, 'approval.refresh_status', 'تحديث حالة الطلب')}
+                    aria-label={t('approval.refresh_status', 'تحديث حالة الطلب')}
+                    title={t('approval.refresh_status', 'تحديث حالة الطلب')}
                     className="btn-primary !w-auto px-5 min-h-[44px] disabled:opacity-50"
                   >
                     <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
                     {isRefreshing
-                      ? getText(t, 'common.checking', 'جاري الفحص...')
-                      : getText(t, 'approval.refresh_status', 'تحديث حالة الطلب')}
+                      ? t('common.checking', 'جاري الفحص...')
+                      : t('approval.refresh_status', 'تحديث حالة الطلب')}
                   </button>
 
                   <button
                     type="button"
                     onClick={logout}
-                    aria-label={getText(t, 'common.logout', 'تسجيل الخروج')}
-                    title={getText(t, 'common.logout', 'تسجيل الخروج')}
+                    aria-label={t('common.logout', 'تسجيل الخروج')}
+                    title={t('common.logout', 'تسجيل الخروج')}
                     className="px-5 min-h-[44px] bg-transparent text-semantic-danger border border-semantic-danger rounded-xl font-bold flex items-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
                   >
                     <LogOut size={16} />
-                    {getText(t, 'common.logout', 'تسجيل الخروج')}
+                    {t('common.logout', 'تسجيل الخروج')}
                   </button>
                 </div>
               </div>
@@ -240,11 +225,11 @@ export default function MainContent() {
                   <ShieldAlert size={36} />
                 </div>
                 <h2 className="text-semantic-textPrimary mb-3 text-2xl font-bold">
-                  {getText(t, 'suspension.title', 'تم إيقاف حساب الأكاديمية')}
+                  {t('suspension.title', 'تم إيقاف حساب الأكاديمية')}
                 </h2>
                 <div className="bg-semantic-surfaceInput p-4 rounded-xl border border-semantic-borderCard mb-6 text-start">
                   <span className="text-xs text-semantic-textSecondary block mb-1">
-                    {getText(t, 'suspension.reason_label', 'سبب الإيقاف:')}
+                    {t('suspension.reason_label', 'سبب الإيقاف:')}
                   </span>
                   <p className="text-semantic-danger m-0 text-sm leading-relaxed">
                     {getSuspensionReason()}
@@ -255,25 +240,25 @@ export default function MainContent() {
                     type="button"
                     onClick={handleManualRefresh}
                     disabled={isRefreshing}
-                    aria-label={getText(t, 'common.refresh', 'إعادة التحديث')}
-                    title={getText(t, 'common.refresh', 'إعادة التحديث')}
+                    aria-label={t('common.refresh', 'إعادة التحديث')}
+                    title={t('common.refresh', 'إعادة التحديث')}
                     className="btn-primary !w-auto px-5 min-h-[44px] disabled:opacity-50"
                   >
                     <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
                     {isRefreshing
-                      ? getText(t, 'common.checking', 'جاري التحقق...')
-                      : getText(t, 'common.refresh', 'إعادة التحديث')}
+                      ? t('common.checking', 'جاري التحقق...')
+                      : t('common.refresh', 'إعادة التحديث')}
                   </button>
 
                   <button
                     type="button"
                     onClick={logout}
-                    aria-label={getText(t, 'common.logout', 'تسجيل الخروج')}
-                    title={getText(t, 'common.logout', 'تسجيل الخروج')}
+                    aria-label={t('common.logout', 'تسجيل الخروج')}
+                    title={t('common.logout', 'تسجيل الخروج')}
                     className="px-5 min-h-[44px] bg-transparent text-semantic-danger border border-semantic-danger rounded-xl font-bold flex items-center gap-2 cursor-pointer transition-all active:scale-[0.99]"
                   >
                     <LogOut size={16} />
-                    {getText(t, 'common.logout', 'تسجيل الخروج')}
+                    {t('common.logout', 'تسجيل الخروج')}
                   </button>
                 </div>
               </div>
@@ -395,7 +380,7 @@ export default function MainContent() {
               <div className="bg-transparent min-h-screen flex flex-col justify-center items-center text-semantic-textPrimary font-cairo p-5 text-center">
                 <AlertTriangle size={40} className="text-semantic-danger mb-4" />
                 <h2 className="mb-2 text-xl font-bold">
-                  {getText(t, 'system.unknown_state_title', 'عذراً، حالة النظام غير معرفة')}
+                  {t('system.unknown_state_title', 'عذراً، حالة النظام غير معرفة')}
                 </h2>
                 <p className="text-semantic-textSecondary mb-2">
                   App State:{' '}
@@ -404,11 +389,11 @@ export default function MainContent() {
                 <button
                   type="button"
                   onClick={logout}
-                  aria-label={getText(t, 'common.logout', 'تسجيل الخروج')}
-                  title={getText(t, 'common.logout', 'تسجيل الخروج')}
+                  aria-label={t('common.logout', 'تسجيل الخروج')}
+                  title={t('common.logout', 'تسجيل الخروج')}
                   className="btn-primary !w-auto px-6 min-h-[44px]"
                 >
-                  {getText(t, 'common.logout', 'تسجيل الخروج')}
+                  {t('common.logout', 'تسجيل الخروج')}
                 </button>
               </div>
             )}
