@@ -1,10 +1,13 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Building2, Clock, CheckCircle, DollarSign } from 'lucide-react';
 import { formatCurrencyAmount } from '@/utils/subscriptionUtils';
 
 export default function AdminStatsCards({ stats = {} }) {
+  const { t } = useTranslation();
+
   const safeNumber = (val) => {
-    if (typeof val === 'number') return val;
+    if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
     if (typeof val === 'string') return Number(val) || 0;
     return 0;
   };
@@ -13,8 +16,8 @@ export default function AdminStatsCards({ stats = {} }) {
     totalAcademiesCount: safeNumber(stats?.totalAcademiesCount),
     pendingCount: safeNumber(stats?.pendingCount),
     activeCount: safeNumber(stats?.activeCount),
-    totalRevenue: typeof stats?.totalRevenue === 'object' && stats?.totalRevenue !== null 
-      ? stats.totalRevenue 
+    totalRevenue: typeof stats?.totalRevenue === 'object' && stats?.totalRevenue !== null
+      ? stats.totalRevenue
       : { EGP: safeNumber(stats?.totalRevenue) }
   };
 
@@ -22,15 +25,15 @@ export default function AdminStatsCards({ stats = {} }) {
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 mb-5 font-cairo" dir="rtl">
-      
+
       {/* 1. إجمالي الأكاديميات */}
-      <div className="relative overflow-hidden card-surface p-3 sm:p-4 rounded-xl border border-semantic-borderCard shadow-sm transition-all">
-        <div className="absolute top-0 right-0 w-1 h-full bg-sky-500" />
+      <div className="relative overflow-hidden card-surface p-3 sm:p-4 rounded-xl border border-semantic-borderCard shadow-main transition-all">
+        <div className="absolute top-0 end-0 w-1 h-full bg-semantic-textSecondary" />
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[11px] sm:text-xs font-semibold text-semantic-textSecondary truncate">
-            إجمالي الأكاديميات
+            {t('superAdmin.totalAcademies', 'إجمالي الأكاديميات')}
           </span>
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 shrink-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput flex items-center justify-center text-semantic-textPrimary shrink-0">
             <Building2 size={15} />
           </div>
         </div>
@@ -40,45 +43,45 @@ export default function AdminStatsCards({ stats = {} }) {
       </div>
 
       {/* 2. معلقة المراجعة */}
-      <div className="relative overflow-hidden card-surface p-3 sm:p-4 rounded-xl border border-semantic-borderCard shadow-sm transition-all">
-        <div className="absolute top-0 right-0 w-1 h-full bg-amber-500" />
+      <div className="relative overflow-hidden card-surface p-3 sm:p-4 rounded-xl border border-semantic-borderCard shadow-main transition-all">
+        <div className="absolute top-0 end-0 w-1 h-full bg-semantic-actionPrimary" />
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[11px] sm:text-xs font-semibold text-semantic-textSecondary truncate">
-            معلقة المراجعة
+            {t('superAdmin.pendingReview', 'معلقة المراجعة')}
           </span>
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-semantic-surfaceSecondary border border-semantic-actionPrimary/30 flex items-center justify-center text-semantic-actionPrimary shrink-0">
             <Clock size={15} />
           </div>
         </div>
-        <div className="text-xl sm:text-2xl font-black text-amber-400">
+        <div className="text-xl sm:text-2xl font-black text-semantic-actionPrimary">
           {safeStats.pendingCount}
         </div>
       </div>
 
       {/* 3. نشطة */}
-      <div className="relative overflow-hidden card-surface p-3 sm:p-4 rounded-xl border border-semantic-borderCard shadow-sm transition-all">
-        <div className="absolute top-0 right-0 w-1 h-full bg-emerald-500" />
+      <div className="relative overflow-hidden card-surface p-3 sm:p-4 rounded-xl border border-semantic-borderCard shadow-main transition-all">
+        <div className="absolute top-0 end-0 w-1 h-full bg-semantic-success" />
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[11px] sm:text-xs font-semibold text-semantic-textSecondary truncate">
-            نشطة
+            {t('superAdmin.activeAcademies', 'نشطة')}
           </span>
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-semantic-successBg border border-semantic-successBorder flex items-center justify-center text-semantic-success shrink-0">
             <CheckCircle size={15} />
           </div>
         </div>
-        <div className="text-xl sm:text-2xl font-black text-emerald-400">
+        <div className="text-xl sm:text-2xl font-black text-semantic-success">
           {safeStats.activeCount}
         </div>
       </div>
 
       {/* 4. إجمالي الإيرادات */}
-      <div className="relative overflow-hidden card-surface p-3 sm:p-4 rounded-xl border border-semantic-borderCard shadow-sm transition-all">
-        <div className="absolute top-0 right-0 w-1 h-full bg-indigo-500" />
+      <div className="relative overflow-hidden card-surface p-3 sm:p-4 rounded-xl border border-semantic-borderCard shadow-main transition-all">
+        <div className="absolute top-0 end-0 w-1 h-full bg-semantic-actionPrimary" />
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[11px] sm:text-xs font-semibold text-semantic-textSecondary truncate">
-            إجمالي الإيرادات
+            {t('superAdmin.totalRevenue', 'إجمالي الإيرادات')}
           </span>
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-semantic-surfaceSecondary border border-semantic-borderCard flex items-center justify-center text-semantic-actionPrimary shrink-0">
             <DollarSign size={15} />
           </div>
         </div>
