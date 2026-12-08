@@ -5,18 +5,20 @@ import PromoCodeInput from './components/PromoCodeInput';
 import PlanCard from './components/PlanCard';
 import PaymentSection from './PaymentSection';
 import { supabase } from '@/lib/supabase';
+import { useAcademy } from '@/context/AcademyContext';
 import { UI } from '@/theme/styles';
 import { ArrowLeft, CheckCircle2, Receipt, Tag } from 'lucide-react';
-import { 
-  SUBSCRIPTION_PLANS, 
-  validateCoupon, 
+import {
+  SUBSCRIPTION_PLANS,
+  validateCoupon,
   calculateFinalPrice,
   detectUserCurrencyRegion
 } from '@/constants/subscriptionData';
 
-export default function SubscriptionPage({ onBack }) {
+export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
   const { t, i18n } = useTranslation();
-  
+  const { academy, profile } = useAcademy();
+
   const isRTL = i18n.dir ? i18n.dir() === 'rtl' : i18n.language === 'ar';
 
   const [region, setRegion] = useState(() => detectUserCurrencyRegion());
@@ -81,7 +83,7 @@ export default function SubscriptionPage({ onBack }) {
   }, [currentRegionData, i18n.language, t]);
 
   const activePlanObj = useMemo(() => {
-    return plans.find(p => p.id === selectedPlan) || plans[0];
+    return plans.find((p) => p.id === selectedPlan) || plans[0];
   }, [plans, selectedPlan]);
 
   const basePrice = activePlanObj.basePrice;
@@ -119,30 +121,38 @@ export default function SubscriptionPage({ onBack }) {
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError || !user) throw new Error('المستخدم غير مسجل الدخول');
 
-      const { data: profileData, error: profileError } = await supabase
-        .from('profiles')
-        .select('academy_id')
-        .eq('id', user.id)
-        .single();
+      let resolvedAcademyId = propAcademyId || academy?.id || profile?.academy_id || null;
 
-      if (profileError || !profileData?.academy_id) {
-        throw new Error('لم يتم العثور على الأكاديمية المرتبطة بالحساب');
+      if (!resolvedAcademyId) {
+        const { data: profileData, error: profileError } = await supabase
+          .from('profiles')
+          .select('academy_id')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        if (profileError) throw profileError;
+        resolvedAcademyId = profileData?.academy_id || null;
       }
 
-      const academyId = profileData.academy_id;
+      if (!resolvedAcademyId) {
+        throw new Error('لم يتم العثور على الأكاديمية المرتبطة بالحساب');
+      }
 
       let receiptUrl = null;
       if (receiptFile && supabase?.storage) {
         const fileExt = receiptFile.name.split('.').pop();
-        const fileName = `${Date.now()}_${Math.random().toString(7)}.${fileExt}`;
-        
+        const uniquePart = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+        const fileName = `${resolvedAcademyId}/${uniquePart}.${fileExt}`;
+
         const { error: uploadError } = await supabase.storage
           .from('subscription-receipts')
           .upload(fileName, receiptFile);
 
         if (!uploadError) {
           const { data } = supabase.storage.from('subscription-receipts').getPublicUrl(fileName);
-          receiptUrl = data?.publicUrl;
+          receiptUrl = data?.publicUrl || null;
         } else {
           console.error('خطأ أثناء رفع الإشعار:', uploadError);
         }
@@ -158,19 +168,19 @@ export default function SubscriptionPage({ onBack }) {
 
       const { error: insertError } = await supabase
         .from('saas_subscriptions')
-        .upsert([
+        .insert([
           {
-            academy_id: academyId,
+            academy_id: resolvedAcademyId,
             payer_id: user.id,
             plan_duration: selectedPlan,
             status: 'pending_verification',
-            payment_gateway: methodId || 'manual',
+            payment_gateway: methodId || (isManual ? 'manual' : 'online'),
             price: finalPrice,
             currency: currentRegionData.defaultCurrency || 'EGP',
             starts_at: now.toISOString(),
             expires_at: expiresAt.toISOString(),
             metadata: {
-              region: region,
+              region,
               transaction_ref: txId,
               receipt_url: receiptUrl,
               discount_applied: appliedDiscount,
@@ -179,7 +189,7 @@ export default function SubscriptionPage({ onBack }) {
             },
             updated_at: now.toISOString()
           }
-        ], { onConflict: 'academy_id' });
+        ]);
 
       if (insertError) throw insertError;
 
@@ -190,20 +200,21 @@ export default function SubscriptionPage({ onBack }) {
     } finally {
       setLoading(false);
     }
-  }, [selectedPlan, region, txId, appliedDiscount, finalPrice, basePrice, promoCode, currentRegionData]);
+  }, [propAcademyId, academy?.id, profile?.academy_id, selectedPlan, region, txId, appliedDiscount, finalPrice, basePrice, promoCode, currentRegionData]);
 
   return (
-    <div 
+    <div
       className="min-h-screen bg-semantic-bgMain text-semantic-textPrimary py-10 px-4 transition-colors duration-200 font-cairo"
       dir={isRTL ? 'rtl' : 'ltr'}
     >
       <div className="max-w-4xl mx-auto space-y-8">
-        
+
         {!isSubmitted && (
           <>
             <div className="flex items-center justify-start pb-4 border-b border-semantic-borderCard">
-              <button 
-                onClick={onBack} 
+              <button
+                type="button"
+                onClick={onBack}
                 aria-label={t('subscription.backToDashboard', 'العودة إلى لوحة التحكم')}
                 className={`${UI.card} flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer border hover:opacity-90 text-semantic-textSecondary`}
               >
@@ -233,6 +244,7 @@ export default function SubscriptionPage({ onBack }) {
               {t('subscription.successDesc', 'جاري مراجعة إشعار التحويل وتفعيل خطة الاشتراك الخاصة بأكاديميتك في أقرب وقت.')}
             </p>
             <button
+              type="button"
               onClick={onBack}
               className={`${UI.btnEmerald} mt-6 px-6 py-3.5 rounded-xl text-xs sm:text-sm font-bold w-full transition-all cursor-pointer shadow-lg`}
             >
@@ -241,17 +253,17 @@ export default function SubscriptionPage({ onBack }) {
           </div>
         ) : (
           <>
-            <RegionSelector 
-              region={region} 
-              setRegion={setRegion} 
-              isRTL={isRTL} 
+            <RegionSelector
+              region={region}
+              setRegion={setRegion}
+              isRTL={isRTL}
             />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {plans.map((p) => {
                 const itemFinalPrice = calculateFinalPrice(p.basePrice, appliedDiscount);
                 return (
-                  <PlanCard 
+                  <PlanCard
                     key={p.id}
                     plan={p}
                     isSelected={selectedPlan === p.id}
@@ -264,7 +276,7 @@ export default function SubscriptionPage({ onBack }) {
               })}
             </div>
 
-            <PromoCodeInput 
+            <PromoCodeInput
               promoCode={promoCode}
               setPromoCode={setPromoCode}
               onApply={handleApplyPromo}
@@ -308,7 +320,7 @@ export default function SubscriptionPage({ onBack }) {
               </div>
             </div>
 
-            <PaymentSection 
+            <PaymentSection
               region={region}
               txId={txId}
               setTxId={setTxId}
