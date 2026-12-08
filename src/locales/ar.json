@@ -688,6 +688,8 @@
     "weeklyQuest": "التحدي الأسبوعي"
   },
   "halaqa": {
+    "invalid_academy_id": "معرف الأكاديمية غير صالح أو مفقود",
+    "missing_academy_error": "خطأ: لم يتم التعرف على معرف الأكاديمية النشطة. يرجى إعادة اختيار الأكاديمية أو تنشيط الصفحة.",
     "unassigned": "غير معين"
   },
   "halaqaNameLabel": "اسم الحلقة",
@@ -1270,6 +1272,7 @@
     "complexLabel": "المجمع:",
     "customDaysLabel": "عدد أيام مخصص:",
     "customDaysPlaceholder": "مثال: 60",
+    "editWarning": "أي تعديل هنا سيُحفظ مباشرة في بيانات الأكاديمية.",
     "enterAcademy": "دخول للأكاديمية",
     "enterOwnerPhoneDesc": "أدخل رقم هاتف مالك أكاديمية ({{name}}) لتفعيل التواصل عبر الواتساب:",
     "enterOwnerPhoneTitle": "إدخال رقم هاتف المالك",
@@ -1311,6 +1314,7 @@
   },
   "system": {
     "loading": "جاري تحميل المنظومة...",
+    "section_load_error": "تعذر تحميل هذا القسم، يرجى إعادة تنشيط الصفحة.",
     "unknown_state_title": "عذراً، حالة النظام غير معرفة"
   },
   "targetAudienceLabel": "الفئة المستهدفة",
