@@ -6,7 +6,7 @@ import { formatHijriDate } from '@/utils/dateUtils';
 import { useAcademy } from '@/context/AcademyContext';
 import { useSubscription } from '@/hooks/useSubscription';
 import { getMenuSections } from '@/constants/sidebarMenu';
-import { ROLES, sanitizeRole } from '@/constants/roles';
+import { ROLES, sanitizeRole, isSuperAdmin } from '@/constants/roles';
 
 import AcademySelector from './AcademySelector';
 import SidebarWidget from './SidebarWidget';
@@ -35,7 +35,7 @@ export default function Sidebar({
 
   const { academy: contextAcademy, academiesList, setAcademy } = useAcademy();
   const { i18n } = useTranslation();
-  
+
   const currentLang = i18n.language || (isRtl ? 'ar' : 'en');
   const isRtlMode = i18n.dir ? i18n.dir(currentLang) === 'rtl' : ['ar', 'ur'].includes(currentLang);
   const currentDir = isRtlMode ? 'rtl' : 'ltr';
@@ -55,6 +55,10 @@ export default function Sidebar({
     return sanitizeRole(userRole) || ROLES.ADMIN;
   }, [userRole]);
 
+  const isPlatformSuperAdmin = useMemo(() => {
+    return isSuperAdmin(cleanUserRole);
+  }, [cleanUserRole]);
+
   const menuSections = useMemo(() => {
     return getMenuSections(safeT, cleanUserRole);
   }, [safeT, cleanUserRole]);
@@ -67,7 +71,7 @@ export default function Sidebar({
     if (typeof val === 'object') {
       const extracted = val[currentLang] || (isRtlMode ? (val.ar || val.en) : (val.en || val.ar)) || val.fr || val.tr || val.ur || val.id;
       if (extracted && typeof extracted !== 'object') return String(extracted);
-      
+
       const firstVal = Object.values(val).find(v => v && typeof v !== 'object');
       if (firstVal) return String(firstVal);
       return '';
@@ -79,11 +83,10 @@ export default function Sidebar({
     return academiesList.find(a => a.id === currentAcademyId) || propAcademy || contextAcademy || academiesList[0] || null;
   }, [academiesList, currentAcademyId, propAcademy, contextAcademy]);
 
-  // 📡 جلب بيانات الاشتراك مباشرة وحياً عبر useSubscription
-  const { 
-    subscription, 
-    isTrial, 
-    daysRemaining 
+  const {
+    subscription,
+    isTrial,
+    daysRemaining
   } = useSubscription(currentAcademy?.id);
 
   const handleSelectTab = useCallback((tabId) => {
@@ -130,7 +133,7 @@ export default function Sidebar({
     if (isMobile && sidebarOpen) {
       const previousOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
-      
+
       return () => {
         document.body.style.overflow = previousOverflow;
       };
@@ -140,7 +143,7 @@ export default function Sidebar({
   useEffect(() => {
     if (!activeTab || !menuSections.length) return;
 
-    const targetSection = menuSections.find(sec => 
+    const targetSection = menuSections.find(sec =>
       sec.items?.some(item => item.id === activeTab)
     );
 
@@ -157,8 +160,8 @@ export default function Sidebar({
   }, []);
 
   const rawAcademyName = getText(currentAcademy?.name);
-  const currentAcademyName = typeof rawAcademyName === 'string' && rawAcademyName.trim() !== '' 
-    ? rawAcademyName.trim() 
+  const currentAcademyName = typeof rawAcademyName === 'string' && rawAcademyName.trim() !== ''
+    ? rawAcademyName.trim()
     : safeT('sidebar.unnamedAcademy', 'أكاديمية بدون اسم');
 
   const academyLogo = useMemo(() => {
@@ -181,12 +184,10 @@ export default function Sidebar({
     }
   }, [currentAcademy?.logo_url, currentAcademy?.updated_at, propAcademy?.logo_url, propAcademy?.updated_at]);
 
-  // الأيام المتبقية المحسوبة
   const effectiveDaysLeft = useMemo(() => {
     return daysRemaining ?? trialDaysLeft ?? 0;
   }, [daysRemaining, trialDaysLeft]);
 
-  // تحديد شارات الحالة الموحدة بالاعتماد على التوكنز وعرض اسم الخطة بدقة
   const statusBadge = useMemo(() => {
     if (!currentAcademy) return null;
 
@@ -206,7 +207,7 @@ export default function Sidebar({
 
     if (subStatus === 'active') {
       const isYearly = planDuration === 'yearly';
-      const label = isYearly 
+      const label = isYearly
         ? safeT('sidebar.badgeYearly', 'اشتراك سنوي')
         : safeT('sidebar.badgeMonthly', 'اشتراك شهري');
 
@@ -294,7 +295,7 @@ export default function Sidebar({
   return (
     <>
       {isMobile && sidebarOpen && (
-        <div 
+        <div
           onClick={() => setSidebarOpen(false)}
           onTouchMove={(e) => e.preventDefault()}
           style={{
@@ -309,7 +310,7 @@ export default function Sidebar({
       )}
 
       <aside style={sidebarStyles} dir={currentDir}>
-        <div style={{ 
+        <div style={{
           padding: isMobile ? '0.5rem 0.625rem' : '0.75rem 0.875rem',
           borderBottom: '1px solid var(--color-border-card)',
           flexShrink: 0,
@@ -339,11 +340,11 @@ export default function Sidebar({
           </div>
         </div>
 
-        <div 
-          style={{ 
-            padding: isMobile ? '0.5rem' : '0.75rem', 
-            flex: 1, 
-            overflowY: 'auto', 
+        <div
+          style={{
+            padding: isMobile ? '0.5rem' : '0.75rem',
+            flex: 1,
+            overflowY: 'auto',
             WebkitOverflowScrolling: 'touch',
             overscrollBehaviorY: 'contain'
           }}
@@ -356,6 +357,7 @@ export default function Sidebar({
             isRtl={isRtl}
             effectiveDaysLeft={effectiveDaysLeft}
             preferredCalendar={currentAcademy?.calendar_type}
+            isSuperAdmin={isPlatformSuperAdmin}
             t={t}
           />
 
@@ -380,7 +382,7 @@ export default function Sidebar({
           />
         </div>
 
-        <div style={{ 
+        <div style={{
           padding: isMobile ? '0.5rem 0.625rem' : '0.625rem 0.75rem',
           paddingBottom: 'calc(0.875rem + env(safe-area-inset-bottom, 0px))',
           borderTop: '1px solid var(--color-border-card)',
