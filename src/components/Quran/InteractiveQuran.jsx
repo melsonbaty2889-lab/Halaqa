@@ -16,6 +16,7 @@ import {
   Image as ImageIcon,
   Mic
 } from 'lucide-react';
+import { Card, Btn } from '@/components/UI';
 import { RECITERS, TRANSLATION_LANGS } from '@/constants/quranReciters';
 import { toArabicIndic, cleanAyahText } from '@/utils/quranUtils';
 import MushafPageViewer from '@/components/Quran/MushafPageViewer';
@@ -42,9 +43,10 @@ export default function InteractiveQuran({
   const [selectedPage, setSelectedPage] = useState(1);
 
   const [selectedReciter, setSelectedReciter] = useState(RECITERS[0]);
-  const [selectedTranslation, setSelectedTranslation] = useState(
-    TRANSLATION_LANGS[1]?.code || TRANSLATION_LANGS[0].code
-  );
+  const [selectedTranslation, setSelectedTranslation] = useState(() => {
+    const matched = TRANSLATION_LANGS.find((item) => item.lang === langCode);
+    return matched?.code || TRANSLATION_LANGS[0].code;
+  });
   const [surahsList, setSurahsList] = useState([]);
   const [surahDetail, setSurahDetail] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -82,7 +84,6 @@ export default function InteractiveQuran({
     }
   }, []);
 
-  // تصحيح أسماء السور وضبط الفاتحة
   const formatSurahName = (surahNumber, originalName, englishName) => {
     if (!isRtl && englishName) return englishName;
     if (surahNumber === 1) return t('quran.fatiha', 'سورة الفاتحة');
@@ -255,44 +256,49 @@ export default function InteractiveQuran({
     );
   });
 
+  const viewTabs = [
+    { id: 'quran', icon: BookOpen, label: t('quran.uthmaniView', 'الرسم العثماني') },
+    { id: 'page', icon: ImageIcon, label: t('quran.mushafPageTab', 'المصحف المصور') },
+    { id: 'tafsir', icon: FileText, label: t('quran.tafsirView', 'التفسير الميسر') },
+    { id: 'translation', icon: Globe, label: t('quran.translationView', 'الترجمة') },
+    { id: 'ai_recitation', icon: Mic, label: t('quran.aiRecitationTab', 'التسميع الذكي') }
+  ];
+
   return (
     <div
       className="flex flex-col h-full bg-semantic-surfaceCard backdrop-blur-md text-semantic-textPrimary p-3 md:p-6 rounded-3xl border border-semantic-borderCard shadow-main gap-5 font-cairo max-w-5xl mx-auto"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
       {/* لوحة التحكم العليا */}
-      <div className="bg-semantic-surfaceSecondary backdrop-blur-md p-4 md:p-5 rounded-2xl border border-semantic-borderCard shadow-main flex flex-col gap-4">
+      <Card className="bg-semantic-surfaceSecondary backdrop-blur-md p-4 md:p-5 rounded-2xl border border-semantic-borderCard shadow-main flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard flex items-center justify-center text-semantic-actionPrimary shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
-            <div>
-              <h1 className="text-base md:text-lg font-bold text-semantic-textPrimary">
+            <div className="min-w-0">
+              <h1 className="text-base md:text-lg font-bold text-semantic-textPrimary truncate">
                 {t('quran.title', 'المصحف والتسميع التفاعلي')}
               </h1>
-              <p className="text-xs text-semantic-textSecondary font-normal">
+              <p className="text-xs text-semantic-textSecondary font-normal truncate">
                 {t('quran.subtitle', 'تلاوات معتمدة بروايات مختلفة، والمصحف المصور المعتمد')}
               </p>
             </div>
           </div>
 
-          <button
+          <Btn
             type="button"
+            variant={recitationMode ? 'primary' : 'secondary'}
             onClick={() => setRecitationMode(!recitationMode)}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0 whitespace-nowrap ${
-              recitationMode
-                ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary shadow-main'
-                : 'bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary'
-            }`}
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 whitespace-nowrap"
           >
-            <Sparkles className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
+            <Sparkles className="w-4 h-4 shrink-0" />
             <span>
               {recitationMode
                 ? t('quran.testModeActive', 'وضع التسميع نشط')
                 : t('quran.testMemory', 'اختبار التسميع')}
             </span>
-          </button>
+          </Btn>
         </div>
 
         {/* أزرار اختيار السورة والقارئ والرواية */}
@@ -337,14 +343,11 @@ export default function InteractiveQuran({
             />
           </button>
 
-          <button
+          <Btn
             type="button"
+            variant={isPlaying ? 'primary' : 'outline'}
             onClick={toggleAudio}
-            className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-              isPlaying
-                ? 'bg-semantic-actionPrimaryHover text-semantic-textPrimary shadow-main'
-                : 'bg-semantic-surfaceInput border border-semantic-actionPrimary/40 text-semantic-actionPrimary hover:bg-semantic-surfaceSecondary'
-            }`}
+            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap"
           >
             {isPlaying ? (
               <Pause className="w-4 h-4 shrink-0" />
@@ -356,77 +359,32 @@ export default function InteractiveQuran({
                 ? t('quran.pauseAudio', 'إيقاف التلاوة')
                 : t('quran.playAudio', 'تشغيل التلاوة')}
             </span>
-          </button>
+          </Btn>
         </div>
-      </div>
+      </Card>
 
       {/* تبويب أنواع العرض والتسميع الذكي */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-semantic-surfaceSecondary backdrop-blur-md p-1.5 rounded-2xl border border-semantic-borderCard w-full">
         <div className="flex items-center gap-1.5 w-full overflow-x-auto pb-1 sm:pb-0">
-          <button
-            type="button"
-            onClick={() => setViewMode('quran')}
-            className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
-              viewMode === 'quran'
-                ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary'
-                : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5 shrink-0" />
-            <span>{t('quran.uthmaniView', 'الرسم العثماني')}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode('page')}
-            className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
-              viewMode === 'page'
-                ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary'
-                : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-            }`}
-          >
-            <ImageIcon className="w-3.5 h-3.5 shrink-0" />
-            <span>{t('quran.mushafPageTab', 'المصحف المصور')}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode('tafsir')}
-            className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
-              viewMode === 'tafsir'
-                ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary'
-                : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5 shrink-0" />
-            <span>{t('quran.tafsirView', 'التفسير الميسر')}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode('translation')}
-            className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
-              viewMode === 'translation'
-                ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary'
-                : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-            }`}
-          >
-            <Globe className="w-3.5 h-3.5 shrink-0" />
-            <span>{t('quran.translationView', 'الترجمة')}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode('ai_recitation')}
-            className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
-              viewMode === 'ai_recitation'
-                ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary'
-                : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-            }`}
-          >
-            <Mic className="w-3.5 h-3.5 shrink-0" />
-            <span>{t('quran.aiRecitationTab', 'التسميع الذكي')}</span>
-          </button>
+          {viewTabs.map((tab) => {
+            const IconComponent = tab.icon;
+            const active = viewMode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setViewMode(tab.id)}
+                className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary'
+                    : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
+                }`}
+              >
+                <IconComponent className="w-3.5 h-3.5 shrink-0" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         {viewMode === 'translation' && (
@@ -578,7 +536,7 @@ export default function InteractiveQuran({
                         : translationData[`${selectedSurah}_${selectedTranslation}`]?.[index];
 
                     return (
-                      <div
+                      <Card
                         key={ayah.number}
                         className="bg-semantic-surfaceInput border border-semantic-borderCard p-4 rounded-2xl flex flex-col gap-3"
                       >
@@ -595,7 +553,7 @@ export default function InteractiveQuran({
                         <div className="text-xs text-semantic-textSecondary leading-relaxed pt-3 border-t border-semantic-borderCard font-sans">
                           {extraAyah ? extraAyah.text : '...'}
                         </div>
-                      </div>
+                      </Card>
                     );
                   })}
                 </div>
@@ -617,7 +575,7 @@ export default function InteractiveQuran({
           <span>{t('quran.prevSurah', 'السورة السابقة')}</span>
         </button>
 
-        <span className="text-semantic-textSecondary font-bold">
+        <span className="text-semantic-textSecondary font-bold" dir="ltr">
           {isRtl
             ? `${toArabicIndic(selectedSurah)} / ${toArabicIndic(114)}`
             : `${selectedSurah} / 114`}
