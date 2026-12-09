@@ -102,15 +102,16 @@ export const toArabicIndic = (num) => {
 
 export const cleanAyahText = (text, ayahNumber, surahNumber) => {
   if (!text) return '';
+  const normalizedInput = String(text).replace(/^\uFEFF/, '');
   if (ayahNumber === 1 && surahNumber !== 1 && surahNumber !== 9) {
-    return String(text)
+    return normalizedInput
       .replace(
-        /^[\u0621-\u064A\u0671\u064B-\u065F\u0670\u06D6-\u06ED\s]*?(?:بِسْمِ\s+اللَّهِ\s+الرَّحْمَٰنِ\s+الرَّحِيمِ|بسم\s+الله\s+الرحمن\s+الرحيم)[\u064B-\u065F\u0670\u06D6-\u06ED\s]*/u,
+        /^[\u0621-\u064A\u0671\u064B-\u065F\u0670\u06D6-\u06ED\s]*?بِسْمِ\s+[اٱ]للَّهِ\s+[اٱ]لرَّحْمَٰنِ\s+[اٱ]لرَّحِيمِ[\u064B-\u065F\u0670\u06D6-\u06ED\s]*/u,
         ''
       )
       .trimStart();
   }
-  return text;
+  return normalizedInput.trimStart();
 };
 
 export const normalizeQuranText = (text) => {
