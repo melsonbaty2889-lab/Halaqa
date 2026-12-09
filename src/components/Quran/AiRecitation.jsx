@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { UI } from '@/theme/styles.js';
+import { toArabicIndic } from '@/utils/quranUtils';
 
 const normalizeQuranText = (text) => {
   if (!text) return '';
@@ -48,17 +49,23 @@ export default function AiRecitation({
   students = [],
   session,
   userRole = 'admin',
-  isRtl: propIsRtl
+  isRtl: propIsRtl,
+  initialSurah = 1
 }) {
   const { t, i18n } = useTranslation();
-  const langCode = (i18n?.language || 'ar').split('-')[0];
-  const isRtl = typeof propIsRtl === 'boolean' ? propIsRtl : i18n?.dir ? i18n.dir() === 'rtl' : ['ar', 'ur'].includes(langCode);
+  const langCode = (i18n?.language || 'ar').split('-')[0].toLowerCase();
+  const isRtl =
+    typeof propIsRtl === 'boolean'
+      ? propIsRtl
+      : i18n?.dir
+      ? i18n.dir() === 'rtl'
+      : ['ar', 'ur'].includes(langCode);
 
   const normalizedRole = String(userRole || 'student').toLowerCase().trim();
   const canReviewLogs = ['admin', 'super_admin', 'teacher'].includes(normalizedRole);
 
   const [surahsList, setSurahsList] = useState([]);
-  const [selectedSurah, setSelectedSurah] = useState(1);
+  const [selectedSurah, setSelectedSurah] = useState(Number(initialSurah) || 1);
   const [surahAyahs, setSurahAyahs] = useState([]);
   const [fromAyah, setFromAyah] = useState(1);
   const [toAyah, setToAyah] = useState(7);
@@ -80,8 +87,51 @@ export default function AiRecitation({
   const [updatingLogId, setUpdatingLogId] = useState(null);
 
   const mediaRecorderRef = useRef(null);
+  const mediaStreamRef = useRef(null);
   const audioChunksRef = useRef([]);
   const speechRecognitionRef = useRef(null);
+
+  useEffect(() => {
+    const parsed = Number(initialSurah);
+    if (parsed >= 1 && parsed <= 114) {
+      setSelectedSurah(parsed);
+    }
+  }, [initialSurah]);
+
+  const cleanupRecordingResources = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // Ignored
+      }
+    }
+    mediaRecorderRef.current = null;
+
+    if (mediaStreamRef.current) {
+      try {
+        mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      } catch {
+        // Ignored
+      }
+      mediaStreamRef.current = null;
+    }
+
+    if (speechRecognitionRef.current) {
+      try {
+        speechRecognitionRef.current.stop();
+      } catch {
+        // Ignored
+      }
+      speechRecognitionRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cleanupRecordingResources();
+    };
+  }, [cleanupRecordingResources]);
 
   useEffect(() => {
     if (!Array.isArray(students) || students.length === 0) return;
@@ -162,18 +212,25 @@ export default function AiRecitation({
       const enrichedLogs = await Promise.all(
         rows.map(async (row) => {
           if (!row.audio_url) return { ...row, playable_audio_url: null };
-          if (String(row.audio_url).startsWith('http') || String(row.audio_url).startsWith('blob:')) {
+          if (
+            String(row.audio_url).startsWith('http') ||
+            String(row.audio_url).startsWith('blob:')
+          ) {
             return { ...row, playable_audio_url: row.audio_url };
           }
 
-          const { data: signedData } = await supabase.storage
-            .from('recordings')
-            .createSignedUrl(row.audio_url, 3600);
+          try {
+            const { data: signedData } = await supabase.storage
+              .from('recordings')
+              .createSignedUrl(row.audio_url, 3600);
 
-          return {
-            ...row,
-            playable_audio_url: signedData?.signedUrl || null
-          };
+            return {
+              ...row,
+              playable_audio_url: signedData?.signedUrl || null
+            };
+          } catch {
+            return { ...row, playable_audio_url: null };
+          }
         })
       );
 
@@ -182,9 +239,7 @@ export default function AiRecitation({
       console.error('Error loading ai_recitation_logs:', err);
       setLogsError(
         err?.message ||
-          t('aiRecitation.loadLogsError', {
-            defaultValue: 'تعذر تحميل سجل التسميعات الذكية.'
-          })
+          t('aiRecitation.loadLogsError', 'تعذر تحميل سجل التسميعات الذكية.')
       );
     } finally {
       setLoadingLogs(false);
@@ -280,10 +335,12 @@ export default function AiRecitation({
   const startRecording = async () => {
     setFeedback({ type: '', text: '' });
     setAnalysisResult(null);
+    cleanupRecordingResources();
 
     try {
       if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaStreamRef.current = stream;
         const recorder = new MediaRecorder(stream);
         audioChunksRef.current = [];
 
@@ -298,7 +355,10 @@ export default function AiRecitation({
           const url = URL.createObjectURL(blob);
           setAudioBlob(blob);
           setAudioBlobUrl(url);
-          stream.getTracks().forEach((track) => track.stop());
+          if (mediaStreamRef.current) {
+            mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+            mediaStreamRef.current = null;
+          }
         };
 
         mediaRecorderRef.current = recorder;
@@ -331,20 +391,15 @@ export default function AiRecitation({
     } catch (err) {
       console.error('Microphone error:', err);
       setIsRecording(false);
+      setFeedback({
+        type: 'error',
+        text: t('aiRecitation.micError', 'تعذر الوصول إلى الميكروفون.')
+      });
     }
   };
 
   const stopRecording = () => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
-    }
-    if (speechRecognitionRef.current) {
-      try {
-        speechRecognitionRef.current.stop();
-      } catch {
-        // Ignored
-      }
-    }
+    cleanupRecordingResources();
     setIsRecording(false);
 
     if (transcript.trim()) {
@@ -358,6 +413,8 @@ export default function AiRecitation({
   };
 
   const handleReset = () => {
+    cleanupRecordingResources();
+    setIsRecording(false);
     setTranscript('');
     setAudioBlob(null);
     setAudioBlobUrl('');
@@ -366,12 +423,18 @@ export default function AiRecitation({
   };
 
   const handleSaveLog = async () => {
-    if (!academyId || !selectedStudentId || !selectedSurah || (!transcript.trim() && !audioBlob && !audioBlobUrl)) {
+    if (
+      !academyId ||
+      !selectedStudentId ||
+      !selectedSurah ||
+      (!transcript.trim() && !audioBlob && !audioBlobUrl)
+    ) {
       setFeedback({
         type: 'error',
-        text: t('aiRecitation.missingRequired', {
-          defaultValue: 'يرجى تحديد الطالب والسورة وتوفير نص أو تسجيل للتلاوة.'
-        })
+        text: t(
+          'aiRecitation.missingRequired',
+          'يرجى تحديد الطالب والسورة وتوفير نص أو تسجيل للتلاوة.'
+        )
       });
       return;
     }
@@ -396,7 +459,8 @@ export default function AiRecitation({
       }
 
       const evaluated =
-        analysisResult || compareRecitation(transcript, Boolean(storedAudioPath || audioBlobUrl));
+        analysisResult ||
+        compareRecitation(transcript, Boolean(storedAudioPath || audioBlobUrl));
       const surahObj = surahsList.find((s) => s.number === Number(selectedSurah));
 
       const payload = {
@@ -440,16 +504,14 @@ export default function AiRecitation({
 
       setFeedback({
         type: 'success',
-        text: t('aiRecitation.savedSuccess', {
-          defaultValue: 'تم حفظ سجل التسميع الذكي بنجاح.'
-        })
+        text: t('aiRecitation.savedSuccess', 'تم حفظ سجل التسميع الذكي بنجاح.')
       });
       await fetchRecitationLogs();
     } catch (err) {
       console.error('Error saving ai_recitation_log:', err);
       setFeedback({
         type: 'error',
-        text: err?.message || t('common.error', { defaultValue: 'حدث خطأ' })
+        text: err?.message || t('common.error', 'حدث خطأ')
       });
     } finally {
       setSaving(false);
@@ -459,6 +521,7 @@ export default function AiRecitation({
   const handleReviewDecision = async (logId, newStatus) => {
     if (!canReviewLogs || !logId) return;
     setUpdatingLogId(logId);
+    setFeedback({ type: '', text: '' });
 
     try {
       const noteText = (reviewNotes[logId] || '').trim();
@@ -491,9 +554,17 @@ export default function AiRecitation({
         }
       ]);
 
+      setFeedback({
+        type: 'success',
+        text: t('aiRecitation.reviewUpdated', 'تم تحديث حالة المراجعة بنجاح.')
+      });
       await fetchRecitationLogs();
     } catch (err) {
       console.error('Error updating recitation review:', err);
+      setFeedback({
+        type: 'error',
+        text: err?.message || t('common.error', 'حدث خطأ')
+      });
     } finally {
       setUpdatingLogId(null);
     }
@@ -520,13 +591,13 @@ export default function AiRecitation({
     (status) => {
       switch (status) {
         case 'approved_by_teacher':
-          return t('aiRecitation.status.approved_by_teacher', { defaultValue: 'معتمد من المعلم' });
+          return t('aiRecitation.status.approved_by_teacher', 'معتمد من المعلم');
         case 'needs_re_recording':
-          return t('aiRecitation.status.needs_re_recording', { defaultValue: 'يحتاج إعادة تسجيل' });
+          return t('aiRecitation.status.needs_re_recording', 'يحتاج إعادة تسجيل');
         case 'rejected':
-          return t('aiRecitation.status.rejected', { defaultValue: 'مرفوض' });
+          return t('aiRecitation.status.rejected', 'مرفوض');
         default:
-          return t('aiRecitation.status.pending_review', { defaultValue: 'بانتظار المراجعة' });
+          return t('aiRecitation.status.pending_review', 'بانتظار المراجعة');
       }
     },
     [t]
@@ -539,7 +610,7 @@ export default function AiRecitation({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="col-span-2 lg:col-span-1">
             <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
-              {t('aiRecitation.selectStudent', { defaultValue: 'اختر الطالب' })}
+              {t('aiRecitation.selectStudent', 'اختر الطالب')}
             </label>
             <select
               value={selectedStudentId}
@@ -547,7 +618,7 @@ export default function AiRecitation({
               className={UI.input}
             >
               <option value="">
-                {t('aiRecitation.selectStudent', { defaultValue: 'اختر الطالب' })}
+                {t('aiRecitation.selectStudent', 'اختر الطالب')}
               </option>
               {students.map((st) => (
                 <option key={st.id} value={st.id}>
@@ -559,7 +630,7 @@ export default function AiRecitation({
 
           <div className="col-span-2 lg:col-span-1">
             <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
-              {t('aiRecitation.selectSurah', { defaultValue: 'اختر السورة' })}
+              {t('aiRecitation.selectSurah', 'اختر السورة')}
             </label>
             <select
               value={selectedSurah}
@@ -576,7 +647,7 @@ export default function AiRecitation({
 
           <div className="col-span-1">
             <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
-              {t('aiRecitation.fromAyah', { defaultValue: 'من آية' })}
+              {t('aiRecitation.fromAyah', 'من آية')}
             </label>
             <input
               type="number"
@@ -594,7 +665,7 @@ export default function AiRecitation({
 
           <div className="col-span-1">
             <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
-              {t('aiRecitation.toAyah', { defaultValue: 'إلى آية' })}
+              {t('aiRecitation.toAyah', 'إلى آية')}
             </label>
             <input
               type="number"
@@ -619,7 +690,7 @@ export default function AiRecitation({
           <div className="flex items-center gap-2 text-xs font-bold text-semantic-textSecondary">
             <BookOpen className="w-4 h-4 text-semantic-actionPrimary" />
             <span>
-              {t('aiRecitation.targetText', { defaultValue: 'النص القرآني المطلوب للتسميع' })}
+              {t('aiRecitation.targetText', 'النص القرآني المطلوب للتسميع')}
             </span>
           </div>
           {loadingSurah ? (
@@ -627,12 +698,15 @@ export default function AiRecitation({
               <Loader2 className="w-5 h-5 animate-spin" />
             </div>
           ) : (
-            <p className="text-lg md:text-xl leading-loose text-semantic-textPrimary text-start" dir="rtl">
+            <p
+              className="text-lg md:text-xl leading-loose text-semantic-textPrimary text-start"
+              dir="rtl"
+            >
               {targetAyahsSlice.map((ayah) => (
                 <span key={ayah.number}>
                   {ayah.text}{' '}
                   <span className="text-semantic-success text-sm font-bold">
-                    ﴿{ayah.numberInSurah}﴾{' '}
+                    ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾{' '}
                   </span>
                 </span>
               ))}
@@ -647,7 +721,7 @@ export default function AiRecitation({
               <button type="button" onClick={startRecording} className={UI.btnPrimary}>
                 <Mic className="w-4 h-4 shrink-0" />
                 <span>
-                  {t('aiRecitation.startRecording', { defaultValue: 'بدء التسجيل الصوتي' })}
+                  {t('aiRecitation.startRecording', 'بدء التسجيل الصوتي')}
                 </span>
               </button>
             ) : (
@@ -658,7 +732,7 @@ export default function AiRecitation({
               >
                 <Square className="w-4 h-4 fill-current shrink-0" />
                 <span>
-                  {t('aiRecitation.stopRecording', { defaultValue: 'إيقاف وتحليل التلاوة' })}
+                  {t('aiRecitation.stopRecording', 'إيقاف وتحليل التلاوة')}
                 </span>
               </button>
             )}
@@ -667,21 +741,21 @@ export default function AiRecitation({
           <button type="button" onClick={handleAnalyzeManual} className={UI.btnSecondary}>
             <Sparkles className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
             <span className="truncate">
-              {t('aiRecitation.analyzeBtn', { defaultValue: 'تحليل ومقارنة التلاوة' })}
+              {t('aiRecitation.analyzeBtn', 'تحليل ومقارنة التلاوة')}
             </span>
           </button>
 
           <button type="button" onClick={handleReset} className={UI.btnSecondary}>
             <RotateCcw className="w-4 h-4 shrink-0" />
             <span className="truncate">
-              {t('aiRecitation.resetBtn', { defaultValue: 'إعادة المحاولة' })}
+              {t('aiRecitation.resetBtn', 'إعادة المحاولة')}
             </span>
           </button>
         </div>
 
         {isRecording && (
           <div className="text-xs font-bold text-semantic-actionPrimary animate-fade-in">
-            {t('aiRecitation.recordingNow', { defaultValue: 'جاري التسجيل... اقرأ الآيات بوضوح' })}
+            {t('aiRecitation.recordingNow', 'جاري التسجيل... اقرأ الآيات بوضوح')}
           </div>
         )}
 
@@ -691,15 +765,16 @@ export default function AiRecitation({
 
         <div>
           <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
-            {t('aiRecitation.transcriptLabel', { defaultValue: 'ما تم التقاطه من تلاوتك' })}
+            {t('aiRecitation.transcriptLabel', 'ما تم التقاطه من تلاوتك')}
           </label>
           <textarea
             rows={3}
             value={transcript}
             onChange={(e) => setTranscript(e.target.value)}
-            placeholder={t('aiRecitation.transcriptPlaceholder', {
-              defaultValue: 'سيظهر نص التلاوة هنا أثناء القراءة أو يمكنك كتابته للمطابقة...'
-            })}
+            placeholder={t(
+              'aiRecitation.transcriptPlaceholder',
+              'سيظهر نص التلاوة هنا أثناء القراءة أو يمكنك كتابته للمطابقة...'
+            )}
             dir="rtl"
             className="w-full bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textPrimary rounded-xl p-3 text-sm focus:outline-none focus:border-semantic-actionPrimary"
           />
@@ -709,7 +784,7 @@ export default function AiRecitation({
           <div className="bg-semantic-surfaceInput border border-semantic-borderCard rounded-xl p-4 space-y-3 animate-fade-in">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="text-xs font-bold text-semantic-textSecondary">
-                {t('aiRecitation.accuracyLabel', { defaultValue: 'نسبة الدقة' })}
+                {t('aiRecitation.accuracyLabel', 'نسبة الدقة')}
               </span>
               <span
                 className={`px-3 py-1 rounded-lg text-xs font-extrabold border ${
@@ -724,15 +799,13 @@ export default function AiRecitation({
 
             <div className="space-y-1.5">
               <div className="text-xs font-bold text-semantic-textSecondary">
-                {t('aiRecitation.mistakesLabel', { defaultValue: 'الملاحظات والأخطاء المكتشفة' })}
+                {t('aiRecitation.mistakesLabel', 'الملاحظات والأخطاء المكتشفة')}
               </div>
               {analysisResult.mistakes_detected.length === 0 ? (
                 <div className="flex items-center gap-2 text-xs text-semantic-success font-semibold">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>
-                    {t('aiRecitation.noMistakes', {
-                      defaultValue: 'تلاوة ممتازة! لم يتم رصد أخطاء نصية.'
-                    })}
+                    {t('aiRecitation.noMistakes', 'تلاوة ممتازة! لم يتم رصد أخطاء نصية.')}
                   </span>
                 </div>
               ) : (
@@ -743,10 +816,10 @@ export default function AiRecitation({
                       className="px-2.5 py-1 rounded-lg text-xs bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/30"
                     >
                       {m.type === 'extra'
-                        ? `${t('aiRecitation.extraWord', { defaultValue: 'كلمة زائدة' })}: ${m.actual}`
-                        : `${t('aiRecitation.missingWord', {
-                            defaultValue: 'كلمة ناقصة أو غير مطابقة'
-                          })}: ${m.expected}${m.actual ? ` (${m.actual})` : ''}`}
+                        ? `${t('aiRecitation.extraWord', 'كلمة زائدة')}: ${m.actual}`
+                        : `${t('aiRecitation.missingWord', 'كلمة ناقصة أو غير مطابقة')}: ${
+                            m.expected
+                          }${m.actual ? ` (${m.actual})` : ''}`}
                     </span>
                   ))}
                 </div>
@@ -775,7 +848,7 @@ export default function AiRecitation({
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
           <span>
-            {t('aiRecitation.saveLogBtn', { defaultValue: 'حفظ وإرسال للمراجعة' })}
+            {t('aiRecitation.saveLogBtn', 'حفظ وإرسال للمراجعة')}
           </span>
         </button>
       </div>
@@ -784,7 +857,7 @@ export default function AiRecitation({
         <div className="flex items-center gap-2 border-b border-semantic-borderCard pb-3">
           <History className="w-4 h-4 text-semantic-actionPrimary" />
           <h3 className="text-base font-bold text-semantic-textPrimary">
-            {t('aiRecitation.recentLogsTitle', { defaultValue: 'سجل التسميعات الذكية' })}
+            {t('aiRecitation.recentLogsTitle', 'سجل التسميعات الذكية')}
           </h3>
         </div>
 
@@ -796,16 +869,15 @@ export default function AiRecitation({
           <div className={`${UI.errorText} text-center py-4`}>{logsError}</div>
         ) : logs.length === 0 ? (
           <p className="text-xs text-semantic-textSecondary text-center py-6">
-            {t('aiRecitation.noLogs', {
-              defaultValue: 'لا توجد سجلات تسميع ذكي مسجلة حتى الآن.'
-            })}
+            {t('aiRecitation.noLogs', 'لا توجد سجلات تسميع ذكي مسجلة حتى الآن.')}
           </p>
         ) : (
           <div className="space-y-3">
             {logs.map((item) => {
               const statusLabel = getStatusLabel(item.status);
               const isApproved = item.status === 'approved_by_teacher';
-              const isRejected = item.status === 'rejected' || item.status === 'needs_re_recording';
+              const isRejected =
+                item.status === 'rejected' || item.status === 'needs_re_recording';
               const audioSource = item.playable_audio_url || item.audio_url;
 
               return (
@@ -866,40 +938,41 @@ export default function AiRecitation({
                         onChange={(e) =>
                           setReviewNotes((prev) => ({ ...prev, [item.id]: e.target.value }))
                         }
-                        placeholder={t('aiRecitation.teacherNotesPlaceholder', {
-                          defaultValue: 'أضف ملاحظة المعلم...'
-                        })}
+                        placeholder={t(
+                          'aiRecitation.teacherNotesPlaceholder',
+                          'أضف ملاحظة المعلم...'
+                        )}
                         className={UI.input}
                       />
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-2 flex-wrap shrink-0">
                         <button
                           type="button"
                           disabled={updatingLogId === item.id}
                           onClick={() => handleReviewDecision(item.id, 'approved_by_teacher')}
-                          className="px-3 py-2 rounded-xl text-xs font-bold bg-semantic-successBg text-semantic-success border border-semantic-successBorder cursor-pointer flex items-center gap-1"
+                          className="px-3 py-2 rounded-xl text-xs font-bold bg-semantic-successBg text-semantic-success border border-semantic-successBorder cursor-pointer flex items-center gap-1 whitespace-nowrap"
                         >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>{t('aiRecitation.approve', { defaultValue: 'اعتماد' })}</span>
+                          <Check className="w-3.5 h-3.5 shrink-0" />
+                          <span>{t('aiRecitation.approve', 'اعتماد')}</span>
                         </button>
                         <button
                           type="button"
                           disabled={updatingLogId === item.id}
                           onClick={() => handleReviewDecision(item.id, 'needs_re_recording')}
-                          className="px-3 py-2 rounded-xl text-xs font-bold bg-semantic-surfaceCard text-semantic-actionPrimary border border-semantic-borderCard cursor-pointer flex items-center gap-1"
+                          className="px-3 py-2 rounded-xl text-xs font-bold bg-semantic-surfaceCard text-semantic-actionPrimary border border-semantic-borderCard cursor-pointer flex items-center gap-1 whitespace-nowrap"
                         >
-                          <AlertCircle className="w-3.5 h-3.5" />
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                           <span>
-                            {t('aiRecitation.reRecord', { defaultValue: 'إعادة تسجيل' })}
+                            {t('aiRecitation.reRecord', 'إعادة تسجيل')}
                           </span>
                         </button>
                         <button
                           type="button"
                           disabled={updatingLogId === item.id}
                           onClick={() => handleReviewDecision(item.id, 'rejected')}
-                          className="px-3 py-2 rounded-xl text-xs font-bold bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/30 cursor-pointer flex items-center gap-1"
+                          className="px-3 py-2 rounded-xl text-xs font-bold bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/30 cursor-pointer flex items-center gap-1 whitespace-nowrap"
                         >
-                          <X className="w-3.5 h-3.5" />
-                          <span>{t('aiRecitation.reject', { defaultValue: 'رفض' })}</span>
+                          <X className="w-3.5 h-3.5 shrink-0" />
+                          <span>{t('aiRecitation.reject', 'رفض')}</span>
                         </button>
                       </div>
                     </div>
