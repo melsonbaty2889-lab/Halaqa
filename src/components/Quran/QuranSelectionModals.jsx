@@ -21,7 +21,7 @@ export default function QuranSelectionModals({
   isRtl = true,
   t
 }) {
-  const tr = typeof t === 'function' ? t : (_, fallback) => fallback;
+  const safeT = typeof t === 'function' ? t : (_, fallback) => fallback;
 
   const handleCloseSurah = () => {
     onChangeSearchSurah?.('');
@@ -37,7 +37,7 @@ export default function QuranSelectionModals({
             <div className="p-4 border-b border-semantic-borderCard flex items-center justify-between">
               <h3 className="font-bold text-semantic-textPrimary text-sm flex items-center gap-2">
                 <Book className="w-4 h-4 text-semantic-success" />
-                <span>{tr('quran.surahIndex', 'فهرس السور')}</span>
+                <span>{safeT('quran.surahIndex', 'فهرس السور')}</span>
               </h3>
               <button
                 type="button"
@@ -50,7 +50,7 @@ export default function QuranSelectionModals({
             <div className="p-3 bg-semantic-surfaceSecondary border-b border-semantic-borderCard">
               <input
                 type="text"
-                placeholder={tr('quran.searchSurahPlaceholder', 'ابحث عن سورة...')}
+                placeholder={safeT('quran.searchSurahPlaceholder', 'ابحث عن سورة...')}
                 value={searchSurahQuery}
                 onChange={(e) => onChangeSearchSurah?.(e.target.value)}
                 className={UI.input}
@@ -98,7 +98,7 @@ export default function QuranSelectionModals({
             <div className="p-4 border-b border-semantic-borderCard flex items-center justify-between">
               <h3 className="font-bold text-semantic-textPrimary text-sm flex items-center gap-2">
                 <UserCheck className="w-4 h-4 text-semantic-actionPrimary" />
-                <span>{tr('quran.selectReciterTitle', 'اختر القارئ والرواية')}</span>
+                <span>{safeT('quran.selectReciterTitle', 'اختر القارئ والرواية')}</span>
               </h3>
               <button
                 type="button"
@@ -132,7 +132,7 @@ export default function QuranSelectionModals({
                       <span>
                         {isRtl
                           ? reciter.rewaya
-                          : tr(reciter.rewayaKey, reciter.rewaya_en || reciter.rewaya)}
+                          : safeT(reciter.rewayaKey, reciter.rewaya_en || reciter.rewaya)}
                       </span>
                     </div>
                   </div>
