@@ -1,6 +1,7 @@
 // src/components/Quran/MushafPageViewer.jsx
 import React, { useState, useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
+import { Card, Btn } from '@/components/UI';
 import { toArabicIndic, getMushafPageSources } from '@/utils/quranUtils';
 
 export default function MushafPageViewer({
@@ -59,7 +60,7 @@ export default function MushafPageViewer({
 
   return (
     <div className="flex flex-col items-center justify-center gap-4">
-      <div className="relative rounded-2xl overflow-hidden border border-semantic-borderCard shadow-main bg-semantic-surfaceInput p-2 max-w-lg w-full min-h-[260px] flex flex-col items-center justify-center">
+      <Card className="relative rounded-2xl overflow-hidden border border-semantic-borderCard shadow-main bg-semantic-surfaceInput p-2 max-w-lg w-full min-h-[260px] flex flex-col items-center justify-center">
         {pageLoading && !pageError && (
           <div className="flex flex-col items-center justify-center gap-2 text-semantic-textSecondary py-10">
             <Loader2 className="w-7 h-7 animate-spin text-semantic-actionPrimary" />
@@ -74,13 +75,14 @@ export default function MushafPageViewer({
             <p className="text-xs text-semantic-danger font-bold m-0">
               {safeT('quran.pageLoadError', 'تعذر تحميل صورة الصفحة حالياً.')}
             </p>
-            <button
+            <Btn
               type="button"
+              variant="secondary"
               onClick={handleRetryPage}
-              className="px-3.5 py-1.5 rounded-lg bg-semantic-surfaceSecondary text-semantic-textPrimary border border-semantic-borderInput text-xs font-semibold cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold"
             >
               {safeT('quran.retryPage', 'إعادة المحاولة')}
-            </button>
+            </Btn>
 
             {loadingFallbackPage ? (
               <div className="flex items-center gap-2 text-xs text-semantic-textSecondary py-4">
@@ -131,17 +133,18 @@ export default function MushafPageViewer({
             }}
           />
         )}
-      </div>
+      </Card>
 
       <div className="flex items-center justify-between w-full max-w-lg px-2 text-xs text-semantic-textSecondary">
-        <button
+        <Btn
           type="button"
+          variant="secondary"
           disabled={selectedPage <= 1}
           onClick={() => onChangePage?.(Math.max(1, selectedPage - 1))}
-          className="px-3 py-1.5 rounded-lg bg-semantic-surfaceInput text-semantic-textPrimary border border-semantic-borderInput disabled:opacity-30 cursor-pointer"
+          className="px-3 py-1.5 rounded-lg disabled:opacity-30"
         >
           {safeT('quran.prevPage', 'الصفحة السابقة')}
-        </button>
+        </Btn>
 
         <span className="font-bold text-semantic-actionPrimary">
           {isRtl
@@ -149,14 +152,15 @@ export default function MushafPageViewer({
             : safeT('quran.pageNumber', 'صفحة {{page}}', { page: selectedPage })}
         </span>
 
-        <button
+        <Btn
           type="button"
+          variant="secondary"
           disabled={selectedPage >= 604}
           onClick={() => onChangePage?.(Math.min(604, selectedPage + 1))}
-          className="px-3 py-1.5 rounded-lg bg-semantic-surfaceInput text-semantic-textPrimary border border-semantic-borderInput disabled:opacity-30 cursor-pointer"
+          className="px-3 py-1.5 rounded-lg disabled:opacity-30"
         >
           {safeT('quran.nextPage', 'الصفحة التالية')}
-        </button>
+        </Btn>
       </div>
     </div>
   );
