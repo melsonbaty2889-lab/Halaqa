@@ -1179,6 +1179,7 @@
     "pageAlt": "صفحة المصحف {{page}}",
     "pageLoadError": "تعذر تحميل صورة الصفحة حالياً.",
     "pageNumber": "صفحة {{page}}",
+    "pageTextFallbackLabel": "العرض النصي البديل للصفحة",
     "pauseAudio": "إيقاف التلاوة",
     "playAudio": "تشغيل التلاوة",
     "prevPage": "الصفحة السابقة",
