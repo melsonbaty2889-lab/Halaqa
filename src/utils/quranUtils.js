@@ -99,8 +99,7 @@ export const getMushafPageSources = (pageNum) => {
   return [
     `https://everyayah.com/data/pageimages/page${padded}.png`,
     `https://everyayah.com/data/pageimages/page${p}.png`,
-    `https://quran-images-api.vercel.app/images/page/${padded}.png`,
-    `https://cdn.quran.com/images/page/${p}.png`
+    `https://quran-images-api.vercel.app/images/page/${padded}.png`
   ];
 };
 
