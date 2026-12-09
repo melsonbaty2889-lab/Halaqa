@@ -13,13 +13,11 @@ import {
   Loader2,
   Globe,
   FileText,
-  Image as ImageIcon,
   Mic
 } from 'lucide-react';
 import { Card, Btn } from '@/components/UI';
 import { RECITERS, TRANSLATION_LANGS } from '@/constants/quranReciters';
 import { toArabicIndic, cleanAyahText } from '@/utils/quranUtils';
-import MushafPageViewer from '@/components/Quran/MushafPageViewer';
 import QuranSelectionModals from '@/components/Quran/QuranSelectionModals';
 import AiRecitation from '@/components/Quran/AiRecitation';
 
@@ -73,7 +71,6 @@ export default function InteractiveQuran({
       : ['ar', 'ur'].includes(langCode);
 
   const [selectedSurah, setSelectedSurah] = useState(1);
-  const [selectedPage, setSelectedPage] = useState(1);
 
   const safeReciters = Array.isArray(RECITERS) && RECITERS.length > 0 ? RECITERS : [];
   const [selectedReciter, setSelectedReciter] = useState(() => safeReciters[0] || null);
@@ -189,9 +186,6 @@ export default function InteractiveQuran({
         if (!active) return;
         if (data?.code === 200) {
           setSurahDetail(data.data);
-          if (data.data?.ayahs && data.data.ayahs.length > 0) {
-            setSelectedPage(data.data.ayahs[0].page);
-          }
         }
         setLoading(false);
       })
@@ -362,7 +356,6 @@ export default function InteractiveQuran({
 
   const viewTabs = [
     { id: 'quran', icon: BookOpen, label: t('quran.uthmaniView', 'الرسم العثماني') },
-    { id: 'page', icon: ImageIcon, label: t('quran.mushafPageTab', 'المصحف المصور') },
     { id: 'tafsir', icon: FileText, label: t('quran.tafsirView', 'التفسير الميسر') },
     { id: 'translation', icon: Globe, label: t('quran.translationView', 'الترجمة') },
     { id: 'ai_recitation', icon: Mic, label: t('quran.aiRecitationTab', 'التسميع الذكي') }
@@ -385,7 +378,7 @@ export default function InteractiveQuran({
                 {t('quran.title', 'المصحف والتسميع التفاعلي')}
               </h1>
               <p className="text-xs text-semantic-textSecondary font-normal truncate">
-                {t('quran.subtitle', 'تلاوات معتمدة بروايات مختلفة، والمصحف المصور المعتمد')}
+                {t('quran.subtitle', 'تلاوات معتمدة بروايات مختلفة، وتفسير وترجمة وتسميع ذكي')}
               </p>
             </div>
           </div>
@@ -581,7 +574,7 @@ export default function InteractiveQuran({
                   </span>
                 </div>
 
-                {selectedSurah !== 9 && viewMode !== 'page' && (
+                {selectedSurah !== 9 && (
                   <div
                     className="text-2xl md:text-3xl text-semantic-textPrimary mt-5 tracking-wide"
                     style={{ fontFamily: "'Amiri Quran', serif" }}
@@ -591,15 +584,6 @@ export default function InteractiveQuran({
                   </div>
                 )}
               </div>
-
-              {viewMode === 'page' && (
-                <MushafPageViewer
-                  selectedPage={selectedPage}
-                  onChangePage={setSelectedPage}
-                  isRtl={isRtl}
-                  t={t}
-                />
-              )}
 
               {viewMode === 'quran' && (
                 <div
