@@ -1,6 +1,6 @@
 // src/components/Quran/QuranSelectionModals.jsx
 import React from 'react';
-import { Book, UserCheck, Check, Languages } from 'lucide-react';
+import { Check, Languages } from 'lucide-react';
 import { Modal, Input } from '@/components/UI';
 import { toArabicIndic } from '@/utils/quranUtils';
 
@@ -31,27 +31,19 @@ export default function QuranSelectionModals({
   return (
     <>
       <Modal
-        isOpen={showSurahModal}
+        open={showSurahModal}
         onClose={handleCloseSurah}
-        title={
-          <span className="flex items-center gap-2 text-sm font-bold text-semantic-textPrimary">
-            <Book className="w-4 h-4 text-semantic-success shrink-0" />
-            <span>{safeT('quran.surahIndex', 'فهرس السور')}</span>
-          </span>
-        }
-        dir={isRtl ? 'rtl' : 'ltr'}
+        title={safeT('quran.surahIndex', 'فهرس السور')}
       >
-        <div className="flex flex-col max-h-[65vh]">
-          <div className="p-3 bg-semantic-surfaceSecondary border-b border-semantic-borderCard">
-            <Input
-              type="text"
-              placeholder={safeT('quran.searchSurahPlaceholder', 'ابحث عن سورة...')}
-              value={searchSurahQuery}
-              onChange={(e) => onChangeSearchSurah?.(e.target.value)}
-            />
-          </div>
+        <div className="flex flex-col gap-3">
+          <Input
+            type="text"
+            placeholder={safeT('quran.searchSurahPlaceholder', 'ابحث عن سورة...')}
+            value={searchSurahQuery}
+            onChange={(e) => onChangeSearchSurah?.(e.target.value)}
+          />
 
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+          <div className="overflow-y-auto max-h-[58vh] space-y-1 pe-1">
             {filteredSurahs.length === 0 ? (
               <div className="py-8 text-center text-xs text-semantic-textSecondary">
                 {safeT('quran.noSurahResults', 'لا توجد سور مطابقة للبحث.')}
@@ -95,17 +87,11 @@ export default function QuranSelectionModals({
       </Modal>
 
       <Modal
-        isOpen={showReciterModal}
+        open={showReciterModal}
         onClose={onCloseReciterModal}
-        title={
-          <span className="flex items-center gap-2 text-sm font-bold text-semantic-textPrimary">
-            <UserCheck className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
-            <span>{safeT('quran.selectReciterTitle', 'اختر القارئ والرواية')}</span>
-          </span>
-        }
-        dir={isRtl ? 'rtl' : 'ltr'}
+        title={safeT('quran.selectReciterTitle', 'اختر القارئ والرواية')}
       >
-        <div className="max-h-[65vh] overflow-y-auto p-3 space-y-2">
+        <div className="overflow-y-auto max-h-[62vh] space-y-2 pe-1">
           {reciters.map((reciter) => {
             const isSelected = reciter.id === selectedReciter?.id;
             return (
