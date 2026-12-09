@@ -2,21 +2,49 @@
  * أدوات ومعالجات البيانات القرآنية (أجزاء، أحزاب، أرباع، ونسب إنجاز)
  * تطبيق سمارت حلقة (Smart Halaqa)
  */
-
 import { formatNumber, formatPercent } from './formatters';
 
 // أرقام الأجزاء لفظياً باللغتين
 const JUZ_NAMES_AR = [
-  "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر",
-  "الحادي عشر", "الثاني عشر", "الثالث عشر", "الرابع عشر", "الخامس عشر", "السادس عشر", "السابع عشر", "الثامن عشر", "التاسع عشر", "العشرون",
-  "الحادي والعشرون", "الثاني والعشرون", "الثالث والعشرون", "الرابع والعشرون", "الخامس والعشرون", "السادس والعشرون", "السابع والعشرون", "الثامن والعشرون", "التاسع والعشرون", "الثلاثون"
+  'الأول',
+  'الثاني',
+  'الثالث',
+  'الرابع',
+  'الخامس',
+  'السادس',
+  'السابع',
+  'الثامن',
+  'التاسع',
+  'العاشر',
+  'الحادي عشر',
+  'الثاني عشر',
+  'الثالث عشر',
+  'الرابع عشر',
+  'الخامس عشر',
+  'السادس عشر',
+  'السابع عشر',
+  'الثامن عشر',
+  'التاسع عشر',
+  'العشرون',
+  'الحادي والعشرون',
+  'الثاني والعشرون',
+  'الثالث والعشرون',
+  'الرابع والعشرون',
+  'الخامس والعشرون',
+  'السادس والعشرون',
+  'السابع والعشرون',
+  'الثامن والعشرون',
+  'التاسع والعشرون',
+  'الثلاثون'
 ];
+
+const isArabicLang = (lang = 'ar') => String(lang || 'ar').toLowerCase().startsWith('ar');
 
 /**
  * 1. حساب تقدم الطالب بالقرآن بناءً على مؤشر الربع (1-240)
  */
 export const getQuranProgress = (index, lang = 'ar') => {
-  const isAr = lang === 'ar';
+  const isAr = isArabicLang(lang);
 
   if (!index || index < 1 || index > 240) {
     return {
@@ -34,14 +62,8 @@ export const getQuranProgress = (index, lang = 'ar') => {
   const hizb = Math.ceil(index / 4);
   const quarterInHizb = index % 4 === 0 ? 4 : index % 4;
 
-  const juzText = isAr
-    ? `الجزء ${JUZ_NAMES_AR[juz - 1] || juz}`
-    : `Juz ${juz}`;
-
-  const hizbText = isAr
-    ? `الحزب ${formatNumber(hizb, 'ar-EG')}`
-    : `Hizb ${hizb}`;
-
+  const juzText = isAr ? `الجزء ${JUZ_NAMES_AR[juz - 1] || juz}` : `Juz ${juz}`;
+  const hizbText = isAr ? `الحزب ${formatNumber(hizb, 'ar-EG')}` : `Hizb ${hizb}`;
   const quarterText = isAr
     ? `الربع ${formatNumber(quarterInHizb, 'ar-EG')}`
     : `Quarter ${quarterInHizb}`;
@@ -77,7 +99,7 @@ export const getRemainingProgress = (currentIndex) => {
 export const formatJuzName = (juzNumber, lang = 'ar') => {
   const num = Number(juzNumber);
   if (!num || num < 1 || num > 30) return '';
-  if (lang === 'ar') {
+  if (isArabicLang(lang)) {
     return `الجزء ${JUZ_NAMES_AR[num - 1]}`;
   }
   return `Juz ${num}`;
@@ -115,4 +137,21 @@ export const cleanAyahText = (text, ayahNumber, surahNumber) => {
     );
   }
   return text;
+};
+
+/**
+ * 7. تطبيع النص القرآني لمقارنة التلاوة بدقة
+ */
+export const normalizeQuranText = (text) => {
+  if (!text) return '';
+  return String(text)
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/ٱ/g, 'ا')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/[^\u0621-\u064A\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 };
