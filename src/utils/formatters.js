@@ -1,12 +1,15 @@
 /* src/utils/formatters.js */
 import { RIWAYAT_MAP } from '@/constants/riwayat';
 import { COUNTRIES_MAP, COUNTRIES_LIST } from '@/constants/countries';
+
+const isArabic = (lang = 'ar') => String(lang || 'ar').toLowerCase().startsWith('ar');
+
 // ==========================================
 // 1. تنسيق الأسماء وتعدد اللغات
 // ==========================================
 export const formatName = (name, lang = 'ar', fallback = 'غير محدد') => {
   if (!name) return fallback;
-  
+
   let resultName = fallback;
   if (typeof name === 'string') {
     resultName = name;
@@ -14,7 +17,7 @@ export const formatName = (name, lang = 'ar', fallback = 'غير محدد') => {
     resultName = name[lang] || name['ar'] || name['en'] || Object.values(name)[0] || fallback;
   }
 
-  return resultName.trim().replace(/\s+/g, ' ');
+  return String(resultName).trim().replace(/\s+/g, ' ');
 };
 
 export const formatShortName = (name, lang = 'ar') => {
@@ -34,7 +37,7 @@ export const formatShortName = (name, lang = 'ar') => {
 export const formatDigits = (input) => {
   if (input === null || input === undefined) return '';
   const str = String(input);
-  
+
   const persianNumbers = [/۰/g, /۱/g, /۲/g, /۳/g, /۴/g, /۵/g, /۶/g, /۷/g, /۸/g, /۹/g];
   const arabicEasternNumbers = [/٠/g, /١/g, /٢/g, /٣/g, /٤/g, /٥/g, /٦/g, /٧/g, /٨/g, /٩/g];
 
@@ -55,7 +58,7 @@ export const formatNumber = (number, locale = 'en-US', options = {}) => {
     numberingSystem: 'latn',
     ...options
   }).format(number);
-  
+
   return formatDigits(formatted);
 };
 
@@ -105,7 +108,10 @@ export const detectUserCountryCode = () => {
       if (langMatch) return langMatch.code;
     }
 
-    const langList = typeof navigator !== 'undefined' && Array.isArray(navigator.languages) ? navigator.languages : [];
+    const langList =
+      typeof navigator !== 'undefined' && Array.isArray(navigator.languages)
+        ? navigator.languages
+        : [];
     for (const langItem of langList) {
       if (langItem && langItem.includes('-')) {
         const codeFromItem = langItem.split('-')[1].toUpperCase();
@@ -165,15 +171,15 @@ export const parsePhoneNumber = (rawPhone = '') => {
 export const formatPhoneNumber = (phone, countryCode = 'EG') => {
   if (!phone) return '';
   const cleaned = formatDigits(phone).replace(/[^\d+]/g, '');
-  
+
   if (cleaned.startsWith('+')) return cleaned;
 
   const country = COUNTRIES_MAP[countryCode?.toUpperCase()];
   const dialCode = country ? country.dialCode : '+20';
-  
+
   if (cleaned.startsWith('00')) return `+${cleaned.slice(2)}`;
   if (cleaned.startsWith('0')) return `${dialCode}${cleaned.slice(1)}`;
-  
+
   return `${dialCode}${cleaned}`;
 };
 
@@ -206,16 +212,16 @@ export const normalizePhone = (phone, countryCode = 'EG') => {
 export const formatAyahRange = (surahName, startAyah, endAyah, lang = 'ar') => {
   if (!surahName) return '';
   const surah = typeof surahName === 'object' ? formatName(surahName, lang) : surahName;
-  
+
   const startDigits = formatDigits(startAyah);
   const endDigits = formatDigits(endAyah);
 
   if (!startDigits) return surah;
   if (!endDigits || startDigits === endDigits) {
-    return lang === 'ar' ? `${surah}: آية ${startDigits}` : `${surah}: Ayah ${startDigits}`;
+    return isArabic(lang) ? `${surah}: آية ${startDigits}` : `${surah}: Ayah ${startDigits}`;
   }
-  return lang === 'ar' 
-    ? `${surah}: من آية ${startDigits} إلى ${endDigits}` 
+  return isArabic(lang)
+    ? `${surah}: من آية ${startDigits} إلى ${endDigits}`
     : `${surah}: Ayah ${startDigits}-${endDigits}`;
 };
 
@@ -226,10 +232,10 @@ export const truncateText = (text, maxLength = 50, fallback = '') => {
 };
 
 export const formatFileSize = (bytes, lang = 'ar') => {
-  if (!bytes || bytes === 0) return lang === 'ar' ? '0 بايت' : '0 Bytes';
+  if (!bytes || bytes === 0) return isArabic(lang) ? '0 بايت' : '0 Bytes';
   const k = 1024;
-  const sizes = lang === 'ar' 
-    ? ['بايت', 'كيلوبايت', 'ميجابايت', 'جيجابايت'] 
+  const sizes = isArabic(lang)
+    ? ['بايت', 'كيلوبايت', 'ميجابايت', 'جيجابايت']
     : ['Bytes', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   const size = parseFloat((bytes / Math.pow(k, i)).toFixed(1));
@@ -238,7 +244,7 @@ export const formatFileSize = (bytes, lang = 'ar') => {
 
 export const formatRiwayah = (riwayahKey, lang = 'ar', fallback = 'غير محددة') => {
   if (!riwayahKey) return fallback;
-  if (lang === 'ar') {
+  if (isArabic(lang)) {
     return RIWAYAT_MAP[riwayahKey] || riwayahKey;
   }
   return riwayahKey;
@@ -248,7 +254,7 @@ export const formatCountry = (countryCode, lang = 'ar', fallback = 'غير مح�
   if (!countryCode) return fallback;
   const country = COUNTRIES_MAP[countryCode.toUpperCase()];
   if (country) {
-    return lang === 'ar' ? country.nameAr : country.nameEn;
+    return isArabic(lang) ? country.nameAr : country.nameEn;
   }
   return countryCode;
 };
@@ -278,19 +284,23 @@ export const formatTimeRange = (startTime, endTime, lang = 'ar') => {
     if (isNaN(hours)) return clean;
 
     let isPM = false;
-    let isAM = false;
 
     if (hours >= 12) {
       isPM = true;
       if (hours > 12) hours -= 12;
-    } else {
-      isAM = true;
-      if (hours === 0) hours = 12;
+    } else if (hours === 0) {
+      hours = 12;
     }
 
     const formattedHours = String(hours).padStart(2, '0');
-    const period = ['ar', 'ur'].includes(lang) ? (isPM ? 'م' : 'ص') : (isPM ? 'PM' : 'AM');
-    
+    const period = ['ar', 'ur'].includes(String(lang || 'ar').toLowerCase().split('-')[0])
+      ? isPM
+        ? 'م'
+        : 'ص'
+      : isPM
+      ? 'PM'
+      : 'AM';
+
     // استخدام محارف التوجيه لعزل الوقت وضمان ظهور الرقم ثم الفترة بالشكل السليم
     return `\u202A${formattedHours}:${minutes}\u202C ${period}`;
   };
