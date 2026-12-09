@@ -18,23 +18,9 @@ import {
   X
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { Card, Btn, Input } from '@/components/UI';
+import { Card, Btn, Input, Select } from '@/components/UI';
 import { UI } from '@/theme/styles.js';
-import { toArabicIndic } from '@/utils/quranUtils';
-
-const normalizeQuranText = (text) => {
-  if (!text) return '';
-  return String(text)
-    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
-    .replace(/ٱ/g, 'ا')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ؤ/g, 'و')
-    .replace(/ئ/g, 'ي')
-    .replace(/[^\u0621-\u064A\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-};
+import { toArabicIndic, normalizeQuranText } from '@/utils/quranUtils';
 
 const getEntityLabel = (val, lang = 'ar') => {
   if (!val) return '';
@@ -244,7 +230,6 @@ export default function AiRecitation({
 
       setLogs(enrichedLogs);
     } catch (err) {
-      console.error('Error loading ai_recitation_logs:', err);
       setLogsError(
         err?.message ||
           t('aiRecitation.loadLogsError', 'تعذر تحميل سجل التسميعات الذكية.')
@@ -396,8 +381,7 @@ export default function AiRecitation({
       }
 
       setIsRecording(true);
-    } catch (err) {
-      console.error('Microphone error:', err);
+    } catch {
       setIsRecording(false);
       setFeedback({
         type: 'error',
@@ -516,7 +500,6 @@ export default function AiRecitation({
       });
       await fetchRecitationLogs();
     } catch (err) {
-      console.error('Error saving ai_recitation_log:', err);
       setFeedback({
         type: 'error',
         text: err?.message || t('common.error', 'حدث خطأ')
@@ -568,7 +551,6 @@ export default function AiRecitation({
       });
       await fetchRecitationLogs();
     } catch (err) {
-      console.error('Error updating recitation review:', err);
       setFeedback({
         type: 'error',
         text: err?.message || t('common.error', 'حدث خطأ')
@@ -611,48 +593,51 @@ export default function AiRecitation({
     [t]
   );
 
+  const studentOptions = useMemo(() => {
+    return (students || []).map((st) => ({
+      value: st.id,
+      label: getEntityLabel(st.name || st.full_name, langCode)
+    }));
+  }, [students, langCode]);
+
+  const surahOptions = useMemo(() => {
+    return (surahsList || []).map((s) => ({
+      value: s.number,
+      label: isRtl ? `${s.number} - ${s.name}` : `${s.number} - ${s.englishName}`
+    }));
+  }, [surahsList, isRtl]);
+
   return (
     <div className="space-y-4 font-cairo max-w-5xl mx-auto" dir={isRtl ? 'rtl' : 'ltr'}>
       <Card className="space-y-4">
-        {/* شبكة اختيار الطالب والسورة والآيات متجاوبة مع الموبايل */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="col-span-2 lg:col-span-1">
-            <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
-              {t('aiRecitation.selectStudent', 'اختر الطالب')}
-            </label>
-            <select
+            <Select
+              label={t('aiRecitation.selectStudent', 'اختر الطالب')}
               value={selectedStudentId}
-              onChange={(e) => setSelectedStudentId(e.target.value)}
-              className={UI.input}
-            >
-              <option value="">
-                {students.length === 0
+              options={studentOptions}
+              onChange={(val) => setSelectedStudentId(String(val))}
+              placeholder={
+                students.length === 0
                   ? t('aiRecitation.noStudentsAvailable', 'لا يوجد طلاب متاحون')
-                  : t('aiRecitation.selectStudent', 'اختر الطالب')}
-              </option>
-              {students.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {getEntityLabel(st.name || st.full_name, langCode)}
-                </option>
-              ))}
-            </select>
+                  : t('aiRecitation.selectStudent', 'اختر الطالب')
+              }
+              noOptionsMessage={t('aiRecitation.noStudentsAvailable', 'لا يوجد طلاب متاحون')}
+              dir={isRtl ? 'rtl' : 'ltr'}
+              t={t}
+            />
           </div>
 
           <div className="col-span-2 lg:col-span-1">
-            <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
-              {t('aiRecitation.selectSurah', 'اختر السورة')}
-            </label>
-            <select
+            <Select
+              label={t('aiRecitation.selectSurah', 'اختر السورة')}
               value={selectedSurah}
-              onChange={(e) => handleSelectSurah(e.target.value)}
-              className={UI.input}
-            >
-              {surahsList.map((s) => (
-                <option key={s.number} value={s.number}>
-                  {isRtl ? `${s.number} - ${s.name}` : `${s.number} - ${s.englishName}`}
-                </option>
-              ))}
-            </select>
+              options={surahOptions}
+              onChange={(val) => handleSelectSurah(val)}
+              placeholder={t('aiRecitation.selectSurah', 'اختر السورة')}
+              dir={isRtl ? 'rtl' : 'ltr'}
+              t={t}
+            />
           </div>
 
           <div className="col-span-1">
@@ -693,7 +678,6 @@ export default function AiRecitation({
           </div>
         </div>
 
-        {/* النص القرآني المطلوب للتسميع */}
         <div className="bg-semantic-surfaceInput border border-semantic-borderCard rounded-xl p-4 space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-semantic-textSecondary">
             <BookOpen className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
@@ -722,7 +706,6 @@ export default function AiRecitation({
           )}
         </div>
 
-        {/* أزرار التحكم بالتسجيل والتحليل */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div>
             {!isRecording ? (
