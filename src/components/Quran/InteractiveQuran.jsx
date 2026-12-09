@@ -23,6 +23,39 @@ import MushafPageViewer from '@/components/Quran/MushafPageViewer';
 import QuranSelectionModals from '@/components/Quran/QuranSelectionModals';
 import AiRecitation from '@/components/Quran/AiRecitation';
 
+const buildAudioCandidates = (reciter, surahNumber, ayahNumberInSurah) => {
+  const sNum = Number(surahNumber) || 1;
+  const aNum = Number(ayahNumberInSurah) || 1;
+  const surahStr = String(sNum).padStart(3, '0');
+  const ayahStr = String(aNum).padStart(3, '0');
+  const candidates = [];
+
+  if (reciter?.url) {
+    const cleanBase = String(reciter.url).trim().replace(/\/+$/, '');
+    candidates.push(`${cleanBase}/${surahStr}${ayahStr}.mp3`);
+  }
+
+  if (reciter?.cdnEdition) {
+    candidates.push(
+      `https://cdn.islamic.network/quran/audio/128/${reciter.cdnEdition}/${sNum}${ayahStr}.mp3`
+    );
+  }
+
+  const fallbackEditions = ['ar.husary', 'ar.alafasy'];
+  fallbackEditions.forEach((edition) => {
+    candidates.push(
+      `https://cdn.islamic.network/quran/audio/128/${edition}/${sNum}${ayahStr}.mp3`
+    );
+  });
+
+  if (aNum === 1 && reciter?.url) {
+    const cleanBase = String(reciter.url).trim().replace(/\/+$/, '');
+    candidates.push(`${cleanBase}/${surahStr}002.mp3`);
+  }
+
+  return [...new Set(candidates)];
+};
+
 export default function InteractiveQuran({
   academyId,
   students = [],
@@ -42,7 +75,8 @@ export default function InteractiveQuran({
   const [selectedSurah, setSelectedSurah] = useState(1);
   const [selectedPage, setSelectedPage] = useState(1);
 
-  const [selectedReciter, setSelectedReciter] = useState(RECITERS[0]);
+  const safeReciters = Array.isArray(RECITERS) && RECITERS.length > 0 ? RECITERS : [];
+  const [selectedReciter, setSelectedReciter] = useState(() => safeReciters[0] || null);
   const [selectedTranslation, setSelectedTranslation] = useState(() => {
     const matched = TRANSLATION_LANGS.find((item) => item.lang === langCode);
     return matched?.code || TRANSLATION_LANGS[0].code;
@@ -64,9 +98,16 @@ export default function InteractiveQuran({
   const [showReciterModal, setShowReciterModal] = useState(false);
   const [searchSurahQuery, setSearchSurahQuery] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
+  const [audioNotice, setAudioNotice] = useState('');
   const audioRef = useRef(null);
   const topContainerRef = useRef(null);
   const quranReaderRef = useRef(null);
+
+  useEffect(() => {
+    if (!selectedReciter && safeReciters.length > 0) {
+      setSelectedReciter(safeReciters[0]);
+    }
+  }, [selectedReciter, safeReciters]);
 
   useEffect(() => {
     const matched = TRANSLATION_LANGS.find((item) => item.lang === langCode);
@@ -98,6 +139,7 @@ export default function InteractiveQuran({
   };
 
   const getReciterLabel = (reciter) => {
+    if (!reciter) return t('quran.selectReciterTitle', 'اختر القارئ والرواية');
     const name = isRtl ? reciter.name : reciter.name_en;
     const rewaya = isRtl
       ? reciter.rewaya
@@ -110,6 +152,7 @@ export default function InteractiveQuran({
       audioRef.current.pause();
       audioRef.current.onended = null;
       audioRef.current.onerror = null;
+      audioRef.current.src = '';
       audioRef.current = null;
     }
     setIsPlaying(false);
@@ -137,6 +180,7 @@ export default function InteractiveQuran({
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setAudioNotice('');
     stopAudio();
     setHiddenAyahs({});
 
@@ -203,42 +247,70 @@ export default function InteractiveQuran({
     };
   }, [viewMode, selectedSurah, selectedTranslation, tafsirData, translationData]);
 
-  const playAyahAudio = (ayahNumberInSurah = 1, allowFallbackAyah = true) => {
-    stopAudio();
-    const surahStr = String(selectedSurah).padStart(3, '0');
-    const ayahStr = String(ayahNumberInSurah).padStart(3, '0');
-    const url = `${selectedReciter.url}${surahStr}${ayahStr}.mp3`;
+  const tryCandidateAtIndex = (candidates, index, ayahNumberInSurah, totalAyahsInSurah) => {
+    if (!Array.isArray(candidates) || index >= candidates.length) {
+      stopAudio();
+      setAudioNotice(
+        t('quran.audioUnavailable', 'تعذر تشغيل التلاوة لهذا القارئ حالياً، جرّب قارئاً آخر.')
+      );
+      return;
+    }
+
+    const url = candidates[index];
     const audio = new Audio(url);
+    audio.preload = 'auto';
     audioRef.current = audio;
 
-    audio
-      .play()
-      .then(() => {
-        if (audioRef.current === audio) setIsPlaying(true);
-      })
-      .catch(() => {
-        if (allowFallbackAyah && ayahNumberInSurah === 1) {
-          playAyahAudio(2, false);
-        } else {
-          stopAudio();
-        }
-      });
+    let movedToFallback = false;
+    const handleFallback = () => {
+      if (movedToFallback || audioRef.current !== audio) return;
+      movedToFallback = true;
+      tryCandidateAtIndex(candidates, index + 1, ayahNumberInSurah, totalAyahsInSurah);
+    };
 
-    audio.onended = () => setIsPlaying(false);
-    audio.onerror = () => {
-      if (allowFallbackAyah && ayahNumberInSurah === 1) {
-        playAyahAudio(2, false);
+    audio.onerror = handleFallback;
+    audio.onstalled = () => {
+      if (audio.readyState === 0) handleFallback();
+    };
+    audio.onended = () => {
+      if (audioRef.current !== audio) return;
+      if (totalAyahsInSurah && ayahNumberInSurah < totalAyahsInSurah) {
+        playAyahAudio(ayahNumberInSurah + 1);
       } else {
         stopAudio();
       }
     };
+
+    audio
+      .play()
+      .then(() => {
+        if (audioRef.current === audio) {
+          setIsPlaying(true);
+          setAudioNotice('');
+        }
+      })
+      .catch(handleFallback);
+  };
+
+  const playAyahAudio = (ayahNumberInSurah = 1) => {
+    const activeReciter = selectedReciter || safeReciters[0];
+    if (!activeReciter) {
+      setAudioNotice(t('quran.noReciterConfigured', 'لا يوجد قارئ متاح حالياً.'));
+      return;
+    }
+
+    stopAudio();
+    setAudioNotice('');
+    const totalAyahs = Number(surahDetail?.numberOfAyahs || surahDetail?.ayahs?.length || 0);
+    const candidates = buildAudioCandidates(activeReciter, selectedSurah, ayahNumberInSurah);
+    tryCandidateAtIndex(candidates, 0, ayahNumberInSurah, totalAyahs);
   };
 
   const toggleAudio = () => {
     if (isPlaying) {
       stopAudio();
     } else {
-      playAyahAudio(1, true);
+      playAyahAudio(1);
     }
   };
 
@@ -395,6 +467,12 @@ export default function InteractiveQuran({
             </span>
           </Btn>
         </div>
+
+        {audioNotice && (
+          <div className="text-xs text-semantic-actionPrimary font-medium">
+            {audioNotice}
+          </div>
+        )}
       </Card>
 
       {/* تبويب أنواع العرض والتسميع الذكي */}
@@ -657,10 +735,11 @@ export default function InteractiveQuran({
         formatSurahName={formatSurahName}
         showReciterModal={showReciterModal}
         onCloseReciterModal={() => setShowReciterModal(false)}
-        reciters={RECITERS}
+        reciters={safeReciters}
         selectedReciter={selectedReciter}
         onSelectReciter={(reciter) => {
           setSelectedReciter(reciter);
+          setAudioNotice('');
           stopAudio();
         }}
         isRtl={isRtl}
