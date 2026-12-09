@@ -617,8 +617,9 @@ export default function InteractiveQuran({
                           {cleanedText}
                         </span>
                         <span
-                          className="inline-block mx-1.5 text-semantic-success text-sm sm:text-base select-none font-sans"
-                          dir="ltr"
+                          className="inline-block mx-1.5 text-semantic-success text-sm sm:text-base select-none"
+                          style={{ fontFamily: "'Amiri Quran', 'Cairo', sans-serif" }}
+                          dir="rtl"
                         >
                           ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾
                         </span>
@@ -652,7 +653,11 @@ export default function InteractiveQuran({
                           dir="rtl"
                         >
                           {cleanedText}{' '}
-                          <span className="text-semantic-success text-sm font-sans" dir="ltr">
+                          <span
+                            className="text-semantic-success text-sm select-none"
+                            style={{ fontFamily: "'Amiri Quran', 'Cairo', sans-serif" }}
+                            dir="rtl"
+                          >
                             ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾
                           </span>
                         </div>
