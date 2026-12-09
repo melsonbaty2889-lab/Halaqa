@@ -65,6 +65,8 @@ export default function InteractiveQuran({
   const [searchSurahQuery, setSearchSurahQuery] = useState('');
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef(null);
+  const topContainerRef = useRef(null);
+  const quranReaderRef = useRef(null);
 
   useEffect(() => {
     const matched = TRANSLATION_LANGS.find((item) => item.lang === langCode);
@@ -240,6 +242,29 @@ export default function InteractiveQuran({
     }
   };
 
+  const handleToggleRecitationMode = () => {
+    const nextState = !recitationMode;
+    setRecitationMode(nextState);
+
+    if (!nextState) {
+      setHiddenAyahs({});
+      return;
+    }
+
+    if (viewMode !== 'quran') {
+      setViewMode('quran');
+    }
+
+    requestAnimationFrame(() => {
+      if (quranReaderRef.current) {
+        quranReaderRef.current.scrollTop = 0;
+        quranReaderRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else if (topContainerRef.current) {
+        topContainerRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  };
+
   const toggleAyahVisibility = (ayahNum) => {
     if (!recitationMode) return;
     setHiddenAyahs((prev) => ({ ...prev, [ayahNum]: !prev[ayahNum] }));
@@ -274,6 +299,7 @@ export default function InteractiveQuran({
 
   return (
     <div
+      ref={topContainerRef}
       className="flex flex-col h-full bg-semantic-surfaceCard backdrop-blur-md text-semantic-textPrimary p-3 md:p-6 rounded-3xl border border-semantic-borderCard shadow-main gap-5 font-cairo max-w-5xl mx-auto"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
@@ -297,7 +323,7 @@ export default function InteractiveQuran({
           <Btn
             type="button"
             variant={recitationMode ? 'primary' : 'secondary'}
-            onClick={() => setRecitationMode(!recitationMode)}
+            onClick={handleToggleRecitationMode}
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0 whitespace-nowrap"
           >
             <Sparkles className="w-4 h-4 shrink-0" />
@@ -429,7 +455,22 @@ export default function InteractiveQuran({
           />
         </div>
       ) : (
-        <div className="flex-1 bg-semantic-surfaceSecondary/60 backdrop-blur-md rounded-3xl border border-semantic-borderCard p-4 md:p-6 overflow-y-auto max-h-[580px] flex flex-col items-center">
+        <div
+          ref={quranReaderRef}
+          className="flex-1 bg-semantic-surfaceSecondary/60 backdrop-blur-md rounded-3xl border border-semantic-borderCard p-4 md:p-6 overflow-y-auto max-h-[580px] flex flex-col items-center"
+        >
+          {recitationMode && viewMode === 'quran' && !loading && (
+            <div className="w-full max-w-3xl mb-4 px-3.5 py-2.5 rounded-xl bg-semantic-surfaceInput border border-semantic-actionPrimary/40 text-xs text-semantic-actionPrimary font-semibold flex items-center gap-2">
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>
+                {t(
+                  'quran.recitationHint',
+                  'اضغط على أي آية لإخفائها أو إظهارها أثناء اختبار الحفظ.'
+                )}
+              </span>
+            </div>
+          )}
+
           {loading || loadingExtra ? (
             <div className="flex flex-col items-center justify-center my-auto gap-3 text-semantic-textSecondary py-12">
               <Loader2 className="w-8 h-8 animate-spin text-semantic-actionPrimary" />
