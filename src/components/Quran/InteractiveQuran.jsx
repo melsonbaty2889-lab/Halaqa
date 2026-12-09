@@ -1,3 +1,4 @@
+// src/components/Quran/InteractiveQuran.jsx
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -19,26 +20,10 @@ import {
   Mic
 } from 'lucide-react';
 import { UI } from '@/theme/styles.js';
-import { toArabicIndic, getMushafPageSources, cleanAyahText } from '@/utils/quranUtils';
+import { RECITERS, TRANSLATION_LANGS } from '@/constants/quranReciters';
+import { toArabicIndic, cleanAyahText } from '@/utils/quranUtils';
+import MushafPageViewer from '@/components/Quran/MushafPageViewer';
 import AiRecitation from '@/components/Quran/AiRecitation';
-
-// قائمة القراء المعتمدين بروايات متعددة وروابط EveryAyah المستقرة 100%
-const RECITERS = [
-  { id: 'alafasy', name: 'مشاري العفاسي', name_en: 'Mishary Alafasy', rewaya: 'حفص عن عاصم', url: 'https://everyayah.com/data/Alafasy_128kbps/' },
-  { id: 'abdulbasit_warsh', name: 'عبد الباسط عبد الصمد', name_en: 'AbdulBaset AbdulSamad', rewaya: 'ورش عن نافع', url: 'https://everyayah.com/data/Warsh_Abdul_Basit_128kbps/' },
-  { id: 'hussary_qalon', name: 'محمود خليل الحصري', name_en: 'Mahmoud Al-Hussary', rewaya: 'قالون عن نافع', url: 'https://everyayah.com/data/Husary_Qasr_64kbps/' },
-  { id: 'hudhaify_duri', name: 'علي بن عبدالرحمن الحذيفي', name_en: 'Ali Al-Hudhaify', rewaya: 'الدوري عن أبي عمرو', url: 'https://everyayah.com/data/Hudhaify_Duri_128kbps/' },
-  { id: 'hussary', name: 'محمود خليل الحصري', name_en: 'Mahmoud Al-Hussary', rewaya: 'حفص عن عاصم', url: 'https://everyayah.com/data/Husary_128kbps/' },
-  { id: 'minshawy', name: 'محمد صديق المنشاوي', name_en: 'Minshawy (Mujawwad)', rewaya: 'حفص عن عاصم', url: 'https://everyayah.com/data/Minshawy_Mujawwad_192kbps/' },
-  { id: 'dosari', name: 'ياسر الدوسري', name_en: 'Yasser Al-Dosari', rewaya: 'حفص عن عاصم', url: 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/' }
-];
-
-const TRANSLATION_LANGS = [
-  { code: 'en.sahih', name: 'English' },
-  { code: 'fr.hamidullah', name: 'Français' },
-  { code: 'es.cortes', name: 'Español' },
-  { code: 'ur.jalandhry', name: 'اردو' }
-];
 
 export default function InteractiveQuran({
   academyId,
@@ -52,19 +37,14 @@ export default function InteractiveQuran({
 
   const [selectedSurah, setSelectedSurah] = useState(1);
   const [selectedPage, setSelectedPage] = useState(1);
-  const [pageSourceIndex, setPageSourceIndex] = useState(0);
-  const [pageLoading, setPageLoading] = useState(false);
-  const [pageError, setPageError] = useState(false);
-  const [fallbackPageAyahs, setFallbackPageAyahs] = useState([]);
-  const [loadingFallbackPage, setLoadingFallbackPage] = useState(false);
 
   const [selectedReciter, setSelectedReciter] = useState(RECITERS[0]);
-  const [selectedTranslation, setSelectedTranslation] = useState(TRANSLATION_LANGS[0].code);
+  const [selectedTranslation, setSelectedTranslation] = useState(TRANSLATION_LANGS[1]?.code || TRANSLATION_LANGS[0].code);
   const [surahsList, setSurahsList] = useState([]);
   const [surahDetail, setSurahDetail] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // أنماط العرض: quran (نصي), page (صفحات المصحف الحقيقي المعتمد), tafsir, translation, ai_recitation
+  // أنماط العرض: quran (نصي), page (صفحات المصحف المصور), tafsir, translation, ai_recitation
   const [viewMode, setViewMode] = useState('quran');
   const [tafsirData, setTafsirData] = useState({});
   const [translationData, setTranslationData] = useState({});
@@ -80,35 +60,12 @@ export default function InteractiveQuran({
   const audioRef = useRef(null);
 
   useEffect(() => {
-    if (viewMode !== 'page') return;
-    setPageSourceIndex(0);
-    setPageLoading(true);
-    setPageError(false);
-    setFallbackPageAyahs([]);
-  }, [selectedPage, viewMode]);
-
-  useEffect(() => {
-    if (viewMode !== 'page' || !pageError) return;
-    let active = true;
-    setLoadingFallbackPage(true);
-
-    fetch(`https://api.alquran.cloud/v1/page/${selectedPage}/quran-uthmani`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (!active) return;
-        if (data?.code === 200 && Array.isArray(data.data?.ayahs)) {
-          setFallbackPageAyahs(data.data.ayahs);
-        }
-        setLoadingFallbackPage(false);
-      })
-      .catch(() => {
-        if (active) setLoadingFallbackPage(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [viewMode, pageError, selectedPage]);
+    const currentLang = String(i18n?.language || '').slice(0, 2).toLowerCase();
+    const matched = TRANSLATION_LANGS.find((item) => item.lang === currentLang);
+    if (matched) {
+      setSelectedTranslation(matched.code);
+    }
+  }, [i18n?.language]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -131,6 +88,14 @@ export default function InteractiveQuran({
       .replace(/^سورة\s+/, '')
       .trim();
     return `سورة ${cleaned}`;
+  };
+
+  const getReciterLabel = (reciter) => {
+    const name = isRtl ? reciter.name : reciter.name_en;
+    const rewaya = isRtl
+      ? reciter.rewaya
+      : t(reciter.rewayaKey, reciter.rewaya_en || reciter.rewaya);
+    return `${name} (${rewaya})`;
   };
 
   const stopAudio = () => {
@@ -216,19 +181,41 @@ export default function InteractiveQuran({
     };
   }, [viewMode, selectedSurah, selectedTranslation, tafsirData, translationData]);
 
+  const playAyahAudio = (ayahNumberInSurah = 1, allowFallbackAyah = true) => {
+    const surahStr = String(selectedSurah).padStart(3, '0');
+    const ayahStr = String(ayahNumberInSurah).padStart(3, '0');
+    const url = `${selectedReciter.url}${surahStr}${ayahStr}.mp3`;
+    const audio = new Audio(url);
+    audioRef.current = audio;
+
+    audio
+      .play()
+      .then(() => {
+        setIsPlaying(true);
+      })
+      .catch(() => {
+        if (allowFallbackAyah && ayahNumberInSurah === 1) {
+          playAyahAudio(2, false);
+        } else {
+          stopAudio();
+        }
+      });
+
+    audio.onended = () => setIsPlaying(false);
+    audio.onerror = () => {
+      if (allowFallbackAyah && ayahNumberInSurah === 1) {
+        playAyahAudio(2, false);
+      } else {
+        stopAudio();
+      }
+    };
+  };
+
   const toggleAudio = () => {
     if (isPlaying) {
       stopAudio();
     } else {
-      const surahStr = String(selectedSurah).padStart(3, '0');
-      const ayahStr = '001';
-      const url = `${selectedReciter.url}${surahStr}${ayahStr}.mp3`;
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      audio.play().catch(() => stopAudio());
-      setIsPlaying(true);
-      audio.onended = () => setIsPlaying(false);
-      audio.onerror = () => stopAudio();
+      playAyahAudio(1, true);
     }
   };
 
@@ -247,16 +234,6 @@ export default function InteractiveQuran({
       String(s.englishName || '').toLowerCase().includes(query)
     );
   });
-
-  const pageSources = getMushafPageSources(selectedPage);
-  const currentPageSrc = pageSources[pageSourceIndex] || pageSources[0];
-
-  const handleRetryPage = () => {
-    setPageError(false);
-    setPageLoading(true);
-    setFallbackPageAyahs([]);
-    setPageSourceIndex(0);
-  };
 
   return (
     <div
@@ -283,13 +260,13 @@ export default function InteractiveQuran({
           <button
             type="button"
             onClick={() => setRecitationMode(!recitationMode)}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0 whitespace-nowrap ${
               recitationMode
                 ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary shadow-main'
                 : 'bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary'
             }`}
           >
-            <Sparkles className="w-4 h-4 text-semantic-actionPrimary" />
+            <Sparkles className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
             <span>
               {recitationMode
                 ? t('quran.testModeActive', 'وضع التسميع نشط')
@@ -324,7 +301,7 @@ export default function InteractiveQuran({
             <span className="flex items-center gap-2 min-w-0 flex-1">
               <UserCheck className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
               <span className="truncate font-medium">
-                {isRtl ? `${selectedReciter.name} (${selectedReciter.rewaya})` : `${selectedReciter.name_en}`}
+                {getReciterLabel(selectedReciter)}
               </span>
             </span>
             <ChevronRight className={`w-3.5 h-3.5 text-semantic-textMuted shrink-0 ${isRtl ? 'rotate-180' : ''}`} />
@@ -333,13 +310,13 @@ export default function InteractiveQuran({
           <button
             type="button"
             onClick={toggleAudio}
-            className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+            className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap ${
               isPlaying
                 ? 'bg-semantic-actionPrimaryHover text-semantic-textPrimary shadow-main'
                 : 'bg-semantic-surfaceInput border border-semantic-actionPrimary/40 text-semantic-actionPrimary hover:bg-semantic-surfaceSecondary'
             }`}
           >
-            {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
+            {isPlaying ? <Pause className="w-4 h-4 shrink-0" /> : <Play className="w-4 h-4 fill-current shrink-0" />}
             <span>
               {isPlaying
                 ? t('quran.pauseAudio', 'إيقاف التلاوة')
@@ -350,88 +327,88 @@ export default function InteractiveQuran({
       </div>
 
       {/* تبويب أنواع العرض والتسميع الذكي */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-semantic-surfaceSecondary backdrop-blur-md p-1.5 rounded-2xl border border-semantic-borderCard w-full">
-        <div className="flex items-center gap-1 w-full sm:w-auto flex-1 flex-wrap">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-semantic-surfaceSecondary backdrop-blur-md p-1.5 rounded-2xl border border-semantic-borderCard w-full">
+        <div className="flex items-center gap-1.5 w-full overflow-x-auto pb-1 sm:pb-0">
           <button
             type="button"
             onClick={() => setViewMode('quran')}
-            className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
               viewMode === 'quran'
                 ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary'
                 : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" />
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
             <span>{t('quran.uthmaniView', 'الرسم العثماني')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setViewMode('page')}
-            className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
               viewMode === 'page'
                 ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary'
                 : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
             }`}
           >
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span>{t('quran.mushafPageView', 'المصحف المصور (المعتمد)')}</span>
+            <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+            <span>{t('quran.mushafPageTab', 'المصحف المصور')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setViewMode('tafsir')}
-            className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
               viewMode === 'tafsir'
                 ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary'
                 : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
             }`}
           >
-            <FileText className="w-3.5 h-3.5" />
+            <FileText className="w-3.5 h-3.5 shrink-0" />
             <span>{t('quran.tafsirView', 'التفسير الميسر')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setViewMode('translation')}
-            className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
               viewMode === 'translation'
                 ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary'
                 : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
             }`}
           >
-            <Globe className="w-3.5 h-3.5" />
+            <Globe className="w-3.5 h-3.5 shrink-0" />
             <span>{t('quran.translationView', 'الترجمة')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setViewMode('ai_recitation')}
-            className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
               viewMode === 'ai_recitation'
                 ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary'
                 : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
             }`}
           >
-            <Mic className="w-3.5 h-3.5" />
+            <Mic className="w-3.5 h-3.5 shrink-0" />
             <span>{t('quran.aiRecitationTab', 'التسميع الذكي')}</span>
           </button>
         </div>
 
         {viewMode === 'translation' && (
-          <div className="flex items-center gap-1 bg-semantic-surfaceInput p-1 rounded-xl border border-semantic-borderInput text-xs w-full sm:w-auto justify-end flex-wrap">
+          <div className="flex items-center gap-1 bg-semantic-surfaceInput p-1 rounded-xl border border-semantic-borderInput text-xs w-full sm:w-auto justify-end flex-wrap shrink-0">
             {TRANSLATION_LANGS.map((lang) => (
               <button
                 key={lang.code}
                 type="button"
                 onClick={() => setSelectedTranslation(lang.code)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition cursor-pointer whitespace-nowrap ${
                   selectedTranslation === lang.code
                     ? 'bg-semantic-actionPrimary text-semantic-textPrimary font-bold'
                     : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
                 }`}
               >
-                {lang.name}
+                {t(lang.labelKey, lang.name)}
               </button>
             ))}
           </div>
@@ -496,98 +473,12 @@ export default function InteractiveQuran({
 
               {/* عرض المصحف المصور */}
               {viewMode === 'page' && (
-                <div className="flex flex-col items-center justify-center gap-4">
-                  <div className="relative rounded-2xl overflow-hidden border border-semantic-borderCard shadow-main bg-semantic-surfaceInput p-2 max-w-lg w-full min-h-[260px] flex flex-col items-center justify-center">
-                    {pageLoading && !pageError && (
-                      <div className="flex flex-col items-center justify-center gap-2 text-semantic-textSecondary py-10">
-                        <Loader2 className="w-7 h-7 animate-spin text-semantic-actionPrimary" />
-                        <span className="text-xs font-semibold">
-                          {t('quran.loadingPage', 'جاري تحميل صفحة المصحف...')}
-                        </span>
-                      </div>
-                    )}
-
-                    {pageError ? (
-                      <div className="flex flex-col items-center justify-center gap-3 text-center p-4 w-full">
-                        <p className="text-xs text-semantic-danger font-bold m-0">
-                          {t('quran.pageLoadError', 'تعذر تحميل صورة الصفحة حالياً.')}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={handleRetryPage}
-                          className="px-3.5 py-1.5 rounded-lg bg-semantic-surfaceSecondary text-semantic-textPrimary border border-semantic-borderInput text-xs font-semibold cursor-pointer"
-                        >
-                          {t('quran.retryPage', 'إعادة المحاولة')}
-                        </button>
-
-                        {loadingFallbackPage ? (
-                          <div className="flex items-center gap-2 text-xs text-semantic-textSecondary py-4">
-                            <Loader2 className="w-4 h-4 animate-spin text-semantic-actionPrimary" />
-                            <span>{t('quran.loadingPageTextFallback', 'جاري عرض نص الصفحة كبديل...')}</span>
-                          </div>
-                        ) : fallbackPageAyahs.length > 0 ? (
-                          <div
-                            className="w-full text-justify text-semantic-textPrimary text-xl leading-[2.4] p-3 rounded-xl bg-semantic-surfaceSecondary/60 border border-semantic-borderCard mt-2"
-                            style={{ fontFamily: "'Amiri Quran', serif" }}
-                            dir="rtl"
-                          >
-                            {fallbackPageAyahs.map((ayah) => (
-                              <React.Fragment key={ayah.number}>
-                                <span>{ayah.text}</span>
-                                <span
-                                  className="inline-block mx-1 text-semantic-success text-sm select-none font-sans"
-                                  dir="ltr"
-                                >
-                                  ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾
-                                </span>
-                              </React.Fragment>
-                            ))}
-                          </div>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <img
-                        key={`${selectedPage}-${pageSourceIndex}`}
-                        src={currentPageSrc}
-                        alt={t('quran.pageAlt', 'صفحة المصحف {{page}}', { page: selectedPage })}
-                        className={`w-full h-auto object-contain rounded-lg ${pageLoading ? 'hidden' : 'block'}`}
-                        onLoad={() => setPageLoading(false)}
-                        onError={() => {
-                          if (pageSourceIndex + 1 < pageSources.length) {
-                            setPageSourceIndex((prev) => prev + 1);
-                          } else {
-                            setPageLoading(false);
-                            setPageError(true);
-                          }
-                        }}
-                      />
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-between w-full max-w-lg px-2 text-xs text-semantic-textSecondary">
-                    <button
-                      type="button"
-                      disabled={selectedPage <= 1}
-                      onClick={() => setSelectedPage((p) => Math.max(1, p - 1))}
-                      className="px-3 py-1.5 rounded-lg bg-semantic-surfaceInput text-semantic-textPrimary border border-semantic-borderInput disabled:opacity-30 cursor-pointer"
-                    >
-                      {t('quran.prevPage', 'الصفحة السابقة')}
-                    </button>
-                    <span className="font-bold text-semantic-actionPrimary">
-                      {isRtl
-                        ? `صفحة ${toArabicIndic(selectedPage)}`
-                        : t('quran.pageNumber', 'صفحة {{page}}', { page: selectedPage })}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={selectedPage >= 604}
-                      onClick={() => setSelectedPage((p) => Math.min(604, p + 1))}
-                      className="px-3 py-1.5 rounded-lg bg-semantic-surfaceInput text-semantic-textPrimary border border-semantic-borderInput disabled:opacity-30 cursor-pointer"
-                    >
-                      {t('quran.nextPage', 'الصفحة التالية')}
-                    </button>
-                  </div>
-                </div>
+                <MushafPageViewer
+                  selectedPage={selectedPage}
+                  onChangePage={setSelectedPage}
+                  isRtl={isRtl}
+                  t={t}
+                />
               )}
 
               {/* عرض الرسم العثماني */}
@@ -792,7 +683,11 @@ export default function InteractiveQuran({
                     </div>
                     <div className="text-[10px] text-semantic-success font-medium mt-0.5 flex items-center gap-1">
                       <Languages className="w-3 h-3" />
-                      <span>{reciter.rewaya}</span>
+                      <span>
+                        {isRtl
+                          ? reciter.rewaya
+                          : t(reciter.rewayaKey, reciter.rewaya_en || reciter.rewaya)}
+                      </span>
                     </div>
                   </div>
                   {reciter.id === selectedReciter.id && (
