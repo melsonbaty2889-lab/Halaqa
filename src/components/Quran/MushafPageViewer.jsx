@@ -90,22 +90,27 @@ export default function MushafPageViewer({
                 </span>
               </div>
             ) : fallbackPageAyahs.length > 0 ? (
-              <div
-                className="w-full text-justify text-semantic-textPrimary text-xl leading-[2.4] p-3 rounded-xl bg-semantic-surfaceSecondary/60 border border-semantic-borderCard mt-2"
-                style={{ fontFamily: "'Amiri Quran', serif" }}
-                dir="rtl"
-              >
-                {fallbackPageAyahs.map((ayah) => (
-                  <React.Fragment key={ayah.number}>
-                    <span>{ayah.text}</span>
-                    <span
-                      className="inline-block mx-1 text-semantic-success text-sm select-none font-sans"
-                      dir="ltr"
-                    >
-                      ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾
-                    </span>
-                  </React.Fragment>
-                ))}
+              <div className="w-full space-y-2 mt-1">
+                <div className="text-[11px] font-semibold text-semantic-textSecondary">
+                  {tr('quran.pageTextFallbackLabel', 'العرض النصي البديل للصفحة')}
+                </div>
+                <div
+                  className="w-full text-justify text-semantic-textPrimary text-xl leading-[2.4] p-3 rounded-xl bg-semantic-surfaceSecondary/60 border border-semantic-borderCard"
+                  style={{ fontFamily: "'Amiri Quran', serif" }}
+                  dir="rtl"
+                >
+                  {fallbackPageAyahs.map((ayah) => (
+                    <React.Fragment key={ayah.number}>
+                      <span>{ayah.text}</span>
+                      <span
+                        className="inline-block mx-1 text-semantic-success text-sm select-none font-sans"
+                        dir="ltr"
+                      >
+                        ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾
+                      </span>
+                    </React.Fragment>
+                  ))}
+                </div>
               </div>
             ) : null}
           </div>
