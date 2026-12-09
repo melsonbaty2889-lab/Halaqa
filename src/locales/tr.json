@@ -1168,6 +1168,7 @@
   },
   "quran": {
     "aiRecitationTab": "التسميع الذكي",
+    "audioUnavailable": "تعذر تشغيل التلاوة لهذا القارئ حالياً، جرّب قارئاً آخر.",
     "ayahsCount": "عدد الآيات:",
     "fatiha": "سورة الفاتحة",
     "loadingPage": "جاري تحميل صفحة المصحف...",
@@ -1178,6 +1179,7 @@
     "mushafPageView": "المصحف المصور (المعتمد)",
     "nextPage": "الصفحة التالية",
     "nextSurah": "السورة التالية",
+    "noReciterConfigured": "لا يوجد قارئ متاح حالياً.",
     "noSurahResults": "لا توجد سور مطابقة للبحث.",
     "pageAlt": "صفحة المصحف {{page}}",
     "pageLoadError": "تعذر تحميل صورة الصفحة حالياً.",
