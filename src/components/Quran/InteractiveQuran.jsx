@@ -85,7 +85,6 @@ export default function InteractiveQuran({
   const [surahDetail, setSurahDetail] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // أنماط العرض: quran (نصي), page (صفحات المصحف المصور), tafsir, translation, ai_recitation
   const [viewMode, setViewMode] = useState('quran');
   const [tafsirData, setTafsirData] = useState({});
   const [translationData, setTranslationData] = useState({});
@@ -375,7 +374,6 @@ export default function InteractiveQuran({
       className="flex flex-col h-full bg-semantic-surfaceCard backdrop-blur-md text-semantic-textPrimary p-3 md:p-6 rounded-3xl border border-semantic-borderCard shadow-main gap-5 font-cairo max-w-5xl mx-auto"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      {/* لوحة التحكم العليا */}
       <Card className="bg-semantic-surfaceSecondary backdrop-blur-md p-4 md:p-5 rounded-2xl border border-semantic-borderCard shadow-main flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3 min-w-0">
@@ -407,7 +405,6 @@ export default function InteractiveQuran({
           </Btn>
         </div>
 
-        {/* أزرار اختيار السورة والقارئ والرواية */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-semantic-borderCard">
           <button
             type="button"
@@ -475,7 +472,6 @@ export default function InteractiveQuran({
         )}
       </Card>
 
-      {/* تبويب أنواع العرض والتسميع الذكي */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-semantic-surfaceSecondary backdrop-blur-md p-1.5 rounded-2xl border border-semantic-borderCard w-full">
         <div className="flex items-center gap-1.5 w-full overflow-x-auto pb-1 sm:pb-0">
           {viewTabs.map((tab) => {
@@ -519,7 +515,6 @@ export default function InteractiveQuran({
         )}
       </div>
 
-      {/* العرض الرئيسي */}
       {viewMode === 'ai_recitation' ? (
         <div className="flex-1 overflow-y-auto">
           <AiRecitation
@@ -558,7 +553,6 @@ export default function InteractiveQuran({
             </div>
           ) : (
             <div className="max-w-3xl w-full">
-              {/* عنوان السورة والمعلومات */}
               <div className="text-center pb-6 mb-6 border-b border-semantic-borderCard">
                 <h2 className="text-2xl md:text-3xl font-bold text-semantic-actionPrimary mb-2">
                   {formatSurahName(
@@ -598,7 +592,6 @@ export default function InteractiveQuran({
                 )}
               </div>
 
-              {/* عرض المصحف المصور */}
               {viewMode === 'page' && (
                 <MushafPageViewer
                   selectedPage={selectedPage}
@@ -608,13 +601,12 @@ export default function InteractiveQuran({
                 />
               )}
 
-              {/* عرض الرسم العثماني */}
               {viewMode === 'quran' && (
                 <div
-                  className="text-justify text-semantic-textPrimary text-xl sm:text-2xl md:text-3xl leading-[3.3] sm:leading-[3.4] tracking-normal"
+                  className="text-start text-semantic-textPrimary text-lg sm:text-2xl leading-[3] sm:leading-[3.2] tracking-normal"
                   style={{
                     fontFamily: "'Amiri Quran', serif",
-                    wordSpacing: '0.18em'
+                    wordSpacing: '0.16em'
                   }}
                   dir="rtl"
                 >
@@ -641,7 +633,7 @@ export default function InteractiveQuran({
                           {cleanedText}
                         </span>
                         <span
-                          className="inline-block mx-1.5 text-semantic-success text-base sm:text-lg select-none font-sans"
+                          className="inline-block mx-1.5 text-semantic-success text-sm sm:text-base select-none font-sans"
                           dir="ltr"
                         >
                           ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾
@@ -652,7 +644,6 @@ export default function InteractiveQuran({
                 </div>
               )}
 
-              {/* كروت التفسير والترجمة */}
               {(viewMode === 'tafsir' || viewMode === 'translation') && (
                 <div className="space-y-4">
                   {surahDetail?.ayahs?.map((ayah, index) => {
@@ -697,7 +688,6 @@ export default function InteractiveQuran({
         </div>
       )}
 
-      {/* شريط التنقل السفلي */}
       <div className="flex items-center justify-between bg-semantic-surfaceSecondary backdrop-blur-md p-3 rounded-2xl border border-semantic-borderCard text-xs">
         <button
           type="button"
@@ -726,7 +716,6 @@ export default function InteractiveQuran({
         </button>
       </div>
 
-      {/* النوافذ المنبثقة */}
       <QuranSelectionModals
         showSurahModal={showSurahModal}
         onCloseSurahModal={() => setShowSurahModal(false)}
