@@ -966,6 +966,7 @@
     "mushafPageView": "المصحف المصور (المعتمد)",
     "nextPage": "الصفحة التالية",
     "nextSurah": "السورة التالية",
+    "noSurahResults": "لا توجد سور مطابقة للبحث.",
     "pageAlt": "صفحة المصحف {{page}}",
     "pageLoadError": "تعذر تحميل صورة الصفحة حالياً.",
     "pageNumber": "صفحة {{page}}",
