@@ -18,6 +18,7 @@ import {
   X
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { Card, Btn, Input } from '@/components/UI';
 import { UI } from '@/theme/styles.js';
 import { toArabicIndic } from '@/utils/quranUtils';
 
@@ -50,7 +51,8 @@ export default function AiRecitation({
   session,
   userRole = 'admin',
   isRtl: propIsRtl,
-  initialSurah = 1
+  initialSurah = 1,
+  onSurahChange
 }) {
   const { t, i18n } = useTranslation();
   const langCode = (i18n?.language || 'ar').split('-')[0].toLowerCase();
@@ -97,6 +99,12 @@ export default function AiRecitation({
       setSelectedSurah(parsed);
     }
   }, [initialSurah]);
+
+  const handleSelectSurah = (surahNum) => {
+    const parsed = Number(surahNum) || 1;
+    setSelectedSurah(parsed);
+    onSurahChange?.(parsed);
+  };
 
   const cleanupRecordingResources = useCallback(() => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
@@ -605,7 +613,7 @@ export default function AiRecitation({
 
   return (
     <div className="space-y-4 font-cairo max-w-5xl mx-auto" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className={`${UI.card} space-y-4`}>
+      <Card className="space-y-4">
         {/* شبكة اختيار الطالب والسورة والآيات متجاوبة مع الموبايل */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="col-span-2 lg:col-span-1">
@@ -618,7 +626,9 @@ export default function AiRecitation({
               className={UI.input}
             >
               <option value="">
-                {t('aiRecitation.selectStudent', 'اختر الطالب')}
+                {students.length === 0
+                  ? t('aiRecitation.noStudentsAvailable', 'لا يوجد طلاب متاحون')
+                  : t('aiRecitation.selectStudent', 'اختر الطالب')}
               </option>
               {students.map((st) => (
                 <option key={st.id} value={st.id}>
@@ -634,7 +644,7 @@ export default function AiRecitation({
             </label>
             <select
               value={selectedSurah}
-              onChange={(e) => setSelectedSurah(Number(e.target.value))}
+              onChange={(e) => handleSelectSurah(e.target.value)}
               className={UI.input}
             >
               {surahsList.map((s) => (
@@ -649,7 +659,7 @@ export default function AiRecitation({
             <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
               {t('aiRecitation.fromAyah', 'من آية')}
             </label>
-            <input
+            <Input
               type="number"
               min={1}
               max={surahAyahs.length || 286}
@@ -659,7 +669,6 @@ export default function AiRecitation({
                 setFromAyah(val);
                 if (val > toAyah) setToAyah(val);
               }}
-              className={UI.input}
             />
           </div>
 
@@ -667,7 +676,7 @@ export default function AiRecitation({
             <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
               {t('aiRecitation.toAyah', 'إلى آية')}
             </label>
-            <input
+            <Input
               type="number"
               min={fromAyah}
               max={surahAyahs.length || 286}
@@ -680,7 +689,6 @@ export default function AiRecitation({
                   )
                 )
               }
-              className={UI.input}
             />
           </div>
         </div>
@@ -688,7 +696,7 @@ export default function AiRecitation({
         {/* النص القرآني المطلوب للتسميع */}
         <div className="bg-semantic-surfaceInput border border-semantic-borderCard rounded-xl p-4 space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-semantic-textSecondary">
-            <BookOpen className="w-4 h-4 text-semantic-actionPrimary" />
+            <BookOpen className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
             <span>
               {t('aiRecitation.targetText', 'النص القرآني المطلوب للتسميع')}
             </span>
@@ -705,7 +713,7 @@ export default function AiRecitation({
               {targetAyahsSlice.map((ayah) => (
                 <span key={ayah.number}>
                   {ayah.text}{' '}
-                  <span className="text-semantic-success text-sm font-bold">
+                  <span className="text-semantic-success text-sm font-bold" dir="ltr">
                     ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾{' '}
                   </span>
                 </span>
@@ -715,42 +723,58 @@ export default function AiRecitation({
         </div>
 
         {/* أزرار التحكم بالتسجيل والتحليل */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-          <div className="col-span-2 sm:col-span-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
             {!isRecording ? (
-              <button type="button" onClick={startRecording} className={UI.btnPrimary}>
+              <Btn
+                type="button"
+                variant="primary"
+                onClick={startRecording}
+                className="w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2"
+              >
                 <Mic className="w-4 h-4 shrink-0" />
                 <span>
                   {t('aiRecitation.startRecording', 'بدء التسجيل الصوتي')}
                 </span>
-              </button>
+              </Btn>
             ) : (
-              <button
+              <Btn
                 type="button"
+                variant="danger"
                 onClick={stopRecording}
-                className="w-full bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/40 font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2"
               >
                 <Square className="w-4 h-4 fill-current shrink-0" />
                 <span>
                   {t('aiRecitation.stopRecording', 'إيقاف وتحليل التلاوة')}
                 </span>
-              </button>
+              </Btn>
             )}
           </div>
 
-          <button type="button" onClick={handleAnalyzeManual} className={UI.btnSecondary}>
+          <Btn
+            type="button"
+            variant="secondary"
+            onClick={handleAnalyzeManual}
+            className="w-full py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2"
+          >
             <Sparkles className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
-            <span className="truncate">
+            <span>
               {t('aiRecitation.analyzeBtn', 'تحليل ومقارنة التلاوة')}
             </span>
-          </button>
+          </Btn>
 
-          <button type="button" onClick={handleReset} className={UI.btnSecondary}>
+          <Btn
+            type="button"
+            variant="secondary"
+            onClick={handleReset}
+            className="w-full py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2"
+          >
             <RotateCcw className="w-4 h-4 shrink-0" />
-            <span className="truncate">
+            <span>
               {t('aiRecitation.resetBtn', 'إعادة المحاولة')}
             </span>
-          </button>
+          </Btn>
         </div>
 
         {isRecording && (
@@ -803,7 +827,7 @@ export default function AiRecitation({
               </div>
               {analysisResult.mistakes_detected.length === 0 ? (
                 <div className="flex items-center gap-2 text-xs text-semantic-success font-semibold">
-                  <CheckCircle2 className="w-4 h-4" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>
                     {t('aiRecitation.noMistakes', 'تلاوة ممتازة! لم يتم رصد أخطاء نصية.')}
                   </span>
@@ -840,22 +864,23 @@ export default function AiRecitation({
           </div>
         )}
 
-        <button
+        <Btn
           type="button"
+          variant="emerald"
           onClick={handleSaveLog}
           disabled={saving}
-          className={UI.btnEmerald}
+          className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
           <span>
             {t('aiRecitation.saveLogBtn', 'حفظ وإرسال للمراجعة')}
           </span>
-        </button>
-      </div>
+        </Btn>
+      </Card>
 
-      <div className={`${UI.card} space-y-4`}>
+      <Card className="space-y-4">
         <div className="flex items-center gap-2 border-b border-semantic-borderCard pb-3">
-          <History className="w-4 h-4 text-semantic-actionPrimary" />
+          <History className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
           <h3 className="text-base font-bold text-semantic-textPrimary">
             {t('aiRecitation.recentLogsTitle', 'سجل التسميعات الذكية')}
           </h3>
@@ -887,7 +912,7 @@ export default function AiRecitation({
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 text-xs font-bold text-semantic-textPrimary">
-                      <User className="w-4 h-4 text-semantic-success" />
+                      <User className="w-4 h-4 text-semantic-success shrink-0" />
                       <span>{getStudentNameById(item.student_id)}</span>
                       <span className="text-semantic-textMuted">•</span>
                       <span className="text-semantic-actionPrimary">
@@ -896,7 +921,10 @@ export default function AiRecitation({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textPrimary">
+                      <span
+                        className="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textPrimary"
+                        dir="ltr"
+                      >
                         {item.accuracy_score ?? 0}%
                       </span>
                       <span
@@ -932,7 +960,7 @@ export default function AiRecitation({
 
                   {canReviewLogs && (
                     <div className="pt-2 border-t border-semantic-borderCard flex flex-col sm:flex-row gap-2">
-                      <input
+                      <Input
                         type="text"
                         value={reviewNotes[item.id] ?? item.teacher_notes ?? ''}
                         onChange={(e) =>
@@ -942,7 +970,6 @@ export default function AiRecitation({
                           'aiRecitation.teacherNotesPlaceholder',
                           'أضف ملاحظة المعلم...'
                         )}
-                        className={UI.input}
                       />
                       <div className="flex items-center gap-2 flex-wrap shrink-0">
                         <button
@@ -982,7 +1009,7 @@ export default function AiRecitation({
             })}
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }
