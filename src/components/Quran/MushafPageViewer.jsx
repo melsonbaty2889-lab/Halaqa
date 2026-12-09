@@ -1,8 +1,8 @@
 // src/components/Quran/MushafPageViewer.jsx
-import React, { useState, useEffect } from 'react';
-import { Loader2, RefreshCw, BookOpen } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Loader2 } from 'lucide-react';
 import { Card, Btn } from '@/components/UI';
-import { toArabicIndic, getMushafPageSources, cleanAyahText } from '@/utils/quranUtils';
+import { toArabicIndic, cleanAyahText } from '@/utils/quranUtils';
 
 export default function MushafPageViewer({
   selectedPage = 1,
@@ -10,56 +10,66 @@ export default function MushafPageViewer({
   isRtl = true,
   t
 }) {
-  const [pageSourceIndex, setPageSourceIndex] = useState(0);
-  const [pageLoading, setPageLoading] = useState(true);
+  const [pageAyahs, setPageAyahs] = useState([]);
+  const [loadingPage, setLoadingPage] = useState(true);
   const [pageError, setPageError] = useState(false);
-  const [showTextFallback, setShowTextFallback] = useState(false);
-  const [fallbackPageAyahs, setFallbackPageAyahs] = useState([]);
-  const [loadingFallbackPage, setLoadingFallbackPage] = useState(false);
 
   const safeT = typeof t === 'function' ? t : (_, fallback) => fallback;
 
   useEffect(() => {
-    setPageSourceIndex(0);
-    setPageLoading(true);
-    setPageError(false);
-    setShowTextFallback(false);
-    setFallbackPageAyahs([]);
-  }, [selectedPage]);
-
-  useEffect(() => {
-    if (!showTextFallback) return;
     let active = true;
-    setLoadingFallbackPage(true);
+    setLoadingPage(true);
+    setPageError(false);
 
     fetch(`https://api.alquran.cloud/v1/page/${selectedPage}/quran-uthmani`)
       .then((res) => res.json())
       .then((data) => {
         if (!active) return;
         if (data?.code === 200 && Array.isArray(data.data?.ayahs)) {
-          setFallbackPageAyahs(data.data.ayahs);
+          setPageAyahs(data.data.ayahs);
+        } else {
+          setPageError(true);
         }
-        setLoadingFallbackPage(false);
+        setLoadingPage(false);
       })
       .catch(() => {
-        if (active) setLoadingFallbackPage(false);
+        if (!active) return;
+        setPageError(true);
+        setLoadingPage(false);
       });
 
     return () => {
       active = false;
     };
-  }, [showTextFallback, selectedPage]);
+  }, [selectedPage]);
 
-  const pageSources = getMushafPageSources(selectedPage);
-  const currentPageSrc = pageSources[pageSourceIndex] || pageSources[0];
+  // تجميع الآيات حسب رقم السطر في صفحة المصحف (15 سطراً كما في مصحف المدينة)
+  const mushafLines = useMemo(() => {
+    const linesMap = new Map();
+    for (let line = 1; line <= 15; line += 1) {
+      linesMap.set(line, []);
+    }
 
-  const handleRetryPage = () => {
-    setPageError(false);
-    setShowTextFallback(false);
-    setPageLoading(true);
-    setFallbackPageAyahs([]);
-    setPageSourceIndex(0);
-  };
+    (pageAyahs || []).forEach((ayah) => {
+      const rawLine = Number(ayah.lineNumber || ayah.line_number);
+      const targetLine = rawLine >= 1 && rawLine <= 15 ? rawLine : 1;
+      const surahNum = ayah.surah?.number;
+      const cleaned = cleanAyahText(ayah.text, ayah.numberInSurah, surahNum);
+      linesMap.get(targetLine).push({
+        key: `${ayah.number}-${targetLine}`,
+        text: cleaned,
+        numberInSurah: ayah.numberInSurah,
+        surahName: ayah.surah?.name || ''
+      });
+    });
+
+    return Array.from(linesMap.entries()).map(([lineNumber, items]) => ({
+      lineNumber,
+      items
+    }));
+  }, [pageAyahs]);
+
+  const juzNumber = pageAyahs[0]?.juz || Math.min(30, Math.max(1, Math.ceil(selectedPage / 20)));
 
   return (
     <div className="flex flex-col items-center justify-center gap-4 w-full">
@@ -70,103 +80,79 @@ export default function MushafPageViewer({
         )}
       </div>
 
-      <Card className="relative rounded-2xl overflow-hidden border border-semantic-borderCard shadow-main bg-semantic-surfaceInput p-3 sm:p-4 max-w-xl w-full min-h-[300px] flex flex-col items-center justify-center">
-        {pageLoading && !pageError && (
-          <div className="flex flex-col items-center justify-center gap-2 text-semantic-textSecondary py-12">
+      <Card className="relative rounded-2xl overflow-hidden border border-semantic-borderCard shadow-main bg-semantic-surfaceInput p-2.5 sm:p-4 max-w-xl w-full flex flex-col items-center justify-center">
+        {loadingPage ? (
+          <div className="flex flex-col items-center justify-center gap-2 text-semantic-textSecondary py-14">
             <Loader2 className="w-7 h-7 animate-spin text-semantic-actionPrimary" />
             <span className="text-xs font-semibold">
               {safeT('quran.loadingPage', 'جاري تحميل صفحة المصحف...')}
             </span>
           </div>
-        )}
-
-        {pageError ? (
-          <div className="flex flex-col items-center justify-center gap-3 text-center p-4 w-full">
+        ) : pageError || pageAyahs.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 text-center p-6 w-full">
             <p className="text-xs text-semantic-danger font-bold m-0">
-              {safeT('quran.pageLoadError', 'تعذر تحميل صورة الصفحة حالياً.')}
+              {safeT('quran.pageLoadError', 'تعذر تحميل صفحة المصحف حالياً.')}
             </p>
-            <div className="flex items-center justify-center gap-2 flex-wrap">
-              <Btn
-                type="button"
-                variant="secondary"
-                onClick={handleRetryPage}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>{safeT('quran.retryPage', 'إعادة المحاولة')}</span>
-              </Btn>
-
-              <Btn
-                type="button"
-                variant="outline"
-                onClick={() => setShowTextFallback((prev) => !prev)}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>
-                  {showTextFallback
-                    ? safeT('quran.hidePageTextFallback', 'إخفاء نص الصفحة')
-                    : safeT('quran.showPageTextFallback', 'عرض نص الصفحة كبديل')}
-                </span>
-              </Btn>
-            </div>
-
-            {showTextFallback && (
-              <div className="w-full space-y-2 mt-2">
-                {loadingFallbackPage ? (
-                  <div className="flex items-center justify-center gap-2 text-xs text-semantic-textSecondary py-4">
-                    <Loader2 className="w-4 h-4 animate-spin text-semantic-actionPrimary" />
-                    <span>
-                      {safeT('quran.loadingPageTextFallback', 'جاري تحميل نص الصفحة...')}
-                    </span>
-                  </div>
-                ) : fallbackPageAyahs.length > 0 ? (
-                  <div
-                    className="w-full text-justify text-semantic-textPrimary text-xl leading-[2.4] p-4 rounded-xl bg-semantic-surfaceSecondary/80 border border-semantic-borderCard"
-                    style={{ fontFamily: "'Amiri Quran', serif" }}
-                    dir="rtl"
-                  >
-                    {fallbackPageAyahs.map((ayah) => {
-                      const surahNum = ayah.surah?.number;
-                      const cleaned = cleanAyahText(ayah.text, ayah.numberInSurah, surahNum);
-                      return (
-                        <React.Fragment key={ayah.number}>
-                          <span>{cleaned}</span>
-                          <span
-                            className="inline-block mx-1 text-semantic-success text-sm select-none font-sans"
-                            dir="ltr"
-                          >
-                            ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾
-                          </span>
-                        </React.Fragment>
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </div>
-            )}
+            <Btn
+              type="button"
+              variant="secondary"
+              onClick={() => onChangePage?.(selectedPage)}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold"
+            >
+              {safeT('quran.retryPage', 'إعادة المحاولة')}
+            </Btn>
           </div>
         ) : (
           <div
-            className={`w-full rounded-xl border-2 border-semantic-borderHover bg-semantic-surfaceCard p-2 sm:p-3 ${
-              pageLoading ? 'hidden' : 'block'
-            }`}
+            className="w-full rounded-xl border-2 border-semantic-borderHover bg-semantic-surfaceCard p-3 sm:p-5 flex flex-col gap-3"
+            dir="rtl"
           >
-            <img
-              key={`${selectedPage}-${pageSourceIndex}`}
-              src={currentPageSrc}
-              alt={safeT('quran.pageAlt', 'صفحة المصحف {{page}}', { page: selectedPage })}
-              className="w-full h-auto object-contain rounded-lg mx-auto"
-              onLoad={() => setPageLoading(false)}
-              onError={() => {
-                if (pageSourceIndex + 1 < pageSources.length) {
-                  setPageSourceIndex((prev) => prev + 1);
-                } else {
-                  setPageLoading(false);
-                  setPageError(true);
-                }
-              }}
-            />
+            {/* ترويسة صفحة المصحف (الجزء ورقم الصفحة) */}
+            <div className="flex items-center justify-between text-xs font-bold text-semantic-textSecondary pb-2 border-b border-semantic-borderCard">
+              <span>
+                {safeT('quran.juzLabel', 'الجزء')}:{' '}
+                <strong className="text-semantic-success">
+                  {isRtl ? toArabicIndic(juzNumber) : juzNumber}
+                </strong>
+              </span>
+              <span>
+                {safeT('quran.pageShort', 'ص')}{' '}
+                <strong className="text-semantic-actionPrimary">
+                  {isRtl ? toArabicIndic(selectedPage) : selectedPage}
+                </strong>
+              </span>
+            </div>
+
+            {/* 15 سطراً بتوزيع صفحة المصحف */}
+            <div className="flex flex-col divide-y divide-semantic-borderCard/40">
+              {mushafLines.map((line) => (
+                <div
+                  key={line.lineNumber}
+                  className="min-h-[38px] sm:min-h-[42px] flex items-center justify-center text-center px-1 py-1.5"
+                >
+                  {line.items.length > 0 ? (
+                    <div
+                      className="w-full text-semantic-textPrimary text-lg sm:text-xl leading-[2.4] tracking-normal"
+                      style={{ fontFamily: "'Amiri Quran', serif" }}
+                    >
+                      {line.items.map((item) => (
+                        <React.Fragment key={item.key}>
+                          <span>{item.text}</span>
+                          <span
+                            className="inline-block mx-1 text-semantic-success text-xs sm:text-sm select-none font-sans"
+                            dir="ltr"
+                          >
+                            ﴿{isRtl ? toArabicIndic(item.numberInSurah) : item.numberInSurah}﴾
+                          </span>
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-[11px] text-semantic-textMuted select-none">—</span>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </Card>
@@ -200,4 +186,4 @@ export default function MushafPageViewer({
       </div>
     </div>
   );
-                }
+}
