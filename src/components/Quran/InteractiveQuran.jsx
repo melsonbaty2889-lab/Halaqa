@@ -546,7 +546,7 @@ export default function InteractiveQuran({
             </div>
           ) : (
             <div className="max-w-3xl w-full">
-              <div className="text-center pb-6 mb-6 border-b border-semantic-borderCard">
+              <div className="text-center pb-5 mb-5 border-b border-semantic-borderCard">
                 <h2 className="text-2xl md:text-3xl font-bold text-semantic-actionPrimary mb-2">
                   {formatSurahName(
                     surahDetail?.number,
@@ -574,9 +574,9 @@ export default function InteractiveQuran({
                   </span>
                 </div>
 
-                {selectedSurah !== 9 && (
+                {selectedSurah !== 1 && selectedSurah !== 9 && (
                   <div
-                    className="text-2xl md:text-3xl text-semantic-textPrimary mt-5 tracking-wide"
+                    className="text-2xl md:text-3xl text-semantic-textPrimary mt-4 tracking-wide"
                     style={{ fontFamily: "'Amiri Quran', serif" }}
                     dir="rtl"
                   >
@@ -587,7 +587,7 @@ export default function InteractiveQuran({
 
               {viewMode === 'quran' && (
                 <div
-                  className="text-start text-semantic-textPrimary text-lg sm:text-2xl leading-[3] sm:leading-[3.2] tracking-normal"
+                  className="rounded-2xl border border-semantic-borderCard bg-semantic-surfaceInput/50 p-4 sm:p-6 text-start text-semantic-textPrimary text-lg sm:text-2xl leading-[3] sm:leading-[3.2] tracking-normal"
                   style={{
                     fontFamily: "'Amiri Quran', serif",
                     wordSpacing: '0.16em'
