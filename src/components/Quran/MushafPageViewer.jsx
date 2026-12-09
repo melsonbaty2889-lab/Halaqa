@@ -43,30 +43,15 @@ export default function MushafPageViewer({
     };
   }, [selectedPage]);
 
-  // تجميع الآيات حسب رقم السطر في صفحة المصحف (15 سطراً كما في مصحف المدينة)
-  const mushafLines = useMemo(() => {
-    const linesMap = new Map();
-    for (let line = 1; line <= 15; line += 1) {
-      linesMap.set(line, []);
-    }
-
-    (pageAyahs || []).forEach((ayah) => {
-      const rawLine = Number(ayah.lineNumber || ayah.line_number);
-      const targetLine = rawLine >= 1 && rawLine <= 15 ? rawLine : 1;
+  const preparedAyahs = useMemo(() => {
+    return (pageAyahs || []).map((ayah) => {
       const surahNum = ayah.surah?.number;
-      const cleaned = cleanAyahText(ayah.text, ayah.numberInSurah, surahNum);
-      linesMap.get(targetLine).push({
-        key: `${ayah.number}-${targetLine}`,
-        text: cleaned,
-        numberInSurah: ayah.numberInSurah,
-        surahName: ayah.surah?.name || ''
-      });
+      return {
+        key: ayah.number,
+        text: cleanAyahText(ayah.text, ayah.numberInSurah, surahNum),
+        numberInSurah: ayah.numberInSurah
+      };
     });
-
-    return Array.from(linesMap.entries()).map(([lineNumber, items]) => ({
-      lineNumber,
-      items
-    }));
   }, [pageAyahs]);
 
   const juzNumber = pageAyahs[0]?.juz || Math.min(30, Math.max(1, Math.ceil(selectedPage / 20)));
@@ -80,7 +65,7 @@ export default function MushafPageViewer({
         )}
       </div>
 
-      <Card className="relative rounded-2xl overflow-hidden border border-semantic-borderCard shadow-main bg-semantic-surfaceInput p-2.5 sm:p-4 max-w-xl w-full flex flex-col items-center justify-center">
+      <Card className="relative rounded-2xl overflow-hidden border border-semantic-borderCard shadow-main bg-semantic-surfaceInput p-3 sm:p-5 max-w-2xl w-full flex flex-col items-center justify-center">
         {loadingPage ? (
           <div className="flex flex-col items-center justify-center gap-2 text-semantic-textSecondary py-14">
             <Loader2 className="w-7 h-7 animate-spin text-semantic-actionPrimary" />
@@ -88,7 +73,7 @@ export default function MushafPageViewer({
               {safeT('quran.loadingPage', 'جاري تحميل صفحة المصحف...')}
             </span>
           </div>
-        ) : pageError || pageAyahs.length === 0 ? (
+        ) : pageError || preparedAyahs.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 text-center p-6 w-full">
             <p className="text-xs text-semantic-danger font-bold m-0">
               {safeT('quran.pageLoadError', 'تعذر تحميل صفحة المصحف حالياً.')}
@@ -104,11 +89,10 @@ export default function MushafPageViewer({
           </div>
         ) : (
           <div
-            className="w-full rounded-xl border-2 border-semantic-borderHover bg-semantic-surfaceCard p-3 sm:p-5 flex flex-col gap-3"
+            className="w-full rounded-xl border border-semantic-borderHover bg-semantic-surfaceCard p-4 sm:p-6 flex flex-col gap-4"
             dir="rtl"
           >
-            {/* ترويسة صفحة المصحف (الجزء ورقم الصفحة) */}
-            <div className="flex items-center justify-between text-xs font-bold text-semantic-textSecondary pb-2 border-b border-semantic-borderCard">
+            <div className="flex items-center justify-between text-xs font-bold text-semantic-textSecondary pb-2.5 border-b border-semantic-borderCard">
               <span>
                 {safeT('quran.juzLabel', 'الجزء')}:{' '}
                 <strong className="text-semantic-success">
@@ -123,41 +107,30 @@ export default function MushafPageViewer({
               </span>
             </div>
 
-            {/* 15 سطراً بتوزيع صفحة المصحف */}
-            <div className="flex flex-col divide-y divide-semantic-borderCard/40">
-              {mushafLines.map((line) => (
-                <div
-                  key={line.lineNumber}
-                  className="min-h-[38px] sm:min-h-[42px] flex items-center justify-center text-center px-1 py-1.5"
-                >
-                  {line.items.length > 0 ? (
-                    <div
-                      className="w-full text-semantic-textPrimary text-lg sm:text-xl leading-[2.4] tracking-normal"
-                      style={{ fontFamily: "'Amiri Quran', serif" }}
-                    >
-                      {line.items.map((item) => (
-                        <React.Fragment key={item.key}>
-                          <span>{item.text}</span>
-                          <span
-                            className="inline-block mx-1 text-semantic-success text-xs sm:text-sm select-none font-sans"
-                            dir="ltr"
-                          >
-                            ﴿{isRtl ? toArabicIndic(item.numberInSurah) : item.numberInSurah}﴾
-                          </span>
-                        </React.Fragment>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className="text-[11px] text-semantic-textMuted select-none">—</span>
-                  )}
-                </div>
+            <div
+              className="w-full text-start text-semantic-textPrimary text-lg sm:text-xl leading-[3] tracking-normal"
+              style={{
+                fontFamily: "'Amiri Quran', serif",
+                wordSpacing: '0.16em'
+              }}
+            >
+              {preparedAyahs.map((item) => (
+                <React.Fragment key={item.key}>
+                  <span>{item.text}</span>
+                  <span
+                    className="inline-block mx-1.5 text-semantic-success text-xs sm:text-sm select-none font-sans"
+                    dir="ltr"
+                  >
+                    ﴿{isRtl ? toArabicIndic(item.numberInSurah) : item.numberInSurah}﴾
+                  </span>
+                </React.Fragment>
               ))}
             </div>
           </div>
         )}
       </Card>
 
-      <div className="flex items-center justify-between w-full max-w-xl px-2 text-xs text-semantic-textSecondary">
+      <div className="flex items-center justify-between w-full max-w-2xl px-2 text-xs text-semantic-textSecondary">
         <Btn
           type="button"
           variant="secondary"
