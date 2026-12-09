@@ -132,10 +132,12 @@ export const getMushafPageSources = (pageNum) => {
 export const cleanAyahText = (text, ayahNumber, surahNumber) => {
   if (!text) return '';
   if (ayahNumber === 1 && surahNumber !== 1 && surahNumber !== 9) {
-    return text.replace(
-      /^(بِسْمِ \u0627\u0644\u0644\u0651\u064E\u0647\u0650 \u0627\u0644\u0631\u0651\u064E\u062d\u0651\u064E\u0625\u0645\u0670\u0646\u0650 \u0627\u0644\u0631\u0651\u064E\u062d\u0650\u064A\u0645\u0650|بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ)\s*/,
-      ''
-    );
+    return String(text)
+      .replace(
+        /^[\u0621-\u064A\u0671\u064B-\u065F\u0670\u06D6-\u06ED\s]*?(?:بِسْمِ\s+اللَّهِ\s+الرَّحْمَٰنِ\s+الرَّحِيمِ|بسم\s+الله\s+الرحمن\s+الرحيم)[\u064B-\u065F\u0670\u06D6-\u06ED\s]*/u,
+        ''
+      )
+      .trimStart();
   }
   return text;
 };
