@@ -425,6 +425,7 @@ export default function InteractiveQuran({
             userRole={userRole}
             isRtl={isRtl}
             initialSurah={selectedSurah}
+            onSurahChange={setSelectedSurah}
           />
         </div>
       ) : (
