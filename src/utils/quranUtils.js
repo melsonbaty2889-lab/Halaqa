@@ -2,6 +2,7 @@
  * أدوات ومعالجات البيانات القرآنية (أجزاء، أحزاب، أرباع، ونسب إنجاز)
  * تطبيق سمارت حلقة (Smart Halaqa)
  */
+
 import { formatNumber, formatPercent } from './formatters';
 
 // أرقام الأجزاء لفظياً باللغتين
@@ -119,9 +120,9 @@ export const getMushafPageSources = (pageNum) => {
   const p = Math.max(1, Math.min(604, Number(pageNum) || 1));
   const padded = String(p).padStart(3, '0');
   return [
+    `https://quran-images-api.vercel.app/images/page/${padded}.png`,
     `https://everyayah.com/data/pageimages/page${padded}.png`,
-    `https://everyayah.com/data/pageimages/page${p}.png`,
-    `https://quran-images-api.vercel.app/images/page/${padded}.png`
+    `https://everyayah.com/data/pageimages/page${p}.png`
   ];
 };
 
