@@ -1,6 +1,6 @@
 // src/constants/quranReciters.js
 
-// قائمة القراء المعتمدين بروايات مستقرة على EveryAyah
+// قائمة القراء المعتمدين بروايات مستقرة مع بدائل احتياطية لكل قارئ
 export const RECITERS = [
   {
     id: 'alafasy',
@@ -9,7 +9,8 @@ export const RECITERS = [
     rewaya: 'حفص عن عاصم',
     rewaya_en: 'Hafs an Asim',
     rewayaKey: 'quran.rewaya.hafs',
-    url: 'https://everyayah.com/data/Alafasy_128kbps/'
+    url: 'https://everyayah.com/data/Alafasy_128kbps/',
+    cdnEdition: 'ar.alafasy'
   },
   {
     id: 'hussary',
@@ -18,7 +19,8 @@ export const RECITERS = [
     rewaya: 'حفص عن عاصم',
     rewaya_en: 'Hafs an Asim',
     rewayaKey: 'quran.rewaya.hafs',
-    url: 'https://everyayah.com/data/Husary_128kbps/'
+    url: 'https://everyayah.com/data/Husary_128kbps/',
+    cdnEdition: 'ar.husary'
   },
   {
     id: 'minshawy',
@@ -27,7 +29,8 @@ export const RECITERS = [
     rewaya: 'حفص عن عاصم',
     rewaya_en: 'Hafs an Asim',
     rewayaKey: 'quran.rewaya.hafs',
-    url: 'https://everyayah.com/data/Minshawy_Mujawwad_192kbps/'
+    url: 'https://everyayah.com/data/Minshawy_Mujawwad_192kbps/',
+    cdnEdition: 'ar.minshawi'
   },
   {
     id: 'dosari',
@@ -36,7 +39,8 @@ export const RECITERS = [
     rewaya: 'حفص عن عاصم',
     rewaya_en: 'Hafs an Asim',
     rewayaKey: 'quran.rewaya.hafs',
-    url: 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/'
+    url: 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/',
+    cdnEdition: 'ar.alafasy'
   },
   {
     id: 'abdulbasit_warsh',
@@ -45,7 +49,8 @@ export const RECITERS = [
     rewaya: 'ورش عن نافع',
     rewaya_en: 'Warsh an Nafi',
     rewayaKey: 'quran.rewaya.warsh',
-    url: 'https://everyayah.com/data/Warsh_Abdul_Basit_128kbps/'
+    url: 'https://everyayah.com/data/Warsh_Abdul_Basit_128kbps/',
+    cdnEdition: 'ar.abdulbasitmurattal'
   }
 ];
 
