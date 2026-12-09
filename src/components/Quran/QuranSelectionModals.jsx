@@ -23,6 +23,11 @@ export default function QuranSelectionModals({
 }) {
   const tr = typeof t === 'function' ? t : (_, fallback) => fallback;
 
+  const handleCloseSurah = () => {
+    onChangeSearchSurah?.('');
+    onCloseSurahModal?.();
+  };
+
   return (
     <>
       {/* نافذة اختيار السورة */}
@@ -36,7 +41,7 @@ export default function QuranSelectionModals({
               </h3>
               <button
                 type="button"
-                onClick={onCloseSurahModal}
+                onClick={handleCloseSurah}
                 className="text-semantic-textMuted hover:text-semantic-textPrimary cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -58,7 +63,7 @@ export default function QuranSelectionModals({
                   type="button"
                   onClick={() => {
                     onSelectSurah?.(surah.number);
-                    onCloseSurahModal?.();
+                    handleCloseSurah();
                   }}
                   className={`w-full flex items-center justify-between p-3 rounded-xl transition text-start cursor-pointer ${
                     surah.number === selectedSurah
