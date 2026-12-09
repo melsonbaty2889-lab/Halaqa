@@ -5,7 +5,6 @@
 
 import { formatNumber, formatPercent } from './formatters';
 
-// أرقام الأجزاء لفظياً باللغتين
 const JUZ_NAMES_AR = [
   'الأول',
   'الثاني',
@@ -41,9 +40,6 @@ const JUZ_NAMES_AR = [
 
 const isArabicLang = (lang = 'ar') => String(lang || 'ar').toLowerCase().startsWith('ar');
 
-/**
- * 1. حساب تقدم الطالب بالقرآن بناءً على مؤشر الربع (1-240)
- */
 export const getQuranProgress = (index, lang = 'ar') => {
   const isAr = isArabicLang(lang);
 
@@ -79,9 +75,6 @@ export const getQuranProgress = (index, lang = 'ar') => {
   };
 };
 
-/**
- * 2. حساب المتبقي لختم القرآن الكريم
- */
 export const getRemainingProgress = (currentIndex) => {
   const current = Math.max(0, Math.min(240, Number(currentIndex) || 0));
   const remainingQuarters = 240 - current;
@@ -94,9 +87,6 @@ export const getRemainingProgress = (currentIndex) => {
   };
 };
 
-/**
- * 3. تنسيق اسم الجزء لفظياً
- */
 export const formatJuzName = (juzNumber, lang = 'ar') => {
   const num = Number(juzNumber);
   if (!num || num < 1 || num > 30) return '';
@@ -106,29 +96,10 @@ export const formatJuzName = (juzNumber, lang = 'ar') => {
   return `Juz ${num}`;
 };
 
-/**
- * 4. تحويل الأرقام إلى أرقام عربية هندية
- */
 export const toArabicIndic = (num) => {
   return String(num ?? '').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 };
 
-/**
- * 5. مصادر صور صفحات المصحف المصور (1 - 604)
- */
-export const getMushafPageSources = (pageNum) => {
-  const p = Math.max(1, Math.min(604, Number(pageNum) || 1));
-  const padded = String(p).padStart(3, '0');
-  return [
-    `https://quran-images-api.vercel.app/images/page/${padded}.png`,
-    `https://everyayah.com/data/pageimages/page${padded}.png`,
-    `https://everyayah.com/data/pageimages/page${p}.png`
-  ];
-};
-
-/**
- * 6. إزالة البسملة المكررة من مطلع الآية الأولى (باستثناء الفاتحة والتوبة)
- */
 export const cleanAyahText = (text, ayahNumber, surahNumber) => {
   if (!text) return '';
   if (ayahNumber === 1 && surahNumber !== 1 && surahNumber !== 9) {
@@ -142,9 +113,6 @@ export const cleanAyahText = (text, ayahNumber, surahNumber) => {
   return text;
 };
 
-/**
- * 7. تطبيع النص القرآني لمقارنة التلاوة بدقة
- */
 export const normalizeQuranText = (text) => {
   if (!text) return '';
   return String(text)
