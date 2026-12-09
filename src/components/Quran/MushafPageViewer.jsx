@@ -15,7 +15,7 @@ export default function MushafPageViewer({
   const [fallbackPageAyahs, setFallbackPageAyahs] = useState([]);
   const [loadingFallbackPage, setLoadingFallbackPage] = useState(false);
 
-  const tr = typeof t === 'function' ? t : (_, fallback) => fallback;
+  const safeT = typeof t === 'function' ? t : (_, fallback) => fallback;
 
   useEffect(() => {
     setPageSourceIndex(0);
@@ -64,7 +64,7 @@ export default function MushafPageViewer({
           <div className="flex flex-col items-center justify-center gap-2 text-semantic-textSecondary py-10">
             <Loader2 className="w-7 h-7 animate-spin text-semantic-actionPrimary" />
             <span className="text-xs font-semibold">
-              {tr('quran.loadingPage', 'جاري تحميل صفحة المصحف...')}
+              {safeT('quran.loadingPage', 'جاري تحميل صفحة المصحف...')}
             </span>
           </div>
         )}
@@ -72,27 +72,27 @@ export default function MushafPageViewer({
         {pageError ? (
           <div className="flex flex-col items-center justify-center gap-3 text-center p-4 w-full">
             <p className="text-xs text-semantic-danger font-bold m-0">
-              {tr('quran.pageLoadError', 'تعذر تحميل صورة الصفحة حالياً.')}
+              {safeT('quran.pageLoadError', 'تعذر تحميل صورة الصفحة حالياً.')}
             </p>
             <button
               type="button"
               onClick={handleRetryPage}
               className="px-3.5 py-1.5 rounded-lg bg-semantic-surfaceSecondary text-semantic-textPrimary border border-semantic-borderInput text-xs font-semibold cursor-pointer"
             >
-              {tr('quran.retryPage', 'إعادة المحاولة')}
+              {safeT('quran.retryPage', 'إعادة المحاولة')}
             </button>
 
             {loadingFallbackPage ? (
               <div className="flex items-center gap-2 text-xs text-semantic-textSecondary py-4">
                 <Loader2 className="w-4 h-4 animate-spin text-semantic-actionPrimary" />
                 <span>
-                  {tr('quran.loadingPageTextFallback', 'جاري عرض نص الصفحة كبديل...')}
+                  {safeT('quran.loadingPageTextFallback', 'جاري عرض نص الصفحة كبديل...')}
                 </span>
               </div>
             ) : fallbackPageAyahs.length > 0 ? (
               <div className="w-full space-y-2 mt-1">
                 <div className="text-[11px] font-semibold text-semantic-textSecondary">
-                  {tr('quran.pageTextFallbackLabel', 'العرض النصي البديل للصفحة')}
+                  {safeT('quran.pageTextFallbackLabel', 'العرض النصي البديل للصفحة')}
                 </div>
                 <div
                   className="w-full text-justify text-semantic-textPrimary text-xl leading-[2.4] p-3 rounded-xl bg-semantic-surfaceSecondary/60 border border-semantic-borderCard"
@@ -118,7 +118,7 @@ export default function MushafPageViewer({
           <img
             key={`${selectedPage}-${pageSourceIndex}`}
             src={currentPageSrc}
-            alt={tr('quran.pageAlt', 'صفحة المصحف {{page}}', { page: selectedPage })}
+            alt={safeT('quran.pageAlt', 'صفحة المصحف {{page}}', { page: selectedPage })}
             className={`w-full h-auto object-contain rounded-lg ${pageLoading ? 'hidden' : 'block'}`}
             onLoad={() => setPageLoading(false)}
             onError={() => {
@@ -140,13 +140,13 @@ export default function MushafPageViewer({
           onClick={() => onChangePage?.(Math.max(1, selectedPage - 1))}
           className="px-3 py-1.5 rounded-lg bg-semantic-surfaceInput text-semantic-textPrimary border border-semantic-borderInput disabled:opacity-30 cursor-pointer"
         >
-          {tr('quran.prevPage', 'الصفحة السابقة')}
+          {safeT('quran.prevPage', 'الصفحة السابقة')}
         </button>
 
         <span className="font-bold text-semantic-actionPrimary">
           {isRtl
             ? `صفحة ${toArabicIndic(selectedPage)}`
-            : tr('quran.pageNumber', 'صفحة {{page}}', { page: selectedPage })}
+            : safeT('quran.pageNumber', 'صفحة {{page}}', { page: selectedPage })}
         </span>
 
         <button
@@ -155,7 +155,7 @@ export default function MushafPageViewer({
           onClick={() => onChangePage?.(Math.min(604, selectedPage + 1))}
           className="px-3 py-1.5 rounded-lg bg-semantic-surfaceInput text-semantic-textPrimary border border-semantic-borderInput disabled:opacity-30 cursor-pointer"
         >
-          {tr('quran.nextPage', 'الصفحة التالية')}
+          {safeT('quran.nextPage', 'الصفحة التالية')}
         </button>
       </div>
     </div>
