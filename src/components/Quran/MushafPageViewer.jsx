@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Card, Btn } from '@/components/UI';
-import { toArabicIndic, getMushafPageSources } from '@/utils/quranUtils';
+import { toArabicIndic, getMushafPageSources, cleanAyahText } from '@/utils/quranUtils';
 
 export default function MushafPageViewer({
   selectedPage = 1,
@@ -60,6 +60,13 @@ export default function MushafPageViewer({
 
   return (
     <div className="flex flex-col items-center justify-center gap-4">
+      <div className="text-[11px] text-semantic-textSecondary text-center">
+        {safeT(
+          'quran.mushafReferenceNote',
+          'المرجع المعتمد: مصحف المدينة المنورة (مجمع الملك فهد لطباعة المصحف الشريف)'
+        )}
+      </div>
+
       <Card className="relative rounded-2xl overflow-hidden border border-semantic-borderCard shadow-main bg-semantic-surfaceInput p-2 max-w-lg w-full min-h-[260px] flex flex-col items-center justify-center">
         {pageLoading && !pageError && (
           <div className="flex flex-col items-center justify-center gap-2 text-semantic-textSecondary py-10">
@@ -101,17 +108,21 @@ export default function MushafPageViewer({
                   style={{ fontFamily: "'Amiri Quran', serif" }}
                   dir="rtl"
                 >
-                  {fallbackPageAyahs.map((ayah) => (
-                    <React.Fragment key={ayah.number}>
-                      <span>{ayah.text}</span>
-                      <span
-                        className="inline-block mx-1 text-semantic-success text-sm select-none font-sans"
-                        dir="ltr"
-                      >
-                        ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾
-                      </span>
-                    </React.Fragment>
-                  ))}
+                  {fallbackPageAyahs.map((ayah) => {
+                    const surahNum = ayah.surah?.number;
+                    const cleaned = cleanAyahText(ayah.text, ayah.numberInSurah, surahNum);
+                    return (
+                      <React.Fragment key={ayah.number}>
+                        <span>{cleaned}</span>
+                        <span
+                          className="inline-block mx-1 text-semantic-success text-sm select-none font-sans"
+                          dir="ltr"
+                        >
+                          ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾
+                        </span>
+                      </React.Fragment>
+                    );
+                  })}
                 </div>
               </div>
             ) : null}
