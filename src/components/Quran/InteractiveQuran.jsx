@@ -256,6 +256,14 @@ export default function InteractiveQuran({
     );
   });
 
+  const activeTranslationLang = TRANSLATION_LANGS.find(
+    (item) => item.code === selectedTranslation
+  );
+  const translationDir =
+    viewMode === 'tafsir' || ['ar', 'ur'].includes(activeTranslationLang?.lang)
+      ? 'rtl'
+      : 'ltr';
+
   const viewTabs = [
     { id: 'quran', icon: BookOpen, label: t('quran.uthmaniView', 'الرسم العثماني') },
     { id: 'page', icon: ImageIcon, label: t('quran.mushafPageTab', 'المصحف المصور') },
@@ -388,7 +396,7 @@ export default function InteractiveQuran({
         </div>
 
         {viewMode === 'translation' && (
-          <div className="flex items-center gap-1 bg-semantic-surfaceInput p-1 rounded-xl border border-semantic-borderInput text-xs w-full sm:w-auto justify-end flex-wrap shrink-0">
+          <div className="flex items-center gap-1 bg-semantic-surfaceInput p-1 rounded-xl border border-semantic-borderInput text-xs w-full sm:w-auto justify-start sm:justify-end flex-wrap shrink-0">
             {TRANSLATION_LANGS.map((lang) => (
               <button
                 key={lang.code}
@@ -550,7 +558,10 @@ export default function InteractiveQuran({
                             ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾
                           </span>
                         </div>
-                        <div className="text-xs text-semantic-textSecondary leading-relaxed pt-3 border-t border-semantic-borderCard font-sans">
+                        <div
+                          className="text-xs text-semantic-textSecondary leading-relaxed pt-3 border-t border-semantic-borderCard font-sans text-start"
+                          dir={translationDir}
+                        >
                           {extraAyah ? extraAyah.text : '...'}
                         </div>
                       </Card>
