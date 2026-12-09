@@ -22,6 +22,8 @@ export default function QuranSelectionModals({
   t
 }) {
   const safeT = typeof t === 'function' ? t : (_, fallback) => fallback;
+  const safeSurahs = Array.isArray(filteredSurahs) ? filteredSurahs : [];
+  const safeReciters = Array.isArray(reciters) ? reciters : [];
 
   const handleCloseSurah = () => {
     onChangeSearchSurah?.('');
@@ -44,12 +46,12 @@ export default function QuranSelectionModals({
           />
 
           <div className="overflow-y-auto max-h-[58vh] space-y-1 pe-1">
-            {filteredSurahs.length === 0 ? (
+            {safeSurahs.length === 0 ? (
               <div className="py-8 text-center text-xs text-semantic-textSecondary">
                 {safeT('quran.noSurahResults', 'لا توجد سور مطابقة للبحث.')}
               </div>
             ) : (
-              filteredSurahs.map((surah) => {
+              safeSurahs.map((surah) => {
                 const isSelected = surah.number === selectedSurah;
                 return (
                   <button
@@ -92,7 +94,7 @@ export default function QuranSelectionModals({
         title={safeT('quran.selectReciterTitle', 'اختر القارئ والرواية')}
       >
         <div className="overflow-y-auto max-h-[62vh] space-y-2 pe-1">
-          {reciters.map((reciter) => {
+          {safeReciters.map((reciter) => {
             const isSelected = reciter.id === selectedReciter?.id;
             return (
               <button
