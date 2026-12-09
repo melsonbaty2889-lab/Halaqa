@@ -611,8 +611,11 @@ export default function InteractiveQuran({
               {/* عرض الرسم العثماني */}
               {viewMode === 'quran' && (
                 <div
-                  className="text-justify text-semantic-textPrimary text-2xl md:text-3xl leading-[2.6] tracking-wide"
-                  style={{ fontFamily: "'Amiri Quran', serif" }}
+                  className="text-justify text-semantic-textPrimary text-xl sm:text-2xl md:text-3xl leading-[3.3] sm:leading-[3.4] tracking-normal"
+                  style={{
+                    fontFamily: "'Amiri Quran', serif",
+                    wordSpacing: '0.18em'
+                  }}
                   dir="rtl"
                 >
                   {surahDetail?.ayahs?.map((ayah) => {
@@ -638,7 +641,7 @@ export default function InteractiveQuran({
                           {cleanedText}
                         </span>
                         <span
-                          className="inline-block mx-1 text-semantic-success text-lg select-none font-sans"
+                          className="inline-block mx-1.5 text-semantic-success text-base sm:text-lg select-none font-sans"
                           dir="ltr"
                         >
                           ﴿{isRtl ? toArabicIndic(ayah.numberInSurah) : ayah.numberInSurah}﴾
