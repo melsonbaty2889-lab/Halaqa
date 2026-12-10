@@ -6,18 +6,16 @@ import { useAcademy } from '@/context/AcademyContext';
 import AuthLayout, { APP_SUBTITLES } from './AuthLayout';
 import LanguageSwitcher from '@/components/UI/LanguageSwitcher';
 import { PrimaryButton } from '@/components/UI/AuthButtons';
-import Toast from '@/components/UI/Toast';
-import { useToast } from '@/hooks/useToast';
 import { ROLES, sanitizeRole } from '@/constants/roles';
-import { LogOut, Building2, KeyRound } from 'lucide-react';
+import { LogOut, Building2, KeyRound, AlertCircle } from 'lucide-react';
 
 export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
   const { t, i18n } = useTranslation();
-  const { toastState, showToast, hideToast } = useToast();
   const { profile, userRole, refreshStatus, logout } = useAcademy() || {};
 
   const [academyCode, setAcademyCode] = useState('');
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const currentLangCode = i18n?.language?.split('-')[0] || 'ar';
   const rtlLanguages = ['ar', 'ur'];
@@ -37,7 +35,7 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
       }
     } catch (err) {
       console.error('Logout error:', err);
-      showToast(t('auth.logout_error', 'تعذر تسجيل الخروج، حاول مرة أخرى'), 'error');
+      setErrorMsg(t('auth.logout_error', 'تعذر تسجيل الخروج، حاول مرة أخرى'));
     }
   };
 
@@ -127,11 +125,12 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
     const cleanCode = academyCode.trim();
 
     if (!cleanCode) {
-      showToast(t('join_academy.code_required', 'يرجى إدخال كود الأكاديمية'), 'error');
+      setErrorMsg(t('join_academy.code_required', 'يرجى إدخال كود الأكاديمية'));
       return;
     }
 
     setLoading(true);
+    setErrorMsg('');
 
     try {
       const { data: academyList, error: academyError } = await supabase
@@ -179,15 +178,12 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
         await refreshStatus();
       }
 
-      showToast(t('join_academy.success', 'تم الانضمام للأكاديمية بنجاح!'), 'success');
-
       if (onJoinedAcademy) {
         await onJoinedAcademy(academyData);
       }
     } catch (err) {
       console.error('Join academy error:', err);
-      const msg = err.message || t('join_academy.error', 'حدث خطأ أثناء الانضمام للأكاديمية');
-      showToast(msg, 'error');
+      setErrorMsg(err.message || t('join_academy.error', 'حدث خطأ أثناء الانضمام للأكاديمية'));
     } finally {
       setLoading(false);
     }
@@ -210,6 +206,16 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
             )}
           </p>
         </div>
+
+        {errorMsg && (
+          <div
+            className="mb-4 p-3 rounded-xl flex items-center gap-2 text-xs border bg-semantic-dangerBg border-semantic-danger text-semantic-danger"
+            role="alert"
+          >
+            <AlertCircle size={16} className="shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
 
         <form onSubmit={handleJoin} className="space-y-4">
           <div>
@@ -247,13 +253,6 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
           </button>
         </div>
       </div>
-
-      <Toast
-        isOpen={toastState.isOpen}
-        message={toastState.message}
-        type={toastState.type}
-        onClose={hideToast}
-      />
     </AuthLayout>
   );
 }
