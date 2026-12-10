@@ -16,7 +16,7 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
   const { toastState, showToast, hideToast } = useToast();
   const { profile, userRole, refreshStatus, logout } = useAcademy() || {};
 
-  const [inviteCode, setInviteCode] = useState('');
+  const [academyCode, setAcademyCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -42,12 +42,93 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
     }
   };
 
+  const syncTeacherMembership = async (user, userProfile, academyId) => {
+    const { data: existingTeacher } = await supabase
+      .from('teachers')
+      .select('id')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    let teacherRecordId = existingTeacher?.id;
+    const teacherName = userProfile?.full_name || user.email?.split('@')[0] || '';
+
+    if (!teacherRecordId) {
+      const { data: newTeacher, error: createTeacherErr } = await supabase
+        .from('teachers')
+        .insert({
+          user_id: user.id,
+          academy_id: academyId,
+          email: user.email,
+          name: teacherName,
+          phone: userProfile?.phone || '',
+          is_active: true
+        })
+        .select('id')
+        .single();
+
+      if (!createTeacherErr && newTeacher) {
+        teacherRecordId = newTeacher.id;
+      }
+    } else {
+      await supabase
+        .from('teachers')
+        .update({ academy_id: academyId })
+        .eq('id', teacherRecordId);
+    }
+
+    if (teacherRecordId) {
+      await supabase
+        .from('academy_teachers')
+        .upsert(
+          {
+            academy_id: academyId,
+            teacher_id: teacherRecordId,
+            is_active: true
+          },
+          { onConflict: 'academy_id,teacher_id' }
+        );
+    }
+  };
+
+  const syncStudentMembership = async (user, userProfile, academyId) => {
+    const { data: existingStudent } = await supabase
+      .from('students')
+      .select('id')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    const studentName =
+      userProfile?.full_name || user.email?.split('@')[0] || t('common.student', 'طالب');
+    const studentNameJson = { ar: studentName, en: studentName };
+
+    if (!existingStudent?.id) {
+      const { error: createStudentErr } = await supabase.from('students').insert({
+        user_id: user.id,
+        academy_id: academyId,
+        name: studentNameJson,
+        status: 'active'
+      });
+
+      if (createStudentErr) throw createStudentErr;
+    } else {
+      const { error: updateStudentErr } = await supabase
+        .from('students')
+        .update({
+          academy_id: academyId,
+          name: studentNameJson
+        })
+        .eq('id', existingStudent.id);
+
+      if (updateStudentErr) throw updateStudentErr;
+    }
+  };
+
   const handleJoin = async (e) => {
     e.preventDefault();
-    const cleanCode = inviteCode.trim();
+    const cleanCode = academyCode.trim();
 
     if (!cleanCode) {
-      const msg = t('join_academy.code_required', 'يرجى إدخال رمز انضمام الأكاديمية');
+      const msg = t('join_academy.code_required', 'يرجى إدخال كود الأكاديمية');
       setErrorMsg(msg);
       showToast(msg, 'error');
       return;
@@ -60,13 +141,13 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
       const { data: academyList, error: academyError } = await supabase
         .rpc('get_academy_by_code', { search_code: cleanCode });
 
-      const academyData = academyList && academyList.length > 0 ? academyList[0] : null;
+      const academyData = Array.isArray(academyList) && academyList.length > 0 ? academyList[0] : null;
 
       if (academyError || !academyData) {
         throw new Error(
           t(
             'join_academy.invalid_code',
-            'رمز الانضمام غير صحيح أو غير موجود، يرجى مراجعة إدارة الأكاديمية'
+            'كود الأكاديمية غير صحيح أو غير موجود، يرجى مراجعة إدارة الأكاديمية'
           )
         );
       }
@@ -93,81 +174,9 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
       if (updateError) throw updateError;
 
       if (effectiveRole === ROLES.TEACHER) {
-        let { data: existingTeacher } = await supabase
-          .from('teachers')
-          .select('id')
-          .eq('user_id', user.id)
-          .maybeSingle();
-
-        let teacherRecordId = existingTeacher?.id;
-
-        if (!teacherRecordId) {
-          const { data: newTeacher, error: createTeacherErr } = await supabase
-            .from('teachers')
-            .insert({
-              user_id: user.id,
-              academy_id: academyData.id,
-              email: user.email,
-              name: userProfile?.full_name || user.email?.split('@')[0],
-              phone: userProfile?.phone || '',
-              is_active: true
-            })
-            .select('id')
-            .single();
-
-          if (!createTeacherErr && newTeacher) {
-            teacherRecordId = newTeacher.id;
-          }
-        } else {
-          await supabase
-            .from('teachers')
-            .update({ academy_id: academyData.id })
-            .eq('id', teacherRecordId);
-        }
-
-        if (teacherRecordId) {
-          await supabase
-            .from('academy_teachers')
-            .upsert(
-              {
-                academy_id: academyData.id,
-                teacher_id: teacherRecordId,
-                is_active: true
-              },
-              { onConflict: 'academy_id,teacher_id' }
-            );
-        }
+        await syncTeacherMembership(user, userProfile, academyData.id);
       } else if (effectiveRole === ROLES.STUDENT) {
-        const { data: existingStudent } = await supabase
-          .from('students')
-          .select('id')
-          .eq('user_id', user.id)
-          .maybeSingle();
-
-        const studentName =
-          userProfile?.full_name || user.email?.split('@')[0] || t('common.student', 'طالب');
-        const studentNameJson = { ar: studentName, en: studentName };
-
-        if (!existingStudent?.id) {
-          const { error: createStudentErr } = await supabase.from('students').insert({
-            user_id: user.id,
-            academy_id: academyData.id,
-            name: studentNameJson,
-            status: 'active'
-          });
-
-          if (createStudentErr) throw createStudentErr;
-        } else {
-          const { error: updateStudentErr } = await supabase
-            .from('students')
-            .update({
-              academy_id: academyData.id,
-              name: studentNameJson
-            })
-            .eq('id', existingStudent.id);
-
-          if (updateStudentErr) throw updateStudentErr;
-        }
+        await syncStudentMembership(user, userProfile, academyData.id);
       }
 
       if (typeof refreshStatus === 'function') {
@@ -202,7 +211,7 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
           <p className="text-xs font-medium leading-relaxed max-w-xs mx-auto text-semantic-textSecondary">
             {t(
               'join_academy.subtitle',
-              'أدخل رمز الدعوة أو كود الأكاديمية الذي زودتك به إدارة المقرأة'
+              'أدخل كود الأكاديمية الذي زودتك به إدارة المقرأة لربط حسابك بالأكاديمية'
             )}
           </p>
         </div>
@@ -217,17 +226,14 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
         <form onSubmit={handleJoin} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-semantic-textPrimary mb-1.5">
-              {t('join_academy.code_label', 'رمز الانضمام / كود الأكاديمية')}
+              {t('join_academy.code_label', 'كود الأكاديمية')}
             </label>
             <div className="relative">
               <input
                 type="text"
-                value={inviteCode}
-                onChange={(e) => setInviteCode(e.target.value)}
-                placeholder={t(
-                  'join_academy.code_placeholder',
-                  'أدخل رمز الانضمام أو كود الأكاديمية'
-                )}
+                value={academyCode}
+                onChange={(e) => setAcademyCode(e.target.value)}
+                placeholder={t('join_academy.code_placeholder', 'أدخل كود الأكاديمية')}
                 className="w-full px-4 py-3 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl text-xs font-medium text-semantic-textPrimary placeholder:text-semantic-textSecondary/50 focus:outline-none focus:border-semantic-actionPrimary transition-all pe-10"
               />
               <KeyRound
@@ -237,7 +243,7 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
             </div>
           </div>
 
-          <PrimaryButton loading={loading} disabled={!inviteCode.trim()}>
+          <PrimaryButton loading={loading} disabled={!academyCode.trim()}>
             {t('join_academy.submit_btn', 'انضمام الآن')}
           </PrimaryButton>
         </form>
@@ -262,4 +268,4 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
       />
     </AuthLayout>
   );
-}
+    }
