@@ -71,7 +71,7 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
 
       const joinedRecord = Array.isArray(joinedRows) && joinedRows.length > 0 ? joinedRows[0] : null;
 
-      if (!joinedRecord?.academy_id) {
+      if (!joinedRecord?.out_academy_id) {
         throw new Error(
           t(
             'join_academy.invalid_code',
@@ -81,9 +81,9 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
       }
 
       const academyPayload = {
-        id: joinedRecord.academy_id,
-        name: joinedRecord.academy_name,
-        slug: joinedRecord.academy_slug
+        id: joinedRecord.out_academy_id,
+        name: joinedRecord.out_academy_name,
+        slug: joinedRecord.out_academy_slug
       };
 
       if (typeof refreshStatus === 'function') {
@@ -167,4 +167,4 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
       </div>
     </AuthLayout>
   );
-    }
+              }
