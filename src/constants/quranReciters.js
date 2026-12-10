@@ -89,7 +89,7 @@ export const TRANSLATION_LANGS = [
     code: 'ur.jalandhry',
     edition: 'ur.jalandhry',
     labelKey: 'quran.lang.ur',
-    name: 'اردو'
+    name: 'الأردية'
   },
   {
     lang: 'id',
