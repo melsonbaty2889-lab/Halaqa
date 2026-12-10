@@ -379,10 +379,6 @@ export const AcademyProvider = ({ children }) => {
 
             if (detectedRole === ROLES.ADMIN) {
               setAppState('NO_ACADEMY');
-            } else if (
-              [ROLES.MANAGER, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT].includes(detectedRole)
-            ) {
-              setAppState('JOIN_ACADEMY');
             } else {
               setAppState('JOIN_ACADEMY');
             }
