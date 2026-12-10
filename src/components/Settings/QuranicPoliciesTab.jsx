@@ -157,4 +157,4 @@ export default function QuranicPoliciesTab({ formData = {}, updateField }) {
       </div>
     </div>
   );
-}
+          }
