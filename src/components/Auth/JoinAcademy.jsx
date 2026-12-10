@@ -63,10 +63,17 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
       const academyData = academyList && academyList.length > 0 ? academyList[0] : null;
 
       if (academyError || !academyData) {
-        throw new Error(t('join_academy.invalid_code', 'رمز الانضمام غير صحيح أو غير موجود، يرجى مراجعة إدارة الأكاديمية'));
+        throw new Error(
+          t(
+            'join_academy.invalid_code',
+            'رمز الانضمام غير صحيح أو غير موجود، يرجى مراجعة إدارة الأكاديمية'
+          )
+        );
       }
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user }
+      } = await supabase.auth.getUser();
       if (!user) throw new Error(t('auth.session_error', 'عفواً، لم نتمكن من التحقق من الجلسة'));
 
       const { data: userProfile } = await supabase
@@ -75,7 +82,8 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
         .eq('id', user.id)
         .maybeSingle();
 
-      const effectiveRole = sanitizeRole(userProfile?.role || profile?.role || userRole) || ROLES.STUDENT;
+      const effectiveRole =
+        sanitizeRole(userProfile?.role || profile?.role || userRole) || ROLES.STUDENT;
 
       const { error: updateError } = await supabase
         .from('profiles')
@@ -102,7 +110,7 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
               email: user.email,
               name: userProfile?.full_name || user.email?.split('@')[0],
               phone: userProfile?.phone || '',
-              is_active: true,
+              is_active: true
             })
             .select('id')
             .single();
@@ -124,10 +132,41 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
               {
                 academy_id: academyData.id,
                 teacher_id: teacherRecordId,
-                is_active: true,
+                is_active: true
               },
               { onConflict: 'academy_id,teacher_id' }
             );
+        }
+      } else if (effectiveRole === ROLES.STUDENT) {
+        const { data: existingStudent } = await supabase
+          .from('students')
+          .select('id')
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+        const studentName =
+          userProfile?.full_name || user.email?.split('@')[0] || t('common.student', 'طالب');
+
+        if (!existingStudent?.id) {
+          const { error: createStudentErr } = await supabase.from('students').insert({
+            user_id: user.id,
+            academy_id: academyData.id,
+            name: studentName,
+            phone: userProfile?.phone || null,
+            status: 'active'
+          });
+
+          if (createStudentErr) throw createStudentErr;
+        } else {
+          const { error: updateStudentErr } = await supabase
+            .from('students')
+            .update({
+              academy_id: academyData.id,
+              name: studentName
+            })
+            .eq('id', existingStudent.id);
+
+          if (updateStudentErr) throw updateStudentErr;
         }
       }
 
@@ -161,7 +200,10 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
             {t('join_academy.title', 'الانضمام إلى أكاديمية')}
           </h1>
           <p className="text-xs font-medium leading-relaxed max-w-xs mx-auto text-semantic-textSecondary">
-            {t('join_academy.subtitle', 'أدخل رمز الدعوة أو كود الأكاديمية الذي زودتك به إدارة المقرأة')}
+            {t(
+              'join_academy.subtitle',
+              'أدخل رمز الدعوة أو كود الأكاديمية الذي زودتك به إدارة المقرأة'
+            )}
           </p>
         </div>
 
@@ -182,10 +224,16 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
                 type="text"
                 value={inviteCode}
                 onChange={(e) => setInviteCode(e.target.value)}
-                placeholder={t('join_academy.code_placeholder', 'أدخل رمز الانضمام أو كود الأكاديمية')}
+                placeholder={t(
+                  'join_academy.code_placeholder',
+                  'أدخل رمز الانضمام أو كود الأكاديمية'
+                )}
                 className="w-full px-4 py-3 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl text-xs font-medium text-semantic-textPrimary placeholder:text-semantic-textSecondary/50 focus:outline-none focus:border-semantic-actionPrimary transition-all pe-10"
               />
-              <KeyRound size={18} className="absolute end-3 top-3.5 text-semantic-textSecondary" />
+              <KeyRound
+                size={18}
+                className="absolute end-3 top-3.5 text-semantic-textSecondary"
+              />
             </div>
           </div>
 
