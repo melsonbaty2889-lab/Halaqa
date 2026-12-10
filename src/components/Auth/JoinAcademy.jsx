@@ -146,13 +146,13 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
 
         const studentName =
           userProfile?.full_name || user.email?.split('@')[0] || t('common.student', 'طالب');
+        const studentNameJson = { ar: studentName, en: studentName };
 
         if (!existingStudent?.id) {
           const { error: createStudentErr } = await supabase.from('students').insert({
             user_id: user.id,
             academy_id: academyData.id,
-            name: studentName,
-            phone: userProfile?.phone || null,
+            name: studentNameJson,
             status: 'active'
           });
 
@@ -162,7 +162,7 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
             .from('students')
             .update({
               academy_id: academyData.id,
-              name: studentName
+              name: studentNameJson
             })
             .eq('id', existingStudent.id);
 
