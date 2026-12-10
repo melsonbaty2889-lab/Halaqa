@@ -25,7 +25,7 @@ export const RECITERS = [
   {
     id: 'minshawy',
     name: 'محمد صديق المنشاوي',
-    name_en: 'Minshawy (Mujawwad)',
+    name_en: 'Mohamed Siddiq Al-Minshawy',
     rewaya: 'حفص عن عاصم',
     rewaya_en: 'Hafs an Asim',
     rewayaKey: 'quran.rewaya.hafs',
@@ -40,7 +40,7 @@ export const RECITERS = [
     rewaya_en: 'Hafs an Asim',
     rewayaKey: 'quran.rewaya.hafs',
     url: 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/',
-    cdnEdition: 'ar.alafasy'
+    cdnEdition: ''
   },
   {
     id: 'abdulbasit_warsh',
