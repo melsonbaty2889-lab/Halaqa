@@ -206,7 +206,10 @@ export default function RoleSelectionPage({ onRoleSelected }) {
                 title={item.title}
                 aria-label={item.title}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') setSelectedRole(item.id);
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedRole(item.id);
+                  }
                 }}
                 className={`relative p-3 sm:p-3.5 rounded-xl border text-start cursor-pointer transition-all flex flex-col justify-between group ${
                   isSelected
@@ -225,7 +228,7 @@ export default function RoleSelectionPage({ onRoleSelected }) {
                   <div
                     className={`p-1.5 sm:p-2 rounded-lg shrink-0 border transition-colors ${
                       isSelected
-                        ? 'bg-semantic-actionPrimary border-semantic-actionPrimary text-white'
+                        ? 'bg-semantic-actionPrimary border-semantic-actionPrimary text-semantic-textPrimary'
                         : 'bg-semantic-surfaceCard border-semantic-borderCard text-semantic-actionPrimary'
                     }`}
                   >
