@@ -6,12 +6,11 @@ import { useAcademy } from '@/context/AcademyContext';
 import AuthLayout, { APP_SUBTITLES } from './AuthLayout';
 import LanguageSwitcher from '@/components/UI/LanguageSwitcher';
 import { PrimaryButton } from '@/components/UI/AuthButtons';
-import { ROLES, sanitizeRole } from '@/constants/roles';
 import { LogOut, Building2, KeyRound, AlertCircle } from 'lucide-react';
 
 export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
   const { t, i18n } = useTranslation();
-  const { profile, userRole, refreshStatus, logout } = useAcademy() || {};
+  const { refreshStatus, logout } = useAcademy() || {};
 
   const [academyCode, setAcademyCode] = useState('');
   const [loading, setLoading] = useState(false);
@@ -39,87 +38,6 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
     }
   };
 
-  const syncTeacherMembership = async (user, userProfile, academyId) => {
-    const { data: existingTeacher } = await supabase
-      .from('teachers')
-      .select('id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    let teacherRecordId = existingTeacher?.id;
-    const teacherName = userProfile?.full_name || user.email?.split('@')[0] || '';
-
-    if (!teacherRecordId) {
-      const { data: newTeacher, error: createTeacherErr } = await supabase
-        .from('teachers')
-        .insert({
-          user_id: user.id,
-          academy_id: academyId,
-          email: user.email,
-          name: teacherName,
-          phone: userProfile?.phone || '',
-          is_active: true
-        })
-        .select('id')
-        .single();
-
-      if (!createTeacherErr && newTeacher) {
-        teacherRecordId = newTeacher.id;
-      }
-    } else {
-      await supabase
-        .from('teachers')
-        .update({ academy_id: academyId })
-        .eq('id', teacherRecordId);
-    }
-
-    if (teacherRecordId) {
-      await supabase
-        .from('academy_teachers')
-        .upsert(
-          {
-            academy_id: academyId,
-            teacher_id: teacherRecordId,
-            is_active: true
-          },
-          { onConflict: 'academy_id,teacher_id' }
-        );
-    }
-  };
-
-  const syncStudentMembership = async (user, userProfile, academyId) => {
-    const { data: existingStudent } = await supabase
-      .from('students')
-      .select('id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    const studentName =
-      userProfile?.full_name || user.email?.split('@')[0] || t('common.student', 'طالب');
-    const studentNameJson = { ar: studentName, en: studentName };
-
-    if (!existingStudent?.id) {
-      const { error: createStudentErr } = await supabase.from('students').insert({
-        user_id: user.id,
-        academy_id: academyId,
-        name: studentNameJson,
-        status: 'active'
-      });
-
-      if (createStudentErr) throw createStudentErr;
-    } else {
-      const { error: updateStudentErr } = await supabase
-        .from('students')
-        .update({
-          academy_id: academyId,
-          name: studentNameJson
-        })
-        .eq('id', existingStudent.id);
-
-      if (updateStudentErr) throw updateStudentErr;
-    }
-  };
-
   const handleJoin = async (e) => {
     e.preventDefault();
     const cleanCode = academyCode.trim();
@@ -133,12 +51,27 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
     setErrorMsg('');
 
     try {
-      const { data: academyList, error: academyError } = await supabase
-        .rpc('get_academy_by_code', { search_code: cleanCode });
+      const {
+        data: { session }
+      } = await supabase.auth.getSession();
 
-      const academyData = Array.isArray(academyList) && academyList.length > 0 ? academyList[0] : null;
+      if (!session?.user) {
+        throw new Error(t('auth.session_error', 'عفواً، لم نتمكن من التحقق من الجلسة'));
+      }
 
-      if (academyError || !academyData) {
+      const { data: joinedRows, error: joinError } = await supabase
+        .rpc('join_academy_by_code', { search_code: cleanCode });
+
+      if (joinError) {
+        throw new Error(
+          joinError.message ||
+            t('join_academy.error', 'حدث خطأ أثناء الانضمام للأكاديمية')
+        );
+      }
+
+      const joinedRecord = Array.isArray(joinedRows) && joinedRows.length > 0 ? joinedRows[0] : null;
+
+      if (!joinedRecord?.academy_id) {
         throw new Error(
           t(
             'join_academy.invalid_code',
@@ -147,39 +80,18 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
         );
       }
 
-      const {
-        data: { user }
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error(t('auth.session_error', 'عفواً، لم نتمكن من التحقق من الجلسة'));
-
-      const { data: userProfile } = await supabase
-        .from('profiles')
-        .select('full_name, phone, role')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      const effectiveRole =
-        sanitizeRole(userProfile?.role || profile?.role || userRole) || ROLES.STUDENT;
-
-      const { error: updateError } = await supabase
-        .from('profiles')
-        .update({ academy_id: academyData.id, updated_at: new Date().toISOString() })
-        .eq('id', user.id);
-
-      if (updateError) throw updateError;
-
-      if (effectiveRole === ROLES.TEACHER) {
-        await syncTeacherMembership(user, userProfile, academyData.id);
-      } else if (effectiveRole === ROLES.STUDENT) {
-        await syncStudentMembership(user, userProfile, academyData.id);
-      }
+      const academyPayload = {
+        id: joinedRecord.academy_id,
+        name: joinedRecord.academy_name,
+        slug: joinedRecord.academy_slug
+      };
 
       if (typeof refreshStatus === 'function') {
         await refreshStatus();
       }
 
-      if (onJoinedAcademy) {
-        await onJoinedAcademy(academyData);
+      if (typeof onJoinedAcademy === 'function') {
+        await onJoinedAcademy(academyPayload);
       }
     } catch (err) {
       console.error('Join academy error:', err);
@@ -255,4 +167,4 @@ export default function JoinAcademy({ onLogout, onJoinedAcademy }) {
       </div>
     </AuthLayout>
   );
-}
+    }
