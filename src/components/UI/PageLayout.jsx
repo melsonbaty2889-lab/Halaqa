@@ -37,14 +37,14 @@ export default function PageLayout({
   return (
     <div className="space-y-4 text-semantic-textPrimary" dir={isRtl ? 'rtl' : 'ltr'}>
       {/* 1. رأس الصفحة القياسي */}
-      <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+      <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-main">
         <div className="flex items-center gap-3 text-start w-full sm:w-auto">
           {Icon && (
             <div className="flex shrink-0 items-center justify-center w-11 h-11 rounded-xl bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/20">
               <Icon className="w-5 h-5" />
             </div>
           )}
-          <div>
+          <div className="min-w-0">
             <h1 className="text-lg font-bold text-semantic-textPrimary leading-snug">
               {title}
             </h1>
@@ -57,10 +57,10 @@ export default function PageLayout({
         </div>
 
         {actionButtonText && (
-          <button 
+          <button
             type="button"
-            onClick={onActionButtonClick} 
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 bg-semantic-actionPrimary text-white font-semibold rounded-xl text-xs sm:text-sm transition-all shadow-md active:scale-95 shrink-0 cursor-pointer"
+            onClick={onActionButtonClick}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover text-semantic-textPrimary font-semibold rounded-xl text-xs sm:text-sm transition-all shadow-md active:scale-95 shrink-0 cursor-pointer"
           >
             <span>{actionButtonText}</span>
           </button>
@@ -119,7 +119,7 @@ export default function PageLayout({
                   type="button"
                   onClick={(e) => {
                     e.preventDefault();
-                    e.stopPropagation(); // 👈 منع انتشار الحدث لأي نموذج أب وتفادي إعادة التحميل الكامل
+                    e.stopPropagation();
                     onRefresh();
                   }}
                   className="flex items-center gap-1 text-semantic-textSecondary hover:text-semantic-textPrimary transition-colors cursor-pointer p-1 rounded-lg hover:bg-semantic-surfaceInput"
@@ -143,4 +143,4 @@ export default function PageLayout({
       )}
     </div>
   );
-}
+                           }
