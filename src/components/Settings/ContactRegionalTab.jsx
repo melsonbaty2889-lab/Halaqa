@@ -22,7 +22,9 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
     currentLang.startsWith('ur');
   const isAr = currentLang.startsWith('ar');
 
-  const initialAcademyCountry = formData?.country_code ?? 'EG';
+  const initialAcademyCountry = formData?.country_code
+    ? String(formData.country_code).toUpperCase()
+    : 'EG';
 
   const getSavedPhoneCountry = () => {
     if (typeof window === 'undefined') return null;
@@ -51,6 +53,9 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
     const nextDbCode = formData?.phone_country_code
       ? String(formData.phone_country_code).toUpperCase()
       : '';
+    const nextAcademyCountry = formData?.country_code
+      ? String(formData.country_code).toUpperCase()
+      : '';
 
     if (nextDbCode) {
       setPhoneCountryCode(nextDbCode);
@@ -70,8 +75,8 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
       return;
     }
 
-    if (!isPhoneCountryManuallySet && !rawPhone.startsWith('+') && formData?.country_code) {
-      setPhoneCountryCode(formData.country_code);
+    if (!isPhoneCountryManuallySet && !rawPhone.startsWith('+') && nextAcademyCountry) {
+      setPhoneCountryCode(nextAcademyCountry);
     }
   }, [
     formData?.phone_country_code,
