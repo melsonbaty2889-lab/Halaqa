@@ -1,5 +1,5 @@
 // src/components/Attendance/Attendance.jsx
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Save,
@@ -36,6 +36,10 @@ export default function Attendance({
     setSelectedDate,
     selectedHalaqaId,
     setSelectedHalaqaId,
+    activeHalaqa,
+    effectiveTrack,
+    curriculumTitle,
+    curriculumItems,
     statusFilter,
     setStatusFilter,
     searchQuery,
@@ -58,23 +62,23 @@ export default function Attendance({
     }
   }, [initialSelectedHalaqaId, setSelectedHalaqaId]);
 
-  const selectedHalaqa = halaqas.find((h) => String(h.id) === String(selectedHalaqaId));
-  const isArchived = Boolean(selectedHalaqa?.is_archived);
+  const currentHalaqa =
+    activeHalaqa || halaqas.find((h) => String(h.id) === String(selectedHalaqaId)) || null;
+  const isArchived = Boolean(currentHalaqa?.is_archived);
 
-  const currentHalaqaTrack = selectedHalaqa?.track || selectedHalaqa?.halaqa_track || 'hifz';
-  const trackOptions = getTrackOptions(t);
-  const matchedTrack = trackOptions.find((opt) => opt.value === currentHalaqaTrack);
+  const trackOptions = useMemo(() => getTrackOptions(t), [t]);
+  const matchedTrack = trackOptions.find((opt) => opt.value === effectiveTrack);
   const currentTrackLabel = matchedTrack
     ? matchedTrack.label
     : t('trackHifz', 'حفظ القرآن الكريم وتجويده');
 
   const checkIsScheduledDay = () => {
-    if (!selectedHalaqa || !selectedHalaqa.days_of_week || !selectedDate) return false;
+    if (!currentHalaqa || !currentHalaqa.days_of_week || !selectedDate) return false;
     const dateObj = new Date(selectedDate);
     const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     const selectedDayName = dayNames[dateObj.getDay()];
 
-    return selectedHalaqa.days_of_week.some((d) => String(d).toLowerCase() === selectedDayName);
+    return currentHalaqa.days_of_week.some((d) => String(d).toLowerCase() === selectedDayName);
   };
 
   const isOfficialScheduleDay = checkIsScheduledDay();
@@ -231,14 +235,24 @@ export default function Attendance({
           </div>
         )}
 
-        {/* شريط توضيح المسار التعليمي للحلقة المحددة */}
+        {/* شريط توضيح المسار والمادة المرتبطة بالحلقة المحددة */}
         {selectedHalaqaId && !isArchived && (
-          <div className="p-3 rounded-xl mb-4 bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textSecondary text-xs font-semibold flex items-center gap-2 shadow-sm">
-            <Compass className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
-            <span>
-              {t('attendance.currentTrackBadge', 'المسار التعليمي للحلقة المحددة:')}{' '}
-              <strong className="text-semantic-textPrimary">{currentTrackLabel}</strong>
-            </span>
+          <div className="p-3 rounded-xl mb-4 bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textSecondary text-xs font-semibold flex flex-wrap items-center justify-between gap-2 shadow-sm">
+            <div className="flex items-center gap-2">
+              <Compass className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
+              <span>
+                {t('attendance.currentTrackBadge', 'المسار التعليمي للحلقة المحددة:')}{' '}
+                <strong className="text-semantic-textPrimary">{currentTrackLabel}</strong>
+              </span>
+            </div>
+
+            {curriculumTitle && (
+              <div className="flex items-center gap-1.5 text-semantic-textPrimary">
+                <BookOpen className="w-4 h-4 text-semantic-success shrink-0" />
+                <span>{t('attendance.curriculumBadge', 'المادة / المنهج')}:</span>
+                <strong>{curriculumTitle}</strong>
+              </div>
+            )}
           </div>
         )}
 
@@ -275,7 +289,9 @@ export default function Attendance({
             {filteredStudents.map((student) => {
               const studentWithTrack = {
                 ...student,
-                track: selectedHalaqa?.track || selectedHalaqa?.halaqa_track || student.track || 'hifz'
+                track: selectedHalaqaId
+                  ? effectiveTrack
+                  : student.track || student.educational_track || 'hifz'
               };
 
               return (
@@ -286,6 +302,7 @@ export default function Attendance({
                   <AttendanceCard
                     student={studentWithTrack}
                     data={attendanceData[student.id] || {}}
+                    curriculumItems={selectedHalaqaId ? curriculumItems : []}
                     onChangeField={updateStudentField}
                     isRtl={isRtl}
                     t={t}
