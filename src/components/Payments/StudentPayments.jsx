@@ -1,11 +1,23 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  CreditCard,
+  MessageSquare,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+  Building2,
+  Target,
+  Send,
+  DollarSign,
+  Layers
+} from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { UI } from '@/theme/styles';
-import Card from '@/components/UI/Card';
+import PageLayout from '@/components/UI/PageLayout';
+import Select from '@/components/UI/Select';
 import Input from '@/components/UI/Input';
 import Modal from '@/components/UI/Modal';
-import { Table, THead, TBody, TR, TH, TD } from '@/components/UI/Table';
 import { LANGUAGES_MAP, DEFAULT_LANGUAGE } from '@/constants/languages';
 import { getCurrenciesMap } from '@/constants/currencies';
 import {
@@ -21,20 +33,7 @@ import {
   getAvailableChannelsForStudent,
   dispatchReminderChannel
 } from '@/utils/paymentsHelpers';
-import {
-  CreditCard,
-  MessageSquare,
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  Sparkles,
-  Building2,
-  Target,
-  CheckCircle2,
-  AlertCircle,
-  Send,
-  DollarSign
-} from 'lucide-react';
+import PaymentPlansManager from './PaymentPlansManager';
 
 const RTL_LANGUAGES = new Set(['ar', 'ur']);
 
@@ -44,12 +43,19 @@ export default function StudentPayments({
   academyCurrency,
   academyCountry,
   academyName = '',
-  academyPaymentMethods = []
+  academyPaymentMethods = [],
+  onRefresh,
+  isRtl: propIsRtl
 }) {
   const { t, i18n } = useTranslation();
   const currentLang = (i18n.language || DEFAULT_LANGUAGE).split('-')[0].toLowerCase();
   const langDir = LANGUAGES_MAP[currentLang]?.dir;
-  const isRtl = langDir ? langDir === 'rtl' : RTL_LANGUAGES.has(currentLang);
+  const isRtl =
+    typeof propIsRtl === 'boolean'
+      ? propIsRtl
+      : langDir
+      ? langDir === 'rtl'
+      : RTL_LANGUAGES.has(currentLang);
   const activeDir = isRtl ? 'rtl' : 'ltr';
 
   const currencySymbol = useMemo(
@@ -70,7 +76,8 @@ export default function StudentPayments({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeTab, setActiveTab] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [showPlansView, setShowPlansView] = useState(false);
 
   const [isCollectOpen, setIsCollectOpen] = useState(false);
   const [collectStudent, setCollectStudent] = useState(null);
@@ -136,42 +143,52 @@ export default function StudentPayments({
     [currentLang]
   );
 
+  const fetchPayments = useCallback(async () => {
+    if (!academyId) {
+      setPaymentsData({});
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('payments')
+        .select('id, student_id, academy_id, amount, currency, status, notes, payment_method')
+        .eq('month', selectedMonth)
+        .eq('academy_id', academyId);
+
+      if (!error && data) {
+        const mapped = {};
+        data.forEach((r) => {
+          if (r.academy_id === academyId) {
+            mapped[r.student_id] = r;
+          }
+        });
+        setPaymentsData(mapped);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedMonth, academyId]);
+
   useEffect(() => {
     let active = true;
-    const fetchPayments = async () => {
-      if (!academyId) {
-        if (active) {
-          setPaymentsData({});
-          setLoading(false);
-        }
-        return;
-      }
-      setLoading(true);
-      try {
-        const { data, error } = await supabase
-          .from('payments')
-          .select('id, student_id, academy_id, amount, currency, status, notes, payment_method')
-          .eq('month', selectedMonth)
-          .eq('academy_id', academyId);
-
-        if (!error && data && active) {
-          const mapped = {};
-          data.forEach((r) => {
-            if (r.academy_id === academyId) {
-              mapped[r.student_id] = r;
-            }
-          });
-          setPaymentsData(mapped);
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
+    const run = async () => {
+      if (!active) return;
+      await fetchPayments();
     };
-    fetchPayments();
+    run();
     return () => {
       active = false;
     };
-  }, [selectedMonth, academyId]);
+  }, [fetchPayments]);
+
+  const handleRefreshAll = useCallback(async () => {
+    if (onRefresh) {
+      await onRefresh();
+    }
+    await fetchPayments();
+  }, [onRefresh, fetchPayments]);
 
   const openCollect = (student, record, expected) => {
     if (!academyId) return;
@@ -301,37 +318,104 @@ export default function StudentPayments({
     setIsWhatsAppOpen(false);
   };
 
-  let totalCollected = 0;
-  let totalPending = 0;
+  const summary = useMemo(() => {
+    let totalCollected = 0;
+    let totalPending = 0;
+    let paidCount = 0;
+    let partialCount = 0;
+    let pendingCount = 0;
 
-  academyStudents.forEach((s) => {
-    const rec = paymentsData[s.id];
-    const expected = getExpectedFee(s);
-    if (checkIsPaid(rec?.status)) {
-      totalCollected += Number(rec.amount) || expected;
-    } else if (checkIsPartial(rec?.status)) {
-      const paidPart = Number(rec.amount) || 0;
-      totalCollected += paidPart;
-      totalPending += Math.max(0, expected - paidPart);
-    } else {
-      totalPending += expected;
-    }
-  });
+    academyStudents.forEach((s) => {
+      const rec = paymentsData[s.id];
+      const expected = getExpectedFee(s);
+      if (checkIsPaid(rec?.status)) {
+        paidCount += 1;
+        totalCollected += Number(rec.amount) || expected;
+      } else if (checkIsPartial(rec?.status)) {
+        partialCount += 1;
+        const paidPart = Number(rec.amount) || 0;
+        totalCollected += paidPart;
+        totalPending += Math.max(0, expected - paidPart);
+      } else {
+        pendingCount += 1;
+        totalPending += expected;
+      }
+    });
 
-  const filteredStudents = academyStudents.filter((s) => {
-    const rec = paymentsData[s.id];
-    const name = getStudentName(s);
-    const matches = name.toLowerCase().includes(searchTerm.toLowerCase());
-    const isPaid = checkIsPaid(rec?.status);
-    if (activeTab === 'paid') return matches && isPaid;
-    if (activeTab === 'pending') return matches && !isPaid;
-    return matches;
-  });
+    return {
+      total: academyStudents.length,
+      paidCount,
+      partialCount,
+      pendingCount,
+      totalCollected,
+      totalPending
+    };
+  }, [academyStudents, paymentsData]);
+
+  const filteredStudents = useMemo(() => {
+    const q = searchTerm.toLowerCase().trim();
+    return academyStudents.filter((s) => {
+      const rec = paymentsData[s.id];
+      const name = getStudentName(s);
+      const matchesSearch =
+        !q ||
+        name.toLowerCase().includes(q) ||
+        (s.phone || '').includes(searchTerm.trim());
+
+      const isPaid = checkIsPaid(rec?.status);
+      const isPartial = checkIsPartial(rec?.status);
+
+      if (statusFilter === 'paid') return matchesSearch && isPaid;
+      if (statusFilter === 'partial') return matchesSearch && isPartial;
+      if (statusFilter === 'pending') return matchesSearch && !isPaid && !isPartial;
+      return matchesSearch;
+    });
+  }, [academyStudents, paymentsData, searchTerm, statusFilter, getStudentName]);
+
+  const resetFilters = () => {
+    setSearchTerm('');
+    setStatusFilter('all');
+  };
+
+  const hasActiveFilters = searchTerm.trim() !== '' || statusFilter !== 'all';
+
+  const statusOptions = useMemo(
+    () => [
+      { label: t('payments.filter_all', 'جميع الحالات'), value: 'all' },
+      { label: t('payments.status.paid', 'مدفوع'), value: 'paid' },
+      { label: t('payments.status.partial', 'مدفوع جزئياً'), value: 'partial' },
+      { label: t('payments.status.pending', 'مستحق'), value: 'pending' }
+    ],
+    [t]
+  );
 
   if (!academyId) {
     return (
       <div dir={activeDir} className="p-6 text-center text-sm text-semantic-textSecondary">
         {t('payments.missingAcademy', 'يرجى تحديد الأكاديمية لعرض سجل الاشتراكات والمدفوعات.')}
+      </div>
+    );
+  }
+
+  if (showPlansView) {
+    return (
+      <div dir={activeDir} className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPlansView(false)}
+            className={`${UI.btnSecondary} w-auto px-4`}
+          >
+            {isRtl ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+            <span>{t('payments.backToPayments', 'العودة إلى اشتراكات الطلاب')}</span>
+          </button>
+        </div>
+
+        <PaymentPlansManager
+          dir={activeDir}
+          academyId={academyId}
+          academyCurrency={currencySymbol}
+        />
       </div>
     );
   }
@@ -360,201 +444,227 @@ export default function StudentPayments({
   };
 
   return (
-    <div dir={activeDir} className="p-3 sm:p-4 text-semantic-textPrimary space-y-5">
-      <div className="border-b border-semantic-borderCard pb-4">
-        <h2 className="text-xl md:text-2xl font-extrabold text-semantic-actionPrimary flex items-center gap-2 m-0">
-          <DollarSign size={22} className="text-semantic-actionPrimary shrink-0" />
-          <span>{t('payments.title', 'اشتراكات الطلاب والمدفوعات')}</span>
-        </h2>
-        <p className="text-sm text-semantic-textSecondary mt-1 mb-0">
-          {t(
-            'payments.subtitle',
-            'متابعة المدفوعات والمستحقات الشهرية وإدارة السجلات المالية للأكاديمية'
-          )}
-        </p>
-      </div>
+    <>
+      <PageLayout
+        title={t('payments.title', 'اشتراكات الطلاب والمدفوعات')}
+        subtitle={t(
+          'payments.subtitle',
+          'متابعة المدفوعات والمستحقات الشهرية وإدارة السجلات المالية للأكاديمية'
+        )}
+        icon={DollarSign}
+        actionButtonText={t('payments.managePlans', 'خطط الأسعار')}
+        onActionButtonClick={() => setShowPlansView(true)}
+        statsGrid={
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+            <div
+              onClick={() => setStatusFilter('all')}
+              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                statusFilter === 'all'
+                  ? 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary'
+                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+              }`}
+            >
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-actionPrimary" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('payments.stats.totalStudents', 'إجمالي الطلاب')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
+                {summary.total}
+              </p>
+            </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <Card className="border-semantic-successBorder/50">
-          <div className="flex items-center justify-between gap-2 mb-2.5">
-            <span className="text-xs font-bold text-semantic-success">
-              {t('payments.stats.collected', 'إجمالي المدفوع')}
-            </span>
-            <CheckCircle2 size={18} className="text-semantic-success shrink-0" />
-          </div>
-          <div className="text-2xl font-extrabold text-semantic-success whitespace-nowrap">
-            {formatMoney(totalCollected)}{' '}
-            <span className="text-xs font-bold text-semantic-textSecondary">{currencySymbol}</span>
-          </div>
-        </Card>
+            <div
+              onClick={() => setStatusFilter('paid')}
+              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                statusFilter === 'paid'
+                  ? 'border-semantic-success ring-1 ring-semantic-success'
+                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+              }`}
+            >
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-success" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('payments.stats.collected', 'إجمالي المدفوع')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-success mt-1 whitespace-nowrap">
+                {formatMoney(summary.totalCollected)} {currencySymbol}
+              </p>
+            </div>
 
-        <Card className="border-semantic-actionPrimary/40">
-          <div className="flex items-center justify-between gap-2 mb-2.5">
-            <span className="text-xs font-bold text-semantic-actionPrimary">
-              {t('payments.stats.pending', 'المبالغ المستحقة')}
-            </span>
-            <AlertCircle size={18} className="text-semantic-actionPrimary shrink-0" />
-          </div>
-          <div className="text-2xl font-extrabold text-semantic-actionPrimary whitespace-nowrap">
-            {formatMoney(totalPending)}{' '}
-            <span className="text-xs font-bold text-semantic-textSecondary">{currencySymbol}</span>
-          </div>
-        </Card>
-      </div>
+            <div
+              onClick={() => setStatusFilter('pending')}
+              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                statusFilter === 'pending'
+                  ? 'border-semantic-error ring-1 ring-semantic-error'
+                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+              }`}
+            >
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-error" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('payments.stats.pending', 'المبالغ المستحقة')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-error mt-1 whitespace-nowrap">
+                {formatMoney(summary.totalPending)} {currencySymbol}
+              </p>
+            </div>
 
-      <Card className="flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between">
-        <div className="flex items-center gap-1.5 bg-semantic-surfaceInput p-1 rounded-xl border border-semantic-borderInput w-fit">
-          {[
-            {
-              id: 'all',
-              label: t('payments.tabs.allWithCount', {
-                defaultValue: 'الكل ({{count}})',
-                count: academyStudents.length
-              })
-            },
-            { id: 'paid', label: t('payments.tabs.paid', 'مدفوع') },
-            { id: 'pending', label: t('payments.tabs.pending', 'مستحق') }
-          ].map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
+            <div
+              onClick={() => setStatusFilter('partial')}
+              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                statusFilter === 'partial'
+                  ? 'border-semantic-warning ring-1 ring-semantic-warning'
+                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+              }`}
+            >
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-warning" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('payments.status.partial', 'مدفوع جزئياً')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">
+                {summary.partialCount}
+              </p>
+            </div>
+          </div>
+        }
+        searchQuery={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder={t('payments.searchPlaceholder', 'بحث باسم الطالب...')}
+        filtersChildren={
+          <>
+            <div className="relative z-40 col-span-1">
+              <Select
+                value={statusFilter}
+                onChange={(val) => setStatusFilter(val)}
+                options={statusOptions}
+                placeholder={t('payments.filter_all', 'جميع الحالات')}
+              />
+            </div>
+
+            <div className="relative z-30 col-span-1 flex items-center justify-between bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl px-2 h-[44px]">
               <button
-                key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer border-0 ${
-                  isActive
-                    ? 'bg-semantic-actionPrimary text-semantic-textPrimary'
-                    : 'bg-transparent text-semantic-textSecondary hover:text-semantic-textPrimary'
-                }`}
+                onClick={() => changeMonth(-1)}
+                className="p-1.5 text-semantic-textSecondary hover:text-semantic-textPrimary bg-transparent border-0 cursor-pointer"
               >
-                {tab.label}
+                {isRtl ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
               </button>
-            );
-          })}
-        </div>
+              <span className="text-xs font-bold text-semantic-textPrimary px-2 whitespace-nowrap">
+                {formatMonthDisplay(selectedMonth)}
+              </span>
+              <button
+                type="button"
+                onClick={() => changeMonth(1)}
+                className="p-1.5 text-semantic-textSecondary hover:text-semantic-textPrimary bg-transparent border-0 cursor-pointer"
+              >
+                {isRtl ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+              </button>
+            </div>
 
-        <div className="flex flex-col sm:flex-row gap-2.5 w-full lg:w-auto lg:min-w-[440px]">
-          <div className="flex-1 min-w-[170px]">
-            <Input
-              type="text"
-              placeholder={t('payments.searchPlaceholder', 'بحث باسم الطالب...')}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              startIcon={<Search size={15} />}
-              style={{ marginBottom: 0 }}
-            />
-          </div>
-
-          <div className="flex items-center justify-between bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl px-1.5 h-[44px] shrink-0">
-            <button
-              type="button"
-              onClick={() => changeMonth(-1)}
-              className="p-1.5 text-semantic-textSecondary hover:text-semantic-textPrimary bg-transparent border-0 cursor-pointer"
-            >
-              {isRtl ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-            </button>
-            <span className="text-xs font-bold text-semantic-textPrimary px-2 whitespace-nowrap">
-              {formatMonthDisplay(selectedMonth)}
-            </span>
-            <button
-              type="button"
-              onClick={() => changeMonth(1)}
-              className="p-1.5 text-semantic-textSecondary hover:text-semantic-textPrimary bg-transparent border-0 cursor-pointer"
-            >
-              {isRtl ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
-            </button>
-          </div>
-        </div>
-      </Card>
-
-      <Card className="p-0 overflow-hidden">
-        {loading ? (
-          <div className="p-9 text-center text-sm text-semantic-textSecondary">
-            {t('payments.loading', 'جاري تحميل السجلات...')}
-          </div>
-        ) : filteredStudents.length === 0 ? (
-          <div className="p-12 text-center text-sm text-semantic-textMuted">
-            {t('payments.empty', 'لا توجد سجلات مطابقة لمعايير البحث أو التصفية.')}
+            <div className="relative z-20 col-span-2 md:col-span-1 flex items-center justify-center bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl px-3 h-[44px]">
+              <button
+                type="button"
+                onClick={() => setShowPlansView(true)}
+                className="w-full text-xs font-bold text-semantic-actionPrimary hover:text-semantic-actionPrimaryHover inline-flex items-center justify-center gap-1.5 bg-transparent border-0 cursor-pointer whitespace-nowrap"
+              >
+                <Layers size={14} />
+                <span>{t('payments.managePlans', 'خطط الأسعار')}</span>
+              </button>
+            </div>
+          </>
+        }
+        totalCount={summary.total}
+        filteredCount={filteredStudents.length}
+        hasActiveFilters={hasActiveFilters}
+        onResetFilters={resetFilters}
+        onRefresh={handleRefreshAll}
+        countUnitText={t('students.unit', 'طالب')}
+        isLoading={loading}
+        isRtl={isRtl}
+        t={t}
+      >
+        {filteredStudents.length === 0 ? (
+          <div className="text-center py-12 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard space-y-2">
+            <DollarSign className="w-10 h-10 text-semantic-textSecondary mx-auto" />
+            <p className="text-semantic-textPrimary font-medium text-sm">
+              {t('payments.empty', 'لا توجد سجلات مطابقة لمعايير البحث أو التصفية.')}
+            </p>
           </div>
         ) : (
-          <Table className="min-w-[560px]">
-            <THead>
-              <TR className="bg-semantic-surfaceInput">
-                <TH>{t('payments.table.student', 'الطالب')}</TH>
-                <TH>{t('payments.table.fee', 'قيمة الاشتراك')}</TH>
-                <TH>{t('payments.table.status', 'حالة الدفع')}</TH>
-                <TH className="text-center">{t('payments.table.actions', 'الإجراءات والتواصل')}</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {filteredStudents.map((s) => {
-                const rec = paymentsData[s.id];
-                const isPaid = checkIsPaid(rec?.status);
-                const isPartial = checkIsPartial(rec?.status);
-                const expected = getExpectedFee(s);
-                const rowCurrency = resolveCurrencyCode(s, academyCurrency, t);
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 relative z-0">
+            {filteredStudents.map((s) => {
+              const rec = paymentsData[s.id];
+              const isPaid = checkIsPaid(rec?.status);
+              const isPartial = checkIsPartial(rec?.status);
+              const expected = getExpectedFee(s);
+              const rowCurrency = resolveCurrencyCode(s, academyCurrency, t);
 
-                return (
-                  <TR
-                    key={s.id}
-                    className="hover:bg-semantic-surfaceSecondary/40 transition-colors"
-                  >
-                    <TD className="font-bold">{getStudentName(s)}</TD>
-                    <TD className="text-semantic-textSecondary font-semibold">
-                      {formatMoney(expected, rowCurrency)} {rowCurrency}
-                    </TD>
-                    <TD>
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-extrabold inline-block border ${
-                          isPaid
-                            ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
-                            : isPartial
-                              ? 'bg-semantic-actionPrimary/15 text-semantic-actionPrimary border-semantic-actionPrimary/40'
-                              : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
-                        }`}
-                      >
-                        {isPaid
-                          ? t('payments.status.paid', 'مدفوع')
+              return (
+                <div
+                  key={s.id}
+                  className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 shadow-sm hover:border-semantic-actionPrimary/50 transition-all flex flex-col justify-between gap-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-extrabold text-semantic-textPrimary truncate m-0">
+                        {getStudentName(s)}
+                      </h3>
+                      <p className="text-xs font-bold text-semantic-textSecondary mt-1 mb-0">
+                        {t('payments.table.fee', 'قيمة الاشتراك')}:{' '}
+                        <span className="text-semantic-actionPrimary">
+                          {formatMoney(expected, rowCurrency)} {rowCurrency}
+                        </span>
+                      </p>
+                    </div>
+
+                    <span
+                      className={`px-3 py-1 rounded-full text-xs font-extrabold shrink-0 border ${
+                        isPaid
+                          ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
                           : isPartial
-                            ? t('payments.status.partial', 'مدفوع جزئياً')
-                            : t('payments.status.pending', 'مستحق')}
+                            ? 'bg-semantic-actionPrimary/15 text-semantic-actionPrimary border-semantic-actionPrimary/40'
+                            : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
+                      }`}
+                    >
+                      {isPaid
+                        ? t('payments.status.paid', 'مدفوع')
+                        : isPartial
+                          ? t('payments.status.partial', 'مدفوع جزئياً')
+                          : t('payments.status.pending', 'مستحق')}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-semantic-borderCard">
+                    <button
+                      type="button"
+                      onClick={() => openCollect(s, rec, expected)}
+                      className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+                        isPaid
+                          ? 'bg-semantic-surfaceSecondary text-semantic-textPrimary border border-semantic-borderInput hover:border-semantic-borderHover'
+                          : 'bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover text-semantic-textPrimary border-0'
+                      }`}
+                    >
+                      <CreditCard size={14} />
+                      <span>
+                        {isPaid
+                          ? t('payments.actions.edit', 'تعديل')
+                          : t('payments.actions.collect', 'تحصيل')}
                       </span>
-                    </TD>
-                    <TD className="text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openCollect(s, rec, expected)}
-                          className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
-                            isPaid
-                              ? 'bg-semantic-surfaceSecondary text-semantic-textPrimary border border-semantic-borderInput hover:border-semantic-borderHover'
-                              : 'bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover text-semantic-textPrimary border-0'
-                          }`}
-                        >
-                          <CreditCard size={14} />
-                          <span>
-                            {isPaid
-                              ? t('payments.actions.edit', 'تعديل')
-                              : t('payments.actions.collect', 'تحصيل')}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openWhatsApp(s)}
-                          className="px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap bg-semantic-successBg text-semantic-success border border-semantic-successBorder hover:bg-semantic-success/20 transition-all cursor-pointer"
-                        >
-                          <MessageSquare size={14} />
-                          <span>{t('payments.actions.notify', 'إشعار')}</span>
-                        </button>
-                      </div>
-                    </TD>
-                  </TR>
-                );
-              })}
-            </TBody>
-          </Table>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openWhatsApp(s)}
+                      className="px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap bg-semantic-successBg text-semantic-success border border-semantic-successBorder hover:bg-semantic-success/20 transition-all cursor-pointer"
+                    >
+                      <MessageSquare size={14} />
+                      <span>{t('payments.actions.notify', 'إشعار')}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
-      </Card>
+      </PageLayout>
 
       <Modal
         open={isCollectOpen}
@@ -729,6 +839,6 @@ export default function StudentPayments({
           </div>
         </div>
       </Modal>
-    </div>
+    </>
   );
 }
