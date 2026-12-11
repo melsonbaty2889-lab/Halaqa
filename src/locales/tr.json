@@ -1189,6 +1189,12 @@
       "edit": "تعديل",
       "notify": "إشعار"
     },
+    "channels": {
+      "copy": "نسخ النص",
+      "email": "البريد الإلكتروني",
+      "telegram": "تليجرام",
+      "whatsapp": "واتساب"
+    },
     "collectModal": {
       "amountLabel": "المبلغ المدفوع ({{currency}})",
       "fullAmount": "كامل المبلغ",
@@ -1213,10 +1219,19 @@
     "loading": "جاري تحميل السجلات...",
     "methods": {
       "bank": "تحويل بنكي",
+      "bankTransfer": "تحويل بنكي",
+      "card": "بطاقة",
       "cash": "نقدي",
+      "instantTransfer": "تحويل فوري",
+      "mobileWallet": "محفظة إلكترونية",
+      "other": "أخرى",
       "wallet": "محفظة إلكترونية"
     },
     "missingAcademy": "يرجى تحديد الأكاديمية لعرض سجل الاشتراكات والمدفوعات.",
+    "reminder": {
+      "directHeader": "تذكير بالاشتراك",
+      "officialHeader": "إشعار رسمي باشتراك"
+    },
     "searchPlaceholder": "بحث باسم الطالب...",
     "stats": {
       "collected": "إجمالي المدفوع",
