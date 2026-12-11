@@ -964,6 +964,12 @@
       "nameEn": "Enter plan name defined by the academy",
       "regions": "أي دولة أو منطقة أو عالمي"
     },
+    "systems": {
+      "monthly": "شهري",
+      "per_session": "بالحصة / الجلسة",
+      "quarterly": "ربع سنوي",
+      "yearly": "سنوي"
+    },
     "title": "إدارة خطط الأسعار والاشتراكات",
     "updatedSuccess": "تم تحديث خطة الاشتراك بنجاح."
   },
@@ -1391,14 +1397,19 @@
     "ph_parent_name": "ادخل الاسم الكامل",
     "ph_select_halaqa": "اختر الحلقة...",
     "ph_select_nationality": "اختر الجنسية...",
+    "ph_select_plan": "اختر خطة الأكاديمية...",
     "ph_select_riwayah": "اختر الرواية...",
+    "ph_subscription_system": "اختر نظام الاشتراك...",
     "preferred_riwayah": "الرواية المفضلة:",
     "profile_subtitle": "الملف الشخصي للطالب",
     "select_halaqa": "تسكين الحلقة",
+    "select_plan": "خطة الاشتراك",
     "sort_by": "ترتيب حسب",
     "sort_name": "ترتيب أبجدي",
     "sort_newest": "الأحدث إضافةً",
     "status": "حالة الطالب:",
+    "subscription_and_plan": "الاشتراك وخطة السعر",
+    "subscription_system": "نظام الاشتراك",
     "subtitle": "إدارة وتنظيم بيانات الطلاب والمتابعة اليومية",
     "sys_ayah_based": "بالآيات",
     "sys_hizb": "أحزاب",
