@@ -2,6 +2,10 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { UI } from '@/theme/styles';
+import Card from '@/components/UI/Card';
+import Input from '@/components/UI/Input';
+import Modal from '@/components/UI/Modal';
+import { Table, THead, TBody, TR, TH, TD } from '@/components/UI/Table';
 import {
   CreditCard,
   MessageSquare,
@@ -14,7 +18,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Send,
-  X,
   DollarSign
 } from 'lucide-react';
 
@@ -324,7 +327,7 @@ export default function StudentPayments({ students = [], academyId, academyCurre
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <div className={`${UI.card} border-semantic-successBorder/50`}>
+        <Card className="border-semantic-successBorder/50">
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <span className="text-xs font-bold text-semantic-success">
               {t('payments.stats.collected', 'إجمالي المدفوع')}
@@ -335,9 +338,9 @@ export default function StudentPayments({ students = [], academyId, academyCurre
             {formatMoney(totalCollected)}{' '}
             <span className="text-xs font-bold text-semantic-textSecondary">{currencySymbol}</span>
           </div>
-        </div>
+        </Card>
 
-        <div className={`${UI.card} border-semantic-actionPrimary/40`}>
+        <Card className="border-semantic-actionPrimary/40">
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <span className="text-xs font-bold text-semantic-actionPrimary">
               {t('payments.stats.pending', 'المبالغ المستحقة')}
@@ -348,10 +351,10 @@ export default function StudentPayments({ students = [], academyId, academyCurre
             {formatMoney(totalPending)}{' '}
             <span className="text-xs font-bold text-semantic-textSecondary">{currencySymbol}</span>
           </div>
-        </div>
+        </Card>
       </div>
 
-      <div className={`${UI.card} flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between`}>
+      <Card className="flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between">
         <div className="flex items-center gap-1.5 bg-semantic-surfaceInput p-1 rounded-xl border border-semantic-borderInput w-fit">
           {[
             {
@@ -383,23 +386,18 @@ export default function StudentPayments({ students = [], academyId, academyCurre
         </div>
 
         <div className="flex flex-col sm:flex-row gap-2.5 w-full lg:w-auto lg:min-w-[440px]">
-          <div className="relative flex-1 min-w-[170px]">
-            <Search
-              size={15}
-              className={`absolute top-1/2 -translate-y-1/2 text-semantic-textMuted ${
-                isRtl ? 'end-3' : 'start-3'
-              }`}
-            />
-            <input
+          <div className="flex-1 min-w-[170px]">
+            <Input
               type="text"
               placeholder={t('payments.searchPlaceholder', 'بحث باسم الطالب...')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className={`${UI.input} ${isRtl ? 'pe-9' : 'ps-9'}`}
+              startIcon={<Search size={15} />}
+              style={{ marginBottom: 0 }}
             />
           </div>
 
-          <div className="flex items-center justify-between bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl px-1.5 h-[2.375rem] shrink-0">
+          <div className="flex items-center justify-between bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl px-1.5 h-[44px] shrink-0">
             <button
               type="button"
               onClick={() => changeMonth(-1)}
@@ -419,9 +417,9 @@ export default function StudentPayments({ students = [], academyId, academyCurre
             </button>
           </div>
         </div>
-      </div>
+      </Card>
 
-      <div className={`${UI.card} p-0 overflow-hidden`}>
+      <Card className="p-0 overflow-hidden">
         {loading ? (
           <div className="p-9 text-center text-sm text-semantic-textSecondary">
             {t('payments.loading', 'جاري تحميل السجلات...')}
@@ -431,244 +429,195 @@ export default function StudentPayments({ students = [], academyId, academyCurre
             {t('payments.empty', 'لا توجد سجلات مطابقة لمعايير البحث أو التصفية.')}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] border-collapse text-start">
-              <thead>
-                <tr className="border-b border-semantic-borderCard bg-semantic-surfaceInput text-semantic-textSecondary text-xs">
-                  <th className="py-3.5 px-4 font-bold whitespace-nowrap text-start">
-                    {t('payments.table.student', 'الطالب')}
-                  </th>
-                  <th className="py-3.5 px-4 font-bold whitespace-nowrap text-start">
-                    {t('payments.table.fee', 'قيمة الاشتراك')}
-                  </th>
-                  <th className="py-3.5 px-4 font-bold whitespace-nowrap text-start">
-                    {t('payments.table.status', 'حالة الدفع')}
-                  </th>
-                  <th className="py-3.5 px-4 font-bold whitespace-nowrap text-center">
-                    {t('payments.table.actions', 'الإجراءات والتواصل')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredStudents.map((s) => {
-                  const rec = paymentsData[s.id];
-                  const isPaid = checkIsPaid(rec?.status);
-                  const isPartial = checkIsPartial(rec?.status);
-                  const expected = getExpectedFee(s);
+          <Table className="min-w-[560px]">
+            <THead>
+              <TR className="bg-semantic-surfaceInput">
+                <TH>{t('payments.table.student', 'الطالب')}</TH>
+                <TH>{t('payments.table.fee', 'قيمة الاشتراك')}</TH>
+                <TH>{t('payments.table.status', 'حالة الدفع')}</TH>
+                <TH className="text-center">{t('payments.table.actions', 'الإجراءات والتواصل')}</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {filteredStudents.map((s) => {
+                const rec = paymentsData[s.id];
+                const isPaid = checkIsPaid(rec?.status);
+                const isPartial = checkIsPartial(rec?.status);
+                const expected = getExpectedFee(s);
 
-                  return (
-                    <tr
-                      key={s.id}
-                      className="border-b border-semantic-borderCard last:border-b-0 text-sm hover:bg-semantic-surfaceSecondary/40 transition-colors"
-                    >
-                      <td className="py-3.5 px-4 text-semantic-textPrimary font-bold">
-                        {getStudentName(s)}
-                      </td>
-                      <td className="py-3.5 px-4 text-semantic-textSecondary font-semibold whitespace-nowrap">
-                        {formatMoney(expected)} {currencySymbol}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-extrabold inline-block border ${
+                return (
+                  <TR
+                    key={s.id}
+                    className="hover:bg-semantic-surfaceSecondary/40 transition-colors"
+                  >
+                    <TD className="font-bold">{getStudentName(s)}</TD>
+                    <TD className="text-semantic-textSecondary font-semibold">
+                      {formatMoney(expected)} {currencySymbol}
+                    </TD>
+                    <TD>
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-extrabold inline-block border ${
+                          isPaid
+                            ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
+                            : isPartial
+                              ? 'bg-semantic-actionPrimary/15 text-semantic-actionPrimary border-semantic-actionPrimary/40'
+                              : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
+                        }`}
+                      >
+                        {isPaid
+                          ? t('payments.status.paid', 'مدفوع')
+                          : isPartial
+                            ? t('payments.status.partial', 'مدفوع جزئياً')
+                            : t('payments.status.pending', 'مستحق')}
+                      </span>
+                    </TD>
+                    <TD className="text-center">
+                      <div className="flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openCollect(s, rec, expected)}
+                          className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
                             isPaid
-                              ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
-                              : isPartial
-                                ? 'bg-semantic-actionPrimary/15 text-semantic-actionPrimary border-semantic-actionPrimary/40'
-                                : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
+                              ? 'bg-semantic-surfaceSecondary text-semantic-textPrimary border border-semantic-borderInput hover:border-semantic-borderHover'
+                              : 'bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover text-semantic-textPrimary border-0'
                           }`}
                         >
-                          {isPaid
-                            ? t('payments.status.paid', 'مدفوع')
-                            : isPartial
-                              ? t('payments.status.partial', 'مدفوع جزئياً')
-                              : t('payments.status.pending', 'مستحق')}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="flex items-center justify-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => openCollect(s, rec, expected)}
-                            className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
-                              isPaid
-                                ? 'bg-semantic-surfaceSecondary text-semantic-textPrimary border border-semantic-borderInput hover:border-semantic-borderHover'
-                                : 'bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover text-semantic-textPrimary border-0'
-                            }`}
-                          >
-                            <CreditCard size={14} />
-                            <span>
-                              {isPaid
-                                ? t('payments.actions.edit', 'تعديل')
-                                : t('payments.actions.collect', 'تحصيل')}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openWhatsApp(s)}
-                            className="px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap bg-semantic-successBg text-semantic-success border border-semantic-successBorder hover:bg-semantic-success/20 transition-all cursor-pointer"
-                          >
-                            <MessageSquare size={14} />
-                            <span>{t('payments.actions.notify', 'إشعار')}</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {isCollectOpen && (
-        <div className="fixed inset-0 z-50 bg-dark-bg/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className={`${UI.card} w-full max-w-md space-y-4`}>
-            <div className="flex items-center justify-between gap-2 border-b border-semantic-borderCard pb-3">
-              <h3 className="m-0 text-lg font-extrabold text-semantic-actionPrimary">
-                {t('payments.collectModal.title', 'تسجيل دفعة اشتراك')}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsCollectOpen(false)}
-                className="p-1 text-semantic-textSecondary hover:text-semantic-textPrimary bg-transparent border-0 cursor-pointer"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
-                {t('payments.collectModal.studentLabel', 'الطالب')}
-              </label>
-              <input
-                type="text"
-                disabled
-                value={collectStudent?.name || ''}
-                className={`${UI.input} font-bold`}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
-                {t('payments.collectModal.amountLabel', {
-                  defaultValue: 'المبلغ المدفوع ({{currency}})',
-                  currency: currencySymbol
-                })}
-              </label>
-              <input
-                type="number"
-                value={collectAmount}
-                onChange={(e) => setCollectAmount(e.target.value)}
-                className={`${UI.input} text-base font-extrabold text-semantic-success`}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-semantic-textSecondary mb-1.5">
-                {t('payments.collectModal.notesLabel', 'ملاحظات')}
-              </label>
-              <textarea
-                value={paymentNotes}
-                onChange={(e) => setPaymentNotes(e.target.value)}
-                rows={2}
-                className={`${UI.input} h-auto py-2 resize-none`}
-              />
-            </div>
-
-            {saveError && <p className={UI.errorText}>{saveError}</p>}
-
-            <div className="flex items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleConfirmCollect}
-                className={`${UI.btnEmerald} flex-1`}
-              >
-                {saving
-                  ? t('payments.collectModal.saving', 'جاري الحفظ...')
-                  : t('payments.collectModal.save', 'حفظ الدفعة')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsCollectOpen(false)}
-                className={`${UI.btnSecondary} w-auto px-5`}
-              >
-                {t('common.cancel', 'إلغاء')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {isWhatsAppOpen && (
-        <div className="fixed inset-0 z-50 bg-dark-bg/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className={`${UI.card} w-full max-w-md space-y-4`}>
-            <div className="flex items-center justify-between gap-2 border-b border-semantic-borderCard pb-3">
-              <h3 className="m-0 text-lg font-extrabold text-semantic-success flex items-center gap-2">
-                <MessageSquare size={20} />
-                <span>{t('payments.whatsapp.title', 'مراجعة نص الإشعار')}</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsWhatsAppOpen(false)}
-                className="p-1 text-semantic-textSecondary hover:text-semantic-textPrimary bg-transparent border-0 cursor-pointer"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                { id: 'encouraging', label: t('payments.whatsapp.tones.friendly', 'ودية'), icon: Sparkles },
-                { id: 'official', label: t('payments.whatsapp.tones.official', 'رسمية'), icon: Building2 },
-                { id: 'direct', label: t('payments.whatsapp.tones.direct', 'مباشرة'), icon: Target }
-              ].map((tItem) => {
-                const IconComponent = tItem.icon;
-                const isSelected = waTone === tItem.id;
-                return (
-                  <button
-                    key={tItem.id}
-                    type="button"
-                    onClick={() => handleToneChange(tItem.id)}
-                    className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
-                        : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
-                    }`}
-                  >
-                    <IconComponent size={16} />
-                    <span>{tItem.label}</span>
-                  </button>
+                          <CreditCard size={14} />
+                          <span>
+                            {isPaid
+                              ? t('payments.actions.edit', 'تعديل')
+                              : t('payments.actions.collect', 'تحصيل')}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openWhatsApp(s)}
+                          className="px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap bg-semantic-successBg text-semantic-success border border-semantic-successBorder hover:bg-semantic-success/20 transition-all cursor-pointer"
+                        >
+                          <MessageSquare size={14} />
+                          <span>{t('payments.actions.notify', 'إشعار')}</span>
+                        </button>
+                      </div>
+                    </TD>
+                  </TR>
                 );
               })}
-            </div>
+            </TBody>
+          </Table>
+        )}
+      </Card>
 
-            <div>
-              <textarea
-                value={waMessage}
-                onChange={(e) => setWaMessage(e.target.value)}
-                rows={6}
-                className={`${UI.input} h-auto py-3 leading-relaxed resize-none`}
-              />
-            </div>
+      <Modal
+        open={isCollectOpen}
+        onClose={() => setIsCollectOpen(false)}
+        title={t('payments.collectModal.title', 'تسجيل دفعة اشتراك')}
+      >
+        <div className="space-y-3">
+          <Input
+            label={t('payments.collectModal.studentLabel', 'الطالب')}
+            type="text"
+            disabled
+            value={collectStudent?.name || ''}
+          />
 
-            <div className="flex items-center gap-2.5">
-              <button type="button" onClick={handleSendWA} className={`${UI.btnEmerald} flex-1`}>
-                <Send size={16} />
-                <span>{t('payments.whatsapp.send', 'إرسال عبر واتساب')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsWhatsAppOpen(false)}
-                className={`${UI.btnSecondary} w-auto px-5`}
-              >
-                {t('common.cancel', 'إلغاء')}
-              </button>
-            </div>
+          <Input
+            label={t('payments.collectModal.amountLabel', {
+              defaultValue: 'المبلغ المدفوع ({{currency}})',
+              currency: currencySymbol
+            })}
+            type="number"
+            value={collectAmount}
+            onChange={(e) => setCollectAmount(e.target.value)}
+            style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-success)' }}
+          />
+
+          <Input
+            label={t('payments.collectModal.notesLabel', 'ملاحظات')}
+            as="textarea"
+            value={paymentNotes}
+            onChange={(e) => setPaymentNotes(e.target.value)}
+            rows={2}
+          />
+
+          {saveError && <p className={UI.errorText}>{saveError}</p>}
+
+          <div className="flex items-center gap-2.5 pt-1">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleConfirmCollect}
+              className={`${UI.btnEmerald} flex-1`}
+            >
+              {saving
+                ? t('payments.collectModal.saving', 'جاري الحفظ...')
+                : t('payments.collectModal.save', 'حفظ الدفعة')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsCollectOpen(false)}
+              className={`${UI.btnSecondary} w-auto px-5`}
+            >
+              {t('common.cancel', 'إلغاء')}
+            </button>
           </div>
         </div>
-      )}
+      </Modal>
+
+      <Modal
+        open={isWhatsAppOpen}
+        onClose={() => setIsWhatsAppOpen(false)}
+        title={t('payments.whatsapp.title', 'مراجعة نص الإشعار')}
+      >
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { id: 'encouraging', label: t('payments.whatsapp.tones.friendly', 'ودية'), icon: Sparkles },
+              { id: 'official', label: t('payments.whatsapp.tones.official', 'رسمية'), icon: Building2 },
+              { id: 'direct', label: t('payments.whatsapp.tones.direct', 'مباشرة'), icon: Target }
+            ].map((tItem) => {
+              const IconComponent = tItem.icon;
+              const isSelected = waTone === tItem.id;
+              return (
+                <button
+                  key={tItem.id}
+                  type="button"
+                  onClick={() => handleToneChange(tItem.id)}
+                  className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
+                      : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
+                  }`}
+                >
+                  <IconComponent size={16} />
+                  <span>{tItem.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <Input
+            as="textarea"
+            value={waMessage}
+            onChange={(e) => setWaMessage(e.target.value)}
+            rows={6}
+            style={{ lineHeight: 1.6 }}
+          />
+
+          <div className="flex items-center gap-2.5">
+            <button type="button" onClick={handleSendWA} className={`${UI.btnEmerald} flex-1`}>
+              <Send size={16} />
+              <span>{t('payments.whatsapp.send', 'إرسال عبر واتساب')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsWhatsAppOpen(false)}
+              className={`${UI.btnSecondary} w-auto px-5`}
+            >
+              {t('common.cancel', 'إلغاء')}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }
