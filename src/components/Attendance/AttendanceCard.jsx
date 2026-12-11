@@ -2,7 +2,7 @@
 import React from 'react';
 import { 
   User, CheckCircle2, XCircle, Clock, 
-  Send, BookOpen, Star, FileText, Award, Sparkles 
+  Send, BookOpen, Star, Sparkles 
 } from 'lucide-react';
 import { formatName } from '@/utils/formatters';
 import UI from '@/theme/styles';
@@ -36,6 +36,7 @@ const AttendanceCard = ({
     
     const statusText = 
       status === 'present' ? t('attendance.present', 'حاضر') : 
+      status === 'late' ? t('attendance.late', 'متأخر') : 
       status === 'absent' ? t('attendance.absent', 'غائب') : 
       t('attendance.excused', 'مستأذن');
 
@@ -45,7 +46,8 @@ const AttendanceCard = ({
     const notesText = notes || '-';
     const starsStr = '⭐'.repeat(rating);
 
-    const presentDetails = status === 'present' 
+    const isAttended = status === 'present' || status === 'late';
+    const presentDetails = isAttended 
       ? `*${t('attendance.newMemorization', 'الحفظ الجديد')}:* ${memText}\n*${t('attendance.retentionReview', 'المراجعة والتثبيت')}:* ${revText}${lessonText}\n*${t('attendance.dailyRating', 'التقييم')}:* ${starsStr} (${rating}/5)\n`
       : '';
 
@@ -149,9 +151,17 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
     }
   };
 
+  const showPerformanceFields = status === 'present' || status === 'late';
+
   return (
     <div className={`p-4 rounded-2xl bg-semantic-surfaceCard border-2 transition-all duration-200 ${
-      status === 'present' ? 'border-semantic-successBorder/40' : status === 'absent' ? 'border-semantic-danger/30' : 'border-amber-500/30'
+      status === 'present'
+        ? 'border-semantic-successBorder/40'
+        : status === 'late'
+        ? 'border-semantic-actionPrimary/40'
+        : status === 'absent'
+        ? 'border-semantic-danger/30'
+        : 'border-amber-500/30'
     }`} dir={isRtl ? 'rtl' : 'ltr'}>
       
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-semantic-borderCard pb-3">
@@ -171,11 +181,11 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-semantic-surfaceInput p-1.5 rounded-2xl border border-semantic-borderInput w-full sm:w-auto justify-between sm:justify-start">
+        <div className="flex items-center gap-1.5 bg-semantic-surfaceInput p-1.5 rounded-2xl border border-semantic-borderInput w-full sm:w-auto justify-between sm:justify-start flex-wrap">
           <button
             type="button"
             onClick={() => handleStatusChange('present')}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               status === 'present' 
                 ? 'bg-semantic-successBg text-semantic-success border border-semantic-successBorder shadow-md' 
                 : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
@@ -187,8 +197,21 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
 
           <button
             type="button"
+            onClick={() => handleStatusChange('late')}
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              status === 'late' 
+                ? 'bg-semantic-actionPrimary/15 text-semantic-actionPrimary border border-semantic-actionPrimary/40 shadow-md' 
+                : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
+            }`}
+          >
+            <Clock className="w-4 h-4" />
+            {t('attendance.late', 'متأخر')}
+          </button>
+
+          <button
+            type="button"
             onClick={() => handleStatusChange('absent')}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               status === 'absent' 
                 ? 'bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/40 shadow-md' 
                 : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
@@ -201,7 +224,7 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
           <button
             type="button"
             onClick={() => handleStatusChange('excused')}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               status === 'excused' 
                 ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30 shadow-md' 
                 : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
@@ -213,7 +236,7 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
         </div>
       </div>
 
-      {status === 'present' ? (
+      {showPerformanceFields ? (
         <div className="space-y-3 pt-3">
           {renderTrackFields()}
 
