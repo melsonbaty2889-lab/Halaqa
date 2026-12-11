@@ -1,5 +1,5 @@
 // src/components/Attendance/AttendanceCard.jsx
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   User,
   CheckCircle2,
@@ -13,9 +13,48 @@ import {
 import { formatName } from '@/utils/formatters';
 import UI from '@/theme/styles';
 
+const pickLocalizedValue = (val, isRtl) => {
+  if (!val) return '';
+  if (typeof val === 'string') return val;
+  if (typeof val === 'object') {
+    const preferred = isRtl ? ['ar', 'ur', 'en'] : ['en', 'fr', 'tr', 'id', 'ar'];
+    for (const k of preferred) {
+      if (val[k] && String(val[k]).trim() !== '') return String(val[k]);
+    }
+    const found = Object.values(val).find((v) => typeof v === 'string' && v.trim() !== '');
+    return found ? String(found) : '';
+  }
+  return String(val);
+};
+
+const formatCurriculumItemLabel = (item, isRtl) => {
+  if (!item) return '';
+  const baseTitle = pickLocalizedValue(item.title, isRtl) || item.book_name || '';
+  const details = [];
+
+  if (item.surah_number) {
+    const ayahRange =
+      item.from_ayah && item.to_ayah
+        ? `${item.from_ayah}-${item.to_ayah}`
+        : item.from_ayah || item.to_ayah || '';
+    details.push(ayahRange ? `${item.surah_number} (${ayahRange})` : `#${item.surah_number}`);
+  } else if (item.from_page || item.to_page) {
+    details.push(
+      item.from_page && item.to_page
+        ? `p. ${item.from_page}-${item.to_page}`
+        : `p. ${item.from_page || item.to_page}`
+    );
+  } else if (item.chapter_number) {
+    details.push(`#${item.chapter_number}`);
+  }
+
+  return details.length > 0 ? `${baseTitle} — ${details.join(' ')}` : baseTitle;
+};
+
 const AttendanceCard = ({
   student,
   data = {},
+  curriculumItems = [],
   onChangeField,
   t,
   isRtl
@@ -29,6 +68,17 @@ const AttendanceCard = ({
   const notes = data.notes || '';
 
   const track = student.track || student.halaqa_track || 'hifz';
+  const datalistId = `curriculum-items-${student.id}`;
+
+  const itemOptions = useMemo(() => {
+    if (!Array.isArray(curriculumItems) || curriculumItems.length === 0) return [];
+    return curriculumItems
+      .map((item) => ({
+        id: item.id,
+        label: formatCurriculumItemLabel(item, isRtl)
+      }))
+      .filter((opt) => opt.label);
+  }, [curriculumItems, isRtl]);
 
   const handleStatusChange = (newStatus) => {
     onChangeField(student.id, 'status', newStatus);
@@ -72,6 +122,17 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
     window.open(url, '_blank');
   };
 
+  const renderCurriculumDatalist = () => {
+    if (itemOptions.length === 0) return null;
+    return (
+      <datalist id={datalistId}>
+        {itemOptions.map((opt) => (
+          <option key={opt.id} value={opt.label} />
+        ))}
+      </datalist>
+    );
+  };
+
   const renderTrackFields = () => {
     switch (track) {
       case 'muraja':
@@ -83,9 +144,10 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
             </label>
             <input
               type="text"
+              list={itemOptions.length > 0 ? datalistId : undefined}
               value={review}
               onChange={(e) => onChangeField(student.id, 'retention_assignment', e.target.value)}
-              placeholder={t('attendance.enterReviewAmount', 'أدخل نطاق المراجعة والتثبيت...')}
+              placeholder={t('attendance.enterReviewAmount', 'أدخل أو اختر نطاق المراجعة والتثبيت...')}
               className={UI.input}
             />
           </div>
@@ -100,9 +162,10 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
             </label>
             <input
               type="text"
+              list={itemOptions.length > 0 ? datalistId : undefined}
               value={memorization}
               onChange={(e) => onChangeField(student.id, 'new_memorization', e.target.value)}
-              placeholder={t('attendance.enterTilawahAmount', 'أدخل مقدار التلاوة أو الصفحات...')}
+              placeholder={t('attendance.enterTilawahAmount', 'أدخل أو اختر مقدار التلاوة أو الصفحات...')}
               className={UI.input}
             />
           </div>
@@ -119,6 +182,7 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
                 </label>
                 <input
                   type="text"
+                  list={itemOptions.length > 0 ? datalistId : undefined}
                   value={memorization}
                   onChange={(e) => onChangeField(student.id, 'new_memorization', e.target.value)}
                   placeholder={t('attendance.enterMemorizationAmount', 'أدخل مقدار التحصيل الجديد...')}
@@ -132,6 +196,7 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
                 </label>
                 <input
                   type="text"
+                  list={itemOptions.length > 0 ? datalistId : undefined}
                   value={review}
                   onChange={(e) => onChangeField(student.id, 'retention_assignment', e.target.value)}
                   placeholder={t('attendance.enterReviewAmount', 'أدخل نطاق المراجعة والتثبيت...')}
@@ -147,9 +212,10 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
               </label>
               <input
                 type="text"
+                list={itemOptions.length > 0 ? datalistId : undefined}
                 value={lessonActivity}
                 onChange={(e) => onChangeField(student.id, 'lesson_activity', e.target.value)}
-                placeholder={t('attendance.enterLessonActivity', 'أدخل تفاصيل الدرس أو النشاط...')}
+                placeholder={t('attendance.enterLessonActivity', 'أدخل أو اختر تفاصيل الدرس أو النشاط...')}
                 className={UI.input}
               />
             </div>
@@ -167,9 +233,10 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
               </label>
               <input
                 type="text"
+                list={itemOptions.length > 0 ? datalistId : undefined}
                 value={memorization}
                 onChange={(e) => onChangeField(student.id, 'new_memorization', e.target.value)}
-                placeholder={t('attendance.enterMemorizationAmount', 'أدخل مقدار الحفظ الجديد...')}
+                placeholder={t('attendance.enterMemorizationAmount', 'أدخل أو اختر مقدار الحفظ الجديد...')}
                 className={UI.input}
               />
             </div>
@@ -180,6 +247,7 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
               </label>
               <input
                 type="text"
+                list={itemOptions.length > 0 ? datalistId : undefined}
                 value={review}
                 onChange={(e) => onChangeField(student.id, 'retention_assignment', e.target.value)}
                 placeholder={t('attendance.enterReviewAmount', 'أدخل نطاق المراجعة والتثبيت...')}
@@ -206,6 +274,8 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
       }`}
       dir={isRtl ? 'rtl' : 'ltr'}
     >
+      {renderCurriculumDatalist()}
+
       <div className="flex flex-col gap-3 border-b border-semantic-borderCard pb-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
