@@ -1,7 +1,8 @@
-// src/hooks/useAttendance.ts
+/* src/hooks/useAttendance.ts */
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { getOrCreateSession } from '@/lib/sessionService';
+
 // ── Constants ───────────────────────────────────────────────────
 export const DEFAULT_STATS = {
   total: 0,
@@ -11,6 +12,7 @@ export const DEFAULT_STATS = {
   excused: 0,
   rate: 0,
 };
+
 // ── Types & Interfaces ──────────────────────────────────────────
 export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
 
@@ -49,7 +51,7 @@ export interface AttendanceEntry {
   notes: string;
   new_memorization: string;
   retention_assignment: string;
-  lesson_activity: string; // حقل الدرس التربوي للمسار الشامل
+  lesson_activity: string;
   session_grade: number;
 }
 
@@ -327,7 +329,7 @@ export function useAttendance({
           student_id: student.id,
           academy_id: academyId,
           halaqa_id: targetHalaqaId,
-          session_id: sessionId, // 👈 الربط مع رأس الجلسة
+          session_id: sessionId,
           date: selectedDate,
           status: currentRecord?.status || 'present',
           notes: (currentRecord?.notes || '').trim() || null,
@@ -347,7 +349,7 @@ export function useAttendance({
       // 2️⃣ الحفظ المجمع في Supabase مع الـ session_id
       const { error } = await supabase
         .from('attendance')
-        .upsert(attendanceRecords, { onConflict: 'student_id,date' });
+        .upsert(attendanceRecords, { onConflict: 'student_id,halaqa_id,date' });
 
       if (error) throw error;
 
