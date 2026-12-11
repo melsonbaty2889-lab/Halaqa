@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { 
-  Copy, 
-  Check, 
-  Share2, 
-  Users, 
-  Award, 
-  Sparkles, 
-  Percent, 
-  Tag, 
+import {
+  Copy,
+  Check,
+  Share2,
+  Users,
+  Award,
+  Sparkles,
+  Percent,
+  Tag,
   ShieldCheck,
   Loader2,
   Building2
@@ -18,12 +18,12 @@ import { UI } from '@/theme/styles';
 
 export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: isRtlProp, currentLang: currentLangProp }) {
   const { t, i18n } = useTranslation();
-  
+
   const currentLang = currentLangProp || i18n?.language || 'ar';
   const rtlLanguages = ['ar', 'ur'];
-  const isRtl = isRtlProp !== undefined 
-    ? isRtlProp 
-    : rtlLanguages.some(lang => currentLang.startsWith(lang));
+  const isRtl = isRtlProp !== undefined
+    ? isRtlProp
+    : rtlLanguages.some((lang) => currentLang.startsWith(lang));
 
   const [copiedLink, setCopiedLink] = useState(false);
   const [referralCode, setReferralCode] = useState('');
@@ -55,17 +55,17 @@ export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: i
       if (targetAcademyId) {
         const { data: academy } = await supabase
           .from('academies')
-          .select('referral_code, id')
+          .select('id, my_referral_code')
           .eq('id', targetAcademyId)
           .maybeSingle();
 
-        if (academy?.referral_code) {
-          setReferralCode(academy.referral_code);
+        if (academy?.my_referral_code) {
+          setReferralCode(academy.my_referral_code);
         } else {
           const generatedCode = 'REF-' + Math.random().toString(36).substring(2, 8).toUpperCase();
           await supabase
             .from('academies')
-            .update({ referral_code: generatedCode })
+            .update({ my_referral_code: generatedCode })
             .eq('id', targetAcademyId);
           setReferralCode(generatedCode);
         }
@@ -79,9 +79,9 @@ export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: i
         if (referrals) {
           setReferralList(referrals);
           const total = referrals.length;
-          const active = referrals.filter(r => r.status === 'subscribed' || r.status === 'rewarded').length;
-          const pending = referrals.filter(r => r.status === 'pending').reduce((sum, r) => sum + (Number(r.reward_amount) || 0), 0);
-          const earned = referrals.filter(r => r.status === 'rewarded').reduce((sum, r) => sum + (Number(r.reward_amount) || 0), 0);
+          const active = referrals.filter((r) => r.status === 'subscribed' || r.status === 'rewarded').length;
+          const pending = referrals.filter((r) => r.status === 'pending').reduce((sum, r) => sum + (Number(r.reward_amount) || 0), 0);
+          const earned = referrals.filter((r) => r.status === 'rewarded').reduce((sum, r) => sum + (Number(r.reward_amount) || 0), 0);
 
           setStats({
             totalReferrals: total,
@@ -105,26 +105,30 @@ export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: i
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://smart-halaqa.vercel.app';
   const referralLink = `${baseUrl}/signup?ref=${referralCode || 'REF-27TJK2'}`;
 
-  const handleCopy = (text) => {
-    navigator.clipboard.writeText(text);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
-  };
+  const handleCopy = useCallback(async (text) => {
+    if (!text) return;
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2000);
+      }
+    } catch (err) {
+      console.error('Failed to copy referral link:', err);
+    }
+  }, []);
 
-  const handleShareWhatsApp = () => {
+  const handleShareWhatsApp = useCallback(() => {
     const msg = `${t('affiliate.whatsappShareMessage', 'أدعوك لتجربة المنظومة مع الحصول على خصم خاص عبر الرابط التالي:')}\n${referralLink}`;
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
-  };
+  }, [referralLink, t]);
 
   return (
-    <div 
+    <div
       className="flex flex-col gap-4 max-w-3xl mx-auto p-2 font-cairo text-semantic-textPrimary"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      {/* 🟢 1. HERO SECTION & WALLET BANNER */}
       <div className={`${UI.cardGlass} p-5 relative overflow-hidden border border-semantic-successBorder/40 bg-semantic-successBg/10`}>
-        
-        {/* Top Tag */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-1.5 px-2.5 py-1 bg-semantic-successBg border border-semantic-successBorder text-semantic-success rounded-xl text-xs font-bold">
             <Tag size={12} />
@@ -136,7 +140,6 @@ export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: i
           </div>
         </div>
 
-        {/* Heading */}
         <h2 className={`${UI.title} mb-1.5 leading-snug`}>
           {t('affiliate.heroTitle', 'ادعُ المقارئ واخصِم من اشتراكك')}
         </h2>
@@ -144,12 +147,11 @@ export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: i
           {t('affiliate.heroDesc', 'احصل على خصومات فورية تُطبّق تلقائياً على فاتورة تجديدك القادمة لكل أكاديمية تنضم عن طريقك.')}
         </p>
 
-        {/* Link Box Container */}
         <div className="bg-semantic-bgCard border border-semantic-borderInput rounded-2xl p-3 flex flex-col gap-2.5">
           <span className="text-xs text-semantic-textMuted font-semibold">
             {t('affiliate.directLink', 'رابط الإحالة المباشر')}
           </span>
-          
+
           <div className="flex gap-2 items-center">
             <div className="flex-1 bg-semantic-bgMain border border-semantic-borderInput rounded-lg px-3 py-2 text-semantic-textSecondary text-xs font-mono whitespace-nowrap overflow-hidden text-ellipsis ltr text-left">
               {referralLink}
@@ -176,7 +178,6 @@ export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: i
         </div>
       </div>
 
-      {/* 🟢 2. STEPS FLOW */}
       <div className="grid grid-cols-3 gap-2">
         {[
           { step: '1', title: t('affiliate.step1Title', '1. شارك'), desc: t('affiliate.step1Desc', 'أرسل رابطك للمديرين') },
@@ -193,10 +194,7 @@ export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: i
         ))}
       </div>
 
-      {/* 🟢 3. METRICS GRID */}
       <div className="grid grid-cols-2 gap-2.5">
-        
-        {/* إجمالي الإحالات */}
         <div className={`${UI.card} p-3 flex items-center justify-between`}>
           <div>
             <div className="text-xs text-semantic-textSecondary mb-0.5">{t('affiliate.totalReferrals', 'إجمالي الإحالات')}</div>
@@ -207,7 +205,6 @@ export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: i
           </div>
         </div>
 
-        {/* أكاديميات مشتركة */}
         <div className={`${UI.card} p-3 flex items-center justify-between`}>
           <div>
             <div className="text-xs text-semantic-textSecondary mb-0.5">{t('affiliate.activeAcademies', 'أكاديميات مشتركة')}</div>
@@ -218,7 +215,6 @@ export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: i
           </div>
         </div>
 
-        {/* خصم التجديد القادم */}
         <div className={`${UI.card} border-semantic-actionPrimary/40 p-3 flex items-center justify-between`}>
           <div>
             <div className="text-xs text-semantic-actionPrimary mb-0.5">{t('affiliate.pendingDiscount', 'خصم التجديد القادم')}</div>
@@ -229,7 +225,6 @@ export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: i
           </div>
         </div>
 
-        {/* إجمالي الوفر */}
         <div className={`${UI.card} border-semantic-successBorder p-3 flex items-center justify-between`}>
           <div>
             <div className="text-xs text-semantic-success mb-0.5">{t('affiliate.totalDiscountEarned', 'إجمالي الوفر')}</div>
@@ -239,10 +234,8 @@ export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: i
             <Sparkles size={18} />
           </div>
         </div>
-
       </div>
 
-      {/* 🟢 4. RECORDS SECTION */}
       <div className={`${UI.card} p-4 flex flex-col gap-3`}>
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-6 text-semantic-actionPrimary text-xs font-semibold">
@@ -282,20 +275,20 @@ export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: i
                   {referralList.map((item) => (
                     <tr key={item.id} className="border-b border-semantic-borderCard text-semantic-textPrimary">
                       <td className="p-2.5 font-semibold">
-                        {item.referred_academy_name || item.referred_email || t('affiliate.defaultAcademyName', 'أكاديمية مجاورة')}
+                        {item.metadata?.referred_academy_name || item.referred_email || t('affiliate.defaultAcademyName', 'أكاديمية مجاورة')}
                       </td>
                       <td className="p-2.5">
                         <span className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
-                          item.status === 'rewarded' 
-                            ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder' 
-                            : item.status === 'subscribed' 
-                              ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary border-semantic-actionPrimary/30' 
+                          item.status === 'rewarded'
+                            ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
+                            : item.status === 'subscribed'
+                              ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary border-semantic-actionPrimary/30'
                               : 'bg-semantic-bgMain text-semantic-textSecondary border-semantic-borderInput'
                         }`}>
-                          {item.status === 'rewarded' 
-                            ? t('affiliate.status.rewarded', 'تم الخصم') 
-                            : item.status === 'subscribed' 
-                              ? t('affiliate.status.subscribed', 'مشترك نشط') 
+                          {item.status === 'rewarded'
+                            ? t('affiliate.status.rewarded', 'تم الخصم')
+                            : item.status === 'subscribed'
+                              ? t('affiliate.status.subscribed', 'مشترك نشط')
                               : t('affiliate.status.pending', 'قيد الانتظار')}
                         </span>
                       </td>
@@ -313,7 +306,6 @@ export default function AffiliateRewards({ academyId, currency = 'USD', isRtl: i
           </div>
         )}
       </div>
-
     </div>
   );
-}
+          }
