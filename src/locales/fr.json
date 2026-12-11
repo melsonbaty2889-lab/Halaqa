@@ -1152,7 +1152,8 @@
   "paymentPlans": {
     "actions": {
       "save": "حفظ الخطة",
-      "saving": "جاري الحفظ..."
+      "saving": "جاري الحفظ...",
+      "update": "تحديث الخطة"
     },
     "addPlanTitle": "إضافة خطة اشتراك جديدة",
     "availablePlansCount_one": "خطط الأسعار المتاحة ({{count}})",
@@ -1164,8 +1165,10 @@
       "perSession": "بالحصة",
       "yearly": "سنوي"
     },
+    "editPlanTitle": "تعديل خطة الاشتراك",
     "empty": "لا توجد خطط اشتراك مسجلة حالياً.",
     "errors": {
+      "archiveFailed": "تعذر أرشفة الخطة",
       "invalidFields": "يرجى إدخال اسم الخطة وسعر صحيح.",
       "missingAcademy": "يرجى تحديد الأكاديمية أولاً.",
       "saveFailed": "تعذر حفظ خطة الاشتراك"
@@ -1173,17 +1176,32 @@
     "fields": {
       "billingCycle": "دورية الدفع",
       "currency": "العملة",
+      "customCategory": "الفئة / المستوى (اختياري)",
+      "customSystem": "نظام الخطة / السداد (اختياري)",
+      "customTrack": "المسار / البرنامج (اختياري)",
       "description": "وصف الخطة / المزايا المشمولة",
+      "durationDays": "مدة الخطة (أيام)",
+      "isActive": "خطة متاحة للطلاب",
       "name": "اسم الخطة",
-      "price": "السعر"
+      "nameAr": "اسم الخطة (عربي)",
+      "nameEn": "اسم الخطة (إنجليزي)",
+      "price": "السعر",
+      "regions": "الدول أو المناطق المستهدفة (اختياري)"
     },
     "missingAcademy": "يرجى تحديد الأكاديمية لإدارة خطط الأسعار والاشتراكات.",
     "noDescription": "بدون وصف",
     "placeholders": {
+      "customCategory": "اكتب الفئة أو المستوى",
+      "customSystem": "حسب نظام الأكاديمية",
+      "customTrack": "اكتب مسار الأكاديمية",
       "description": "تفاصيل الحصص والمتابعة...",
-      "name": "الخطة الشهرية الأساسية"
+      "name": "الخطة الشهرية الأساسية",
+      "nameAr": "اكتب اسم الخطة كما تحددها الأكاديمية",
+      "nameEn": "Enter plan name defined by the academy",
+      "regions": "أي دولة أو منطقة أو عالمي"
     },
-    "title": "إدارة خطط الأسعار والاشتراكات"
+    "title": "إدارة خطط الأسعار والاشتراكات",
+    "updatedSuccess": "تم تحديث خطة الاشتراك بنجاح."
   },
   "payments": {
     "actions": {
