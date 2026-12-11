@@ -3,6 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { UI } from '@/theme/styles';
 import Modal from '@/components/UI/Modal';
 import Input from '@/components/UI/Input';
+import { LANGUAGES_MAP } from '@/constants/languages';
+import {
+  getPaymentMethodsForContext,
+  getAvailableChannelsForStudent
+} from '@/utils/paymentsHelpers';
 import {
   CreditCard,
   MessageSquare,
@@ -20,7 +25,8 @@ const RTL_LANGUAGES = new Set(['ar', 'ur']);
 const useLocaleDirection = (dir) => {
   const { t, i18n } = useTranslation();
   const currentLang = (i18n.language || 'ar').split('-')[0].toLowerCase();
-  const isRtl = dir ? dir === 'rtl' : RTL_LANGUAGES.has(currentLang);
+  const langDir = LANGUAGES_MAP[currentLang]?.dir;
+  const isRtl = dir ? dir === 'rtl' : langDir ? langDir === 'rtl' : RTL_LANGUAGES.has(currentLang);
   return { t, activeDir: isRtl ? 'rtl' : 'ltr' };
 };
 
@@ -32,6 +38,7 @@ export function CollectModal({
   setAmount,
   method,
   setMethod,
+  paymentMethods = [],
   notes,
   setNotes,
   onConfirm,
@@ -42,11 +49,13 @@ export function CollectModal({
 
   if (!isOpen || !student) return null;
 
-  const paymentMethods = [
-    { id: 'cash', label: t('payments.methods.cash', 'نقدي') },
-    { id: 'bank', label: t('payments.methods.bank', 'تحويل بنكي') },
-    { id: 'wallet', label: t('payments.methods.wallet', 'محفظة إلكترونية') }
-  ];
+  const methodsList =
+    Array.isArray(paymentMethods) && paymentMethods.length > 0
+      ? paymentMethods
+      : getPaymentMethodsForContext({
+          countryCode: student.countryCode || '',
+          t
+        });
 
   return (
     <Modal
@@ -81,15 +90,15 @@ export function CollectModal({
           <label className="block text-xs font-semibold text-semantic-actionPrimary mb-1.5">
             {t('payments.collectModal.paymentMethod', 'طريقة الدفع')}
           </label>
-          <div className="flex gap-2">
-            {paymentMethods.map((m) => {
+          <div className="flex gap-2 flex-wrap">
+            {methodsList.map((m) => {
               const isSelected = method === m.id;
               return (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => setMethod(m.id)}
-                  className={`flex-1 py-2 px-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                  className={`flex-1 min-w-[90px] py-2 px-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-semantic-actionPrimary text-semantic-textPrimary border-semantic-actionPrimary'
                       : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
@@ -155,10 +164,13 @@ export function CollectModal({
 export function WhatsAppModal({
   isOpen,
   onClose,
+  student,
   message,
   setMessage,
   tone,
   onToneChange,
+  channel = 'whatsapp',
+  onChannelChange,
   onSend,
   dir
 }) {
@@ -171,6 +183,21 @@ export function WhatsAppModal({
     { id: 'official', label: t('payments.whatsapp.tones.official', 'رسمية'), icon: Building2 },
     { id: 'direct', label: t('payments.whatsapp.tones.direct', 'مباشرة'), icon: Target }
   ];
+
+  const channels = getAvailableChannelsForStudent(student, t);
+
+  const getSendButtonLabel = () => {
+    if (channel === 'telegram') {
+      return t('payments.channels.sendTelegram', 'إرسال عبر تليجرام');
+    }
+    if (channel === 'email') {
+      return t('payments.channels.sendEmail', 'إرسال عبر البريد الإلكتروني');
+    }
+    if (channel === 'copy') {
+      return t('payments.channels.copyMessage', 'نسخ الرسالة');
+    }
+    return t('payments.whatsapp.openAndSend', 'إرسال عبر واتساب');
+  };
 
   return (
     <Modal
@@ -207,6 +234,31 @@ export function WhatsAppModal({
           })}
         </div>
 
+        <div>
+          <label className="block text-xs font-semibold text-semantic-actionPrimary mb-1.5">
+            {t('payments.channels.selectChannel', 'قناة التواصل')}
+          </label>
+          <div className="flex gap-2 flex-wrap">
+            {channels.map((ch) => {
+              const isSelected = channel === ch.id;
+              return (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() => onChannelChange && onChannelChange(ch.id)}
+                  className={`py-1.5 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-semantic-actionPrimary text-semantic-textPrimary border-semantic-actionPrimary'
+                      : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
+                  }`}
+                >
+                  {ch.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <Input
           as="textarea"
           value={message}
@@ -229,10 +281,10 @@ export function WhatsAppModal({
             className={`${UI.btnEmerald} w-auto px-5`}
           >
             <Send size={14} />
-            <span>{t('payments.whatsapp.openAndSend', 'فتح واتساب والإرسال')}</span>
+            <span>{getSendButtonLabel()}</span>
           </button>
         </div>
       </div>
     </Modal>
   );
-}
+          }
