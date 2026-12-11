@@ -1187,6 +1187,7 @@
       "edit": "تعديل",
       "notify": "إشعار"
     },
+    "backToPayments": "العودة إلى اشتراكات الطلاب",
     "channels": {
       "copy": "نسخ النص",
       "copyMessage": "نسخ الرسالة",
@@ -1218,7 +1219,9 @@
       "missingContext": "تعذر التحقق من بيانات الطالب أو الأكاديمية",
       "saveFailed": "حدث خطأ أثناء حفظ سجل الدفع"
     },
+    "filter_all": "جميع الحالات",
     "loading": "جاري تحميل السجلات...",
+    "managePlans": "خطط الأسعار",
     "methods": {
       "bank": "تحويل بنكي",
       "bankTransfer": "تحويل بنكي",
@@ -1238,7 +1241,8 @@
     "searchPlaceholder": "بحث باسم الطالب...",
     "stats": {
       "collected": "إجمالي المدفوع",
-      "pending": "المبالغ المستحقة"
+      "pending": "المبالغ المستحقة",
+      "totalStudents": "إجمالي الطلاب"
     },
     "status": {
       "paid": "مدفوع",
