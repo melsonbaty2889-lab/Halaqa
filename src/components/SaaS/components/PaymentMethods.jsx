@@ -1,12 +1,10 @@
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { ShieldCheck, Copy, Check } from 'lucide-react';
 import { useAcademy } from '@/context/AcademyContext';
 import { UI } from '@/theme/styles';
 import { getText } from '@/utils/textUtils';
 
-// 💳 قائمة وسائل الدفع الشاملة مع تحديد العملات المدعومة لكل وسيلة
 const ALL_PAYMENT_GATEWAYS = [
-  // 1. وسائل عالمية - متاحة لجميع العملات والدول
   {
     id: 'global_cards',
     nameKey: 'payment.global_cards',
@@ -15,8 +13,6 @@ const ALL_PAYMENT_GATEWAYS = [
     type: 'card',
     currencies: ['EGP', 'SAR', 'USD']
   },
-
-  // 2. وسائل إقليمية ومحلية للخليج والسعودية
   {
     id: 'apple_pay',
     nameKey: 'payment.apple_pay',
@@ -53,8 +49,6 @@ const ALL_PAYMENT_GATEWAYS = [
     accountName: 'الحلقة الذكية - حساب الخليج',
     currencies: ['SAR', 'USD']
   },
-
-  // 3. وسائل محلية لمصر
   {
     id: 'instapay',
     nameKey: 'payment.instapay',
@@ -87,8 +81,6 @@ const ALL_PAYMENT_GATEWAYS = [
     accountName: 'رقم الخدمة الموحد',
     currencies: ['EGP']
   },
-
-  // 4. وسائل عالمية إضافية للدولار
   {
     id: 'paypal',
     nameKey: 'payment.paypal',
@@ -101,8 +93,12 @@ const ALL_PAYMENT_GATEWAYS = [
 
 export default function PaymentMethods({ region = 'EGP', onSelectPayment }) {
   const { t } = useAcademy();
+  const onSelectPaymentRef = useRef(onSelectPayment);
 
-  // 1. توحيد رمز العملة والمنطقة
+  useEffect(() => {
+    onSelectPaymentRef.current = onSelectPayment;
+  }, [onSelectPayment]);
+
   const normalizedCurrency = useMemo(() => {
     const curr = String(region || '').toUpperCase();
     if (curr === 'EGYPT' || curr === 'EGP') return 'EGP';
@@ -110,9 +106,8 @@ export default function PaymentMethods({ region = 'EGP', onSelectPayment }) {
     return 'USD';
   }, [region]);
 
-  // 2. تصفية وسائل الدفع بحسب مرونة العملات المتاحة
   const availableGateways = useMemo(() => {
-    return ALL_PAYMENT_GATEWAYS.filter(gateway => 
+    return ALL_PAYMENT_GATEWAYS.filter((gateway) =>
       gateway.currencies.includes(normalizedCurrency)
     );
   }, [normalizedCurrency]);
@@ -120,29 +115,27 @@ export default function PaymentMethods({ region = 'EGP', onSelectPayment }) {
   const [selectedGatewayId, setSelectedGatewayId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
 
-  // 3. تحديث خيار الدفع المباشر عند تغيير العملة
   useEffect(() => {
     if (availableGateways.length > 0) {
       const defaultGateway = availableGateways[0];
       setSelectedGatewayId(defaultGateway.id);
-      if (typeof onSelectPayment === 'function') {
-        onSelectPayment(defaultGateway);
+      if (typeof onSelectPaymentRef.current === 'function') {
+        onSelectPaymentRef.current(defaultGateway);
       }
     }
-  }, [normalizedCurrency, availableGateways]);
+  }, [availableGateways]);
 
   const activeGateway = useMemo(() => {
-    return availableGateways.find(g => g.id === selectedGatewayId) || availableGateways[0];
+    return availableGateways.find((g) => g.id === selectedGatewayId) || availableGateways[0];
   }, [availableGateways, selectedGatewayId]);
 
   const handleSelectGateway = useCallback((gateway) => {
     setSelectedGatewayId(gateway.id);
-    if (typeof onSelectPayment === 'function') {
-      onSelectPayment(gateway);
+    if (typeof onSelectPaymentRef.current === 'function') {
+      onSelectPaymentRef.current(gateway);
     }
-  }, [onSelectPayment]);
+  }, []);
 
-  // 4. دالة نسخ آمنة ومحمية
   const handleCopy = useCallback(async (text, id) => {
     if (!text) return;
     try {
@@ -152,7 +145,7 @@ export default function PaymentMethods({ region = 'EGP', onSelectPayment }) {
         setTimeout(() => setCopiedId(null), 2000);
       }
     } catch (err) {
-      console.error('Failed to copy text: ', err);
+      console.error('Failed to copy text:', err);
     }
   }, []);
 
@@ -167,7 +160,6 @@ export default function PaymentMethods({ region = 'EGP', onSelectPayment }) {
         </p>
       </div>
 
-      {/* شبكة بوابات الدفع الديناميكية */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {availableGateways.map((gateway) => {
           const isSelected = activeGateway?.id === gateway.id;
@@ -182,8 +174,8 @@ export default function PaymentMethods({ region = 'EGP', onSelectPayment }) {
               aria-label={gatewayTitle}
               title={gatewayTitle}
               className={`relative flex flex-col items-center justify-center gap-2 p-3 min-h-[85px] rounded-xl cursor-pointer transition-all duration-200 border ${
-                isSelected 
-                  ? 'bg-semantic-bgMain border-semantic-actionPrimary shadow-lg shadow-emerald-500/10 ring-2 ring-semantic-actionPrimary' 
+                isSelected
+                  ? 'bg-semantic-bgMain border-semantic-actionPrimary shadow-lg shadow-emerald-500/10 ring-2 ring-semantic-actionPrimary'
                   : 'bg-semantic-bgCard/40 border-semantic-borderCard hover:border-semantic-borderInput opacity-80 hover:opacity-100'
               }`}
             >
@@ -204,8 +196,8 @@ export default function PaymentMethods({ region = 'EGP', onSelectPayment }) {
               )}
 
               <span className={`text-xs text-center leading-tight ${
-                isSelected 
-                  ? 'font-bold text-semantic-actionPrimary' 
+                isSelected
+                  ? 'font-bold text-semantic-actionPrimary'
                   : 'font-semibold text-semantic-textSecondary'
               }`}>
                 {gatewayTitle}
@@ -215,7 +207,6 @@ export default function PaymentMethods({ region = 'EGP', onSelectPayment }) {
         })}
       </div>
 
-      {/* تفاصيل بيانات التحويل للوسيلة المختارة */}
       {activeGateway && (activeGateway.accountNumber || activeGateway.accountName) && (
         <div className="bg-semantic-bgMain border border-semantic-borderCard rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between text-xs sm:text-sm">
@@ -252,4 +243,4 @@ export default function PaymentMethods({ region = 'EGP', onSelectPayment }) {
       )}
     </div>
   );
-}
+                                        }
