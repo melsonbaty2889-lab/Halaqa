@@ -6,6 +6,21 @@ import Card from '@/components/UI/Card';
 import Input from '@/components/UI/Input';
 import Modal from '@/components/UI/Modal';
 import { Table, THead, TBody, TR, TH, TD } from '@/components/UI/Table';
+import { LANGUAGES_MAP, DEFAULT_LANGUAGE } from '@/constants/languages';
+import { getCurrenciesMap } from '@/constants/currencies';
+import {
+  checkIsPaid,
+  checkIsPartial,
+  getExpectedFee,
+  resolveStudentName,
+  resolveCountryCode,
+  resolveCurrencyCode,
+  formatPaymentAmount,
+  getPaymentMethodsForContext,
+  buildPaymentReminderMessage,
+  getAvailableChannelsForStudent,
+  dispatchReminderChannel
+} from '@/utils/paymentsHelpers';
 import {
   CreditCard,
   MessageSquare,
@@ -23,27 +38,26 @@ import {
 
 const RTL_LANGUAGES = new Set(['ar', 'ur']);
 
-const checkIsPaid = (status) => status === 'paid' || status === 'مدفوع';
-const checkIsPartial = (status) => status === 'partially_paid' || status === 'مدفوع جزئياً';
-
-const getExpectedFee = (student) => {
-  if (!student) return 0;
-  const rawFee =
-    student.monthly_fee ??
-    student.fee ??
-    student.subscription_fee ??
-    student.plan_price ??
-    0;
-  const num = Number(rawFee);
-  return Number.isFinite(num) && num > 0 ? num : 0;
-};
-
-export default function StudentPayments({ students = [], academyId, academyCurrency }) {
+export default function StudentPayments({
+  students = [],
+  academyId,
+  academyCurrency,
+  academyCountry,
+  academyName = '',
+  academyPaymentMethods = []
+}) {
   const { t, i18n } = useTranslation();
-  const currentLang = (i18n.language || 'ar').split('-')[0].toLowerCase();
-  const isRtl = RTL_LANGUAGES.has(currentLang);
+  const currentLang = (i18n.language || DEFAULT_LANGUAGE).split('-')[0].toLowerCase();
+  const langDir = LANGUAGES_MAP[currentLang]?.dir;
+  const isRtl = langDir ? langDir === 'rtl' : RTL_LANGUAGES.has(currentLang);
+  const activeDir = isRtl ? 'rtl' : 'ltr';
 
-  const currencySymbol = academyCurrency || 'USD';
+  const currencySymbol = useMemo(
+    () => resolveCurrencyCode(null, academyCurrency, t),
+    [academyCurrency, t]
+  );
+
+  const currenciesMap = useMemo(() => getCurrenciesMap(t), [t]);
 
   const getCurrentMonth = () => {
     const today = new Date();
@@ -68,6 +82,7 @@ export default function StudentPayments({ students = [], academyId, academyCurre
   const [selectedStudentForWA, setSelectedStudentForWA] = useState(null);
   const [waMessage, setWaMessage] = useState('');
   const [waTone, setWaTone] = useState('encouraging');
+  const [waChannel, setWaChannel] = useState('whatsapp');
 
   const academyStudents = useMemo(() => {
     if (!Array.isArray(students) || !academyId) return [];
@@ -82,21 +97,23 @@ export default function StudentPayments({ students = [], academyId, academyCurre
   }, [students, academyId]);
 
   const getStudentName = useCallback(
-    (student) => {
-      if (!student || !student.name) return '';
-      if (typeof student.name === 'object') {
-        return student.name[currentLang] || student.name.en || student.name.ar || '';
-      }
-      return String(student.name);
-    },
+    (student) => resolveStudentName(student, currentLang, ''),
     [currentLang]
   );
 
-  const formatMoney = useCallback((amount) => {
-    return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(
-      Number(amount) || 0
-    );
-  }, []);
+  const formatMoney = useCallback(
+    (amount, currencyCode = currencySymbol) => {
+      const code = currencyCode || currencySymbol || 'USD';
+      const decimals = currenciesMap[code]?.decimals ?? 2;
+      const num = Number(amount);
+      const safeAmount = Number.isFinite(num) ? num : 0;
+      return new Intl.NumberFormat('en-US', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: decimals
+      }).format(safeAmount);
+    },
+    [currencySymbol, currenciesMap]
+  );
 
   const changeMonth = (delta) => {
     const [year, month] = selectedMonth.split('-').map(Number);
@@ -133,7 +150,7 @@ export default function StudentPayments({ students = [], academyId, academyCurre
       try {
         const { data, error } = await supabase
           .from('payments')
-          .select('id, student_id, academy_id, amount, status, notes, payment_method')
+          .select('id, student_id, academy_id, amount, currency, status, notes, payment_method')
           .eq('month', selectedMonth)
           .eq('academy_id', academyId);
 
@@ -159,15 +176,27 @@ export default function StudentPayments({ students = [], academyId, academyCurre
   const openCollect = (student, record, expected) => {
     if (!academyId) return;
     setSaveError('');
+    const studentCountryCode = resolveCountryCode(student, academyCountry);
+    const methods = getPaymentMethodsForContext({
+      countryCode: studentCountryCode,
+      academyMethods: academyPaymentMethods,
+      t
+    });
+    const defaultMethod =
+      record?.payment_method || student?.preferred_payment_method || methods[0]?.id || 'cash';
+
     setCollectStudent({
       id: student.id,
       name: getStudentName(student),
       expectedAmount: expected,
+      countryCode: studentCountryCode,
+      currency: resolveCurrencyCode(student, academyCurrency, t),
+      paymentMethods: methods,
       record
     });
     setCollectAmount(record ? String(record.amount ?? '') : String(expected ?? ''));
     setPaymentNotes(record?.notes || '');
-    setPaymentMethod(record?.payment_method || 'cash');
+    setPaymentMethod(defaultMethod);
     setIsCollectOpen(true);
   };
 
@@ -197,6 +226,7 @@ export default function StudentPayments({ students = [], academyId, academyCurre
         academy_id: academyId,
         month: selectedMonth,
         amount: amountNum,
+        currency: collectStudent.currency || currencySymbol,
         status,
         payment_method: paymentMethod,
         notes: paymentNotes
@@ -220,59 +250,54 @@ export default function StudentPayments({ students = [], academyId, academyCurre
 
   const generateWAMsg = useCallback(
     (student, toneType) => {
-      const name = getStudentName(student);
-      const month = formatMonthDisplay(selectedMonth);
-      const fee = formatMoney(getExpectedFee(student));
+      const studentCurrency = resolveCurrencyCode(student, academyCurrency, t);
+      const feeFormatted = formatPaymentAmount(
+        getExpectedFee(student),
+        studentCurrency,
+        currentLang
+      );
+      const monthLabel = formatMonthDisplay(selectedMonth);
 
-      if (toneType === 'official') {
-        return t('payments.whatsapp.officialTemplate', {
-          defaultValue:
-            'إشعار اشتراك رسمي\n\nالسادة أولياء الأمور،\nنحيطكم علماً بأن اشتراك الطالب/ة ({{name}}) للفترة ({{month}}) مستحق بقيمة ({{amount}} {{currency}}).\nيرجى استكمال التسوية في الموعد المناسب لضمان استمرار المتابعة.\n\n— إدارة الأكاديمية',
-          name,
-          month,
-          amount: fee,
-          currency: currencySymbol
-        });
-      }
-      if (toneType === 'direct') {
-        return t('payments.whatsapp.directTemplate', {
-          defaultValue:
-            'تذكير بالاشتراك\n\nاشتراك الفترة ({{month}}) الخاص بالطالب/ة ({{name}}) بقيمة ({{amount}} {{currency}}).\nيرجى السداد لمتابعة الحصص والمواعيد.\n\n— إدارة الأكاديمية',
-          name,
-          month,
-          amount: fee,
-          currency: currencySymbol
-        });
-      }
-      return t('payments.whatsapp.encouragingTemplate', {
-        defaultValue:
-          'السلام عليكم ورحمة الله وبركاته،\n\nنذكركم باستحقاق اشتراك الطالب/ة ({{name}}) للفترة ({{month}}) بقيمة ({{amount}} {{currency}}).\nنسعد دائماً بمتابعتكم وتعاونكم.\n\n— إدارة الأكاديمية',
-        name,
-        month,
-        amount: fee,
-        currency: currencySymbol
+      return buildPaymentReminderMessage({
+        student,
+        amountText: feeFormatted,
+        periodText: monthLabel,
+        tone: toneType,
+        academyName,
+        isRtl,
+        t
       });
     },
-    [t, getStudentName, formatMonthDisplay, selectedMonth, formatMoney, currencySymbol]
+    [academyCurrency, t, currentLang, formatMonthDisplay, selectedMonth, academyName, isRtl]
   );
 
   const openWhatsApp = (student) => {
+    const channels = getAvailableChannelsForStudent(student, t);
+    const defaultChannel = channels[0]?.id || 'copy';
     setSelectedStudentForWA(student);
     setWaTone('encouraging');
+    setWaChannel(defaultChannel);
     setWaMessage(generateWAMsg(student, 'encouraging'));
     setIsWhatsAppOpen(true);
   };
 
   const handleToneChange = (newTone) => {
     setWaTone(newTone);
-    if (selectedStudentForWA) setWaMessage(generateWAMsg(selectedStudentForWA, newTone));
+    if (selectedStudentForWA) {
+      setWaMessage(generateWAMsg(selectedStudentForWA, newTone));
+    }
   };
 
-  const handleSendWA = () => {
-    const phone = String(selectedStudentForWA?.parent_phone || '')
-      .trim()
-      .replace(/[^\d]/g, '');
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(waMessage)}`, '_blank');
+  const handleSendWA = async () => {
+    if (!selectedStudentForWA) return;
+    const studentCountryCode = resolveCountryCode(selectedStudentForWA, academyCountry);
+    await dispatchReminderChannel({
+      channel: waChannel,
+      student: selectedStudentForWA,
+      countryCode: studentCountryCode,
+      messageText: waMessage,
+      subjectText: t('payments.reminder.subject', 'تذكير باشتراك')
+    });
     setIsWhatsAppOpen(false);
   };
 
@@ -305,14 +330,37 @@ export default function StudentPayments({ students = [], academyId, academyCurre
 
   if (!academyId) {
     return (
-      <div dir={isRtl ? 'rtl' : 'ltr'} className="p-6 text-center text-sm text-semantic-textSecondary">
+      <div dir={activeDir} className="p-6 text-center text-sm text-semantic-textSecondary">
         {t('payments.missingAcademy', 'يرجى تحديد الأكاديمية لعرض سجل الاشتراكات والمدفوعات.')}
       </div>
     );
   }
 
+  const collectMethodsList = collectStudent?.paymentMethods?.length
+    ? collectStudent.paymentMethods
+    : getPaymentMethodsForContext({
+        countryCode: resolveCountryCode(null, academyCountry),
+        academyMethods: academyPaymentMethods,
+        t
+      });
+
+  const waChannelsList = getAvailableChannelsForStudent(selectedStudentForWA, t);
+
+  const getWaSendLabel = () => {
+    if (waChannel === 'telegram') {
+      return t('payments.channels.sendTelegram', 'إرسال عبر تليجرام');
+    }
+    if (waChannel === 'email') {
+      return t('payments.channels.sendEmail', 'إرسال عبر البريد الإلكتروني');
+    }
+    if (waChannel === 'copy') {
+      return t('payments.channels.copyMessage', 'نسخ الرسالة');
+    }
+    return t('payments.whatsapp.send', 'إرسال عبر واتساب');
+  };
+
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} className="p-3 sm:p-4 text-semantic-textPrimary space-y-5">
+    <div dir={activeDir} className="p-3 sm:p-4 text-semantic-textPrimary space-y-5">
       <div className="border-b border-semantic-borderCard pb-4">
         <h2 className="text-xl md:text-2xl font-extrabold text-semantic-actionPrimary flex items-center gap-2 m-0">
           <DollarSign size={22} className="text-semantic-actionPrimary shrink-0" />
@@ -444,6 +492,7 @@ export default function StudentPayments({ students = [], academyId, academyCurre
                 const isPaid = checkIsPaid(rec?.status);
                 const isPartial = checkIsPartial(rec?.status);
                 const expected = getExpectedFee(s);
+                const rowCurrency = resolveCurrencyCode(s, academyCurrency, t);
 
                 return (
                   <TR
@@ -452,7 +501,7 @@ export default function StudentPayments({ students = [], academyId, academyCurre
                   >
                     <TD className="font-bold">{getStudentName(s)}</TD>
                     <TD className="text-semantic-textSecondary font-semibold">
-                      {formatMoney(expected)} {currencySymbol}
+                      {formatMoney(expected, rowCurrency)} {rowCurrency}
                     </TD>
                     <TD>
                       <span
@@ -512,7 +561,7 @@ export default function StudentPayments({ students = [], academyId, academyCurre
         onClose={() => setIsCollectOpen(false)}
         title={t('payments.collectModal.title', 'تسجيل دفعة اشتراك')}
       >
-        <div className="space-y-3">
+        <div dir={activeDir} className="space-y-3">
           <Input
             label={t('payments.collectModal.studentLabel', 'الطالب')}
             type="text"
@@ -523,13 +572,38 @@ export default function StudentPayments({ students = [], academyId, academyCurre
           <Input
             label={t('payments.collectModal.amountLabel', {
               defaultValue: 'المبلغ المدفوع ({{currency}})',
-              currency: currencySymbol
+              currency: collectStudent?.currency || currencySymbol
             })}
             type="number"
             value={collectAmount}
             onChange={(e) => setCollectAmount(e.target.value)}
             style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-success)' }}
           />
+
+          <div>
+            <label className="block text-xs font-semibold text-semantic-actionPrimary mb-1.5">
+              {t('payments.collectModal.paymentMethod', 'طريقة الدفع')}
+            </label>
+            <div className="flex gap-2 flex-wrap">
+              {collectMethodsList.map((m) => {
+                const isSelected = paymentMethod === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setPaymentMethod(m.id)}
+                    className={`flex-1 min-w-[90px] py-2 px-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-semantic-actionPrimary text-semantic-textPrimary border-semantic-actionPrimary'
+                        : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <Input
             label={t('payments.collectModal.notesLabel', 'ملاحظات')}
@@ -568,12 +642,24 @@ export default function StudentPayments({ students = [], academyId, academyCurre
         onClose={() => setIsWhatsAppOpen(false)}
         title={t('payments.whatsapp.title', 'مراجعة نص الإشعار')}
       >
-        <div className="space-y-3">
+        <div dir={activeDir} className="space-y-3">
           <div className="grid grid-cols-3 gap-2">
             {[
-              { id: 'encouraging', label: t('payments.whatsapp.tones.friendly', 'ودية'), icon: Sparkles },
-              { id: 'official', label: t('payments.whatsapp.tones.official', 'رسمية'), icon: Building2 },
-              { id: 'direct', label: t('payments.whatsapp.tones.direct', 'مباشرة'), icon: Target }
+              {
+                id: 'encouraging',
+                label: t('payments.whatsapp.tones.friendly', 'ودية'),
+                icon: Sparkles
+              },
+              {
+                id: 'official',
+                label: t('payments.whatsapp.tones.official', 'رسمية'),
+                icon: Building2
+              },
+              {
+                id: 'direct',
+                label: t('payments.whatsapp.tones.direct', 'مباشرة'),
+                icon: Target
+              }
             ].map((tItem) => {
               const IconComponent = tItem.icon;
               const isSelected = waTone === tItem.id;
@@ -595,6 +681,31 @@ export default function StudentPayments({ students = [], academyId, academyCurre
             })}
           </div>
 
+          <div>
+            <label className="block text-xs font-semibold text-semantic-actionPrimary mb-1.5">
+              {t('payments.channels.selectChannel', 'قناة التواصل')}
+            </label>
+            <div className="flex gap-2 flex-wrap">
+              {waChannelsList.map((ch) => {
+                const isSelected = waChannel === ch.id;
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => setWaChannel(ch.id)}
+                    className={`py-1.5 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-semantic-actionPrimary text-semantic-textPrimary border-semantic-actionPrimary'
+                        : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
+                    }`}
+                  >
+                    {ch.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <Input
             as="textarea"
             value={waMessage}
@@ -606,7 +717,7 @@ export default function StudentPayments({ students = [], academyId, academyCurre
           <div className="flex items-center gap-2.5">
             <button type="button" onClick={handleSendWA} className={`${UI.btnEmerald} flex-1`}>
               <Send size={16} />
-              <span>{t('payments.whatsapp.send', 'إرسال عبر واتساب')}</span>
+              <span>{getWaSendLabel()}</span>
             </button>
             <button
               type="button"
