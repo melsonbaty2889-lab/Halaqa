@@ -7,7 +7,7 @@ import PaymentSection from './PaymentSection';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
 import { UI } from '@/theme/styles';
-import { ArrowLeft, CheckCircle2, Receipt, Tag } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Receipt, Tag, AlertCircle } from 'lucide-react';
 import {
   SUBSCRIPTION_PLANS,
   validateCoupon,
@@ -28,6 +28,7 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
   const [promoError, setPromoError] = useState('');
   const [txId, setTxId] = useState('');
   const [loading, setLoading] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
 
   const currentRegionData = useMemo(() => {
@@ -117,9 +118,14 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
 
   const handleSubmitSubscription = useCallback(async (methodId, isManual, receiptFile) => {
     setLoading(true);
+    setSubmitError('');
+
     try {
       const { data: { user }, error: userError } = await supabase.auth.getUser();
-      if (userError || !user) throw new Error('المستخدم غير مسجل الدخول');
+      if (userError || !user) {
+        setSubmitError(t('subscription.errors.notAuthenticated', 'المستخدم غير مسجل الدخول'));
+        return;
+      }
 
       let resolvedAcademyId = propAcademyId || academy?.id || profile?.academy_id || null;
 
@@ -130,17 +136,21 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
           .eq('id', user.id)
           .maybeSingle();
 
-        if (profileError) throw profileError;
+        if (profileError) {
+          setSubmitError(profileError.message || t('subscription.errors.profileLookupFailed', 'تعذر التحقق من ملف المستخدم'));
+          return;
+        }
         resolvedAcademyId = profileData?.academy_id || null;
       }
 
       if (!resolvedAcademyId) {
-        throw new Error('لم يتم العثور على الأكاديمية المرتبطة بالحساب');
+        setSubmitError(t('subscription.errors.academyNotFound', 'لم يتم العثور على الأكاديمية المرتبطة بالحساب'));
+        return;
       }
 
       let receiptUrl = null;
       if (receiptFile && supabase?.storage) {
-        const fileExt = receiptFile.name.split('.').pop();
+        const fileExt = receiptFile.name?.split('.')?.pop() || 'png';
         const uniquePart = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
           ? crypto.randomUUID()
           : `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
@@ -191,16 +201,19 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
           }
         ]);
 
-      if (insertError) throw insertError;
+      if (insertError) {
+        setSubmitError(insertError.message || t('subscription.errors.saveFailed', 'حدث خطأ أثناء حفظ الاشتراك'));
+        return;
+      }
 
       setIsSubmitted(true);
     } catch (err) {
       console.error('🚨 الخطأ عند معالجة طلب الاشتراك:', err);
-      alert(err.message || 'حدث خطأ أثناء حفظ الاشتراك');
+      setSubmitError(err?.message || t('subscription.errors.saveFailed', 'حدث خطأ أثناء حفظ الاشتراك'));
     } finally {
       setLoading(false);
     }
-  }, [propAcademyId, academy?.id, profile?.academy_id, selectedPlan, region, txId, appliedDiscount, finalPrice, basePrice, promoCode, currentRegionData]);
+  }, [propAcademyId, academy?.id, profile?.academy_id, selectedPlan, region, txId, appliedDiscount, finalPrice, basePrice, promoCode, currentRegionData, t]);
 
   return (
     <div
@@ -319,6 +332,13 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
                 </div>
               </div>
             </div>
+
+            {submitError && (
+              <div className="max-w-xl mx-auto flex items-center gap-2 p-3.5 rounded-xl border border-semantic-danger/40 bg-semantic-dangerBg text-semantic-danger text-xs font-bold">
+                <AlertCircle size={16} className="shrink-0" />
+                <span>{submitError}</span>
+              </div>
+            )}
 
             <PaymentSection
               region={region}
