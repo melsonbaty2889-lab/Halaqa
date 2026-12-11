@@ -1,17 +1,16 @@
 import React, { useState, useRef, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Upload, ShieldCheck, Check, Copy, X, Wallet, Tag } from 'lucide-react';
-import { colors } from '@/theme/colors';
+import { Upload, ShieldCheck, X, Wallet, Tag } from 'lucide-react';
 import { UI } from '@/theme/styles';
 import PaymentMethods from './components/PaymentMethods';
 
-export default function PaymentSection({ 
-  region = 'EGP', 
-  txId = '', 
-  setTxId, 
-  isSubmitted = false, 
-  loading = false, 
-  onSubmit, 
+export default function PaymentSection({
+  region = 'EGP',
+  txId = '',
+  setTxId,
+  isSubmitted = false,
+  loading = false,
+  onSubmit,
   isRTL = false,
   finalPrice = 0,
   currency = '',
@@ -22,12 +21,15 @@ export default function PaymentSection({
   const [receiptFile, setReceiptFile] = useState(null);
   const fileInputRef = useRef(null);
 
-  // توحيد رمز المنطقة المالي مع الحفاظ على التوافق الخلفي
   const normalizedRegion = useMemo(() => {
     if (region === 'egypt' || region === 'EGP') return 'EGP';
     if (region === 'gcc' || region === 'SAR') return 'SAR';
     return 'USD';
   }, [region]);
+
+  const handleSelectGateway = useCallback((gateway) => {
+    setSelectedGateway(gateway || null);
+  }, []);
 
   const handleRemoveFile = useCallback((e) => {
     e.stopPropagation();
@@ -37,30 +39,36 @@ export default function PaymentSection({
     }
   }, []);
 
-  const handleFormSubmit = (e) => {
+  const handleFileChange = useCallback((e) => {
+    const file = e?.target?.files?.[0] || null;
+    setReceiptFile(file);
+  }, []);
+
+  const handleFormSubmit = useCallback((e) => {
     e?.preventDefault();
-    if (onSubmit) {
+    if (typeof onSubmit === 'function') {
       onSubmit(
-        selectedGateway?.id, 
-        Boolean(selectedGateway?.accountNumber || selectedGateway?.isManual), 
+        selectedGateway?.id || null,
+        Boolean(selectedGateway?.accountNumber || selectedGateway?.isManual),
         receiptFile
       );
     }
-  };
+  }, [onSubmit, selectedGateway, receiptFile]);
+
+  const safeFinalPrice = Number.isFinite(Number(finalPrice)) ? Number(finalPrice) : 0;
 
   return (
-    <div className={`${UI.card} max-w-xl mx-auto shadow-2xl space-y-5 p-6`}>
-      {/* 💳 1. استدعاء مكون وسائل الدفع */}
-      <PaymentMethods 
+    <div
+      className={`${UI.card} max-w-xl mx-auto shadow-2xl space-y-5 p-6`}
+      dir={isRTL ? 'rtl' : 'ltr'}
+    >
+      <PaymentMethods
         region={normalizedRegion}
-        onSelectPayment={(gateway) => setSelectedGateway(gateway)} 
+        onSelectPayment={handleSelectGateway}
       />
 
-      {/* 📝 2. تفاصيل الإشعار ورقم المعاملة للدفع اليدوي */}
       {(selectedGateway?.accountNumber || selectedGateway?.isManual) && (
         <div className="bg-semantic-bgMain border border-semantic-borderCard rounded-xl p-4 space-y-4 transition-all duration-200">
-          
-          {/* إبراز المبلغ المطلوب تحويله بناءً على الخصومات والحسابات النهائية */}
           <div className="bg-semantic-bgCard border border-semantic-actionPrimary/30 p-3 rounded-lg flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
               <Wallet size={16} className="text-semantic-actionPrimary" />
@@ -70,7 +78,7 @@ export default function PaymentSection({
             </div>
             <div className="text-end">
               <span className="font-mono text-sm sm:text-base font-extrabold text-semantic-actionPrimary">
-                {finalPrice.toLocaleString()} {currency}
+                {safeFinalPrice.toLocaleString()} {currency}
               </span>
               {appliedDiscount > 0 && (
                 <span className="block text-[10px] text-semantic-success flex items-center gap-1 justify-end">
@@ -81,13 +89,12 @@ export default function PaymentSection({
             </div>
           </div>
 
-          {/* مدخل رقم المعاملة */}
           <div className="space-y-1">
             <label className={`${UI.subtitle} block font-bold text-xs`}>
               {t('subscription.txIdLabel', 'رقم عملية التحويل / المرجع (اختياري)')}
             </label>
-            <input 
-              type="text" 
+            <input
+              type="text"
               value={txId}
               onChange={(e) => setTxId?.(e.target.value)}
               placeholder={t('subscription.txIdPlaceholder', 'أدخل رقم المعاملة أو اسم المحوِّل')}
@@ -95,28 +102,27 @@ export default function PaymentSection({
             />
           </div>
 
-          {/* رفع صورة الإشعار */}
           <div className="space-y-1">
             <label className={`${UI.subtitle} block font-bold text-xs`}>
               {t('subscription.attachReceipt', 'إرفاق صورة إشعار التحويل:')}
             </label>
-            
+
             <div className="relative flex items-center">
               <label className="w-full flex items-center justify-center p-3 bg-semantic-bgCard border border-dashed border-semantic-borderInput rounded-lg cursor-pointer text-xs gap-2 min-h-[44px] transition-all hover:border-semantic-actionPrimary">
                 <Upload size={16} className="text-semantic-success" />
-                <span 
+                <span
                   className={`truncate max-w-[240px] ${
                     receiptFile ? 'text-semantic-success font-bold' : 'text-semantic-textMuted font-normal'
                   }`}
                 >
                   {receiptFile ? receiptFile.name : t('subscription.selectReceiptFile', 'اختر ملف الإشعار أو التقط صورة')}
                 </span>
-                <input 
+                <input
                   ref={fileInputRef}
-                  type="file" 
-                  accept="image/*,.pdf" 
-                  onChange={(e) => setReceiptFile(e.target.files[0] || null)} 
-                  className="hidden" 
+                  type="file"
+                  accept="image/*,.pdf"
+                  onChange={handleFileChange}
+                  className="hidden"
                 />
               </label>
 
@@ -135,19 +141,17 @@ export default function PaymentSection({
         </div>
       )}
 
-      {/* 🛡️ 3. تنبيه الأمان */}
       <div className="border border-semantic-successBorder/30 bg-semantic-successBg/10 text-semantic-success p-2.5 rounded-xl text-center text-xs font-bold">
         {t('subscription.secureNotice', 'دفع آمن وفوري - يتم تفعيل الترخيص تلقائياً.')}
       </div>
 
-      {/* 🚀 4. زر إتمام الطلب النهائي */}
       {isSubmitted ? (
         <div className="border border-semantic-successBorder/40 bg-semantic-successBg/20 text-semantic-success p-3.5 rounded-xl text-center text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2">
           <ShieldCheck size={18} />
           <span>{t('subscription.orderReceived', 'تم استلام الطلب وستتم المراجعة والتفعيل فوراً')}</span>
         </div>
       ) : (
-        <button 
+        <button
           type="button"
           onClick={handleFormSubmit}
           disabled={loading}
@@ -156,11 +160,11 @@ export default function PaymentSection({
             loading ? 'opacity-60 cursor-not-allowed' : 'hover:brightness-110 cursor-pointer'
           }`}
         >
-          {loading 
-            ? t('common.processing', 'جاري المعالجة...') 
+          {loading
+            ? t('common.processing', 'جاري المعالجة...')
             : t('subscription.proceedToPayment', 'تأكيد وإتمام الطلب')}
         </button>
       )}
     </div>
   );
-}
+            }
