@@ -981,7 +981,11 @@
     },
     "channels": {
       "copy": "نسخ النص",
+      "copyMessage": "نسخ الرسالة",
       "email": "البريد الإلكتروني",
+      "selectChannel": "قناة التواصل",
+      "sendEmail": "إرسال عبر البريد الإلكتروني",
+      "sendTelegram": "إرسال عبر تليجرام",
       "telegram": "تليجرام",
       "whatsapp": "واتساب"
     },
