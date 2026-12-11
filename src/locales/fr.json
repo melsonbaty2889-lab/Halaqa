@@ -1236,7 +1236,8 @@
     "missingAcademy": "يرجى تحديد الأكاديمية لعرض سجل الاشتراكات والمدفوعات.",
     "reminder": {
       "directHeader": "تذكير بالاشتراك",
-      "officialHeader": "إشعار رسمي باشتراك"
+      "officialHeader": "إشعار رسمي باشتراك",
+      "subject": "تذكير باشتراك"
     },
     "searchPlaceholder": "بحث باسم الطالب...",
     "stats": {
