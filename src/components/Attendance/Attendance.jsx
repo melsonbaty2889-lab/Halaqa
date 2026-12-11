@@ -42,6 +42,8 @@ export default function Attendance({
     setSelectedDate,
     selectedHalaqaId,
     setSelectedHalaqaId,
+    statusFilter,
+    setStatusFilter,
     searchQuery,
     setSearchQuery,
     attendanceData,
@@ -52,7 +54,8 @@ export default function Attendance({
     stats,
     updateStudentField,
     handleMarkAllPresent,
-    handleSaveAttendance
+    handleSaveAttendance,
+    refetchAttendance
   } = useAttendance({ students, academyId, halaqas, t, i18n });
 
   useEffect(() => {
@@ -61,64 +64,107 @@ export default function Attendance({
     }
   }, [initialSelectedHalaqaId, setSelectedHalaqaId]);
 
-  const selectedHalaqa = halaqas.find(h => String(h.id) === String(selectedHalaqaId));
+  const selectedHalaqa = halaqas.find((h) => String(h.id) === String(selectedHalaqaId));
   const isArchived = Boolean(selectedHalaqa?.is_archived);
 
-  // تحديد المسار التعليمي للحلقة الحالية ورسالته الإرشادية
   const currentHalaqaTrack = selectedHalaqa?.track || selectedHalaqa?.halaqa_track || 'hifz';
   const trackOptions = getTrackOptions(t);
-  const matchedTrack = trackOptions.find(opt => opt.value === currentHalaqaTrack);
-  const currentTrackLabel = matchedTrack ? matchedTrack.label : t('trackHifz', 'حفظ القرآن الكريم وتجويده');
+  const matchedTrack = trackOptions.find((opt) => opt.value === currentHalaqaTrack);
+  const currentTrackLabel = matchedTrack
+    ? matchedTrack.label
+    : t('trackHifz', 'حفظ القرآن الكريم وتجويده');
 
-  // فحص هل اليوم مجدول للحلقة
   const checkIsScheduledDay = () => {
     if (!selectedHalaqa || !selectedHalaqa.days_of_week || !selectedDate) return false;
     const dateObj = new Date(selectedDate);
     const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     const selectedDayName = dayNames[dateObj.getDay()];
 
-    return selectedHalaqa.days_of_week.some(d => String(d).toLowerCase() === selectedDayName);
+    return selectedHalaqa.days_of_week.some((d) => String(d).toLowerCase() === selectedDayName);
   };
 
   const isOfficialScheduleDay = checkIsScheduledDay();
 
-  const formatHalaqaName = useCallback((halaqa) => {
-    if (!halaqa) return '';
-    const currentLang = i18n?.language || 'ar';
-    const nameData = halaqa.name;
-    if (typeof nameData === 'object' && nameData !== null) {
-      return nameData[currentLang] || nameData.ar || nameData.en || Object.values(nameData)[0] || '';
-    }
-    return halaqa.name_ar || halaqa.name_en || halaqa.name || String(nameData || '');
-  }, [i18n?.language]);
+  const formatHalaqaName = useCallback(
+    (halaqa) => {
+      if (!halaqa) return '';
+      const currentLang = i18n?.language || 'ar';
+      const nameData = halaqa.name;
+      if (typeof nameData === 'object' && nameData !== null) {
+        return nameData[currentLang] || nameData.ar || nameData.en || Object.values(nameData)[0] || '';
+      }
+      return halaqa.name_ar || halaqa.name_en || halaqa.name || String(nameData || '');
+    },
+    [i18n?.language]
+  );
 
   const halaqaOptions = [
     { value: '', label: t('attendance.allHalaqas', 'جميع الحلقات والمجموعات') },
-    ...halaqas.map(h => ({
+    ...halaqas.map((h) => ({
       value: h.id,
       label: `${formatHalaqaName(h)} ${h.is_archived ? `(${t('common.archived', 'مؤرشفة')})` : ''}`
     }))
   ];
 
+  const statusOptions = [
+    { value: 'all', label: t('attendance.allStatuses', 'جميع الحالات') },
+    { value: 'present', label: t('attendance.present', 'الحاضرون') },
+    { value: 'late', label: t('attendance.late', 'المتأخرون') },
+    { value: 'absent', label: t('attendance.absent', 'الغائبون') },
+    { value: 'excused', label: t('attendance.excused', 'المستأذنون') }
+  ];
+
   const recitationStudents = useMemo(() => {
     if (!selectedHalaqaId) return students;
     const matched = students.filter(
-      s => String(s.halaqa_id || s.halaqaId || '') === String(selectedHalaqaId)
+      (s) => String(s.halaqa_id || s.halaqaId || '') === String(selectedHalaqaId)
     );
     return matched.length > 0 ? matched : students;
   }, [students, selectedHalaqaId]);
 
-  const hasActiveFilters = Boolean(searchQuery || selectedHalaqaId);
-
-  // 1️⃣ شبكة الإحصائيات
-  const statsGridComponent = (
-    <AttendanceStats stats={stats} />
+  const hasActiveFilters = Boolean(
+    (searchQuery || '').trim() || selectedHalaqaId || statusFilter !== 'all'
   );
 
-  // 2️⃣ الفلاتر المباشرة داخل PageLayout
+  const resetFilters = () => {
+    setSearchQuery('');
+    setSelectedHalaqaId('');
+    setStatusFilter('all');
+  };
+
+  const getEmptyStateMessage = () => {
+    if ((searchQuery || '').trim() !== '') {
+      return t('no_search_results', 'لم يتم العثور على طلاب يطابقون البحث.');
+    }
+    if (statusFilter === 'present') {
+      return t('attendance.noPresentStudents', 'لا يوجد طلاب بحالة حاضر ضمن الفلاتر الحالية.');
+    }
+    if (statusFilter === 'late') {
+      return t('attendance.noLateStudents', 'لا يوجد طلاب متأخرون ضمن الفلاتر الحالية.');
+    }
+    if (statusFilter === 'absent') {
+      return t('attendance.noAbsentStudents', 'لا يوجد طلاب غائبون ضمن الفلاتر الحالية.');
+    }
+    if (statusFilter === 'excused') {
+      return t('attendance.noExcusedStudents', 'لا يوجد طلاب مستأذنون ضمن الفلاتر الحالية.');
+    }
+    if (students.length === 0) {
+      return t('attendance.noAcademyStudents', 'لا يوجد طلاب مسجلون في هذه الأكاديمية حتى الآن.');
+    }
+    return t('attendance.noStudentsFound', 'لا توجد بيانات مطابقة لمعايير البحث الحالية.');
+  };
+
+  const statsGridComponent = (
+    <AttendanceStats
+      stats={stats}
+      activeStatus={statusFilter}
+      onSelectStatus={setStatusFilter}
+    />
+  );
+
   const filtersComponent = (
     <>
-      <div className="col-span-2 md:col-span-1">
+      <div className="relative z-30 col-span-2 md:col-span-1">
         <Select
           value={selectedHalaqaId || ''}
           onChange={setSelectedHalaqaId}
@@ -126,6 +172,16 @@ export default function Attendance({
           placeholder={t('attendance.selectHalaqa', 'جميع الحلقات والمجموعات')}
           modalTitle={t('attendance.selectHalaqaModalTitle', 'اختيار الحلقة الدراسية')}
           icon={BookOpen}
+        />
+      </div>
+
+      <div className="relative z-30 col-span-2 md:col-span-1">
+        <Select
+          title={t('attendance.filterStatusTitle', 'حالة الحضور')}
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={statusOptions}
+          placeholder={t('attendance.selectStatus', 'اختر الحالة...')}
         />
       </div>
 
@@ -181,10 +237,9 @@ export default function Attendance({
       filteredCount={filteredStudents.length}
       countUnitText={t('common.studentUnit', 'طالب')}
       hasActiveFilters={activeMode === 'attendance' ? hasActiveFilters : false}
-      onResetFilters={() => {
-        setSearchQuery('');
-        setSelectedHalaqaId('');
-      }}
+      onResetFilters={resetFilters}
+      onRefresh={activeMode === 'attendance' ? refetchAttendance : undefined}
+      isLoading={activeMode === 'attendance' && loadingFetch}
       hideToolbar={activeMode === 'ai_recitation'}
       isRtl={isRtl}
       t={t}
@@ -197,7 +252,7 @@ export default function Attendance({
             onClick={() => setActiveMode('attendance')}
             className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 ${
               activeMode === 'attendance'
-                ? 'bg-brandEmerald text-semantic-textPrimary shadow-md'
+                ? 'bg-semantic-actionPrimary text-white shadow-md'
                 : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
             }`}
           >
@@ -210,7 +265,7 @@ export default function Attendance({
             onClick={() => setActiveMode('ai_recitation')}
             className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center gap-2 ${
               activeMode === 'ai_recitation'
-                ? 'bg-brandEmerald text-semantic-textPrimary shadow-md'
+                ? 'bg-semantic-actionPrimary text-white shadow-md'
                 : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
             }`}
           >
@@ -231,7 +286,7 @@ export default function Attendance({
           <>
             {/* شريط تنبيه الحلقة المؤرشفة */}
             {isArchived && (
-              <div className="p-3.5 rounded-xl mb-4 bg-semantic-surfaceInput border border-semantic-borderCard text-semantic-textSecondary text-xs font-bold flex items-center gap-2.5 shadow-sm animate-fade-in">
+              <div className="p-3.5 rounded-xl mb-4 bg-semantic-surfaceInput border border-semantic-borderCard text-semantic-textSecondary text-xs font-bold flex items-center gap-2.5 shadow-sm">
                 <Archive className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
                 <span>
                   {t(
@@ -244,7 +299,7 @@ export default function Attendance({
 
             {/* شريط توضيح المسار التعليمي للحلقة المحددة */}
             {selectedHalaqaId && !isArchived && (
-              <div className="p-3 rounded-xl mb-4 bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textSecondary text-xs font-semibold flex items-center gap-2 shadow-sm animate-fade-in">
+              <div className="p-3 rounded-xl mb-4 bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textSecondary text-xs font-semibold flex items-center gap-2 shadow-sm">
                 <Compass className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
                 <span>
                   {t('attendance.currentTrackBadge', 'المسار التعليمي للحلقة المحددة:')}{' '}
@@ -255,11 +310,13 @@ export default function Attendance({
 
             {/* رسائل التنبيه والنتائج */}
             {message.text && (
-              <div className={`p-3.5 rounded-xl mb-4 text-xs font-bold border backdrop-blur-md animate-fade-in ${
-                message.type === 'success'
-                  ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
-                  : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
-              } ${isRtl ? 'text-right' : 'text-left'}`}>
+              <div
+                className={`p-3.5 rounded-xl mb-4 text-xs font-bold border backdrop-blur-md ${
+                  message.type === 'success'
+                    ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
+                    : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
+                } ${isRtl ? 'text-right' : 'text-left'}`}
+              >
                 {message.text}
               </div>
             )}
@@ -268,46 +325,40 @@ export default function Attendance({
             {loadingFetch ? (
               <div className="flex flex-col items-center justify-center gap-3 py-16">
                 <Loader2 className="w-8 h-8 animate-spin text-semantic-actionPrimary" />
-                <span className="text-xs text-semantic-textSecondary font-bold">{t('attendance.loadingData', 'جاري استرداد البيانات...')}</span>
+                <span className="text-xs text-semantic-textSecondary font-bold">
+                  {t('attendance.loadingData', 'جاري استرداد البيانات...')}
+                </span>
+              </div>
+            ) : filteredStudents.length === 0 ? (
+              <div className="text-center py-12 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard space-y-3">
+                <Users className="w-12 h-12 text-semantic-textSecondary opacity-60 mx-auto" />
+                <p className="text-semantic-textSecondary font-medium text-sm">
+                  {getEmptyStateMessage()}
+                </p>
               </div>
             ) : (
-              <div className="flex flex-col gap-3.5 mb-6">
-                {filteredStudents.length === 0 ? (
-                  <div className="bg-semantic-surfaceCard rounded-2xl p-8 text-center border border-semantic-borderCard space-y-2">
-                    <div className="w-10 h-10 rounded-full bg-semantic-surfaceInput border border-semantic-borderCard flex items-center justify-center mx-auto text-semantic-textSecondary">
-                      <Users className="w-5 h-5" />
-                    </div>
-                    <p className="text-xs sm:text-sm text-semantic-textPrimary font-bold m-0">
-                      {students.length === 0
-                        ? t('attendance.noAcademyStudents', 'لا يوجد طلاب مسجلون في هذه الأكاديمية حتى الآن.')
-                        : t('attendance.noStudentsFound', 'لا توجد بيانات مطابقة لمعايير البحث الحالية.')}
-                    </p>
-                    <p className="text-xs text-semantic-textSecondary m-0">
-                      {students.length === 0
-                        ? t('attendance.addStudentsHint', 'يمكنك إضافة الطلاب من قسم «الطلاب» ثم العودة لتسجيل الحضور والتسميع.')
-                        : t('attendance.tryResetFiltersHint', 'جرّب تغيير الحلقة أو تاريخ الجلسة أو إلغاء الفلاتر.')}
-                    </p>
-                  </div>
-                ) : (
-                  filteredStudents.map(student => {
-                    const studentWithTrack = {
-                      ...student,
-                      track: selectedHalaqa?.track || selectedHalaqa?.halaqa_track || student.track || 'hifz'
-                    };
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6 relative z-0">
+                {filteredStudents.map((student) => {
+                  const studentWithTrack = {
+                    ...student,
+                    track: selectedHalaqa?.track || selectedHalaqa?.halaqa_track || student.track || 'hifz'
+                  };
 
-                    return (
-                      <div key={student.id} className={isArchived ? "pointer-events-none opacity-80" : ""}>
-                        <AttendanceCard
-                          student={studentWithTrack}
-                          data={attendanceData[student.id] || {}}
-                          onChangeField={updateStudentField}
-                          isRtl={isRtl}
-                          t={t}
-                        />
-                      </div>
-                    );
-                  })
-                )}
+                  return (
+                    <div
+                      key={student.id}
+                      className={isArchived ? 'pointer-events-none opacity-80' : ''}
+                    >
+                      <AttendanceCard
+                        student={studentWithTrack}
+                        data={attendanceData[student.id] || {}}
+                        onChangeField={updateStudentField}
+                        isRtl={isRtl}
+                        t={t}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -330,8 +381,7 @@ export default function Attendance({
                     <span>
                       {isSaving
                         ? t('attendance.saving', 'جاري توثيق واعتماد البيانات...')
-                        : t('attendance.saveBtn', 'اعتماد وحفظ السجل اليومي الشامل للمجموعة')
-                      }
+                        : t('attendance.saveBtn', 'اعتماد وحفظ السجل اليومي الشامل للمجموعة')}
                     </span>
                   </button>
                 )}
@@ -342,4 +392,4 @@ export default function Attendance({
       </div>
     </PageLayout>
   );
-}
+    }
