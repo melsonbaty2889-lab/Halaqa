@@ -1551,9 +1551,13 @@
     "currentPlan": "خطتك المحددة حالياً",
     "discountNotice": "متضمن الخصم",
     "errors": {
+      "academyNotFound": "لم يتم العثور على الأكاديمية المرتبطة بالحساب",
       "clientNotInitialized": "لم يتم تهيئة الاتصال بالسحابة بشكل صحيح",
       "fetchFailed": "فشل جلب بيانات الاشتراك",
-      "invalidPromo": "كود الخصم غير صحيح أو غير سارٍ"
+      "invalidPromo": "كود الخصم غير صحيح أو غير سارٍ",
+      "notAuthenticated": "المستخدم غير مسجل الدخول",
+      "profileLookupFailed": "تعذر التحقق من ملف المستخدم",
+      "saveFailed": "حدث خطأ أثناء حفظ الاشتراك"
     },
     "features": {
       "allMonthly": "جميع المميزات المتوفرة في الاشتراك الشهري",

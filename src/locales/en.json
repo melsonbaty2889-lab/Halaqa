@@ -1307,8 +1307,12 @@
     "currentPlan": "Your currently selected plan",
     "discountNotice": "Discount included",
     "errors": {
+      "academyNotFound": "لم يتم العثور على الأكاديمية المرتبطة بالحساب",
       "fetchFailed": "Failed to fetch subscription data",
-      "invalidPromo": "Promo code is invalid or expired"
+      "invalidPromo": "Promo code is invalid or expired",
+      "notAuthenticated": "المستخدم غير مسجل الدخول",
+      "profileLookupFailed": "تعذر التحقق من ملف المستخدم",
+      "saveFailed": "حدث خطأ أثناء حفظ الاشتراك"
     },
     "features": {
       "allMonthly": "All features included in the monthly subscription",
