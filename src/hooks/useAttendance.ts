@@ -15,6 +15,7 @@ export const DEFAULT_STATS = {
 
 // ── Types & Interfaces ──────────────────────────────────────────
 export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
+export type AttendanceStatusFilter = 'all' | AttendanceStatus;
 
 export interface StudentNameObject {
   ar?: string;
@@ -102,6 +103,7 @@ export function useAttendance({
     () => new Date().toISOString().split('T')[0]
   );
   const [selectedHalaqaId, setSelectedHalaqaId] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<AttendanceStatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [attendanceData, setAttendanceData] = useState<Record<string, AttendanceEntry>>({});
   const [loadingFetch, setLoadingFetch] = useState<boolean>(false);
@@ -133,8 +135,8 @@ export function useAttendance({
     return String(nameData);
   }, []);
 
-  // 🔍 فلترة الطلاب بحسب الحلقة المحددة والنص
-  const filteredStudents = useMemo(() => {
+  // 🔍 الطلاب المطابقون للحلقة والبحث (مرجع الإحصائيات)
+  const baseFilteredStudents = useMemo(() => {
     if (!Array.isArray(students)) return [];
 
     const query = searchQuery.trim().toLowerCase();
@@ -151,14 +153,25 @@ export function useAttendance({
     });
   }, [students, selectedHalaqaId, searchQuery, getSearchableName]);
 
+  // 🔍 فلترة الطلاب بحسب الحالة المختارة أيضاً
+  const filteredStudents = useMemo(() => {
+    if (statusFilter === 'all') return baseFilteredStudents;
+
+    return baseFilteredStudents.filter((student) => {
+      const currentStatus: AttendanceStatus =
+        attendanceData[student.id]?.status || 'present';
+      return currentStatus === statusFilter;
+    });
+  }, [baseFilteredStudents, statusFilter, attendanceData]);
+
   // 📊 حساب الإحصائيات
   const stats = useMemo(() => {
-    const total = filteredStudents.length;
+    const total = baseFilteredStudents.length;
     if (total === 0) return DEFAULT_STATS;
 
     let present = 0, absent = 0, late = 0, excused = 0;
 
-    filteredStudents.forEach((st) => {
+    baseFilteredStudents.forEach((st) => {
       const status = attendanceData[st.id]?.status || 'present';
       if (status === 'present') present++;
       else if (status === 'absent') absent++;
@@ -168,7 +181,7 @@ export function useAttendance({
 
     const rate = Math.round(((present + late) / total) * 100);
     return { total, present, absent, late, excused, rate };
-  }, [filteredStudents, attendanceData]);
+  }, [baseFilteredStudents, attendanceData]);
 
   // 🔄 جلب سجل الحضور لليوم المحدد من Supabase
   const fetchAttendance = useCallback(async () => {
@@ -282,7 +295,9 @@ export function useAttendance({
       return;
     }
 
-    if (filteredStudents.length === 0) {
+    const recordsToSave = statusFilter === 'all' ? baseFilteredStudents : filteredStudents;
+
+    if (recordsToSave.length === 0) {
       setMessage({ text: translateText('noStudentsToSave', 'لا يوجد طلاب متاحين للحفظ'), type: 'error' });
       return;
     }
@@ -309,7 +324,7 @@ export function useAttendance({
 
       const attendanceRecords: AttendanceRecordPayload[] = [];
 
-      for (const student of filteredStudents) {
+      for (const student of recordsToSave) {
         if (!student?.id) continue;
 
         const currentRecord = attendanceData[student.id];
@@ -374,6 +389,8 @@ export function useAttendance({
     setSelectedDate,
     selectedHalaqaId,
     setSelectedHalaqaId,
+    statusFilter,
+    setStatusFilter,
     searchQuery,
     setSearchQuery,
     attendanceData,
