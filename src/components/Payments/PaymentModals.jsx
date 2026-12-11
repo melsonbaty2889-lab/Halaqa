@@ -235,4 +235,4 @@ export function WhatsAppModal({
       </div>
     </Modal>
   );
-  }
+}
