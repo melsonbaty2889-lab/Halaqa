@@ -1,27 +1,41 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { UI } from '@/theme/styles';
 import Card from '@/components/UI/Card';
 import Input from '@/components/UI/Input';
+import { LANGUAGES_MAP, DEFAULT_LANGUAGE } from '@/constants/languages';
+import { getCurrencies } from '@/constants/currencies';
+import { resolveCurrencyCode } from '@/utils/paymentsHelpers';
 import { CreditCard, Plus, Save, CheckCircle2, AlertCircle } from 'lucide-react';
 
 const RTL_LANGUAGES = new Set(['ar', 'ur']);
 
-export default function PaymentPlansManager({ dir, academyId }) {
+export default function PaymentPlansManager({ dir, academyId, academyCurrency }) {
   const { t, i18n } = useTranslation();
-  const currentLang = (i18n.language || 'ar').split('-')[0].toLowerCase();
-  const isRtl = dir ? dir === 'rtl' : RTL_LANGUAGES.has(currentLang);
+  const currentLang = (i18n.language || DEFAULT_LANGUAGE).split('-')[0].toLowerCase();
+  const langDir = LANGUAGES_MAP[currentLang]?.dir;
+  const isRtl = dir ? dir === 'rtl' : langDir ? langDir === 'rtl' : RTL_LANGUAGES.has(currentLang);
   const activeDir = isRtl ? 'rtl' : 'ltr';
+
+  const currencies = useMemo(() => getCurrencies(t), [t]);
+  const defaultCurrency = useMemo(
+    () => resolveCurrencyCode(null, academyCurrency, t),
+    [academyCurrency, t]
+  );
 
   const [plans, setPlans] = useState([]);
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
   const [billingCycle, setBillingCycle] = useState('monthly');
-  const [currency, setCurrency] = useState('USD');
+  const [currency, setCurrency] = useState(defaultCurrency);
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
+
+  useEffect(() => {
+    setCurrency(defaultCurrency);
+  }, [defaultCurrency]);
 
   const fetchPlans = useCallback(async () => {
     if (!academyId) {
@@ -77,7 +91,7 @@ export default function PaymentPlansManager({ dir, academyId }) {
         name: name.trim(),
         price: numericPrice,
         billing_cycle: billingCycle,
-        currency,
+        currency: resolveCurrencyCode(null, currency || defaultCurrency, t),
         description: description.trim()
       };
 
@@ -201,9 +215,11 @@ export default function PaymentPlansManager({ dir, academyId }) {
               onChange={(e) => setCurrency(e.target.value)}
               className={UI.input}
             >
-              <option value="USD">USD</option>
-              <option value="SAR">SAR</option>
-              <option value="EGP">EGP</option>
+              {currencies.map((curr) => (
+                <option key={curr.code} value={curr.code}>
+                  {curr.code} - {curr.name}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -267,7 +283,9 @@ export default function PaymentPlansManager({ dir, academyId }) {
 
                 <div className="flex items-baseline gap-1 border-t border-semantic-borderCard pt-3">
                   <span className="text-lg font-black text-semantic-actionPrimary">{plan.price}</span>
-                  <span className="text-xs text-semantic-textSecondary">{plan.currency || 'USD'}</span>
+                  <span className="text-xs text-semantic-textSecondary">
+                    {resolveCurrencyCode(null, plan.currency || defaultCurrency, t)}
+                  </span>
                 </div>
               </div>
             ))
