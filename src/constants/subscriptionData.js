@@ -1,9 +1,5 @@
 // src/constants/subscriptionData.js
 
-/**
- * 1. البيانات الأساسية للباقات والأسعار محايدة وعالمية بنظام ISO
- * تدعم التغيير والتبديل المرن بين كافة العملات والخيارات لأي مستخدم عالمياً أو خليجياً.
- */
 export const SUBSCRIPTION_PLANS = {
   EGP: {
     code: 'EGP',
@@ -12,10 +8,10 @@ export const SUBSCRIPTION_PLANS = {
     currencyCode: 'EGP',
     plans: {
       monthly: { price: 195, periodDays: 30 },
-      yearly: { 
-        price: 1800, 
-        periodDays: 365, 
-        badgeAr: 'توفير شهرين مجاناً 🔥', 
+      yearly: {
+        price: 1800,
+        periodDays: 365,
+        badgeAr: 'توفير شهرين مجاناً 🔥',
         badgeEn: 'Save 2 Months 🔥',
         badgeFr: '2 mois gratuits 🔥',
         badgeTr: '2 Ay Ücretsiz 🔥',
@@ -31,10 +27,10 @@ export const SUBSCRIPTION_PLANS = {
     currencyCode: 'SAR',
     plans: {
       monthly: { price: 75, periodDays: 30 },
-      yearly: { 
-        price: 750, 
-        periodDays: 365, 
-        badgeAr: 'توفير شهرين مجاناً 🔥', 
+      yearly: {
+        price: 750,
+        periodDays: 365,
+        badgeAr: 'توفير شهرين مجاناً 🔥',
         badgeEn: 'Save 2 Months 🔥',
         badgeFr: '2 mois gratuits 🔥',
         badgeTr: '2 Ay Ücretsiz 🔥',
@@ -50,10 +46,10 @@ export const SUBSCRIPTION_PLANS = {
     currencyCode: 'USD',
     plans: {
       monthly: { price: 15, periodDays: 30 },
-      yearly: { 
-        price: 140, 
-        periodDays: 365, 
-        badgeAr: 'توفير شهرين مجاناً 🔥', 
+      yearly: {
+        price: 140,
+        periodDays: 365,
+        badgeAr: 'توفير شهرين مجاناً 🔥',
         badgeEn: 'Save 2 Months 🔥',
         badgeFr: '2 mois gratuits 🔥',
         badgeTr: '2 Ay Ücretsiz 🔥',
@@ -64,32 +60,25 @@ export const SUBSCRIPTION_PLANS = {
   }
 };
 
-// 🔄 خريطة التوافق الخلفي للرموز القديمة (تمنع كسر أي مكونات استدعت egypt أو gcc أو global)
 SUBSCRIPTION_PLANS.egypt = SUBSCRIPTION_PLANS.EGP;
 SUBSCRIPTION_PLANS.gcc = SUBSCRIPTION_PLANS.SAR;
 SUBSCRIPTION_PLANS.global = SUBSCRIPTION_PLANS.USD;
 
-/**
- * 2. جدول أكواد الخصم المعتمدة
- */
 export const COUPON_CODES = {
-  'HALAQA10': 10,
-  'SAVE10': 10,
-  'FOUNDERS20': 20,
-  'WELCOME20': 20
+  HALAQA10: 10,
+  SAVE10: 10,
+  FOUNDERS20: 20,
+  WELCOME20: 20
 };
 
-/**
- * 3. دالة كشف النطاق المالي والعملة الافتراضية المبدئية
- */
-export const detectUserCurrencyRegion = (userLoc = '', currentLang = 'ar') => {
+export const detectUserCurrencyRegion = (userLoc = '') => {
   try {
     const locUpper = String(userLoc || '').toUpperCase();
     const gccCountryCodes = ['SA', 'KW', 'AE', 'QA', 'BH', 'OM'];
 
     if (locUpper) {
       if (locUpper.includes('EG')) return 'EGP';
-      if (gccCountryCodes.some(code => locUpper.includes(code))) return 'SAR';
+      if (gccCountryCodes.some((code) => locUpper.includes(code))) return 'SAR';
       if (locUpper !== 'GLOBAL') return 'USD';
     }
 
@@ -97,9 +86,12 @@ export const detectUserCurrencyRegion = (userLoc = '', currentLang = 'ar') => {
       const userLocale = (navigator.language || navigator.userLanguage || '').toLowerCase();
       if (userLocale.includes('-eg')) return 'EGP';
       if (
-        userLocale.includes('-sa') || userLocale.includes('-ae') || 
-        userLocale.includes('-kw') || userLocale.includes('-qa') || 
-        userLocale.includes('-bh') || userLocale.includes('-om')
+        userLocale.includes('-sa') ||
+        userLocale.includes('-ae') ||
+        userLocale.includes('-kw') ||
+        userLocale.includes('-qa') ||
+        userLocale.includes('-bh') ||
+        userLocale.includes('-om')
       ) {
         return 'SAR';
       }
@@ -111,9 +103,12 @@ export const detectUserCurrencyRegion = (userLoc = '', currentLang = 'ar') => {
         return 'EGP';
       }
       if (
-        timeZone.includes('Riyadh') || timeZone.includes('Dubai') || 
-        timeZone.includes('Kuwait') || timeZone.includes('Qatar') || 
-        timeZone.includes('Bahrain') || timeZone.includes('Muscat')
+        timeZone.includes('Riyadh') ||
+        timeZone.includes('Dubai') ||
+        timeZone.includes('Kuwait') ||
+        timeZone.includes('Qatar') ||
+        timeZone.includes('Bahrain') ||
+        timeZone.includes('Muscat')
       ) {
         return 'SAR';
       }
@@ -128,19 +123,17 @@ export const detectUserCurrencyRegion = (userLoc = '', currentLang = 'ar') => {
 
 export const detectUserRegion = detectUserCurrencyRegion;
 
-/**
- * 4. دالة جلب كائن الأسعار المتوافق مع مكونات الواجهة
- */
 export const getPrices = (t = (key) => key) => {
   const result = {};
   const activeKeys = ['EGP', 'SAR', 'USD'];
-  
+
   activeKeys.forEach((region) => {
     const regData = SUBSCRIPTION_PLANS[region];
+    const translatedCurr = typeof t === 'function' ? t(regData.currencyKey) : '';
     result[region] = {
       monthly: regData.plans.monthly.price,
       yearly: regData.plans.yearly.price,
-      curr: t(regData.currencyKey) || regData.defaultCurrency
+      curr: translatedCurr && translatedCurr !== regData.currencyKey ? translatedCurr : regData.defaultCurrency
     };
   });
 
@@ -151,23 +144,24 @@ export const getPrices = (t = (key) => key) => {
   return result;
 };
 
-/**
- * 5. دالة التحقق من كود الخصم واسترجاع نسبة الخصم
- */
 export const validateCoupon = (code) => {
   const formattedCode = String(code || '').trim().toUpperCase();
-  if (COUPON_CODES[formattedCode]) {
-    return { valid: true, discountPercent: COUPON_CODES[formattedCode], code: formattedCode };
+  if (formattedCode && Object.prototype.hasOwnProperty.call(COUPON_CODES, formattedCode)) {
+    return {
+      valid: true,
+      discountPercent: COUPON_CODES[formattedCode],
+      code: formattedCode
+    };
   }
   return { valid: false, discountPercent: 0, code: null };
 };
 
-/**
- * 6. دالة حساب السعر النهائي الآمن
- */
 export const calculateFinalPrice = (basePrice, discountPercent = 0) => {
-  const numericPrice = Number(basePrice) || 0;
-  if (discountPercent <= 0) return numericPrice;
-  const discounted = numericPrice * (1 - discountPercent / 100);
+  const numericPrice = Number(basePrice);
+  const safeBase = Number.isFinite(numericPrice) && numericPrice > 0 ? numericPrice : 0;
+  const numericDiscount = Number(discountPercent);
+  if (!Number.isFinite(numericDiscount) || numericDiscount <= 0) return safeBase;
+  const clampedDiscount = Math.min(100, numericDiscount);
+  const discounted = safeBase * (1 - clampedDiscount / 100);
   return Math.max(0, Math.round(discounted));
 };
