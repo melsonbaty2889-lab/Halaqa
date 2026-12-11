@@ -1,7 +1,6 @@
 import React from 'react';
 import { CreditCard, MessageSquare, Sparkles, Building2, Target, Banknote, RotateCcw, Save, Send } from 'lucide-react';
 
-// نافذة التحصيل وقبض الاشتراك
 export function CollectModal({ isOpen, onClose, student, amount, setAmount, method, setMethod, notes, setNotes, onConfirm, currencySymbol, C }) {
   if (!isOpen || !student) return null;
 
@@ -24,7 +23,6 @@ export function CollectModal({ isOpen, onClose, student, amount, setAmount, meth
           الطالب: <span style={{ color: '#fff', fontWeight: '700' }}>{student.name}</span>
         </p>
 
-        {/* حقل المبلغ */}
         <div style={{ marginBottom: '14px' }}>
           <label style={{ display: 'block', color: '#cbd5e1', fontSize: '12px', marginBottom: '6px', fontWeight: '600' }}>
             المبلغ المستلم ({currencySymbol})
@@ -41,7 +39,6 @@ export function CollectModal({ isOpen, onClose, student, amount, setAmount, meth
           />
         </div>
 
-        {/* طريقة الدفع */}
         <div style={{ marginBottom: '14px' }}>
           <label style={{ display: 'block', color: '#cbd5e1', fontSize: '12px', marginBottom: '6px', fontWeight: '600' }}>طريقة الدفع</label>
           <div style={{ display: 'flex', gap: '8px' }}>
@@ -49,7 +46,7 @@ export function CollectModal({ isOpen, onClose, student, amount, setAmount, meth
               { id: 'cash', label: 'نقدي' },
               { id: 'bank', label: 'تحويل بنكي' },
               { id: 'wallet', label: 'محفظة إلكترونية' }
-            ].map(m => (
+            ].map((m) => (
               <button
                 key={m.id}
                 type="button"
@@ -66,7 +63,6 @@ export function CollectModal({ isOpen, onClose, student, amount, setAmount, meth
           </div>
         </div>
 
-        {/* ملاحظات */}
         <div style={{ marginBottom: '16px' }}>
           <label style={{ display: 'block', color: '#cbd5e1', fontSize: '12px', marginBottom: '6px', fontWeight: '600' }}>ملاحظات (مثل: خصم إخوة / كفالة)</label>
           <input
@@ -81,11 +77,10 @@ export function CollectModal({ isOpen, onClose, student, amount, setAmount, meth
           />
         </div>
 
-        {/* أزرار سريعة */}
         <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
           <button
             type="button"
-            onClick={() => setAmount(student.expectedAmount)}
+            onClick={() => setAmount(String(student.expectedAmount ?? 0))}
             style={{ flex: 1, padding: '8px', borderRadius: '8px', border: 'none', background: '#1e293b', color: '#10b981', fontSize: '12px', cursor: 'pointer', fontWeight: '700', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
           >
             <Banknote size={14} /> كامل المبلغ
@@ -99,10 +94,9 @@ export function CollectModal({ isOpen, onClose, student, amount, setAmount, meth
           </button>
         </div>
 
-        {/* أزرار التحكم */}
         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={{ background: 'transparent', border: '1px solid #334155', color: '#94a3b8', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>إلغاء</button>
-          <button onClick={onConfirm} style={{ background: C?.gold || '#f59e0b', border: 'none', color: '#000', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <button type="button" onClick={onClose} style={{ background: 'transparent', border: '1px solid #334155', color: '#94a3b8', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>إلغاء</button>
+          <button type="button" onClick={onConfirm} style={{ background: C?.gold || '#f59e0b', border: 'none', color: '#000', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Save size={14} /> حفظ التحصيل
           </button>
         </div>
@@ -111,7 +105,6 @@ export function CollectModal({ isOpen, onClose, student, amount, setAmount, meth
   );
 }
 
-// نافذة الواتساب والنبرات
 export function WhatsAppModal({ isOpen, onClose, message, setMessage, tone, onToneChange, onSend }) {
   if (!isOpen) return null;
 
@@ -130,13 +123,12 @@ export function WhatsAppModal({ isOpen, onClose, message, setMessage, tone, onTo
           <h3 style={{ margin: 0, color: '#fff', fontSize: '16px', fontWeight: '700' }}>مراجعة رسالة التذكير</h3>
         </div>
 
-        {/* اختيار النبرة */}
         <div style={{ display: 'flex', gap: '6px', marginBottom: '12px', flexWrap: 'wrap' }}>
           {[
             { id: 'encouraging', label: 'ودية تشجيعية', icon: Sparkles },
             { id: 'official', label: 'رسمية', icon: Building2 },
             { id: 'direct', label: 'مباشرة (للكبار)', icon: Target }
-          ].map(t => {
+          ].map((t) => {
             const Icon = t.icon;
             const active = tone === t.id;
             return (
@@ -156,7 +148,6 @@ export function WhatsAppModal({ isOpen, onClose, message, setMessage, tone, onTo
           })}
         </div>
 
-        {/* نص الرسالة */}
         <textarea
           value={message}
           onChange={(e) => setMessage(e.target.value)}
@@ -168,14 +159,13 @@ export function WhatsAppModal({ isOpen, onClose, message, setMessage, tone, onTo
           }}
         />
 
-        {/* أزرار الإجراءات */}
         <div style={{ display: 'flex', gap: '8px', marginTop: '16px', justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={{ background: 'transparent', border: '1px solid #334155', color: '#94a3b8', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>إلغاء</button>
-          <button onClick={onSend} style={{ background: '#10b981', border: 'none', color: '#fff', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <button type="button" onClick={onClose} style={{ background: 'transparent', border: '1px solid #334155', color: '#94a3b8', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer' }}>إلغاء</button>
+          <button type="button" onClick={onSend} style={{ background: '#10b981', border: 'none', color: '#fff', padding: '8px 16px', borderRadius: '8px', fontSize: '13px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <Send size={14} /> فتح الواتساب والإرسال
           </button>
         </div>
       </div>
     </div>
   );
-}
+                                }
