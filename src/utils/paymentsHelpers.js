@@ -9,9 +9,29 @@ export const checkIsPaid = (status) => status === 'paid' || status === 'مدفو
 export const checkIsPartial = (status) =>
   status === 'partially_paid' || status === 'مدفوع جزئياً';
 
-export const getExpectedFee = (student) => {
+const resolvePlanRecord = (student, plansMap = {}) => {
+  if (!student) return null;
+  if (student.payment_plans && typeof student.payment_plans === 'object') {
+    return student.payment_plans;
+  }
+  if (student.payment_plan && typeof student.payment_plan === 'object') {
+    return student.payment_plan;
+  }
+  if (student.plan && typeof student.plan === 'object') {
+    return student.plan;
+  }
+  const planId = student.plan_id;
+  if (planId && plansMap && typeof plansMap === 'object' && plansMap[planId]) {
+    return plansMap[planId];
+  }
+  return null;
+};
+
+export const getExpectedFee = (student, plansMap = {}) => {
   if (!student) return 0;
+  const linkedPlan = resolvePlanRecord(student, plansMap);
   const rawFee =
+    linkedPlan?.price ??
     student.monthly_fee ??
     student.fee ??
     student.subscription_fee ??
@@ -33,10 +53,12 @@ export const resolveCountryCode = (student, academyCountry) => {
   return COUNTRIES_MAP[normalized] ? normalized : '';
 };
 
-export const resolveCurrencyCode = (student, academyCurrency, t) => {
+export const resolveCurrencyCode = (student, academyCurrency, t, plansMap = {}) => {
   const map = getCurrenciesMap(t);
+  const linkedPlan = resolvePlanRecord(student, plansMap);
   const candidate =
     student?.currency ||
+    linkedPlan?.currency ||
     academyCurrency ||
     (typeof window !== 'undefined' ? localStorage.getItem('app_currency') : '') ||
     '';
