@@ -72,6 +72,7 @@ export default function StudentPayments({
 
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth());
   const [paymentsData, setPaymentsData] = useState({});
+  const [plansData, setPlansData] = useState({});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -171,24 +172,51 @@ export default function StudentPayments({
     }
   }, [selectedMonth, academyId]);
 
+  const fetchPlans = useCallback(async () => {
+    if (!academyId) {
+      setPlansData({});
+      return;
+    }
+    try {
+      const { data, error } = await supabase
+        .from('payment_plans')
+        .select('id, academy_id, price, currency, is_active, is_archived')
+        .eq('academy_id', academyId);
+
+      if (!error && Array.isArray(data)) {
+        const mapped = {};
+        data.forEach((p) => {
+          if (p.academy_id === academyId && !p.is_archived) {
+            mapped[p.id] = p;
+          }
+        });
+        setPlansData(mapped);
+      }
+    } catch (err) {
+      console.error('Error fetching plans map:', err);
+    }
+  }, [academyId]);
+
   useEffect(() => {
     let active = true;
     const run = async () => {
       if (!active) return;
-      await fetchPayments();
+      await Promise.all([fetchPayments(), fetchPlans()]);
     };
     run();
     return () => {
       active = false;
     };
-  }, [fetchPayments]);
+  }, [fetchPayments, fetchPlans]);
+
+  const plansMap = useMemo(() => plansData, [plansData]);
 
   const handleRefreshAll = useCallback(async () => {
     if (onRefresh) {
       await onRefresh();
     }
-    await fetchPayments();
-  }, [onRefresh, fetchPayments]);
+    await Promise.all([fetchPayments(), fetchPlans()]);
+  }, [onRefresh, fetchPayments, fetchPlans]);
 
   const openCollect = (student, record, expected) => {
     if (!academyId) return;
@@ -207,7 +235,7 @@ export default function StudentPayments({
       name: getStudentName(student),
       expectedAmount: expected,
       countryCode: studentCountryCode,
-      currency: resolveCurrencyCode(student, academyCurrency, t),
+      currency: resolveCurrencyCode(student, academyCurrency, t, plansMap),
       paymentMethods: methods,
       record
     });
@@ -267,9 +295,9 @@ export default function StudentPayments({
 
   const generateWAMsg = useCallback(
     (student, toneType) => {
-      const studentCurrency = resolveCurrencyCode(student, academyCurrency, t);
+      const studentCurrency = resolveCurrencyCode(student, academyCurrency, t, plansMap);
       const feeFormatted = formatPaymentAmount(
-        getExpectedFee(student),
+        getExpectedFee(student, plansMap),
         studentCurrency,
         currentLang
       );
@@ -285,7 +313,16 @@ export default function StudentPayments({
         t
       });
     },
-    [academyCurrency, t, currentLang, formatMonthDisplay, selectedMonth, academyName, isRtl]
+    [
+      academyCurrency,
+      t,
+      plansMap,
+      currentLang,
+      formatMonthDisplay,
+      selectedMonth,
+      academyName,
+      isRtl
+    ]
   );
 
   const openWhatsApp = (student) => {
@@ -327,7 +364,7 @@ export default function StudentPayments({
 
     academyStudents.forEach((s) => {
       const rec = paymentsData[s.id];
-      const expected = getExpectedFee(s);
+      const expected = getExpectedFee(s, plansMap);
       if (checkIsPaid(rec?.status)) {
         paidCount += 1;
         totalCollected += Number(rec.amount) || expected;
@@ -350,7 +387,7 @@ export default function StudentPayments({
       totalCollected,
       totalPending
     };
-  }, [academyStudents, paymentsData]);
+  }, [academyStudents, paymentsData, plansMap]);
 
   const filteredStudents = useMemo(() => {
     const q = searchTerm.toLowerCase().trim();
@@ -403,7 +440,10 @@ export default function StudentPayments({
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => setShowPlansView(false)}
+            onClick={() => {
+              setShowPlansView(false);
+              fetchPlans();
+            }}
             className={`${UI.btnSecondary} w-auto px-4`}
           >
             {isRtl ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
@@ -594,8 +634,8 @@ export default function StudentPayments({
               const rec = paymentsData[s.id];
               const isPaid = checkIsPaid(rec?.status);
               const isPartial = checkIsPartial(rec?.status);
-              const expected = getExpectedFee(s);
-              const rowCurrency = resolveCurrencyCode(s, academyCurrency, t);
+              const expected = getExpectedFee(s, plansMap);
+              const rowCurrency = resolveCurrencyCode(s, academyCurrency, t, plansMap);
 
               return (
                 <div
