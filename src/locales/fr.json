@@ -1149,6 +1149,42 @@
     "with_email": "لديهم بريد إلكتروني",
     "with_email_short": "بريد إلكتروني"
   },
+  "paymentPlans": {
+    "actions": {
+      "save": "حفظ الخطة",
+      "saving": "جاري الحفظ..."
+    },
+    "addPlanTitle": "إضافة خطة اشتراك جديدة",
+    "availablePlansCount_one": "خطط الأسعار المتاحة ({{count}})",
+    "availablePlansCount_many": "خطط الأسعار المتاحة ({{count}})",
+    "availablePlansCount_other": "خطط الأسعار المتاحة ({{count}})",
+    "createdSuccess": "تم حفظ خطة الاشتراك بنجاح.",
+    "cycles": {
+      "monthly": "شهري",
+      "perSession": "بالحصة",
+      "yearly": "سنوي"
+    },
+    "empty": "لا توجد خطط اشتراك مسجلة حالياً.",
+    "errors": {
+      "invalidFields": "يرجى إدخال اسم الخطة وسعر صحيح.",
+      "missingAcademy": "يرجى تحديد الأكاديمية أولاً.",
+      "saveFailed": "تعذر حفظ خطة الاشتراك"
+    },
+    "fields": {
+      "billingCycle": "دورية الدفع",
+      "currency": "العملة",
+      "description": "وصف الخطة / المزايا المشمولة",
+      "name": "اسم الخطة",
+      "price": "السعر"
+    },
+    "missingAcademy": "يرجى تحديد الأكاديمية لإدارة خطط الأسعار والاشتراكات.",
+    "noDescription": "بدون وصف",
+    "placeholders": {
+      "description": "تفاصيل الحصص والمتابعة...",
+      "name": "الخطة الشهرية الأساسية"
+    },
+    "title": "إدارة خطط الأسعار والاشتراكات"
+  },
   "payments": {
     "actions": {
       "collect": "تحصيل",
