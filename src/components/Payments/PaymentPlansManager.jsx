@@ -4,12 +4,40 @@ import { supabase } from '@/lib/supabase';
 import { UI } from '@/theme/styles';
 import Card from '@/components/UI/Card';
 import Input from '@/components/UI/Input';
+import Select from '@/components/UI/Select';
 import { LANGUAGES_MAP, DEFAULT_LANGUAGE } from '@/constants/languages';
 import { getCurrencies } from '@/constants/currencies';
 import { resolveCurrencyCode } from '@/utils/paymentsHelpers';
-import { CreditCard, Plus, Save, CheckCircle2, AlertCircle } from 'lucide-react';
+import {
+  CreditCard,
+  Plus,
+  Save,
+  CheckCircle2,
+  AlertCircle,
+  Archive,
+  Edit3,
+  X
+} from 'lucide-react';
 
 const RTL_LANGUAGES = new Set(['ar', 'ur']);
+
+const resolvePlanName = (rawName, currentLang, isRtl) => {
+  if (!rawName) return '';
+  if (typeof rawName === 'string') return rawName;
+  if (typeof rawName === 'object') {
+    return (
+      rawName[currentLang] ||
+      (isRtl ? rawName.ar || rawName.en : rawName.en || rawName.ar) ||
+      rawName.tr ||
+      rawName.fr ||
+      rawName.ur ||
+      rawName.id ||
+      Object.values(rawName).find((v) => typeof v === 'string' && v.trim() !== '') ||
+      ''
+    );
+  }
+  return '';
+};
 
 export default function PaymentPlansManager({ dir, academyId, academyCurrency }) {
   const { t, i18n } = useTranslation();
@@ -25,16 +53,40 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
   );
 
   const [plans, setPlans] = useState([]);
-  const [name, setName] = useState('');
+  const [editingPlan, setEditingPlan] = useState(null);
+  const [nameAr, setNameAr] = useState('');
+  const [nameEn, setNameEn] = useState('');
   const [price, setPrice] = useState('');
-  const [billingCycle, setBillingCycle] = useState('monthly');
+  const [durationDays, setDurationDays] = useState('30');
   const [currency, setCurrency] = useState(defaultCurrency);
+  const [customTrack, setCustomTrack] = useState('');
+  const [customCategory, setCustomCategory] = useState('');
+  const [customSystem, setCustomSystem] = useState('');
+  const [targetRegions, setTargetRegions] = useState('');
   const [description, setDescription] = useState('');
+  const [isActive, setIsActive] = useState(true);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
 
   useEffect(() => {
+    if (!editingPlan) {
+      setCurrency(defaultCurrency);
+    }
+  }, [defaultCurrency, editingPlan]);
+
+  const resetForm = useCallback(() => {
+    setEditingPlan(null);
+    setNameAr('');
+    setNameEn('');
+    setPrice('');
+    setDurationDays('30');
     setCurrency(defaultCurrency);
+    setCustomTrack('');
+    setCustomCategory('');
+    setCustomSystem('');
+    setTargetRegions('');
+    setDescription('');
+    setIsActive(true);
   }, [defaultCurrency]);
 
   const fetchPlans = useCallback(async () => {
@@ -52,7 +104,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
 
       if (error) throw error;
       if (Array.isArray(data)) {
-        setPlans(data.filter((item) => item.academy_id === academyId));
+        setPlans(data.filter((item) => item.academy_id === academyId && !item.is_archived));
       }
     } catch (err) {
       console.error('Error fetching payment plans:', err?.message || err);
@@ -62,6 +114,24 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
   useEffect(() => {
     fetchPlans();
   }, [fetchPlans]);
+
+  const startEditPlan = (plan) => {
+    const meta = typeof plan?.metadata === 'object' && plan.metadata !== null ? plan.metadata : {};
+    const planNameObj = typeof plan?.name === 'object' && plan.name !== null ? plan.name : {};
+    setEditingPlan(plan);
+    setNameAr(planNameObj.ar || (typeof plan?.name === 'string' ? plan.name : ''));
+    setNameEn(planNameObj.en || '');
+    setPrice(plan?.price != null ? String(plan.price) : '');
+    setDurationDays(plan?.duration_days != null ? String(plan.duration_days) : '30');
+    setCurrency(resolveCurrencyCode(null, plan?.currency || defaultCurrency, t));
+    setCustomTrack(meta.track || '');
+    setCustomCategory(meta.category || meta.age_group || '');
+    setCustomSystem(meta.system || meta.billing_system || '');
+    setTargetRegions(Array.isArray(meta.regions) ? meta.regions.join(', ') : meta.regions || '');
+    setDescription(meta.description || '');
+    setIsActive(plan?.is_active !== false);
+    setMessage(null);
+  };
 
   const handleSavePlan = async (e) => {
     e.preventDefault();
@@ -74,7 +144,10 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
     }
 
     const numericPrice = parseFloat(price);
-    if (!name.trim() || !Number.isFinite(numericPrice) || numericPrice <= 0) {
+    const trimmedAr = nameAr.trim();
+    const trimmedEn = nameEn.trim();
+
+    if ((!trimmedAr && !trimmedEn) || !Number.isFinite(numericPrice) || numericPrice <= 0) {
       setMessage({
         type: 'error',
         text: t('paymentPlans.errors.invalidFields', 'يرجى إدخال اسم الخطة وسعر صحيح.')
@@ -86,25 +159,73 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
     setMessage(null);
 
     try {
-      const payload = {
-        academy_id: academyId,
-        name: name.trim(),
-        price: numericPrice,
-        billing_cycle: billingCycle,
-        currency: resolveCurrencyCode(null, currency || defaultCurrency, t),
+      const existingNameObj =
+        typeof editingPlan?.name === 'object' && editingPlan.name !== null ? editingPlan.name : {};
+      const namePayload = {
+        ...existingNameObj,
+        ...(trimmedAr ? { ar: trimmedAr } : {}),
+        ...(trimmedEn ? { en: trimmedEn } : {})
+      };
+
+      const existingMeta =
+        typeof editingPlan?.metadata === 'object' && editingPlan.metadata !== null
+          ? editingPlan.metadata
+          : {};
+
+      const metadataPayload = {
+        ...existingMeta,
+        track: customTrack.trim(),
+        category: customCategory.trim(),
+        system: customSystem.trim(),
+        regions: targetRegions.trim(),
         description: description.trim()
       };
 
-      const { error } = await supabase.from('payment_plans').insert([payload]);
-      if (error) throw error;
+      const parsedDuration = parseInt(durationDays, 10);
+      const safeDuration = Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 30;
 
-      setMessage({
-        type: 'success',
-        text: t('paymentPlans.createdSuccess', 'تم حفظ خطة الاشتراك بنجاح.')
-      });
-      setName('');
-      setPrice('');
-      setDescription('');
+      if (editingPlan?.id) {
+        const { error } = await supabase
+          .from('payment_plans')
+          .update({
+            name: namePayload,
+            price: numericPrice,
+            duration_days: safeDuration,
+            currency: resolveCurrencyCode(null, currency || defaultCurrency, t),
+            is_active: isActive,
+            metadata: metadataPayload,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', editingPlan.id)
+          .eq('academy_id', academyId);
+
+        if (error) throw error;
+        setMessage({
+          type: 'success',
+          text: t('paymentPlans.updatedSuccess', 'تم تحديث خطة الاشتراك بنجاح.')
+        });
+      } else {
+        const { error } = await supabase.from('payment_plans').insert([
+          {
+            academy_id: academyId,
+            name: namePayload,
+            price: numericPrice,
+            duration_days: safeDuration,
+            currency: resolveCurrencyCode(null, currency || defaultCurrency, t),
+            is_active: isActive,
+            is_archived: false,
+            metadata: metadataPayload
+          }
+        ]);
+
+        if (error) throw error;
+        setMessage({
+          type: 'success',
+          text: t('paymentPlans.createdSuccess', 'تم حفظ خطة الاشتراك بنجاح.')
+        });
+      }
+
+      resetForm();
       await fetchPlans();
     } catch (err) {
       setMessage({
@@ -116,6 +237,38 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
     }
   };
 
+  const handleArchivePlan = async (planId) => {
+    if (!academyId || !planId) return;
+    setLoading(true);
+    setMessage(null);
+    try {
+      const { error } = await supabase
+        .from('payment_plans')
+        .update({ is_archived: true, is_active: false, updated_at: new Date().toISOString() })
+        .eq('id', planId)
+        .eq('academy_id', academyId);
+      if (error) throw error;
+      if (editingPlan?.id === planId) resetForm();
+      await fetchPlans();
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: `${t('paymentPlans.errors.archiveFailed', 'تعذر أرشفة الخطة')}: ${err?.message || ''}`
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const currencyOptions = useMemo(
+    () =>
+      currencies.map((curr) => ({
+        value: curr.code,
+        label: `${curr.code} - ${curr.name}`
+      })),
+    [currencies]
+  );
+
   if (!academyId) {
     return (
       <div dir={activeDir} className="p-6 text-center text-sm text-semantic-textSecondary">
@@ -124,14 +277,8 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
     );
   }
 
-  const getCycleLabel = (cycle) => {
-    if (cycle === 'yearly') return t('paymentPlans.cycles.yearly', 'سنوي');
-    if (cycle === 'per_session') return t('paymentPlans.cycles.perSession', 'بالحصة');
-    return t('paymentPlans.cycles.monthly', 'شهري');
-  };
-
   return (
-    <Card dir={activeDir} className="w-full max-w-4xl space-y-6">
+    <Card dir={activeDir} className="w-full space-y-6">
       <div className="flex items-center justify-between border-b border-semantic-borderCard pb-4">
         <div className="flex items-center gap-2.5">
           <CreditCard className="w-6 h-6 text-semantic-actionPrimary shrink-0" />
@@ -162,22 +309,49 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
         onSubmit={handleSavePlan}
         className="bg-semantic-surfaceInput p-4 rounded-xl border border-semantic-borderInput space-y-4"
       >
-        <div className="flex items-center gap-2 text-sm font-bold text-semantic-actionPrimary">
-          <Plus className="w-4 h-4 shrink-0" />
-          <span>{t('paymentPlans.addPlanTitle', 'إضافة خطة اشتراك جديدة')}</span>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-bold text-semantic-actionPrimary">
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>
+              {editingPlan
+                ? t('paymentPlans.editPlanTitle', 'تعديل خطة الاشتراك')
+                : t('paymentPlans.addPlanTitle', 'إضافة خطة اشتراك جديدة')}
+            </span>
+          </div>
+
+          {editingPlan && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="text-xs font-bold text-semantic-textSecondary hover:text-semantic-textPrimary inline-flex items-center gap-1 bg-transparent border-0 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>{t('common.cancel', 'إلغاء')}</span>
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input
-            label={t('paymentPlans.fields.name', 'اسم الخطة')}
+            label={t('paymentPlans.fields.nameAr', 'اسم الخطة (عربي)')}
             type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t('paymentPlans.placeholders.name', 'الخطة الشهرية الأساسية')}
-            required
+            value={nameAr}
+            onChange={(e) => setNameAr(e.target.value)}
+            placeholder={t('paymentPlans.placeholders.nameAr', 'اكتب اسم الخطة كما تحددها الأكاديمية')}
             style={{ marginBottom: 0 }}
           />
 
+          <Input
+            label={t('paymentPlans.fields.nameEn', 'اسم الخطة (إنجليزي)')}
+            type="text"
+            value={nameEn}
+            onChange={(e) => setNameEn(e.target.value)}
+            placeholder={t('paymentPlans.placeholders.nameEn', 'Enter plan name defined by the academy')}
+            style={{ marginBottom: 0 }}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
           <Input
             label={t('paymentPlans.fields.price', 'السعر')}
             type="number"
@@ -189,51 +363,89 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
             style={{ marginBottom: 0 }}
           />
 
-          <div className="w-full">
-            <label className="block text-xs font-semibold text-semantic-actionPrimary mb-1.5">
-              {t('paymentPlans.fields.billingCycle', 'دورية الدفع')}
-            </label>
-            <select
-              value={billingCycle}
-              onChange={(e) => setBillingCycle(e.target.value)}
-              className={UI.input}
-            >
-              <option value="monthly">{t('paymentPlans.cycles.monthly', 'شهري')}</option>
-              <option value="yearly">{t('paymentPlans.cycles.yearly', 'سنوي')}</option>
-              <option value="per_session">{t('paymentPlans.cycles.perSession', 'بالحصة')}</option>
-            </select>
+          <div className="relative z-30">
+            <Select
+              label={t('paymentPlans.fields.currency', 'العملة')}
+              value={currency}
+              onChange={(val) => setCurrency(val)}
+              options={currencyOptions}
+              placeholder={t('paymentPlans.fields.currency', 'العملة')}
+            />
           </div>
+
+          <Input
+            label={t('paymentPlans.fields.customSystem', 'نظام الخطة / السداد (اختياري)')}
+            type="text"
+            value={customSystem}
+            onChange={(e) => setCustomSystem(e.target.value)}
+            placeholder={t('paymentPlans.placeholders.customSystem', 'حسب نظام الأكاديمية')}
+            style={{ marginBottom: 0 }}
+          />
+
+          <Input
+            label={t('paymentPlans.fields.durationDays', 'مدة الخطة (أيام)')}
+            type="number"
+            min="1"
+            value={durationDays}
+            onChange={(e) => setDurationDays(e.target.value)}
+            placeholder="30"
+            style={{ marginBottom: 0 }}
+          />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="w-full">
-            <label className="block text-xs font-semibold text-semantic-actionPrimary mb-1.5">
-              {t('paymentPlans.fields.currency', 'العملة')}
-            </label>
-            <select
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              className={UI.input}
-            >
-              {currencies.map((curr) => (
-                <option key={curr.code} value={curr.code}>
-                  {curr.code} - {curr.name}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Input
+            label={t('paymentPlans.fields.customTrack', 'المسار / البرنامج (اختياري)')}
+            type="text"
+            value={customTrack}
+            onChange={(e) => setCustomTrack(e.target.value)}
+            placeholder={t('paymentPlans.placeholders.customTrack', 'اكتب مسار الأكاديمية')}
+            style={{ marginBottom: 0 }}
+          />
 
+          <Input
+            label={t('paymentPlans.fields.customCategory', 'الفئة / المستوى (اختياري)')}
+            type="text"
+            value={customCategory}
+            onChange={(e) => setCustomCategory(e.target.value)}
+            placeholder={t('paymentPlans.placeholders.customCategory', 'اكتب الفئة أو المستوى')}
+            style={{ marginBottom: 0 }}
+          />
+
+          <Input
+            label={t('paymentPlans.fields.regions', 'الدول أو المناطق المستهدفة (اختياري)')}
+            type="text"
+            value={targetRegions}
+            onChange={(e) => setTargetRegions(e.target.value)}
+            placeholder={t('paymentPlans.placeholders.regions', 'أي دولة أو منطقة أو عالمي')}
+            style={{ marginBottom: 0 }}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
           <div className="md:col-span-3">
             <Input
               label={t('paymentPlans.fields.description', 'وصف الخطة / المزايا المشمولة')}
               as="textarea"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder={t('paymentPlans.placeholders.description', 'تفاصيل الحصص والمتابعة...')}
+              placeholder={t('paymentPlans.placeholders.description', 'تفاصيل الخطة حسب ما تحدده الأكاديمية...')}
               rows={2}
               style={{ marginBottom: 0 }}
             />
           </div>
+
+          <label className="inline-flex items-center gap-2 cursor-pointer select-none pt-2 md:pt-5">
+            <input
+              type="checkbox"
+              checked={isActive}
+              onChange={(e) => setIsActive(e.target.checked)}
+              className="rounded border-semantic-borderInput"
+            />
+            <span className="text-xs font-bold text-semantic-textPrimary">
+              {t('paymentPlans.fields.isActive', 'خطة متاحة للطلاب')}
+            </span>
+          </label>
         </div>
 
         <button
@@ -245,6 +457,8 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
           <span>
             {loading
               ? t('paymentPlans.actions.saving', 'جاري الحفظ...')
+              : editingPlan
+              ? t('paymentPlans.actions.update', 'تحديث الخطة')
               : t('paymentPlans.actions.save', 'حفظ الخطة')}
           </span>
         </button>
@@ -264,31 +478,101 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
               {t('paymentPlans.empty', 'لا توجد خطط اشتراك مسجلة حالياً.')}
             </p>
           ) : (
-            plans.map((plan) => (
-              <div
-                key={plan.id}
-                className="p-4 bg-semantic-surfaceInput border border-semantic-borderCard rounded-xl flex flex-col justify-between gap-3"
-              >
-                <div className="flex flex-col gap-1">
-                  <div className="flex justify-between items-start gap-2">
-                    <span className="text-sm font-bold text-semantic-textPrimary">{plan.name}</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-semantic-successBg text-semantic-success font-bold border border-semantic-successBorder whitespace-nowrap">
-                      {getCycleLabel(plan.billing_cycle)}
-                    </span>
-                  </div>
-                  <p className="text-xs text-semantic-textSecondary mt-1 mb-0">
-                    {plan.description || t('paymentPlans.noDescription', 'بدون وصف')}
-                  </p>
-                </div>
+            plans.map((plan) => {
+              const meta =
+                typeof plan?.metadata === 'object' && plan.metadata !== null ? plan.metadata : {};
+              const planTrack = meta.track || '';
+              const planCategory = meta.category || meta.age_group || '';
+              const planSystem = meta.system || meta.billing_system || '';
 
-                <div className="flex items-baseline gap-1 border-t border-semantic-borderCard pt-3">
-                  <span className="text-lg font-black text-semantic-actionPrimary">{plan.price}</span>
-                  <span className="text-xs text-semantic-textSecondary">
-                    {resolveCurrencyCode(null, plan.currency || defaultCurrency, t)}
-                  </span>
+              return (
+                <div
+                  key={plan.id}
+                  className="p-4 bg-semantic-surfaceInput border border-semantic-borderCard rounded-xl flex flex-col justify-between gap-3"
+                >
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex justify-between items-start gap-2">
+                      <span className="text-sm font-bold text-semantic-textPrimary">
+                        {resolvePlanName(plan.name, currentLang, isRtl)}
+                      </span>
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded font-bold border whitespace-nowrap ${
+                          plan.is_active !== false
+                            ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
+                            : 'bg-semantic-surfaceCard text-semantic-textSecondary border-semantic-borderCard'
+                        }`}
+                      >
+                        {plan.is_active !== false
+                          ? t('status_active', 'نشط')
+                          : t('status_inactive', 'غير نشط')}
+                      </span>
+                    </div>
+
+                    {(planTrack || planCategory || planSystem || meta.regions) && (
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {planTrack && (
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-semantic-surfaceCard text-semantic-actionPrimary font-semibold border border-semantic-borderCard">
+                            {planTrack}
+                          </span>
+                        )}
+                        {planCategory && (
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-semantic-surfaceCard text-semantic-textSecondary font-semibold border border-semantic-borderCard">
+                            {planCategory}
+                          </span>
+                        )}
+                        {planSystem && (
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-semantic-surfaceCard text-semantic-textSecondary font-semibold border border-semantic-borderCard">
+                            {planSystem}
+                          </span>
+                        )}
+                        {meta.regions && (
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-semantic-surfaceCard text-semantic-textSecondary font-semibold border border-semantic-borderCard">
+                            {meta.regions}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <p className="text-xs text-semantic-textSecondary mt-1 mb-0">
+                      {meta.description || t('paymentPlans.noDescription', 'بدون وصف')}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-semantic-borderCard pt-3">
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-lg font-black text-semantic-actionPrimary">
+                        {plan.price}
+                      </span>
+                      <span className="text-xs text-semantic-textSecondary">
+                        {resolveCurrencyCode(null, plan.currency || defaultCurrency, t)}
+                      </span>
+                      <span className="text-[11px] text-semantic-textMuted">
+                        / {plan.duration_days || 30} {t('common.days', 'يوم')}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => startEditPlan(plan)}
+                        className="p-1.5 rounded-lg bg-semantic-surfaceCard text-semantic-textPrimary border border-semantic-borderCard hover:border-semantic-actionPrimary cursor-pointer"
+                        title={t('common.edit', 'تعديل')}
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleArchivePlan(plan.id)}
+                        className="p-1.5 rounded-lg bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/30 hover:opacity-90 cursor-pointer"
+                        title={t('common.archive', 'أرشفة')}
+                      >
+                        <Archive className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>
