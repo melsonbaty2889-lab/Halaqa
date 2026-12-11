@@ -16,6 +16,8 @@ export interface StudentFormData {
   preferred_riwayah: string;
   current_juz: number | null | string;
   memorization_system: string;
+  plan_id: string;
+  subscription_system: string;
   parent_id: string;
   parent_name: string;
   parent_phone_country: string;
@@ -38,6 +40,8 @@ export interface StudentToEdit {
   preferred_riwayah?: string | null;
   current_juz?: number | null;
   memorization_system?: string | null;
+  plan_id?: string | null;
+  subscription_system?: string | null;
   parent_id?: string | null;
   parent_name?: string | null;
   parent_phone?: string | null;
@@ -78,6 +82,8 @@ const initialFormState: StudentFormData = {
   preferred_riwayah: '',
   current_juz: null,
   memorization_system: '',
+  plan_id: '',
+  subscription_system: 'monthly',
   parent_id: '',
   parent_name: '',
   parent_phone_country: '',
@@ -164,6 +170,8 @@ export const useStudentForm = ({
           preferred_riwayah: studentToEdit.preferred_riwayah || '',
           current_juz: studentToEdit.current_juz ?? null,
           memorization_system: studentToEdit.memorization_system || '',
+          plan_id: studentToEdit.plan_id || '',
+          subscription_system: studentToEdit.subscription_system || 'monthly',
           parent_id: studentToEdit.parent_id || studentToEdit.parents?.id || '',
           parent_name: studentToEdit.parent_name || studentToEdit.parents?.name || '',
           parent_phone_country: phoneParsed.code,
@@ -341,6 +349,8 @@ export const useStudentForm = ({
         preferred_riwayah: formData.preferred_riwayah || null,
         current_juz: formData.current_juz ? Number(formData.current_juz) : null,
         memorization_system: formData.memorization_system || null,
+        plan_id: formData.plan_id || null,
+        subscription_system: formData.subscription_system || 'monthly',
         parent_id: resolvedParentId,
         notes: notesPayload,
         updated_at: new Date().toISOString(),
