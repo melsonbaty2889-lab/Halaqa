@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X, UserPlus, Edit3, Shield, BookOpen, User, AlertCircle } from 'lucide-react';
+import { X, UserPlus, Edit3, Shield, BookOpen, User, AlertCircle, CreditCard } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 import { RIWAYAT_LIST } from '@/constants/riwayat';
 import CustomDatePicker from '@/components/UI/CustomDatePicker';
 import CountrySelect from '@/components/UI/CountrySelect';
@@ -15,6 +16,24 @@ const parseLocalDate = (dateStr) => {
   return new Date(year, month - 1, day);
 };
 
+const resolveLocalizedPlanName = (rawName, currentLang, isRtl) => {
+  if (!rawName) return '';
+  if (typeof rawName === 'string') return rawName;
+  if (typeof rawName === 'object') {
+    return (
+      rawName[currentLang] ||
+      (isRtl ? rawName.ar || rawName.en : rawName.en || rawName.ar) ||
+      rawName.tr ||
+      rawName.fr ||
+      rawName.ur ||
+      rawName.id ||
+      Object.values(rawName).find((v) => typeof v === 'string' && v.trim() !== '') ||
+      ''
+    );
+  }
+  return '';
+};
+
 const AddStudentModal = ({
   isOpen,
   onClose,
@@ -24,7 +43,7 @@ const AddStudentModal = ({
   onSuccess,
 }) => {
   const { t, i18n } = useTranslation();
-  const currentLang = i18n.language || 'ar';
+  const currentLang = (i18n.language || 'ar').split('-')[0].toLowerCase();
   const isRtl = i18n.dir() === 'rtl';
 
   const {
@@ -44,6 +63,74 @@ const AddStudentModal = ({
     handleCopyPhoneToWhatsapp,
     handleSubmit,
   } = useStudentForm({ isOpen, studentToEdit, academyId, onSuccess, onClose, t, currentLang });
+
+  const [paymentPlans, setPaymentPlans] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    const targetAcademyId = academyId || studentToEdit?.academy_id;
+
+    const loadPlans = async () => {
+      if (!isOpen || !targetAcademyId) {
+        if (active) setPaymentPlans([]);
+        return;
+      }
+
+      try {
+        const { data, error } = await supabase
+          .from('payment_plans')
+          .select('id, name, price, currency, duration_days, is_active, is_archived, metadata')
+          .eq('academy_id', targetAcademyId)
+          .order('created_at', { ascending: false });
+
+        if (!error && Array.isArray(data) && active) {
+          setPaymentPlans(
+            data.filter(
+              (plan) =>
+                plan.academy_id === targetAcademyId &&
+                !plan.is_archived &&
+                (plan.is_active !== false || plan.id === studentToEdit?.plan_id)
+            )
+          );
+        }
+      } catch (err) {
+        console.error('Error fetching academy payment plans:', err);
+      }
+    };
+
+    loadPlans();
+    return () => {
+      active = false;
+    };
+  }, [isOpen, academyId, studentToEdit?.academy_id, studentToEdit?.plan_id]);
+
+  const planOptions = useMemo(() => {
+    return paymentPlans.map((plan) => {
+      const title = resolveLocalizedPlanName(plan.name, currentLang, isRtl) || plan.id;
+      const meta =
+        typeof plan?.metadata === 'object' && plan.metadata !== null ? plan.metadata : {};
+      const extraDetails = [meta.track, meta.category || meta.age_group, meta.system]
+        .filter(Boolean)
+        .join(' • ');
+      const priceLabel = `${plan.price ?? 0} ${plan.currency || ''}`.trim();
+      const durationLabel = `${plan.duration_days || 30} ${t('common.days', 'يوم')}`;
+
+      return {
+        value: plan.id,
+        label: `${title} (${priceLabel} / ${durationLabel})${extraDetails ? ` — ${extraDetails}` : ''}`,
+      };
+    });
+  }, [paymentPlans, currentLang, isRtl, t]);
+
+  const subscriptionSystemOptions = useMemo(
+    () => [
+      { label: t('paymentPlans.systems.monthly', 'شهري'), value: 'monthly' },
+      { label: t('paymentPlans.systems.quarterly', 'ربع سنوي'), value: 'quarterly' },
+      { label: t('paymentPlans.systems.yearly', 'سنوي'), value: 'yearly' },
+      { label: t('paymentPlans.systems.per_session', 'بالحصة / الجلسة'), value: 'per_session' },
+    ],
+    [t]
+  );
 
   if (!isOpen) return null;
 
@@ -137,7 +224,6 @@ const AddStudentModal = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 relative z-40">
-              {/* استخدام مكون GenderSelect الموحد */}
               <GenderSelect
                 value={formData.gender}
                 onChange={(val) => setFormData({ ...formData, gender: val })}
@@ -256,7 +342,37 @@ const AddStudentModal = ({
             </div>
           </div>
 
-          {/* 3. بيانات ولي الأمر */}
+          {/* 3. الاشتراك وخطة السعر */}
+          <div className="space-y-4 pt-4 border-t border-semantic-borderCard relative z-15">
+            <h3 className="text-xs font-semibold text-semantic-actionPrimary uppercase tracking-wider flex items-center gap-1.5">
+              <CreditCard className="w-4 h-4" />
+              <span>{t('students.subscription_and_plan', 'الاشتراك وخطة السعر')}</span>
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 relative z-20">
+              <div>
+                <Select
+                  label={t('students.select_plan', 'خطة الاشتراك')}
+                  placeholder={t('students.ph_select_plan', 'اختر خطة الأكاديمية...')}
+                  value={formData.plan_id || ''}
+                  onChange={(val) => setFormData({ ...formData, plan_id: val || '' })}
+                  options={planOptions}
+                />
+              </div>
+
+              <div>
+                <Select
+                  label={t('students.subscription_system', 'نظام الاشتراك')}
+                  placeholder={t('students.ph_subscription_system', 'اختر نظام الاشتراك...')}
+                  value={formData.subscription_system || 'monthly'}
+                  onChange={(val) => setFormData({ ...formData, subscription_system: val || 'monthly' })}
+                  options={subscriptionSystemOptions}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 4. بيانات ولي الأمر */}
           <div className="space-y-4 pt-4 border-t border-semantic-borderCard relative z-10">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold text-semantic-actionPrimary uppercase tracking-wider flex items-center gap-1.5">
@@ -305,7 +421,6 @@ const AddStudentModal = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* هاتف ولي الأمر */}
                   <div>
                     <PhoneInput
                       label={t('students.parent_phone', 'هاتف ولي الأمر')}
@@ -320,7 +435,6 @@ const AddStudentModal = ({
                     />
                   </div>
 
-                  {/* واتساب ولي الأمر */}
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       {formData.parent_phone && (
@@ -350,7 +464,7 @@ const AddStudentModal = ({
             )}
           </div>
 
-          {/* 4. ملاحظات */}
+          {/* 5. ملاحظات */}
           <div>
             <label className="block text-xs font-medium text-semantic-textSecondary mb-1.5">
               {t('common.notes', 'ملاحظات إضافية')}
