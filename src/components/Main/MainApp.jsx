@@ -566,7 +566,16 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       case 'payments':
       case 'finance':
         return isStaffOrAdmin
-          ? <Payments students={students} academyId={academyId} currency={currency} />
+          ? (
+            <Payments
+              students={students}
+              academyId={academyId}
+              currency={currency}
+              academyCurrency={currency}
+              academyCountry={countryCode}
+              academyName={preloadedDashboardData.academyName}
+            />
+          )
           : (
             <InteractiveQuran
               academyId={academyId}
