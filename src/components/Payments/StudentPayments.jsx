@@ -5,10 +5,6 @@ import {
   MessageSquare,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
-  Building2,
-  Target,
-  Send,
   DollarSign,
   Layers
 } from 'lucide-react';
@@ -16,8 +12,6 @@ import { supabase } from '@/lib/supabase';
 import { UI } from '@/theme/styles';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
-import Input from '@/components/UI/Input';
-import Modal from '@/components/UI/Modal';
 import { LANGUAGES_MAP, DEFAULT_LANGUAGE } from '@/constants/languages';
 import { getCurrenciesMap } from '@/constants/currencies';
 import {
@@ -35,6 +29,8 @@ import {
 } from '@/utils/paymentsHelpers';
 import { checkAcademyHasActiveYearlySubscription } from '@/utils/subscriptionUtils';
 import PaymentPlansManager from './PaymentPlansManager';
+import CollectPaymentModal from './CollectPaymentModal';
+import PaymentReminderModal from './PaymentReminderModal';
 
 const RTL_LANGUAGES = new Set(['ar', 'ur']);
 
@@ -542,19 +538,6 @@ export default function StudentPayments({
 
   const waChannelsList = getAvailableChannelsForStudent(selectedStudentForWA, t);
 
-  const getWaSendLabel = () => {
-    if (waChannel === 'telegram') {
-      return t('payments.channels.sendTelegram', 'إرسال عبر تليجرام');
-    }
-    if (waChannel === 'email') {
-      return t('payments.channels.sendEmail', 'إرسال عبر البريد الإلكتروني');
-    }
-    if (waChannel === 'copy') {
-      return t('payments.channels.copyMessage', 'نسخ الرسالة');
-    }
-    return t('payments.whatsapp.send', 'إرسال عبر واتساب');
-  };
-
   return (
     <>
       <PageLayout
@@ -789,179 +772,37 @@ export default function StudentPayments({
         )}
       </PageLayout>
 
-      <Modal
+      <CollectPaymentModal
         open={isCollectOpen}
         onClose={() => setIsCollectOpen(false)}
-        title={t('payments.collectModal.title', 'تسجيل دفعة اشتراك')}
-      >
-        <div dir={activeDir} className="space-y-3">
-          <Input
-            label={t('payments.collectModal.studentLabel', 'الطالب')}
-            type="text"
-            disabled
-            value={collectStudent?.name || ''}
-          />
+        activeDir={activeDir}
+        currencySymbol={currencySymbol}
+        collectStudent={collectStudent}
+        collectAmount={collectAmount}
+        onAmountChange={setCollectAmount}
+        collectMethodsList={collectMethodsList}
+        paymentMethod={paymentMethod}
+        onMethodChange={setPaymentMethod}
+        paymentNotes={paymentNotes}
+        onNotesChange={setPaymentNotes}
+        saveError={saveError}
+        saving={saving}
+        onConfirm={handleConfirmCollect}
+      />
 
-          <Input
-            label={t('payments.collectModal.amountLabel', {
-              defaultValue: 'المبلغ المدفوع ({{currency}})',
-              currency: collectStudent?.currency || currencySymbol
-            })}
-            type="number"
-            value={collectAmount}
-            onChange={(e) => setCollectAmount(e.target.value)}
-            style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-success)' }}
-          />
-
-          <div>
-            <label className="block text-xs font-semibold text-semantic-actionPrimary mb-1.5">
-              {t('payments.collectModal.paymentMethod', 'طريقة الدفع')}
-            </label>
-            <div className="flex gap-2 flex-wrap">
-              {collectMethodsList.map((m) => {
-                const isSelected = paymentMethod === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setPaymentMethod(m.id)}
-                    className={`flex-1 min-w-[90px] py-2 px-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-semantic-actionPrimary text-semantic-textPrimary border-semantic-actionPrimary'
-                        : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <Input
-            label={t('payments.collectModal.notesLabel', 'ملاحظات')}
-            as="textarea"
-            value={paymentNotes}
-            onChange={(e) => setPaymentNotes(e.target.value)}
-            rows={2}
-          />
-
-          {saveError && <p className={UI.errorText}>{saveError}</p>}
-
-          <div className="flex items-center gap-2.5 pt-1">
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleConfirmCollect}
-              className={`${UI.btnEmerald} flex-1`}
-            >
-              {saving
-                ? t('payments.collectModal.saving', 'جاري الحفظ...')
-                : t('payments.collectModal.save', 'حفظ الدفعة')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsCollectOpen(false)}
-              className={`${UI.btnSecondary} w-auto px-5`}
-            >
-              {t('common.cancel', 'إلغاء')}
-            </button>
-          </div>
-        </div>
-      </Modal>
-
-      <Modal
+      <PaymentReminderModal
         open={isWhatsAppOpen}
         onClose={() => setIsWhatsAppOpen(false)}
-        title={t('payments.whatsapp.title', 'مراجعة نص الإشعار')}
-      >
-        <div dir={activeDir} className="space-y-3">
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              {
-                id: 'encouraging',
-                label: t('payments.whatsapp.tones.friendly', 'ودية'),
-                icon: Sparkles
-              },
-              {
-                id: 'official',
-                label: t('payments.whatsapp.tones.official', 'رسمية'),
-                icon: Building2
-              },
-              {
-                id: 'direct',
-                label: t('payments.whatsapp.tones.direct', 'مباشرة'),
-                icon: Target
-              }
-            ].map((tItem) => {
-              const IconComponent = tItem.icon;
-              const isSelected = waTone === tItem.id;
-              return (
-                <button
-                  key={tItem.id}
-                  type="button"
-                  onClick={() => handleToneChange(tItem.id)}
-                  className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
-                      : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
-                  }`}
-                >
-                  <IconComponent size={16} />
-                  <span>{tItem.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-semantic-actionPrimary mb-1.5">
-              {t('payments.channels.selectChannel', 'قناة التواصل')}
-            </label>
-            <div className="flex gap-2 flex-wrap">
-              {waChannelsList.map((ch) => {
-                const isSelected = waChannel === ch.id;
-                return (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    onClick={() => setWaChannel(ch.id)}
-                    className={`py-1.5 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-semantic-actionPrimary text-semantic-textPrimary border-semantic-actionPrimary'
-                        : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
-                    }`}
-                  >
-                    {ch.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <Input
-            as="textarea"
-            value={waMessage}
-            onChange={(e) => setWaMessage(e.target.value)}
-            rows={6}
-            style={{ lineHeight: 1.6 }}
-          />
-
-          <div className="flex items-center gap-2.5">
-            <button type="button" onClick={handleSendWA} className={`${UI.btnEmerald} flex-1`}>
-              <Send size={16} />
-              <span>{getWaSendLabel()}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsWhatsAppOpen(false)}
-              className={`${UI.btnSecondary} w-auto px-5`}
-            >
-              {t('common.cancel', 'إلغاء')}
-            </button>
-          </div>
-        </div>
-      </Modal>
+        activeDir={activeDir}
+        waTone={waTone}
+        onToneChange={handleToneChange}
+        waChannelsList={waChannelsList}
+        waChannel={waChannel}
+        onChannelChange={setWaChannel}
+        waMessage={waMessage}
+        onMessageChange={setWaMessage}
+        onSend={handleSendWA}
+      />
     </>
   );
 }
