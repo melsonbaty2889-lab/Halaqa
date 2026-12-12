@@ -1226,6 +1226,7 @@
       "whatsapp": "واتساب"
     },
     "collectModal": {
+      "addRemaining": "إضافة المتبقي (+{{amount}} {{currency}})",
       "amountLabel": "المبلغ المدفوع ({{currency}})",
       "fillFull": "كامل الاشتراك ({{amount}} {{currency}})",
       "fillRemaining": "سداد المتبقي ({{amount}} {{currency}})",
