@@ -349,7 +349,7 @@ const AddStudentModal = ({
               <span>{t('students.subscription_and_plan', 'الاشتراك وخطة السعر')}</span>
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 relative z-20">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 relative z-20">
               <div>
                 <Select
                   label={t('students.select_plan', 'خطة الاشتراك')}
@@ -367,6 +367,21 @@ const AddStudentModal = ({
                   value={formData.subscription_system || 'monthly'}
                   onChange={(val) => setFormData({ ...formData, subscription_system: val || 'monthly' })}
                   options={subscriptionSystemOptions}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-semantic-textSecondary mb-1.5">
+                  {t('students.subscription_fee', 'قيمة الاشتراك')}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={formData.subscription_fee ?? ''}
+                  onChange={(e) => setFormData({ ...formData, subscription_fee: e.target.value })}
+                  placeholder={t('students.ph_subscription_fee', 'مثال: 200')}
+                  className="w-full px-3 py-2 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl text-semantic-textPrimary text-sm focus:outline-none focus:border-semantic-actionPrimary transition-colors"
                 />
               </div>
             </div>
