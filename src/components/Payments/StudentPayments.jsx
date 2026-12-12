@@ -47,7 +47,7 @@ const getPaymentMethodLabel = (methodId, t) => {
   const labels = {
     cash: t('payments.methods.cash', 'نقدي'),
     bank_transfer: t('payments.methods.bankTransfer', 'تحويل بنكي'),
-    credit_card: t('payments.methods.card', 'بطاقة ائتمان'),
+    credit_card: t('payments.methods.card', 'بطاقة'),
     paypal: t('payments.methods.paypal', 'باي بال'),
     stripe: t('payments.methods.stripe', 'سترايب'),
     other: t('payments.methods.other', 'أخرى')
@@ -742,29 +742,35 @@ export default function StudentPayments({
                         </span>
                       </p>
                       {rec && (
-                        <p className="text-[11px] text-semantic-textSecondary mt-0.5 mb-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                          <span className="whitespace-nowrap">
-                            {t('payments.stats.collected', 'إجمالي المدفوع')}:{' '}
-                            <span className="font-semibold text-semantic-success whitespace-nowrap">
-                              {formatMoney(paidAmount, rowCurrency)} {rowCurrency}
-                            </span>
-                          </span>
-                          {isPartial && (
+                        <div className="mt-1 space-y-0.5">
+                          <p className="text-[11px] text-semantic-textSecondary m-0">
                             <span className="whitespace-nowrap">
-                              {'• '}
-                              {t('payments.remaining', 'المتبقي')}:{' '}
-                              <span className="font-semibold text-semantic-error whitespace-nowrap">
-                                {formatMoney(remainingAmount, rowCurrency)} {rowCurrency}
+                              {t('payments.stats.collected', 'إجمالي المدفوع')}:{' '}
+                              <span className="font-semibold text-semantic-success whitespace-nowrap">
+                                {formatMoney(paidAmount, rowCurrency)} {rowCurrency}
                               </span>
                             </span>
+                          </p>
+                          {isPartial && (
+                            <p className="text-[11px] text-semantic-textSecondary m-0">
+                              <span className="whitespace-nowrap">
+                                {t('payments.remaining', 'المتبقي')}:{' '}
+                                <span className="font-semibold text-semantic-error whitespace-nowrap">
+                                  {formatMoney(remainingAmount, rowCurrency)} {rowCurrency}
+                                </span>
+                              </span>
+                            </p>
                           )}
-                        </p>
+                        </div>
                       )}
                       {recordedMethod && (
                         <p className="text-[11px] text-semantic-textSecondary mt-0.5 mb-0">
                           {t('payments.collectModal.paymentMethod', 'طريقة الدفع')}:{' '}
                           <span className="font-semibold text-semantic-textPrimary">
                             {getPaymentMethodLabel(recordedMethod, t)}
+                            {recordedMethod === 'other' && rec?.notes?.trim()
+                              ? ` (${rec.notes.trim()})`
+                              : ''}
                           </span>
                         </p>
                       )}
