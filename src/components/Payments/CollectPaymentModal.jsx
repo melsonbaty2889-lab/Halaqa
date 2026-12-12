@@ -57,6 +57,8 @@ export default function CollectPaymentModal({
               currency: activeCurrency
             })}
             type="number"
+            inputMode="decimal"
+            step="any"
             value={collectAmount}
             onChange={(e) => onAmountChange(e.target.value)}
             style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-success)' }}
@@ -163,4 +165,4 @@ export default function CollectPaymentModal({
       </div>
     </Modal>
   );
-}
+              }
