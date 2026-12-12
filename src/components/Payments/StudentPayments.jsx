@@ -33,6 +33,7 @@ import {
   getAvailableChannelsForStudent,
   dispatchReminderChannel
 } from '@/utils/paymentsHelpers';
+import { checkAcademyHasActiveYearlySubscription } from '@/utils/subscriptionUtils';
 import PaymentPlansManager from './PaymentPlansManager';
 
 const RTL_LANGUAGES = new Set(['ar', 'ur']);
@@ -73,6 +74,7 @@ export default function StudentPayments({
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth());
   const [paymentsData, setPaymentsData] = useState({});
   const [plansData, setPlansData] = useState({});
+  const [hasYearlySubscription, setHasYearlySubscription] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -197,17 +199,30 @@ export default function StudentPayments({
     }
   }, [academyId]);
 
+  const fetchYearlySubscriptionStatus = useCallback(async () => {
+    if (!academyId) {
+      setHasYearlySubscription(false);
+      setShowPlansView(false);
+      return;
+    }
+    const isYearlyActive = await checkAcademyHasActiveYearlySubscription(supabase, academyId);
+    setHasYearlySubscription(isYearlyActive);
+    if (!isYearlyActive) {
+      setShowPlansView(false);
+    }
+  }, [academyId]);
+
   useEffect(() => {
     let active = true;
     const run = async () => {
       if (!active) return;
-      await Promise.all([fetchPayments(), fetchPlans()]);
+      await Promise.all([fetchPayments(), fetchPlans(), fetchYearlySubscriptionStatus()]);
     };
     run();
     return () => {
       active = false;
     };
-  }, [fetchPayments, fetchPlans]);
+  }, [fetchPayments, fetchPlans, fetchYearlySubscriptionStatus]);
 
   const plansMap = useMemo(() => plansData, [plansData]);
 
@@ -215,8 +230,13 @@ export default function StudentPayments({
     if (onRefresh) {
       await onRefresh();
     }
-    await Promise.all([fetchPayments(), fetchPlans()]);
-  }, [onRefresh, fetchPayments, fetchPlans]);
+    await Promise.all([fetchPayments(), fetchPlans(), fetchYearlySubscriptionStatus()]);
+  }, [onRefresh, fetchPayments, fetchPlans, fetchYearlySubscriptionStatus]);
+
+  const handleOpenPlans = useCallback(() => {
+    if (!hasYearlySubscription) return;
+    setShowPlansView(true);
+  }, [hasYearlySubscription]);
 
   const openCollect = (student, record, expected) => {
     if (!academyId) return;
@@ -434,7 +454,7 @@ export default function StudentPayments({
     );
   }
 
-  if (showPlansView) {
+  if (showPlansView && hasYearlySubscription) {
     return (
       <div dir={activeDir} className="space-y-4">
         <div className="flex items-center justify-between gap-2">
@@ -492,8 +512,8 @@ export default function StudentPayments({
           'متابعة المدفوعات والمستحقات الشهرية وإدارة السجلات المالية للأكاديمية'
         )}
         icon={DollarSign}
-        actionButtonText={t('payments.managePlans', 'خطط الأسعار')}
-        onActionButtonClick={() => setShowPlansView(true)}
+        actionButtonText={hasYearlySubscription ? t('payments.managePlans', 'خطط الأسعار') : undefined}
+        onActionButtonClick={hasYearlySubscription ? handleOpenPlans : undefined}
         statsGrid={
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
             <div
@@ -599,16 +619,18 @@ export default function StudentPayments({
               </button>
             </div>
 
-            <div className="relative z-20 col-span-2 md:col-span-1 flex items-center justify-center bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl px-3 h-[44px]">
-              <button
-                type="button"
-                onClick={() => setShowPlansView(true)}
-                className="w-full text-xs font-bold text-semantic-actionPrimary hover:text-semantic-actionPrimaryHover inline-flex items-center justify-center gap-1.5 bg-transparent border-0 cursor-pointer whitespace-nowrap"
-              >
-                <Layers size={14} />
-                <span>{t('payments.managePlans', 'خطط الأسعار')}</span>
-              </button>
-            </div>
+            {hasYearlySubscription && (
+              <div className="relative z-20 col-span-2 md:col-span-1 flex items-center justify-center bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl px-3 h-[44px]">
+                <button
+                  type="button"
+                  onClick={handleOpenPlans}
+                  className="w-full text-xs font-bold text-semantic-actionPrimary hover:text-semantic-actionPrimaryHover inline-flex items-center justify-center gap-1.5 bg-transparent border-0 cursor-pointer whitespace-nowrap"
+                >
+                  <Layers size={14} />
+                  <span>{t('payments.managePlans', 'خطط الأسعار')}</span>
+                </button>
+              </div>
+            )}
           </>
         }
         totalCount={summary.total}
