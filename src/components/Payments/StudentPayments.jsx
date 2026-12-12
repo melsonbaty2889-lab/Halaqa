@@ -694,6 +694,8 @@ export default function StudentPayments({
               const isPartial = checkIsPartial(rec?.status, rec?.amount, expected);
               const rowCurrency = resolveCurrencyCode(s, academyCurrency, t, plansMap);
               const recordedMethod = rec?.payment_method;
+              const paidAmount = rec ? Number(rec.amount) || 0 : 0;
+              const remainingAmount = Math.max(0, expected - paidAmount);
 
               return (
                 <div
@@ -711,6 +713,23 @@ export default function StudentPayments({
                           {formatMoney(expected, rowCurrency)} {rowCurrency}
                         </span>
                       </p>
+                      {rec && (
+                        <p className="text-[11px] text-semantic-textSecondary mt-0.5 mb-0">
+                          {t('payments.stats.collected', 'إجمالي المدفوع')}:{' '}
+                          <span className="font-semibold text-semantic-success">
+                            {formatMoney(paidAmount, rowCurrency)} {rowCurrency}
+                          </span>
+                          {isPartial && (
+                            <>
+                              {' • '}
+                              {t('payments.remaining', 'المتبقي')}:{' '}
+                              <span className="font-semibold text-semantic-error">
+                                {formatMoney(remainingAmount, rowCurrency)} {rowCurrency}
+                              </span>
+                            </>
+                          )}
+                        </p>
+                      )}
                       {recordedMethod && (
                         <p className="text-[11px] text-semantic-textSecondary mt-0.5 mb-0">
                           {t('payments.collectModal.paymentMethod', 'طريقة الدفع')}:{' '}
