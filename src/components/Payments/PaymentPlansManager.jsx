@@ -8,6 +8,7 @@ import Select from '@/components/UI/Select';
 import { LANGUAGES_MAP, DEFAULT_LANGUAGE } from '@/constants/languages';
 import { getCurrencies } from '@/constants/currencies';
 import { resolveCurrencyCode } from '@/utils/paymentsHelpers';
+import { checkAcademyHasActiveYearlySubscription } from '@/utils/subscriptionUtils';
 import {
   CreditCard,
   Plus,
@@ -16,7 +17,8 @@ import {
   AlertCircle,
   Archive,
   Edit3,
-  X
+  X,
+  Lock
 } from 'lucide-react';
 
 const RTL_LANGUAGES = new Set(['ar', 'ur']);
@@ -53,6 +55,8 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
   );
 
   const [plans, setPlans] = useState([]);
+  const [hasYearlySubscription, setHasYearlySubscription] = useState(false);
+  const [checkingSub, setCheckingSub] = useState(true);
   const [editingPlan, setEditingPlan] = useState(null);
   const [nameAr, setNameAr] = useState('');
   const [nameEn, setNameEn] = useState('');
@@ -73,6 +77,29 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
       setCurrency(defaultCurrency);
     }
   }, [defaultCurrency, editingPlan]);
+
+  useEffect(() => {
+    let active = true;
+    const verifySub = async () => {
+      if (!academyId) {
+        if (active) {
+          setHasYearlySubscription(false);
+          setCheckingSub(false);
+        }
+        return;
+      }
+      setCheckingSub(true);
+      const allowed = await checkAcademyHasActiveYearlySubscription(supabase, academyId);
+      if (active) {
+        setHasYearlySubscription(allowed);
+        setCheckingSub(false);
+      }
+    };
+    verifySub();
+    return () => {
+      active = false;
+    };
+  }, [academyId]);
 
   const resetForm = useCallback(() => {
     setEditingPlan(null);
@@ -116,6 +143,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
   }, [fetchPlans]);
 
   const startEditPlan = (plan) => {
+    if (!hasYearlySubscription) return;
     const meta = typeof plan?.metadata === 'object' && plan.metadata !== null ? plan.metadata : {};
     const planNameObj = typeof plan?.name === 'object' && plan.name !== null ? plan.name : {};
     setEditingPlan(plan);
@@ -143,11 +171,22 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
       return;
     }
 
+    if (!hasYearlySubscription) {
+      setMessage({
+        type: 'error',
+        text: t(
+          'paymentPlans.errors.yearlyOnly',
+          'إدارة خطط الأسعار المخصصة متاحة فقط للأكاديميات ذات الاشتراك السنوي النشط.'
+        )
+      });
+      return;
+    }
+
     const numericPrice = parseFloat(price);
     const trimmedAr = nameAr.trim();
     const trimmedEn = nameEn.trim();
 
-    if ((!trimmedAr && !trimmedEn) || !Number.isFinite(numericPrice) || numericPrice <= 0) {
+    if ((!trimmedAr && !trimmedEn) || !Number.isFinite(numericPrice) || numericPrice < 0) {
       setMessage({
         type: 'error',
         text: t('paymentPlans.errors.invalidFields', 'يرجى إدخال اسم الخطة وسعر صحيح.')
@@ -238,7 +277,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
   };
 
   const handleArchivePlan = async (planId) => {
-    if (!academyId || !planId) return;
+    if (!academyId || !planId || !hasYearlySubscription) return;
     setLoading(true);
     setMessage(null);
     try {
@@ -277,6 +316,23 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
     );
   }
 
+  if (!checkingSub && !hasYearlySubscription) {
+    return (
+      <Card dir={activeDir} className="w-full p-6 text-center space-y-2">
+        <Lock className="w-8 h-8 text-semantic-textSecondary mx-auto" />
+        <h3 className="text-sm font-bold text-semantic-textPrimary m-0">
+          {t('paymentPlans.yearlyRestrictedTitle', 'ميزة خطط الأسعار المخصصة للاشتراك السنوي')}
+        </h3>
+        <p className="text-xs text-semantic-textSecondary m-0">
+          {t(
+            'paymentPlans.yearlyRestrictedDesc',
+            'هذه الميزة متاحة فقط للأكاديميات المشتركة في الباقة السنوية النشطة مع المنصة.'
+          )}
+        </p>
+      </Card>
+    );
+  }
+
   return (
     <Card dir={activeDir} className="w-full space-y-6">
       <div className="flex items-center justify-between border-b border-semantic-borderCard pb-4">
@@ -307,7 +363,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
 
       <form
         onSubmit={handleSavePlan}
-        className="bg-semantic-surfaceInput p-4 rounded-xl border border-semantic-borderInput space-y-4"
+        className="bg-semantic-surfaceInput p-3.5 sm:p-4 rounded-xl border border-semantic-borderInput space-y-4"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold text-semantic-actionPrimary">
@@ -331,7 +387,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
           <Input
             label={t('paymentPlans.fields.nameAr', 'اسم الخطة (عربي)')}
             type="text"
@@ -351,11 +407,12 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
           <Input
             label={t('paymentPlans.fields.price', 'السعر')}
             type="number"
             step="0.01"
+            min="0"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
             placeholder="0.00"
@@ -393,7 +450,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
           />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 sm:gap-4">
           <Input
             label={t('paymentPlans.fields.customTrack', 'المسار / البرنامج (اختياري)')}
             type="text"
@@ -422,7 +479,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
           />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5 sm:gap-4 items-center">
           <div className="md:col-span-3">
             <Input
               label={t('paymentPlans.fields.description', 'وصف الخطة / المزايا المشمولة')}
@@ -435,7 +492,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
             />
           </div>
 
-          <label className="inline-flex items-center gap-2 cursor-pointer select-none pt-2 md:pt-5">
+          <label className="inline-flex items-center gap-2 cursor-pointer select-none pt-1 md:pt-5">
             <input
               type="checkbox"
               checked={isActive}
@@ -451,7 +508,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
         <button
           type="submit"
           disabled={loading}
-          className={`${UI.btnEmerald} w-auto px-5`}
+          className={`${UI.btnEmerald} w-full sm:w-auto px-5`}
         >
           <Save className="w-4 h-4" />
           <span>
