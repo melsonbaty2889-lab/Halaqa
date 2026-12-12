@@ -117,41 +117,35 @@ export const formatPaymentAmount = (amount, currencyCode, locale = 'en-US') => {
 };
 
 export const getPaymentMethodsForContext = ({ countryCode, academyMethods, t }) => {
-  if (Array.isArray(academyMethods) && academyMethods.length > 0) {
-    return academyMethods;
-  }
-
-  const countryMethodsMap = {
-    EG: [
-      { id: 'cash', label: t('payments.methods.cash', 'نقدي') },
-      { id: 'bank_transfer', label: t('payments.methods.bankTransfer', 'تحويل بنكي') },
-      { id: 'credit_card', label: t('payments.methods.card', 'بطاقة') },
-      { id: 'other', label: t('payments.methods.other', 'أخرى') },
-    ],
-    SA: [
-      { id: 'bank_transfer', label: t('payments.methods.bankTransfer', 'تحويل بنكي') },
-      { id: 'cash', label: t('payments.methods.cash', 'نقدي') },
-      { id: 'credit_card', label: t('payments.methods.card', 'بطاقة') },
-      { id: 'other', label: t('payments.methods.other', 'أخرى') },
-    ],
-    AE: [
-      { id: 'bank_transfer', label: t('payments.methods.bankTransfer', 'تحويل بنكي') },
-      { id: 'credit_card', label: t('payments.methods.card', 'بطاقة') },
-      { id: 'cash', label: t('payments.methods.cash', 'نقدي') },
-      { id: 'other', label: t('payments.methods.other', 'أخرى') },
-    ],
-  };
-
-  if (countryCode && countryMethodsMap[countryCode]) {
-    return countryMethodsMap[countryCode];
-  }
-
-  return [
+  const allDbMethods = [
     { id: 'cash', label: t('payments.methods.cash', 'نقدي') },
     { id: 'bank_transfer', label: t('payments.methods.bankTransfer', 'تحويل بنكي') },
-    { id: 'credit_card', label: t('payments.methods.card', 'بطاقة') },
+    { id: 'credit_card', label: t('payments.methods.card', 'بطاقة ائتمان') },
+    { id: 'paypal', label: t('payments.methods.paypal', 'باي بال') },
+    { id: 'stripe', label: t('payments.methods.stripe', 'سترايب') },
     { id: 'other', label: t('payments.methods.other', 'أخرى') },
   ];
+
+  const allowedIds = new Set(allDbMethods.map((m) => m.id));
+
+  if (Array.isArray(academyMethods) && academyMethods.length > 0) {
+    const customValid = academyMethods
+      .map((m) => (typeof m === 'string' ? { id: m, label: m } : m))
+      .filter((m) => m && allowedIds.has(m.id))
+      .map((m) => {
+        const defaultItem = allDbMethods.find((item) => item.id === m.id);
+        return {
+          id: m.id,
+          label: m.label || defaultItem?.label || m.id,
+        };
+      });
+
+    if (customValid.length > 0) {
+      return customValid;
+    }
+  }
+
+  return allDbMethods;
 };
 
 export const buildPaymentReminderMessage = ({
