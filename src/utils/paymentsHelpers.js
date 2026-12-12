@@ -4,10 +4,37 @@ import { getSubscriptionReminderTemplate } from './whatsappTemplates';
 import { getCurrenciesMap } from '@/constants/currencies';
 import { COUNTRIES_MAP } from '@/constants/countries';
 
-export const checkIsPaid = (status) => status === 'paid' || status === 'مدفوع';
+export const checkIsPaid = (status, amount = 0, expectedFee = 0) => {
+  if (status === 'completed' || status === 'paid' || status === 'مدفوع') {
+    return true;
+  }
+  const paidNum = Number(amount);
+  const expectedNum = Number(expectedFee);
+  return (
+    Number.isFinite(paidNum) &&
+    Number.isFinite(expectedNum) &&
+    expectedNum > 0 &&
+    paidNum >= expectedNum
+  );
+};
 
-export const checkIsPartial = (status) =>
-  status === 'partially_paid' || status === 'مدفوع جزئياً';
+export const checkIsPartial = (status, amount = 0, expectedFee = 0) => {
+  if (status === 'completed' || status === 'paid' || status === 'مدفوع') {
+    return false;
+  }
+  if (status === 'partially_paid' || status === 'مدفوع جزئياً') {
+    return true;
+  }
+  const paidNum = Number(amount);
+  const expectedNum = Number(expectedFee);
+  if (!Number.isFinite(paidNum) || paidNum <= 0) {
+    return false;
+  }
+  if (Number.isFinite(expectedNum) && expectedNum > 0) {
+    return paidNum < expectedNum;
+  }
+  return true;
+};
 
 const resolvePlanRecord = (student, plansMap = {}) => {
   if (!student) return null;
@@ -98,20 +125,20 @@ export const getPaymentMethodsForContext = ({ countryCode, academyMethods, t }) 
     EG: [
       { id: 'cash', label: t('payments.methods.cash', 'نقدي') },
       { id: 'bank_transfer', label: t('payments.methods.bankTransfer', 'تحويل بنكي') },
-      { id: 'instant_transfer', label: t('payments.methods.instantTransfer', 'تحويل فوري') },
-      { id: 'mobile_wallet', label: t('payments.methods.mobileWallet', 'محفظة إلكترونية') },
+      { id: 'credit_card', label: t('payments.methods.card', 'بطاقة') },
+      { id: 'other', label: t('payments.methods.other', 'أخرى') },
     ],
     SA: [
       { id: 'bank_transfer', label: t('payments.methods.bankTransfer', 'تحويل بنكي') },
-      { id: 'instant_transfer', label: t('payments.methods.instantTransfer', 'تحويل فوري') },
       { id: 'cash', label: t('payments.methods.cash', 'نقدي') },
-      { id: 'card', label: t('payments.methods.card', 'بطاقة') },
+      { id: 'credit_card', label: t('payments.methods.card', 'بطاقة') },
+      { id: 'other', label: t('payments.methods.other', 'أخرى') },
     ],
     AE: [
       { id: 'bank_transfer', label: t('payments.methods.bankTransfer', 'تحويل بنكي') },
-      { id: 'instant_transfer', label: t('payments.methods.instantTransfer', 'تحويل فوري') },
-      { id: 'card', label: t('payments.methods.card', 'بطاقة') },
+      { id: 'credit_card', label: t('payments.methods.card', 'بطاقة') },
       { id: 'cash', label: t('payments.methods.cash', 'نقدي') },
+      { id: 'other', label: t('payments.methods.other', 'أخرى') },
     ],
   };
 
@@ -122,7 +149,7 @@ export const getPaymentMethodsForContext = ({ countryCode, academyMethods, t }) 
   return [
     { id: 'cash', label: t('payments.methods.cash', 'نقدي') },
     { id: 'bank_transfer', label: t('payments.methods.bankTransfer', 'تحويل بنكي') },
-    { id: 'card', label: t('payments.methods.card', 'بطاقة') },
+    { id: 'credit_card', label: t('payments.methods.card', 'بطاقة') },
     { id: 'other', label: t('payments.methods.other', 'أخرى') },
   ];
 };
