@@ -1241,6 +1241,7 @@
       "resetAmount": "تصفير السداد",
       "save": "حفظ الدفعة",
       "saveCollection": "حفظ التحصيل",
+      "savedSuccess": "تم حفظ الدفعة وتحديث السجل المالي",
       "saving": "جاري الحفظ...",
       "studentLabel": "الطالب",
       "studentPrefix": "الطالب:",
