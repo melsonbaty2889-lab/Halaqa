@@ -79,3 +79,31 @@ export function getAcademySubscriptionInfo(academy, t = (k) => k) {
     priceFormatted: formatCurrencyAmount(price, currency, t),
   };
 }
+
+/**
+ * 🔒 التحقق من قاعدة البيانات (saas_subscriptions) هل للأكاديمية اشتراك سنوي نشط وغير منتهٍ
+ */
+export async function checkAcademyHasActiveYearlySubscription(supabaseClient, academyId) {
+  if (!supabaseClient || !academyId) return false;
+
+  try {
+    const { data, error } = await supabaseClient
+      .from('saas_subscriptions')
+      .select('plan_duration, status, expires_at')
+      .eq('academy_id', academyId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !data) return false;
+
+    const isYearly = data.plan_duration === 'yearly';
+    const isActive = data.status === 'active';
+    const isNotExpired =
+      !data.expires_at || new Date(data.expires_at).getTime() > Date.now();
+
+    return Boolean(isYearly && isActive && isNotExpired);
+  } catch {
+    return false;
+  }
+}
