@@ -96,6 +96,7 @@ export default function StudentPayments({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [toastMessage, setToastMessage] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [showPlansView, setShowPlansView] = useState(false);
@@ -111,6 +112,14 @@ export default function StudentPayments({
   const [waMessage, setWaMessage] = useState('');
   const [waTone, setWaTone] = useState('encouraging');
   const [waChannel, setWaChannel] = useState('whatsapp');
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const timer = setTimeout(() => {
+      setToastMessage('');
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [toastMessage]);
 
   const academyStudents = useMemo(() => {
     if (!Array.isArray(students) || !academyId) return [];
@@ -154,6 +163,7 @@ export default function StudentPayments({
       const rowCurrency = resolveCurrencyCode(student, academyCurrency, t, plansMap);
       const paidAmount = rec ? Number(rec.amount) || 0 : 0;
       const remainingAmount = Math.max(0, expected - paidAmount);
+      const notesText = (rec?.notes || '').trim();
 
       return {
         student,
@@ -165,7 +175,8 @@ export default function StudentPayments({
         rowCurrency,
         recordedMethod: rec?.payment_method,
         paidAmount,
-        remainingAmount
+        remainingAmount,
+        notesText
       };
     },
     [paymentsData, plansMap, academyCurrency, t, getStudentName]
@@ -380,6 +391,9 @@ export default function StudentPayments({
           );
         }
         setIsCollectOpen(false);
+        setToastMessage(
+          t('payments.collectModal.savedSuccess', 'تم حفظ الدفعة وتحديث السجل المالي')
+        );
       }
     } catch (err) {
       setSaveError(
@@ -722,7 +736,8 @@ export default function StudentPayments({
                 rowCurrency,
                 recordedMethod,
                 paidAmount,
-                remainingAmount
+                remainingAmount,
+                notesText
               } = row;
 
               return (
@@ -768,9 +783,14 @@ export default function StudentPayments({
                           {t('payments.collectModal.paymentMethod', 'طريقة الدفع')}:{' '}
                           <span className="font-semibold text-semantic-textPrimary">
                             {getPaymentMethodLabel(recordedMethod, t)}
-                            {recordedMethod === 'other' && rec?.notes?.trim()
-                              ? ` (${rec.notes.trim()})`
-                              : ''}
+                          </span>
+                        </p>
+                      )}
+                      {notesText && (
+                        <p className="text-[11px] text-semantic-textSecondary mt-0.5 mb-0 truncate">
+                          {t('payments.collectModal.notesLabel', 'ملاحظات')}:{' '}
+                          <span className="font-semibold text-semantic-textPrimary">
+                            {notesText}
                           </span>
                         </p>
                       )}
@@ -826,6 +846,23 @@ export default function StudentPayments({
           </div>
         )}
       </PageLayout>
+
+      {toastMessage && (
+        <div
+          dir={activeDir}
+          role="status"
+          className="fixed bottom-20 start-4 end-4 sm:start-auto sm:end-6 sm:bottom-6 z-50 max-w-sm bg-semantic-surfaceCard border border-semantic-successBorder text-semantic-success px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold flex items-center justify-between gap-2"
+        >
+          <span>{toastMessage}</span>
+          <button
+            type="button"
+            onClick={() => setToastMessage('')}
+            className="text-semantic-textSecondary hover:text-semantic-textPrimary bg-transparent border-0 cursor-pointer text-xs font-bold"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       <CollectPaymentModal
         open={isCollectOpen}
