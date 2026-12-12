@@ -30,15 +30,9 @@ const resolvePlanRecord = (student, plansMap = {}) => {
 export const getExpectedFee = (student, plansMap = {}) => {
   if (!student) return 0;
   const linkedPlan = resolvePlanRecord(student, plansMap);
-  const rawFee =
-    linkedPlan?.price ??
-    student.monthly_fee ??
-    student.fee ??
-    student.subscription_fee ??
-    student.plan_price ??
-    0;
+  const rawFee = linkedPlan?.price ?? 0;
   const num = Number(rawFee);
-  return Number.isFinite(num) && num > 0 ? num : 0;
+  return Number.isFinite(num) && num >= 0 ? num : 0;
 };
 
 export const resolveStudentName = (student, lang = 'ar', fallback = '') => {
@@ -56,12 +50,13 @@ export const resolveCountryCode = (student, academyCountry) => {
 export const resolveCurrencyCode = (student, academyCurrency, t, plansMap = {}) => {
   const map = getCurrenciesMap(t);
   const linkedPlan = resolvePlanRecord(student, plansMap);
+
   const candidate =
-    student?.currency ||
     linkedPlan?.currency ||
     academyCurrency ||
     (typeof window !== 'undefined' ? localStorage.getItem('app_currency') : '') ||
     '';
+
   const code = String(candidate).trim().toUpperCase();
   if (code && map[code]) return code;
   return code || 'USD';
@@ -87,20 +82,20 @@ export const getPaymentMethodsForContext = ({ countryCode, academyMethods, t }) 
       { id: 'cash', label: t('payments.methods.cash', 'نقدي') },
       { id: 'bank_transfer', label: t('payments.methods.bankTransfer', 'تحويل بنكي') },
       { id: 'instant_transfer', label: t('payments.methods.instantTransfer', 'تحويل فوري') },
-      { id: 'mobile_wallet', label: t('payments.methods.mobileWallet', 'محفظة إلكترونية') }
+      { id: 'mobile_wallet', label: t('payments.methods.mobileWallet', 'محفظة إلكترونية') },
     ],
     SA: [
       { id: 'bank_transfer', label: t('payments.methods.bankTransfer', 'تحويل بنكي') },
       { id: 'instant_transfer', label: t('payments.methods.instantTransfer', 'تحويل فوري') },
       { id: 'cash', label: t('payments.methods.cash', 'نقدي') },
-      { id: 'card', label: t('payments.methods.card', 'بطاقة') }
+      { id: 'card', label: t('payments.methods.card', 'بطاقة') },
     ],
     AE: [
       { id: 'bank_transfer', label: t('payments.methods.bankTransfer', 'تحويل بنكي') },
       { id: 'instant_transfer', label: t('payments.methods.instantTransfer', 'تحويل فوري') },
       { id: 'card', label: t('payments.methods.card', 'بطاقة') },
-      { id: 'cash', label: t('payments.methods.cash', 'نقدي') }
-    ]
+      { id: 'cash', label: t('payments.methods.cash', 'نقدي') },
+    ],
   };
 
   if (countryCode && countryMethodsMap[countryCode]) {
@@ -111,7 +106,7 @@ export const getPaymentMethodsForContext = ({ countryCode, academyMethods, t }) 
     { id: 'cash', label: t('payments.methods.cash', 'نقدي') },
     { id: 'bank_transfer', label: t('payments.methods.bankTransfer', 'تحويل بنكي') },
     { id: 'card', label: t('payments.methods.card', 'بطاقة') },
-    { id: 'other', label: t('payments.methods.other', 'أخرى') }
+    { id: 'other', label: t('payments.methods.other', 'أخرى') },
   ];
 };
 
@@ -122,7 +117,7 @@ export const buildPaymentReminderMessage = ({
   tone = 'encouraging',
   academyName = '',
   isRtl = true,
-  t
+  t,
 }) => {
   const baseTemplate = getSubscriptionReminderTemplate(
     student,
@@ -169,14 +164,14 @@ export const getAvailableChannelsForStudent = (student, t) => {
   if (cleanPhone.length >= 7) {
     channels.push({
       id: 'whatsapp',
-      label: typeof t === 'function' ? t('payments.channels.whatsapp', 'واتساب') : 'واتساب'
+      label: typeof t === 'function' ? t('payments.channels.whatsapp', 'واتساب') : 'واتساب',
     });
   }
 
   if (telegramHandle) {
     channels.push({
       id: 'telegram',
-      label: typeof t === 'function' ? t('payments.channels.telegram', 'تليجرام') : 'تليجرام'
+      label: typeof t === 'function' ? t('payments.channels.telegram', 'تليجرام') : 'تليجرام',
     });
   }
 
@@ -186,13 +181,13 @@ export const getAvailableChannelsForStudent = (student, t) => {
       label:
         typeof t === 'function'
           ? t('payments.channels.email', 'البريد الإلكتروني')
-          : 'البريد الإلكتروني'
+          : 'البريد الإلكتروني',
     });
   }
 
   channels.push({
     id: 'copy',
-    label: typeof t === 'function' ? t('payments.channels.copy', 'نسخ النص') : 'نسخ النص'
+    label: typeof t === 'function' ? t('payments.channels.copy', 'نسخ النص') : 'نسخ النص',
   });
 
   return channels;
@@ -203,7 +198,7 @@ export const dispatchReminderChannel = async ({
   student,
   countryCode,
   messageText,
-  subjectText = ''
+  subjectText = '',
 }) => {
   const encodedText = encodeURIComponent(messageText || '');
 
