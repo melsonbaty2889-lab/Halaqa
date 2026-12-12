@@ -18,6 +18,7 @@ export interface StudentFormData {
   memorization_system: string;
   plan_id: string;
   subscription_system: string;
+  subscription_fee: string;
   parent_id: string;
   parent_name: string;
   parent_phone_country: string;
@@ -46,7 +47,7 @@ export interface StudentToEdit {
   parent_name?: string | null;
   parent_phone?: string | null;
   parent_whatsapp?: string | null;
-  notes?: { text?: string } | string | null;
+  notes?: { text?: string; subscription_fee?: number | string | null } | string | null;
   [key: string]: any;
 }
 
@@ -84,6 +85,7 @@ const initialFormState: StudentFormData = {
   memorization_system: '',
   plan_id: '',
   subscription_system: 'monthly',
+  subscription_fee: '',
   parent_id: '',
   parent_name: '',
   parent_phone_country: '',
@@ -159,6 +161,11 @@ export const useStudentForm = ({
       const phoneParsed = getCountryCodeFromDial(rawPhone);
       const whatsappParsed = getCountryCodeFromDial(rawWhatsapp);
 
+      const savedFee =
+        notesObj?.subscription_fee !== undefined && notesObj?.subscription_fee !== null
+          ? String(notesObj.subscription_fee)
+          : '';
+
       if (isMounted.current) {
         setFormData({
           name: nameObj,
@@ -172,6 +179,7 @@ export const useStudentForm = ({
           memorization_system: studentToEdit.memorization_system || '',
           plan_id: studentToEdit.plan_id || '',
           subscription_system: studentToEdit.subscription_system || 'monthly',
+          subscription_fee: savedFee,
           parent_id: studentToEdit.parent_id || studentToEdit.parents?.id || '',
           parent_name: studentToEdit.parent_name || studentToEdit.parents?.name || '',
           parent_phone_country: phoneParsed.code,
@@ -330,12 +338,33 @@ export const useStudentForm = ({
         }
       }
 
-      const notesPayload: Record<string, any> = {};
+      const existingNotes =
+        typeof studentToEdit?.notes === 'object' && studentToEdit.notes !== null
+          ? { ...studentToEdit.notes }
+          : {};
+
+      const notesPayload: Record<string, any> = {
+        ...existingNotes,
+      };
+
       if (formData.notes_text.trim()) {
         notesPayload.text = formData.notes_text.trim();
+      } else {
+        delete notesPayload.text;
       }
+
       if (showParentFields && fullWhatsapp) {
         notesPayload.parent_whatsapp = fullWhatsapp;
+      }
+
+      const trimmedFee = String(formData.subscription_fee ?? '').trim();
+      if (trimmedFee !== '') {
+        const parsedFee = Number(trimmedFee);
+        if (Number.isFinite(parsedFee) && parsedFee >= 0) {
+          notesPayload.subscription_fee = parsedFee;
+        }
+      } else {
+        delete notesPayload.subscription_fee;
       }
 
       const payload: Record<string, any> = {
