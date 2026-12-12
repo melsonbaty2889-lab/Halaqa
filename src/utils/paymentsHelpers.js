@@ -30,8 +30,25 @@ const resolvePlanRecord = (student, plansMap = {}) => {
 export const getExpectedFee = (student, plansMap = {}) => {
   if (!student) return 0;
   const linkedPlan = resolvePlanRecord(student, plansMap);
-  const rawFee = linkedPlan?.price ?? 0;
-  const num = Number(rawFee);
+  if (linkedPlan && linkedPlan.price !== undefined && linkedPlan.price !== null) {
+    const planNum = Number(linkedPlan.price);
+    return Number.isFinite(planNum) && planNum >= 0 ? planNum : 0;
+  }
+
+  const notesObj =
+    typeof student.notes === 'string'
+      ? (() => {
+          try {
+            return JSON.parse(student.notes);
+          } catch {
+            return null;
+          }
+        })()
+      : student.notes;
+
+  const rawNoteFee =
+    notesObj && typeof notesObj === 'object' ? notesObj.subscription_fee : undefined;
+  const num = Number(rawNoteFee);
   return Number.isFinite(num) && num >= 0 ? num : 0;
 };
 
