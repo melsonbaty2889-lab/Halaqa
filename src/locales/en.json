@@ -1019,10 +1019,13 @@
     },
     "collectModal": {
       "amountLabel": "المبلغ المدفوع ({{currency}})",
+      "fillFull": "كامل الاشتراك ({{amount}} {{currency}})",
+      "fillRemaining": "سداد المتبقي ({{amount}} {{currency}})",
       "fullAmount": "كامل المبلغ",
       "modalTitle": "تسجيل وتحصيل الاشتراك",
       "notesLabel": "ملاحظات",
       "notesPlaceholder": "أدخل أي ملاحظات إن وجدت...",
+      "overExpectedWarning": "تنبيه: المبلغ المدخل أكبر من قيمة الاشتراك المعتادة ({{expected}} {{currency}}). سيتم حفظه كما هو.",
       "paymentMethod": "طريقة الدفع",
       "receivedAmount": "المبلغ المستلم ({{currency}})",
       "resetAmount": "تصفير السداد",
