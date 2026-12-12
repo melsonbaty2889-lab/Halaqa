@@ -143,6 +143,34 @@ export default function StudentPayments({
     [currencySymbol, currenciesMap]
   );
 
+  const plansMap = useMemo(() => plansData, [plansData]);
+
+  const buildStudentPaymentRow = useCallback(
+    (student) => {
+      const rec = paymentsData[student.id];
+      const expected = getExpectedFee(student, plansMap);
+      const isPaid = checkIsPaid(rec?.status, rec?.amount, expected);
+      const isPartial = checkIsPartial(rec?.status, rec?.amount, expected);
+      const rowCurrency = resolveCurrencyCode(student, academyCurrency, t, plansMap);
+      const paidAmount = rec ? Number(rec.amount) || 0 : 0;
+      const remainingAmount = Math.max(0, expected - paidAmount);
+
+      return {
+        student,
+        name: getStudentName(student),
+        rec,
+        expected,
+        isPaid,
+        isPartial,
+        rowCurrency,
+        recordedMethod: rec?.payment_method,
+        paidAmount,
+        remainingAmount
+      };
+    },
+    [paymentsData, plansMap, academyCurrency, t, getStudentName]
+  );
+
   const changeMonth = (delta) => {
     const [year, month] = selectedMonth.split('-').map(Number);
     const date = new Date(year, month - 1 + delta, 1);
@@ -246,8 +274,6 @@ export default function StudentPayments({
       active = false;
     };
   }, [fetchPayments, fetchPlans, fetchYearlySubscriptionStatus]);
-
-  const plansMap = useMemo(() => plansData, [plansData]);
 
   const handleRefreshAll = useCallback(async () => {
     if (onRefresh) {
@@ -426,6 +452,11 @@ export default function StudentPayments({
     setIsWhatsAppOpen(false);
   };
 
+  const studentRows = useMemo(
+    () => academyStudents.map((s) => buildStudentPaymentRow(s)),
+    [academyStudents, buildStudentPaymentRow]
+  );
+
   const summary = useMemo(() => {
     let totalCollected = 0;
     let totalPending = 0;
@@ -433,53 +464,46 @@ export default function StudentPayments({
     let partialCount = 0;
     let pendingCount = 0;
 
-    academyStudents.forEach((s) => {
-      const rec = paymentsData[s.id];
-      const expected = getExpectedFee(s, plansMap);
-      if (checkIsPaid(rec?.status, rec?.amount, expected)) {
+    studentRows.forEach((row) => {
+      if (row.isPaid) {
         paidCount += 1;
-        totalCollected += Number(rec.amount) || expected;
-      } else if (checkIsPartial(rec?.status, rec?.amount, expected)) {
+        totalCollected += row.rec ? row.paidAmount || row.expected : row.expected;
+      } else if (row.isPartial) {
         partialCount += 1;
-        const paidPart = Number(rec.amount) || 0;
-        totalCollected += paidPart;
-        totalPending += Math.max(0, expected - paidPart);
+        totalCollected += row.paidAmount;
+        totalPending += row.remainingAmount;
       } else {
         pendingCount += 1;
-        totalPending += expected;
+        totalPending += row.expected;
       }
     });
 
     return {
-      total: academyStudents.length,
+      total: studentRows.length,
       paidCount,
       partialCount,
       pendingCount,
       totalCollected,
       totalPending
     };
-  }, [academyStudents, paymentsData, plansMap]);
+  }, [studentRows]);
 
-  const filteredStudents = useMemo(() => {
+  const filteredRows = useMemo(() => {
     const q = searchTerm.toLowerCase().trim();
-    return academyStudents.filter((s) => {
-      const rec = paymentsData[s.id];
-      const expected = getExpectedFee(s, plansMap);
-      const name = getStudentName(s);
+    const rawPhoneQuery = searchTerm.trim();
+
+    return studentRows.filter((row) => {
       const matchesSearch =
         !q ||
-        name.toLowerCase().includes(q) ||
-        (s.phone || '').includes(searchTerm.trim());
+        row.name.toLowerCase().includes(q) ||
+        (row.student.phone || '').includes(rawPhoneQuery);
 
-      const isPaid = checkIsPaid(rec?.status, rec?.amount, expected);
-      const isPartial = checkIsPartial(rec?.status, rec?.amount, expected);
-
-      if (statusFilter === 'paid') return matchesSearch && isPaid;
-      if (statusFilter === 'partial') return matchesSearch && isPartial;
-      if (statusFilter === 'pending') return matchesSearch && !isPaid && !isPartial;
+      if (statusFilter === 'paid') return matchesSearch && row.isPaid;
+      if (statusFilter === 'partial') return matchesSearch && row.isPartial;
+      if (statusFilter === 'pending') return matchesSearch && !row.isPaid && !row.isPartial;
       return matchesSearch;
     });
-  }, [academyStudents, paymentsData, plansMap, searchTerm, statusFilter, getStudentName]);
+  }, [studentRows, searchTerm, statusFilter]);
 
   const resetFilters = () => {
     setSearchTerm('');
@@ -669,7 +693,7 @@ export default function StudentPayments({
           </>
         }
         totalCount={summary.total}
-        filteredCount={filteredStudents.length}
+        filteredCount={filteredRows.length}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={resetFilters}
         onRefresh={handleRefreshAll}
@@ -678,7 +702,7 @@ export default function StudentPayments({
         isRtl={isRtl}
         t={t}
       >
-        {filteredStudents.length === 0 ? (
+        {filteredRows.length === 0 ? (
           <div className="text-center py-12 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard space-y-2">
             <DollarSign className="w-10 h-10 text-semantic-textSecondary mx-auto" />
             <p className="text-semantic-textPrimary font-medium text-sm">
@@ -687,15 +711,19 @@ export default function StudentPayments({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 relative z-0">
-            {filteredStudents.map((s) => {
-              const rec = paymentsData[s.id];
-              const expected = getExpectedFee(s, plansMap);
-              const isPaid = checkIsPaid(rec?.status, rec?.amount, expected);
-              const isPartial = checkIsPartial(rec?.status, rec?.amount, expected);
-              const rowCurrency = resolveCurrencyCode(s, academyCurrency, t, plansMap);
-              const recordedMethod = rec?.payment_method;
-              const paidAmount = rec ? Number(rec.amount) || 0 : 0;
-              const remainingAmount = Math.max(0, expected - paidAmount);
+            {filteredRows.map((row) => {
+              const {
+                student: s,
+                name,
+                rec,
+                expected,
+                isPaid,
+                isPartial,
+                rowCurrency,
+                recordedMethod,
+                paidAmount,
+                remainingAmount
+              } = row;
 
               return (
                 <div
@@ -705,28 +733,30 @@ export default function StudentPayments({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <h3 className="text-sm font-extrabold text-semantic-textPrimary truncate m-0">
-                        {getStudentName(s)}
+                        {name}
                       </h3>
                       <p className="text-xs font-bold text-semantic-textSecondary mt-1 mb-0">
                         {t('payments.table.fee', 'قيمة الاشتراك')}:{' '}
-                        <span className="text-semantic-actionPrimary">
+                        <span className="text-semantic-actionPrimary whitespace-nowrap">
                           {formatMoney(expected, rowCurrency)} {rowCurrency}
                         </span>
                       </p>
                       {rec && (
-                        <p className="text-[11px] text-semantic-textSecondary mt-0.5 mb-0">
-                          {t('payments.stats.collected', 'إجمالي المدفوع')}:{' '}
-                          <span className="font-semibold text-semantic-success">
-                            {formatMoney(paidAmount, rowCurrency)} {rowCurrency}
+                        <p className="text-[11px] text-semantic-textSecondary mt-0.5 mb-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                          <span className="whitespace-nowrap">
+                            {t('payments.stats.collected', 'إجمالي المدفوع')}:{' '}
+                            <span className="font-semibold text-semantic-success whitespace-nowrap">
+                              {formatMoney(paidAmount, rowCurrency)} {rowCurrency}
+                            </span>
                           </span>
                           {isPartial && (
-                            <>
-                              {' • '}
+                            <span className="whitespace-nowrap">
+                              {'• '}
                               {t('payments.remaining', 'المتبقي')}:{' '}
-                              <span className="font-semibold text-semantic-error">
+                              <span className="font-semibold text-semantic-error whitespace-nowrap">
                                 {formatMoney(remainingAmount, rowCurrency)} {rowCurrency}
                               </span>
-                            </>
+                            </span>
                           )}
                         </p>
                       )}
