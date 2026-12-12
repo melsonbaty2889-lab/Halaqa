@@ -36,6 +36,14 @@ export default function CollectPaymentModal({
       ? Math.max(0, expectedNum - existingAmountNum)
       : 0;
 
+  const handleAddRemaining = () => {
+    if (remainingAmount <= 0) return;
+    const currentNum = parseFloat(collectAmount);
+    const baseNum = Number.isFinite(currentNum) && currentNum > 0 ? currentNum : existingAmountNum;
+    const nextTotal = Math.min(expectedNum, baseNum + remainingAmount);
+    onAmountChange(String(nextTotal > 0 ? nextTotal : remainingAmount));
+  };
+
   return (
     <Modal
       open={open}
@@ -59,6 +67,7 @@ export default function CollectPaymentModal({
             type="number"
             inputMode="decimal"
             step="any"
+            disabled={saving}
             value={collectAmount}
             onChange={(e) => onAmountChange(e.target.value)}
             style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-success)' }}
@@ -69,11 +78,12 @@ export default function CollectPaymentModal({
               {remainingAmount > 0 && (
                 <button
                   type="button"
-                  onClick={() => onAmountChange(String(remainingAmount))}
-                  className="px-2.5 py-1 rounded-lg border border-semantic-borderInput bg-semantic-surfaceInput hover:border-semantic-actionPrimary text-[11px] font-bold text-semantic-textPrimary transition-all cursor-pointer"
+                  disabled={saving}
+                  onClick={handleAddRemaining}
+                  className="px-2.5 py-1 rounded-lg border border-semantic-borderInput bg-semantic-surfaceInput hover:border-semantic-actionPrimary disabled:opacity-50 disabled:pointer-events-none text-[11px] font-bold text-semantic-textPrimary transition-all cursor-pointer"
                 >
-                  {t('payments.collectModal.fillRemaining', {
-                    defaultValue: 'سداد المتبقي ({{amount}} {{currency}})',
+                  {t('payments.collectModal.addRemaining', {
+                    defaultValue: 'إضافة المتبقي (+{{amount}} {{currency}})',
                     amount: remainingAmount,
                     currency: activeCurrency
                   })}
@@ -83,8 +93,9 @@ export default function CollectPaymentModal({
               {expectedNum > 0 && (
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={() => onAmountChange(String(expectedNum))}
-                  className="px-2.5 py-1 rounded-lg border border-semantic-borderInput bg-semantic-surfaceInput hover:border-semantic-actionPrimary text-[11px] font-bold text-semantic-textSecondary hover:text-semantic-textPrimary transition-all cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg border border-semantic-borderInput bg-semantic-surfaceInput hover:border-semantic-actionPrimary disabled:opacity-50 disabled:pointer-events-none text-[11px] font-bold text-semantic-textSecondary hover:text-semantic-textPrimary transition-all cursor-pointer"
                 >
                   {t('payments.collectModal.fillFull', {
                     defaultValue: 'كامل الاشتراك ({{amount}} {{currency}})',
@@ -119,8 +130,9 @@ export default function CollectPaymentModal({
                 <button
                   key={m.id}
                   type="button"
+                  disabled={saving}
                   onClick={() => onMethodChange(m.id)}
-                  className={`flex-1 min-w-[90px] py-2 px-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                  className={`flex-1 min-w-[90px] py-2 px-2.5 rounded-xl border text-xs font-semibold disabled:opacity-50 disabled:pointer-events-none transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-semantic-actionPrimary text-semantic-textPrimary border-semantic-actionPrimary'
                       : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
@@ -136,6 +148,7 @@ export default function CollectPaymentModal({
         <Input
           label={t('payments.collectModal.notesLabel', 'ملاحظات')}
           as="textarea"
+          disabled={saving}
           value={paymentNotes}
           onChange={(e) => onNotesChange(e.target.value)}
           rows={2}
@@ -156,6 +169,7 @@ export default function CollectPaymentModal({
           </button>
           <button
             type="button"
+            disabled={saving}
             onClick={onClose}
             className={`${UI.btnSecondary} w-auto px-5`}
           >
@@ -165,4 +179,4 @@ export default function CollectPaymentModal({
       </div>
     </Modal>
   );
-              }
+        }
