@@ -38,6 +38,27 @@ import PaymentPlansManager from './PaymentPlansManager';
 
 const RTL_LANGUAGES = new Set(['ar', 'ur']);
 
+const ALLOWED_DB_PAYMENT_METHODS = new Set([
+  'cash',
+  'bank_transfer',
+  'credit_card',
+  'paypal',
+  'stripe',
+  'other'
+]);
+
+const getPaymentMethodLabel = (methodId, t) => {
+  const labels = {
+    cash: t('payments.methods.cash', 'نقدي'),
+    bank_transfer: t('payments.methods.bankTransfer', 'تحويل بنكي'),
+    credit_card: t('payments.methods.card', 'بطاقة ائتمان'),
+    paypal: t('payments.methods.paypal', 'باي بال'),
+    stripe: t('payments.methods.stripe', 'سترايب'),
+    other: t('payments.methods.other', 'أخرى')
+  };
+  return labels[methodId] || methodId;
+};
+
 export default function StudentPayments({
   students = [],
   academyId,
@@ -73,6 +94,7 @@ export default function StudentPayments({
 
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth());
   const [paymentsData, setPaymentsData] = useState({});
+  const [dbPaymentMethods, setDbPaymentMethods] = useState([]);
   const [plansData, setPlansData] = useState({});
   const [hasYearlySubscription, setHasYearlySubscription] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -162,12 +184,17 @@ export default function StudentPayments({
 
       if (!error && data) {
         const mapped = {};
+        const seenMethods = new Set();
         data.forEach((r) => {
           if (r.academy_id === academyId) {
             mapped[r.student_id] = r;
+            if (r.payment_method && ALLOWED_DB_PAYMENT_METHODS.has(r.payment_method)) {
+              seenMethods.add(r.payment_method);
+            }
           }
         });
         setPaymentsData(mapped);
+        setDbPaymentMethods(Array.from(seenMethods));
       }
     } finally {
       setLoading(false);
@@ -238,17 +265,42 @@ export default function StudentPayments({
     setShowPlansView(true);
   }, [hasYearlySubscription]);
 
+  const resolveMethodsList = useCallback(
+    (studentCountryCode) => {
+      const baseMethods = getPaymentMethodsForContext({
+        countryCode: studentCountryCode,
+        academyMethods: academyPaymentMethods,
+        t
+      });
+
+      const mergedMap = new Map();
+      baseMethods.forEach((m) => {
+        if (ALLOWED_DB_PAYMENT_METHODS.has(m.id)) {
+          mergedMap.set(m.id, m);
+        }
+      });
+
+      dbPaymentMethods.forEach((id) => {
+        if (ALLOWED_DB_PAYMENT_METHODS.has(id) && !mergedMap.has(id)) {
+          mergedMap.set(id, { id, label: getPaymentMethodLabel(id, t) });
+        }
+      });
+
+      return Array.from(mergedMap.values());
+    },
+    [academyPaymentMethods, dbPaymentMethods, t]
+  );
+
   const openCollect = (student, record, expected) => {
     if (!academyId) return;
     setSaveError('');
     const studentCountryCode = resolveCountryCode(student, academyCountry);
-    const methods = getPaymentMethodsForContext({
-      countryCode: studentCountryCode,
-      academyMethods: academyPaymentMethods,
-      t
-    });
-    const defaultMethod =
+    const methods = resolveMethodsList(studentCountryCode);
+    const preferredMethod =
       record?.payment_method || student?.preferred_payment_method || methods[0]?.id || 'cash';
+    const defaultMethod = ALLOWED_DB_PAYMENT_METHODS.has(preferredMethod)
+      ? preferredMethod
+      : methods[0]?.id || 'cash';
 
     setCollectStudent({
       id: student.id,
@@ -278,12 +330,10 @@ export default function StudentPayments({
 
     try {
       const amountNum = parseFloat(collectAmount) || 0;
-      let status = 'pending';
-      if (amountNum >= collectStudent.expectedAmount && collectStudent.expectedAmount > 0) {
-        status = 'paid';
-      } else if (amountNum > 0) {
-        status = 'partially_paid';
-      }
+      const isCompletedPayment =
+        amountNum >= collectStudent.expectedAmount && collectStudent.expectedAmount > 0;
+      const status = isCompletedPayment ? 'completed' : 'pending';
+      const safeMethod = ALLOWED_DB_PAYMENT_METHODS.has(paymentMethod) ? paymentMethod : 'cash';
 
       const payload = {
         ...(collectStudent.record?.id ? { id: collectStudent.record.id } : {}),
@@ -293,7 +343,7 @@ export default function StudentPayments({
         amount: amountNum,
         currency: collectStudent.currency || currencySymbol,
         status,
-        payment_method: paymentMethod,
+        payment_method: safeMethod,
         notes: paymentNotes
       };
 
@@ -302,6 +352,11 @@ export default function StudentPayments({
 
       if (data && data[0] && data[0].academy_id === academyId) {
         setPaymentsData((prev) => ({ ...prev, [collectStudent.id]: data[0] }));
+        if (data[0].payment_method && ALLOWED_DB_PAYMENT_METHODS.has(data[0].payment_method)) {
+          setDbPaymentMethods((prev) =>
+            prev.includes(data[0].payment_method) ? prev : [...prev, data[0].payment_method]
+          );
+        }
         setIsCollectOpen(false);
       }
     } catch (err) {
@@ -385,10 +440,10 @@ export default function StudentPayments({
     academyStudents.forEach((s) => {
       const rec = paymentsData[s.id];
       const expected = getExpectedFee(s, plansMap);
-      if (checkIsPaid(rec?.status)) {
+      if (checkIsPaid(rec?.status, rec?.amount, expected)) {
         paidCount += 1;
         totalCollected += Number(rec.amount) || expected;
-      } else if (checkIsPartial(rec?.status)) {
+      } else if (checkIsPartial(rec?.status, rec?.amount, expected)) {
         partialCount += 1;
         const paidPart = Number(rec.amount) || 0;
         totalCollected += paidPart;
@@ -413,21 +468,22 @@ export default function StudentPayments({
     const q = searchTerm.toLowerCase().trim();
     return academyStudents.filter((s) => {
       const rec = paymentsData[s.id];
+      const expected = getExpectedFee(s, plansMap);
       const name = getStudentName(s);
       const matchesSearch =
         !q ||
         name.toLowerCase().includes(q) ||
         (s.phone || '').includes(searchTerm.trim());
 
-      const isPaid = checkIsPaid(rec?.status);
-      const isPartial = checkIsPartial(rec?.status);
+      const isPaid = checkIsPaid(rec?.status, rec?.amount, expected);
+      const isPartial = checkIsPartial(rec?.status, rec?.amount, expected);
 
       if (statusFilter === 'paid') return matchesSearch && isPaid;
       if (statusFilter === 'partial') return matchesSearch && isPartial;
       if (statusFilter === 'pending') return matchesSearch && !isPaid && !isPartial;
       return matchesSearch;
     });
-  }, [academyStudents, paymentsData, searchTerm, statusFilter, getStudentName]);
+  }, [academyStudents, paymentsData, plansMap, searchTerm, statusFilter, getStudentName]);
 
   const resetFilters = () => {
     setSearchTerm('');
@@ -482,11 +538,7 @@ export default function StudentPayments({
 
   const collectMethodsList = collectStudent?.paymentMethods?.length
     ? collectStudent.paymentMethods
-    : getPaymentMethodsForContext({
-        countryCode: resolveCountryCode(null, academyCountry),
-        academyMethods: academyPaymentMethods,
-        t
-      });
+    : resolveMethodsList(resolveCountryCode(null, academyCountry));
 
   const waChannelsList = getAvailableChannelsForStudent(selectedStudentForWA, t);
 
@@ -654,10 +706,11 @@ export default function StudentPayments({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 relative z-0">
             {filteredStudents.map((s) => {
               const rec = paymentsData[s.id];
-              const isPaid = checkIsPaid(rec?.status);
-              const isPartial = checkIsPartial(rec?.status);
               const expected = getExpectedFee(s, plansMap);
+              const isPaid = checkIsPaid(rec?.status, rec?.amount, expected);
+              const isPartial = checkIsPartial(rec?.status, rec?.amount, expected);
               const rowCurrency = resolveCurrencyCode(s, academyCurrency, t, plansMap);
+              const recordedMethod = rec?.payment_method;
 
               return (
                 <div
@@ -675,6 +728,14 @@ export default function StudentPayments({
                           {formatMoney(expected, rowCurrency)} {rowCurrency}
                         </span>
                       </p>
+                      {recordedMethod && (
+                        <p className="text-[11px] text-semantic-textSecondary mt-0.5 mb-0">
+                          {t('payments.collectModal.paymentMethod', 'طريقة الدفع')}:{' '}
+                          <span className="font-semibold text-semantic-textPrimary">
+                            {getPaymentMethodLabel(recordedMethod, t)}
+                          </span>
+                        </p>
+                      )}
                     </div>
 
                     <span
