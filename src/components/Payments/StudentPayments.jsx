@@ -404,14 +404,16 @@ export default function StudentPayments({
     }
   };
 
-  const generateWAMsg = useCallback(
+    const generateWAMsg = useCallback(
     (student, toneType) => {
+      const rec = paymentsData[student.id];
+      const expected = getExpectedFee(student, plansMap);
+      const paidAmount = rec ? Number(rec.amount) || 0 : 0;
+      const isPartial = checkIsPartial(rec?.status, rec?.amount, expected);
+      const targetAmount = isPartial ? Math.max(0, expected - paidAmount) : expected;
+
       const studentCurrency = resolveCurrencyCode(student, academyCurrency, t, plansMap);
-      const feeFormatted = formatPaymentAmount(
-        getExpectedFee(student, plansMap),
-        studentCurrency,
-        currentLang
-      );
+      const feeFormatted = formatPaymentAmount(targetAmount, studentCurrency, currentLang);
       const monthLabel = formatMonthDisplay(selectedMonth);
 
       return buildPaymentReminderMessage({
@@ -425,9 +427,10 @@ export default function StudentPayments({
       });
     },
     [
+      paymentsData,
+      plansMap,
       academyCurrency,
       t,
-      plansMap,
       currentLang,
       formatMonthDisplay,
       selectedMonth,
