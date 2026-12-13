@@ -5,7 +5,7 @@ import {
   MessageSquare,
   ChevronLeft,
   ChevronRight,
-  DollarSign,
+  Wallet,
   Layers
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
