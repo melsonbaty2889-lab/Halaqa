@@ -47,7 +47,6 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
     Boolean(dbPhoneCountry || savedPhoneCountry)
   );
 
-  // كود دولة الهاتف مستقل عن دولة الأكاديمية ومرتبط بـ phone_country_code في قاعدة البيانات
   useEffect(() => {
     const rawPhone = String(formData?.contact_phone ?? '').trim();
     const nextDbCode = formData?.phone_country_code
@@ -110,7 +109,18 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
   const calendarOptions = useMemo(
     () => [
       { label: t('calendar.gregorian', 'ميلادي'), value: 'gregorian' },
-      { label: t('calendar.hijri', 'هجري'), value: 'hijri' }
+      { label: t('calendar.hijri', 'هجري'), value: 'hijri' },
+      { label: t('calendar.both', 'ميلادي وهجري معاً'), value: 'both' }
+    ],
+    [t]
+  );
+
+  const billingCycleOptions = useMemo(
+    () => [
+      { label: t('settings.billingCycle.firstOfMonth', 'أول كل شهر'), value: 'first_of_month' },
+      { label: t('settings.billingCycle.fixedDay', 'يوم ثابت من الشهر (1 - 28)'), value: 'fixed_day' },
+      { label: t('settings.billingCycle.enrollmentDay', 'حسب يوم التحاق الطالب'), value: 'enrollment_day' },
+      { label: t('settings.billingCycle.cycleDays', 'دورة بعدد أيام محدد'), value: 'cycle_days' }
     ],
     [t]
   );
@@ -151,7 +161,6 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
     );
   }, [formData?.weekend_days]);
 
-  // تغيير دولة الأكاديمية (والعملة والمنطقة الزمنية التابعة لها) دون إجبار تغيير كود الهاتف
   const handleCountryChange = useCallback(
     (countryCode) => {
       if (typeof updateField !== 'function') return;
@@ -171,7 +180,6 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
     [updateField, currenciesList]
   );
 
-  // تغيير كود دولة الهاتف فقط وحفظه في phone_country_code و localStorage دون التأثير على دولة الأكاديمية
   const handlePhoneCountryChange = useCallback(
     (nextPhoneCountryCode) => {
       if (!nextPhoneCountryCode) return;
@@ -210,6 +218,26 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
     }
   };
 
+  const handleBillingCycleChange = (val) => {
+    if (typeof updateField === 'function') {
+      updateField('billing_cycle_type', val);
+    }
+  };
+
+  const handleDueDayChange = (e) => {
+    if (typeof updateField !== 'function') return;
+    const raw = parseInt(e.target.value, 10);
+    const clamped = Number.isFinite(raw) ? Math.min(28, Math.max(1, raw)) : 1;
+    updateField('billing_due_day', clamped);
+  };
+
+  const handleCycleDaysChange = (e) => {
+    if (typeof updateField !== 'function') return;
+    const raw = parseInt(e.target.value, 10);
+    const safeDays = Number.isFinite(raw) && raw > 0 ? raw : 30;
+    updateField('billing_cycle_days', safeDays);
+  };
+
   const handleTimeFormatChange = (val) => {
     if (typeof updateField === 'function') {
       updateField('time_format', val);
@@ -227,9 +255,10 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
     updateField('weekend_days', updated);
   };
 
+  const billingCycleType = formData?.billing_cycle_type ?? 'first_of_month';
+
   return (
     <div className="space-y-5 text-start w-full text-semantic-textPrimary" dir={isRtl ? 'rtl' : 'ltr'}>
-      {/* القسم الرئيسي: بيانات التواصل والدولة */}
       <div className="bg-semantic-surfaceCard space-y-4 !overflow-visible w-full border border-semantic-borderCard p-4 rounded-xl shadow-sm">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
@@ -279,9 +308,51 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
             searchable={true}
           />
         </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-semantic-borderCard !overflow-visible">
+          <Select
+            label={t('settings.billingCycleType', 'نظام مواعيد استحقاق المدفوعات')}
+            value={billingCycleType}
+            onChange={handleBillingCycleChange}
+            options={billingCycleOptions}
+          />
+
+          {billingCycleType === 'fixed_day' && (
+            <div>
+              <label className="block text-xs font-bold mb-1.5 text-semantic-textPrimary">
+                {t('settings.billingDueDay', 'يوم الاستحقاق الشهري (1 - 28)')}
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={28}
+                value={formData?.billing_due_day ?? 1}
+                onChange={handleDueDayChange}
+                dir="ltr"
+                className="w-full px-3 py-2 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl text-semantic-textPrimary text-xs focus:outline-none focus:border-semantic-actionPrimary transition-colors"
+              />
+            </div>
+          )}
+
+          {billingCycleType === 'cycle_days' && (
+            <div>
+              <label className="block text-xs font-bold mb-1.5 text-semantic-textPrimary">
+                {t('settings.billingCycleDays', 'مدة دورة الاستحقاق (بالأيام)')}
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={365}
+                value={formData?.billing_cycle_days ?? 30}
+                onChange={handleCycleDaysChange}
+                dir="ltr"
+                className="w-full px-3 py-2 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl text-semantic-textPrimary text-xs focus:outline-none focus:border-semantic-actionPrimary transition-colors"
+              />
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* القسم المتقدم: الإعدادات الإقليمية */}
       <div className="bg-semantic-surfaceCard p-0 !overflow-visible border border-semantic-borderCard rounded-xl w-full shadow-sm">
         <button
           type="button"
@@ -373,4 +444,4 @@ export default function ContactRegionalTab({ formData = {}, updateField }) {
       </div>
     </div>
   );
-}
+                                  }
