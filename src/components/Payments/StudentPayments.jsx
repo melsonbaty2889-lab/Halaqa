@@ -88,6 +88,7 @@ export default function StudentPayments({
 
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth());
   const [saving, setSaving] = useState(false);
+  const [sendingReminder, setSendingReminder] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [toastMessage, setToastMessage] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
@@ -334,20 +335,25 @@ export default function StudentPayments({
   };
 
   const handleSendWA = async () => {
-    if (!selectedStudentForWA) return;
-    const studentCountryCode = resolveCountryCode(selectedStudentForWA, academyCountry);
-    const res = await dispatchReminderChannel({
-      channel: waChannel,
-      student: selectedStudentForWA,
-      countryCode: studentCountryCode,
-      messageText: waMessage,
-      subjectText: t('payments.reminder.subject', 'تذكير باشتراك')
-    });
-    setIsWhatsAppOpen(false);
-    if (res?.copied) {
-      setToastMessage(t('payments.channels.copiedToast', 'تم نسخ نص الإشعار إلى الحافظة'));
-    } else if (res?.ok) {
-      setToastMessage(t('payments.channels.sentToast', 'تم تجهيز الإشعار للإرسال'));
+    if (!selectedStudentForWA || sendingReminder) return;
+    setSendingReminder(true);
+    try {
+      const studentCountryCode = resolveCountryCode(selectedStudentForWA, academyCountry);
+      const res = await dispatchReminderChannel({
+        channel: waChannel,
+        student: selectedStudentForWA,
+        countryCode: studentCountryCode,
+        messageText: waMessage,
+        subjectText: t('payments.reminder.subject', 'تذكير باشتراك')
+      });
+      setIsWhatsAppOpen(false);
+      if (res?.copied) {
+        setToastMessage(t('payments.channels.copiedToast', 'تم نسخ نص الإشعار إلى الحافظة'));
+      } else if (res?.ok) {
+        setToastMessage(t('payments.channels.sentToast', 'تم تجهيز الإشعار للإرسال'));
+      }
+    } finally {
+      setSendingReminder(false);
     }
   };
 
@@ -733,6 +739,7 @@ export default function StudentPayments({
         waMessage={waMessage}
         onMessageChange={setWaMessage}
         onSend={handleSendWA}
+        sending={sendingReminder}
       />
     </>
   );
