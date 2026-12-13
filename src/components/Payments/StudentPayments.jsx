@@ -119,6 +119,7 @@ export default function StudentPayments({
     refreshAll,
     getStudentName,
     formatMoney,
+    studentRows,
     summary,
     filteredRows
   } = usePaymentsLedger({
@@ -283,13 +284,21 @@ export default function StudentPayments({
 
   const generateWAMsg = useCallback(
     (student, toneType) => {
-      const rec = paymentsData[student.id];
-      const expected = getExpectedFee(student, plansData);
-      const paidAmount = rec ? Number(rec.amount) || 0 : 0;
-      const isPartial = checkIsPartial(rec?.status, rec?.amount, expected);
-      const targetAmount = isPartial ? Math.max(0, expected - paidAmount) : expected;
+      const row = studentRows.find((item) => item.student?.id === student.id);
+      const rec = row?.rec ?? paymentsData[student.id];
+      const expected = row ? row.expected : getExpectedFee(student, plansData);
+      const paidAmount = row ? row.paidAmount : rec ? Number(rec.amount) || 0 : 0;
+      const isPartial = row ? row.isPartial : checkIsPartial(rec?.status, rec?.amount, expected);
+      const targetAmount = row
+        ? isPartial
+          ? row.remainingAmount
+          : row.expected
+        : isPartial
+          ? Math.max(0, expected - paidAmount)
+          : expected;
 
-      const studentCurrency = resolveCurrencyCode(student, academyCurrency, t, plansData);
+      const studentCurrency =
+        row?.rowCurrency || resolveCurrencyCode(student, academyCurrency, t, plansData);
       const feeFormatted = formatPaymentAmount(targetAmount, studentCurrency, currentLang);
       const monthLabel = formatMonthDisplay(selectedMonth);
 
@@ -305,6 +314,7 @@ export default function StudentPayments({
       });
     },
     [
+      studentRows,
       paymentsData,
       plansData,
       academyCurrency,
