@@ -18,6 +18,7 @@ import {
   checkIsPaid,
   checkIsPartial,
   getExpectedFee,
+  isMonthBeforeEnrollment,
   resolveStudentName,
   resolveCountryCode,
   resolveCurrencyCode,
@@ -157,12 +158,14 @@ export default function StudentPayments({
   const buildStudentPaymentRow = useCallback(
     (student) => {
       const rec = paymentsData[student.id];
-      const expected = getExpectedFee(student, plansMap);
+      const baseExpected = getExpectedFee(student, plansMap);
+      const isBeforeEnrollment = !rec && isMonthBeforeEnrollment(student, selectedMonth);
+      const expected = isBeforeEnrollment ? 0 : baseExpected;
       const isPaid = checkIsPaid(rec?.status, rec?.amount, expected);
       const isPartial = checkIsPartial(rec?.status, rec?.amount, expected);
       const rowCurrency = resolveCurrencyCode(student, academyCurrency, t, plansMap);
       const paidAmount = rec ? Number(rec.amount) || 0 : 0;
-      const remainingAmount = Math.max(0, expected - paidAmount);
+      const remainingAmount = isBeforeEnrollment ? 0 : Math.max(0, expected - paidAmount);
       const notesText = (rec?.notes || '').trim();
 
       return {
@@ -170,6 +173,7 @@ export default function StudentPayments({
         name: getStudentName(student),
         rec,
         expected,
+        isBeforeEnrollment,
         isPaid,
         isPartial,
         rowCurrency,
@@ -179,7 +183,7 @@ export default function StudentPayments({
         notesText
       };
     },
-    [paymentsData, plansMap, academyCurrency, t, getStudentName]
+    [paymentsData, plansMap, selectedMonth, academyCurrency, t, getStudentName]
   );
 
   const changeMonth = (delta) => {
@@ -488,6 +492,9 @@ export default function StudentPayments({
     let pendingCount = 0;
 
     studentRows.forEach((row) => {
+      if (row.isBeforeEnrollment) {
+        return;
+      }
       if (row.isPaid) {
         paidCount += 1;
         totalCollected += row.rec ? row.paidAmount || row.expected : row.expected;
@@ -523,7 +530,7 @@ export default function StudentPayments({
 
       if (statusFilter === 'paid') return matchesSearch && row.isPaid;
       if (statusFilter === 'partial') return matchesSearch && row.isPartial;
-      if (statusFilter === 'pending') return matchesSearch && !row.isPaid && !row.isPartial;
+      if (statusFilter === 'pending') return matchesSearch && !row.isBeforeEnrollment && !row.isPaid && !row.isPartial;
       return matchesSearch;
     });
   }, [studentRows, searchTerm, statusFilter]);
@@ -740,6 +747,7 @@ export default function StudentPayments({
                 name,
                 rec,
                 expected,
+                isBeforeEnrollment,
                 isPaid,
                 isPartial,
                 rowCurrency,
@@ -748,6 +756,22 @@ export default function StudentPayments({
                 remainingAmount,
                 notesText
               } = row;
+
+              const statusBadgeText = isPaid
+                ? t('payments.status.paid', 'مدفوع')
+                : isPartial
+                  ? t('payments.status.partial', 'مدفوع جزئياً')
+                  : isBeforeEnrollment
+                    ? t('payments.status.notEnrolledYet', 'غير مسجل بعد')
+                    : t('payments.status.pending', 'مستحق');
+
+              const statusBadgeClass = isPaid
+                ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
+                : isPartial
+                  ? 'bg-semantic-actionPrimary/15 text-semantic-actionPrimary border-semantic-actionPrimary/40'
+                  : isBeforeEnrollment
+                    ? 'bg-semantic-surfaceSecondary text-semantic-textSecondary border-semantic-borderInput'
+                    : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30';
 
               return (
                 <div
@@ -806,19 +830,9 @@ export default function StudentPayments({
                     </div>
 
                     <span
-                      className={`px-3 py-1 rounded-full text-xs font-extrabold shrink-0 border ${
-                        isPaid
-                          ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
-                          : isPartial
-                            ? 'bg-semantic-actionPrimary/15 text-semantic-actionPrimary border-semantic-actionPrimary/40'
-                            : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
-                      }`}
+                      className={`px-3 py-1 rounded-full text-xs font-extrabold shrink-0 border ${statusBadgeClass}`}
                     >
-                      {isPaid
-                        ? t('payments.status.paid', 'مدفوع')
-                        : isPartial
-                          ? t('payments.status.partial', 'مدفوع جزئياً')
-                          : t('payments.status.pending', 'مستحق')}
+                      {statusBadgeText}
                     </span>
                   </div>
 
