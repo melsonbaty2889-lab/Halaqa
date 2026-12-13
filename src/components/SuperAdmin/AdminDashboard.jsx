@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Building2, LogOut, Search, RefreshCw, 
-  CheckCircle, CreditCard, FileText, ExternalLink, CheckCircle2, XCircle
+  CheckCircle, CreditCard, FileText, ExternalLink, CheckCircle2, XCircle, X
 } from 'lucide-react';
 
 import { 
@@ -48,6 +48,8 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
   const [extendModalAcademy, setExtendModalAcademy] = useState(null);
   const [phoneModalData, setPhoneModalData] = useState(null);
   const [inputPhone, setInputPhone] = useState('');
+  const [rejectModalSub, setRejectModalSub] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
   const [processingId, setProcessingId] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
 
@@ -120,32 +122,15 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     };
   }, [loadData]);
 
-  // 🎯 تفعيل طلب الاشتراك المعلق
+  // 🎯 تفعيل طلب الاشتراك المعلق عبر RPC
   const handleApproveSubscription = async (sub) => {
     setProcessingId(sub.id);
     try {
-      const now = new Date();
-      const expiresAt = new Date(now);
-
-      const isYearly = sub.plan_duration === 'yearly';
-      const safeDuration = isYearly ? 'yearly' : 'monthly';
-
-      if (isYearly) {
-        expiresAt.setFullYear(expiresAt.getFullYear() + 1);
-      } else {
-        expiresAt.setMonth(expiresAt.getMonth() + 1);
-      }
-
-      const { error } = await supabase
-        .from('saas_subscriptions')
-        .update({
-          status: 'active',
-          plan_duration: safeDuration,
-          starts_at: now.toISOString(),
-          expires_at: expiresAt.toISOString(),
-          updated_at: now.toISOString()
-        })
-        .eq('id', sub.id);
+      const { error } = await supabase.rpc('review_saas_subscription_request', {
+        p_subscription_id: sub.id,
+        p_action: 'approve',
+        p_rejection_reason: null
+      });
 
       if (error) throw error;
 
@@ -158,24 +143,32 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
     }
   };
 
-  // 🎯 رفض طلب الاشتراك
-  const handleRejectSubscription = async (sub) => {
-    const reason = prompt('يرجى كتابة سبب رفض الطلب:');
-    if (!reason) return;
+  // 🎯 فتح نافذة رفض طلب الاشتراك
+  const handleRejectSubscription = (sub) => {
+    setRejectModalSub(sub);
+    setRejectReason('');
+  };
 
-    setProcessingId(sub.id);
+  // 🎯 تأكيد رفض طلب الاشتراك عبر RPC
+  const handleConfirmRejectSubscription = async () => {
+    const cleanReason = rejectReason.trim();
+    if (!rejectModalSub || !cleanReason) return;
+
+    const targetSub = rejectModalSub;
+    setProcessingId(targetSub.id);
     try {
-      const { error } = await supabase
-        .from('saas_subscriptions')
-        .update({
-          status: 'canceled',
-          metadata: { ...(sub.metadata || {}), rejection_reason: reason },
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', sub.id);
+      const { error } = await supabase.rpc('review_saas_subscription_request', {
+        p_subscription_id: targetSub.id,
+        p_action: 'reject',
+        p_rejection_reason: cleanReason
+      });
 
       if (error) throw error;
 
+      if (isMountedRef.current) {
+        setRejectModalSub(null);
+        setRejectReason('');
+      }
       showToast('تم رفض طلب الاشتراك', 'info');
       loadData(false);
     } catch (err) {
@@ -538,6 +531,66 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
               getSafeText={getSafeText}
             />
           ))}
+        </div>
+      )}
+
+      {/* Reject Subscription Modal */}
+      {rejectModalSub && (
+        <div className="fixed inset-0 z-[5000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" dir="rtl">
+          <div className="card-surface w-full max-w-md p-5 rounded-2xl border border-semantic-borderCard space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-semantic-borderCard pb-3">
+              <h3 className="text-sm font-extrabold text-semantic-textPrimary m-0">
+                رفض طلب اشتراك ({getSafeText(rejectModalSub.academies?.name) || 'أكاديمية'})
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  if (processingId !== rejectModalSub.id) {
+                    setRejectModalSub(null);
+                    setRejectReason('');
+                  }
+                }}
+                className="p-1 rounded-lg text-semantic-textMuted hover:text-semantic-textPrimary cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-bold text-semantic-textSecondary">
+                سبب رفض الطلب
+              </label>
+              <textarea
+                rows={3}
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="اكتب سبب رفض طلب الاشتراك..."
+                className={`${UI.input} resize-none`}
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setRejectModalSub(null);
+                  setRejectReason('');
+                }}
+                disabled={processingId === rejectModalSub.id}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold text-semantic-textSecondary bg-semantic-surfaceInput border border-semantic-borderInput hover:opacity-90 cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmRejectSubscription}
+                disabled={processingId === rejectModalSub.id || !rejectReason.trim()}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-semantic-danger hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              >
+                {processingId === rejectModalSub.id ? 'جاري الرفض...' : 'تأكيد الرفض'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
