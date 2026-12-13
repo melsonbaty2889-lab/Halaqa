@@ -317,7 +317,8 @@ export default function StudentPayments({
     ]
   );
 
-  const openWhatsApp = (student) => {
+  const openWhatsApp = (student, canNotify) => {
+    if (!canNotify) return;
     const channels = getAvailableChannelsForStudent(student, t);
     const defaultChannel = channels[0]?.id || 'copy';
     setSelectedStudentForWA(student);
@@ -572,12 +573,16 @@ export default function StudentPayments({
                 isBeforeEnrollment,
                 isPaid,
                 isPartial,
+                canCollect,
                 rowCurrency,
                 recordedMethod,
                 paidAmount,
                 remainingAmount,
                 notesText
               } = row;
+
+              const hasDueOrRecord = Boolean(rec) || (!isBeforeEnrollment && expected > 0);
+              const canNotify = !isBeforeEnrollment && hasDueOrRecord;
 
               const statusBadgeText = isPaid
                 ? t('payments.status.paid', 'مدفوع')
@@ -605,12 +610,14 @@ export default function StudentPayments({
                       <h3 className="text-sm font-extrabold text-semantic-textPrimary truncate m-0">
                         {name}
                       </h3>
-                      <p className="text-xs font-bold text-semantic-textSecondary mt-1 mb-0">
-                        {t('payments.table.fee', 'قيمة الاشتراك')}:{' '}
-                        <span className="text-semantic-actionPrimary whitespace-nowrap">
-                          {formatMoney(expected, rowCurrency)} {rowCurrency}
-                        </span>
-                      </p>
+                      {!isBeforeEnrollment && expected > 0 && (
+                        <p className="text-xs font-bold text-semantic-textSecondary mt-1 mb-0">
+                          {t('payments.table.fee', 'قيمة الاشتراك')}:{' '}
+                          <span className="text-semantic-actionPrimary whitespace-nowrap">
+                            {formatMoney(expected, rowCurrency)} {rowCurrency}
+                          </span>
+                        </p>
+                      )}
                       {rec && (
                         <div className="mt-1 space-y-0.5">
                           <p className="text-[11px] text-semantic-textSecondary m-0">
@@ -658,33 +665,39 @@ export default function StudentPayments({
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-semantic-borderCard">
-                    <button
-                      type="button"
-                      onClick={() => openCollect(s, rec, expected)}
-                      className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
-                        isPaid
-                          ? 'bg-semantic-surfaceSecondary text-semantic-textPrimary border border-semantic-borderInput hover:border-semantic-borderHover'
-                          : 'bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover text-semantic-textPrimary border-0'
-                      }`}
-                    >
-                      <CreditCard size={14} />
-                      <span>
-                        {isPaid
-                          ? t('payments.actions.edit', 'تعديل')
-                          : t('payments.actions.collect', 'تحصيل')}
-                      </span>
-                    </button>
+                  {(canCollect || canNotify) && (
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-semantic-borderCard">
+                      {canCollect && (
+                        <button
+                          type="button"
+                          onClick={() => openCollect(s, rec, expected)}
+                          className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+                            isPaid
+                              ? 'bg-semantic-surfaceSecondary text-semantic-textPrimary border border-semantic-borderInput hover:border-semantic-borderHover'
+                              : 'bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover text-semantic-textPrimary border-0'
+                          }`}
+                        >
+                          <CreditCard size={14} />
+                          <span>
+                            {isPaid
+                              ? t('payments.actions.edit', 'تعديل')
+                              : t('payments.actions.collect', 'تحصيل')}
+                          </span>
+                        </button>
+                      )}
 
-                    <button
-                      type="button"
-                      onClick={() => openWhatsApp(s)}
-                      className="px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap bg-semantic-successBg text-semantic-success border border-semantic-successBorder hover:bg-semantic-success/20 transition-all cursor-pointer"
-                    >
-                      <MessageSquare size={14} />
-                      <span>{t('payments.actions.notify', 'إشعار')}</span>
-                    </button>
-                  </div>
+                      {canNotify && (
+                        <button
+                          type="button"
+                          onClick={() => openWhatsApp(s, canNotify)}
+                          className="px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap bg-semantic-successBg text-semantic-success border border-semantic-successBorder hover:bg-semantic-success/20 transition-all cursor-pointer"
+                        >
+                          <MessageSquare size={14} />
+                          <span>{t('payments.actions.notify', 'إشعار')}</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
