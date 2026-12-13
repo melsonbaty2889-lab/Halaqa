@@ -198,7 +198,7 @@ export function usePaymentsLedger({
       if (row.isBeforeEnrollment) return;
       if (row.isPaid) {
         paidCount += 1;
-        totalCollected += row.rec ? row.paidAmount || row.expected : row.expected;
+        totalCollected += row.rec ? row.paidAmount : row.expected;
       } else if (row.isPartial) {
         partialCount += 1;
         totalCollected += row.paidAmount;
@@ -255,4 +255,4 @@ export function usePaymentsLedger({
     summary,
     filteredRows
   };
-        }
+          }
