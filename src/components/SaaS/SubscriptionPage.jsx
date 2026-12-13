@@ -168,41 +168,24 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
         }
       }
 
-      const now = new Date();
-      const expiresAt = new Date(now);
-      if (selectedPlan === 'yearly') {
-        expiresAt.setFullYear(expiresAt.getFullYear() + 1);
-      } else {
-        expiresAt.setMonth(expiresAt.getMonth() + 1);
-      }
+      const { error: rpcError } = await supabase.rpc('request_saas_subscription', {
+        p_academy_id: resolvedAcademyId,
+        p_plan_duration: selectedPlan,
+        p_price: finalPrice,
+        p_currency: currentRegionData.defaultCurrency || 'EGP',
+        p_payment_gateway: methodId || (isManual ? 'manual' : 'online'),
+        p_metadata: {
+          region,
+          transaction_ref: txId,
+          receipt_url: receiptUrl,
+          discount_applied: appliedDiscount,
+          promo_code_used: promoCode,
+          base_price: basePrice
+        }
+      });
 
-      const { error: insertError } = await supabase
-        .from('saas_subscriptions')
-        .insert([
-          {
-            academy_id: resolvedAcademyId,
-            payer_id: user.id,
-            plan_duration: selectedPlan,
-            status: 'pending_verification',
-            payment_gateway: methodId || (isManual ? 'manual' : 'online'),
-            price: finalPrice,
-            currency: currentRegionData.defaultCurrency || 'EGP',
-            starts_at: now.toISOString(),
-            expires_at: expiresAt.toISOString(),
-            metadata: {
-              region,
-              transaction_ref: txId,
-              receipt_url: receiptUrl,
-              discount_applied: appliedDiscount,
-              promo_code_used: promoCode,
-              base_price: basePrice
-            },
-            updated_at: now.toISOString()
-          }
-        ]);
-
-      if (insertError) {
-        setSubmitError(insertError.message || t('subscription.errors.saveFailed', 'حدث خطأ أثناء حفظ الاشتراك'));
+      if (rpcError) {
+        setSubmitError(rpcError.message || t('subscription.errors.saveFailed', 'حدث خطأ أثناء حفظ الاشتراك'));
         return;
       }
 
@@ -358,4 +341,4 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
       </div>
     </div>
   );
-}
+            }
