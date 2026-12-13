@@ -39,17 +39,30 @@ export const checkIsPartial = (status, amount = 0, expectedFee = 0) => {
 const extractMonthKey = (value) => {
   if (!value) return '';
   if (typeof value === 'string') {
-    const match = value.trim().match(/^(\d{4}-\d{2})/);
-    if (match) return match[1];
+    const trimmed = value.trim();
+    const match = trimmed.match(/^(\d{4})-(\d{1,2})/);
+    if (match) {
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      if (year >= 1970 && month >= 1 && month <= 12) {
+        return `${year}-${String(month).padStart(2, '0')}`;
+      }
+    }
   }
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return '';
-  return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}`;
+  return `${parsed.getUTCFullYear()}-${String(parsed.getUTCMonth() + 1).padStart(2, '0')}`;
 };
 
 export const getStudentEnrollmentMonth = (student) => {
   if (!student || typeof student !== 'object') return '';
-  const candidates = [student.joined_at, student.enrolled_at, student.created_at];
+  const candidates = [
+    student.enrollment_date,
+    student.enrolled_at,
+    student.joined_at,
+    student.start_date,
+    student.created_at
+  ];
   for (const candidate of candidates) {
     const monthKey = extractMonthKey(candidate);
     if (monthKey) return monthKey;
@@ -61,7 +74,8 @@ export const isMonthBeforeEnrollment = (student, monthStr) => {
   if (!monthStr) return false;
   const enrollmentMonth = getStudentEnrollmentMonth(student);
   if (!enrollmentMonth) return false;
-  return String(monthStr).slice(0, 7) < enrollmentMonth;
+  const targetMonth = extractMonthKey(monthStr) || String(monthStr).slice(0, 7);
+  return targetMonth < enrollmentMonth;
 };
 
 const resolvePlanRecord = (student, plansMap = {}) => {
