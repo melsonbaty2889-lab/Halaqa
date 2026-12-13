@@ -9,6 +9,7 @@ import {
   Layers
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useAcademy } from '@/context/AcademyContext';
 import { UI } from '@/theme/styles';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
@@ -64,6 +65,7 @@ export default function StudentPayments({
   isRtl: propIsRtl
 }) {
   const { t, i18n } = useTranslation();
+  const { academy } = useAcademy();
   const currentLang = (i18n.language || DEFAULT_LANGUAGE).split('-')[0].toLowerCase();
   const langDir = LANGUAGES_MAP[currentLang]?.dir;
   const isRtl =
@@ -73,6 +75,21 @@ export default function StudentPayments({
       ? langDir === 'rtl'
       : RTL_LANGUAGES.has(currentLang);
   const activeDir = isRtl ? 'rtl' : 'ltr';
+
+  const academyConfig = useMemo(
+    () => ({
+      billing_cycle_type: academy?.billing_cycle_type || 'first_of_month',
+      billing_due_day: academy?.billing_due_day || 1,
+      billing_cycle_days: academy?.billing_cycle_days || 30,
+      calendar_type: academy?.calendar_type || 'gregorian'
+    }),
+    [
+      academy?.billing_cycle_type,
+      academy?.billing_due_day,
+      academy?.billing_cycle_days,
+      academy?.calendar_type
+    ]
+  );
 
   const currencySymbol = useMemo(
     () => resolveCurrencyCode(null, academyCurrency, t),
@@ -126,6 +143,8 @@ export default function StudentPayments({
     students,
     academyId,
     academyCurrency,
+    academyConfig,
+    calendarType: academyConfig.calendar_type,
     selectedMonth,
     searchTerm,
     statusFilter,
@@ -300,12 +319,12 @@ export default function StudentPayments({
       const studentCurrency =
         row?.rowCurrency || resolveCurrencyCode(student, academyCurrency, t, plansData);
       const feeFormatted = formatPaymentAmount(targetAmount, studentCurrency, currentLang);
-      const monthLabel = formatMonthDisplay(selectedMonth);
+      const periodLabel = row?.dueDateLabel || formatMonthDisplay(selectedMonth);
 
       return buildPaymentReminderMessage({
         student,
         amountText: feeFormatted,
-        periodText: monthLabel,
+        periodText: periodLabel,
         tone: toneType,
         academyName,
         isRtl,
@@ -588,7 +607,8 @@ export default function StudentPayments({
                 recordedMethod,
                 paidAmount,
                 remainingAmount,
-                notesText
+                notesText,
+                dueDateLabel
               } = row;
 
               const hasDueOrRecord = Boolean(rec) || (!isBeforeEnrollment && expected > 0);
@@ -625,6 +645,14 @@ export default function StudentPayments({
                           {t('payments.table.fee', 'قيمة الاشتراك')}:{' '}
                           <span className="text-semantic-actionPrimary whitespace-nowrap">
                             {formatMoney(expected, rowCurrency)} {rowCurrency}
+                          </span>
+                        </p>
+                      )}
+                      {!isBeforeEnrollment && dueDateLabel && (
+                        <p className="text-[11px] text-semantic-textSecondary mt-0.5 mb-0">
+                          {t('payments.dueDate', 'موعد الاستحقاق')}:{' '}
+                          <span className="font-semibold text-semantic-textPrimary">
+                            {dueDateLabel}
                           </span>
                         </p>
                       )}
