@@ -138,8 +138,8 @@ export default function PaymentReminderModal({
           disabled={sending}
           value={waMessage}
           onChange={(e) => onMessageChange(e.target.value)}
-          rows={7}
-          className="resize-none text-xs sm:text-sm"
+          rows={8}
+          className="resize-none min-h-[175px] text-xs sm:text-sm"
           style={{ lineHeight: 1.65 }}
         />
 
@@ -165,4 +165,4 @@ export default function PaymentReminderModal({
       </div>
     </Modal>
   );
-        }
+    }
