@@ -1009,12 +1009,14 @@
     "backToPayments": "العودة إلى اشتراكات الطلاب",
     "channels": {
       "copied": "تم النسخ",
+      "copiedToast": "تم نسخ نص الإشعار إلى الحافظة",
       "copy": "نسخ النص",
       "copyMessage": "نسخ الرسالة",
       "email": "البريد الإلكتروني",
       "selectChannel": "قناة التواصل",
       "sendEmail": "إرسال عبر البريد الإلكتروني",
       "sendTelegram": "إرسال عبر تليجرام",
+      "sentToast": "تم تجهيز الإشعار للإرسال",
       "telegram": "تليجرام",
       "whatsapp": "واتساب"
     },
