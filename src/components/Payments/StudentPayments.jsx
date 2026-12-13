@@ -42,6 +42,13 @@ const ALLOWED_DB_PAYMENT_METHODS = new Set([
   'other'
 ]);
 
+const ALLOWED_BILLING_CYCLES = new Set([
+  'first_of_month',
+  'fixed_day',
+  'enrollment_day',
+  'cycle_days'
+]);
+
 const getPaymentMethodLabel = (methodId, t) => {
   const labels = {
     cash: t('payments.methods.cash', 'نقدي'),
@@ -76,18 +83,74 @@ export default function StudentPayments({
       : RTL_LANGUAGES.has(currentLang);
   const activeDir = isRtl ? 'rtl' : 'ltr';
 
+  const [billingSettings, setBillingSettings] = useState({
+    billing_cycle_type: null,
+    billing_due_day: null,
+    billing_cycle_days: null
+  });
+
+  const fetchBillingSettings = useCallback(async () => {
+    if (!academyId) {
+      setBillingSettings({
+        billing_cycle_type: null,
+        billing_due_day: null,
+        billing_cycle_days: null
+      });
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('settings')
+        .select('key, value')
+        .eq('academy_id', academyId)
+        .in('key', ['billing_cycle_type', 'billing_due_day', 'billing_cycle_days']);
+
+      if (error) throw error;
+
+      const map = new Map((data || []).map((row) => [row.key, row.value]));
+      const rawCycle = map.get('billing_cycle_type');
+      const rawDueDay = Number(map.get('billing_due_day'));
+      const rawCycleDays = Number(map.get('billing_cycle_days'));
+
+      setBillingSettings({
+        billing_cycle_type: ALLOWED_BILLING_CYCLES.has(rawCycle) ? rawCycle : null,
+        billing_due_day:
+          Number.isFinite(rawDueDay) && rawDueDay >= 1
+            ? Math.min(28, Math.max(1, Math.round(rawDueDay)))
+            : null,
+        billing_cycle_days:
+          Number.isFinite(rawCycleDays) && rawCycleDays > 0
+            ? Math.min(365, Math.round(rawCycleDays))
+            : null
+      });
+    } catch (err) {
+      console.error('Error fetching billing settings:', err);
+    }
+  }, [academyId]);
+
+  useEffect(() => {
+    fetchBillingSettings();
+  }, [fetchBillingSettings]);
+
   const academyConfig = useMemo(
     () => ({
-      billing_cycle_type: academy?.billing_cycle_type || 'first_of_month',
-      billing_due_day: academy?.billing_due_day || 1,
-      billing_cycle_days: academy?.billing_cycle_days || 30,
+      billing_cycle_type:
+        academy?.billing_cycle_type || billingSettings.billing_cycle_type || 'first_of_month',
+      billing_due_day:
+        academy?.billing_due_day ?? billingSettings.billing_due_day ?? 1,
+      billing_cycle_days:
+        academy?.billing_cycle_days ?? billingSettings.billing_cycle_days ?? 30,
       calendar_type: academy?.calendar_type || 'gregorian'
     }),
     [
       academy?.billing_cycle_type,
       academy?.billing_due_day,
       academy?.billing_cycle_days,
-      academy?.calendar_type
+      academy?.calendar_type,
+      billingSettings.billing_cycle_type,
+      billingSettings.billing_due_day,
+      billingSettings.billing_cycle_days
     ]
   );
 
@@ -124,6 +187,13 @@ export default function StudentPayments({
   const [waTone, setWaTone] = useState('encouraging');
   const [waChannel, setWaChannel] = useState('whatsapp');
 
+  const handleRefreshAll = useCallback(async () => {
+    await fetchBillingSettings();
+    if (onRefresh) {
+      await onRefresh();
+    }
+  }, [fetchBillingSettings, onRefresh]);
+
   const {
     paymentsData,
     setPaymentsData,
@@ -151,7 +221,7 @@ export default function StudentPayments({
     currencySymbol,
     currenciesMap,
     currentLang,
-    onRefresh,
+    onRefresh: handleRefreshAll,
     t
   });
 
