@@ -1075,6 +1075,7 @@
       "totalStudents": "إجمالي الطلاب"
     },
     "status": {
+      "notEnrolledYet": "غير مسجل بعد",
       "paid": "مدفوع",
       "partial": "مدفوع جزئياً",
       "pending": "مستحق"
