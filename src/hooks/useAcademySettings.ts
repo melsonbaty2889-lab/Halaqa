@@ -30,6 +30,9 @@ export interface AcademyFormData {
   timezone: string;
   language_code: string;
   calendar_type: string;
+  billing_cycle_type: string;
+  billing_due_day: number;
+  billing_cycle_days: number;
   weekend_days: string[];
 
   learning_type: string;
@@ -62,6 +65,9 @@ export interface RawAcademyData {
   timezone?: string | null;
   language_code?: string | null;
   calendar_type?: string | null;
+  billing_cycle_type?: string | null;
+  billing_due_day?: number | null;
+  billing_cycle_days?: number | null;
   weekend_days?: string[] | null;
   learning_type?: string | null;
   default_qiraat?: string | null;
@@ -96,6 +102,9 @@ export const INITIAL_ACADEMY_FORM: AcademyFormData = {
   timezone: 'Africa/Cairo',
   language_code: 'ar',
   calendar_type: 'gregorian',
+  billing_cycle_type: 'first_of_month',
+  billing_due_day: 1,
+  billing_cycle_days: 30,
   weekend_days: ['friday', 'saturday'],
 
   learning_type: 'online',
@@ -217,6 +226,9 @@ export function useAcademySettings(
           timezone: academyData.timezone || 'Africa/Cairo',
           language_code: academyData.language_code || 'ar',
           calendar_type: academyData.calendar_type || 'gregorian',
+          billing_cycle_type: academyData.billing_cycle_type || 'first_of_month',
+          billing_due_day: Number(academyData.billing_due_day) || 1,
+          billing_cycle_days: Number(academyData.billing_cycle_days) || 30,
           weekend_days: Array.isArray(academyData.weekend_days) ? academyData.weekend_days : ['friday', 'saturday'],
 
           learning_type: academyData.learning_type || 'online',
@@ -393,6 +405,9 @@ export function useAcademySettings(
           ? null
           : Math.max(1, Number(rawMaxSave));
 
+      const safeDueDay = Math.min(28, Math.max(1, Number(formData.billing_due_day) || 1));
+      const safeCycleDays = Math.max(1, Number(formData.billing_cycle_days) || 30);
+
       const updatePayload = {
         name: namePayload,
         slug: formattedSlug,
@@ -410,6 +425,9 @@ export function useAcademySettings(
         timezone: formData.timezone,
         language_code: formData.language_code,
         calendar_type: formData.calendar_type,
+        billing_cycle_type: formData.billing_cycle_type,
+        billing_due_day: safeDueDay,
+        billing_cycle_days: safeCycleDays,
         weekend_days: formData.weekend_days,
 
         learning_type: formData.learning_type,
@@ -433,6 +451,8 @@ export function useAcademySettings(
       const updatedInitial: AcademyFormData = {
         ...formData,
         website: websitePayload || '',
+        billing_due_day: safeDueDay,
+        billing_cycle_days: safeCycleDays,
         max_students_per_group: maxStudentsPayload,
       };
 
