@@ -39,6 +39,23 @@ const normalizeTimeFormat = (input, fallback = '12h') => {
   return input === '24h' ? '24h' : fallback === '24h' ? '24h' : '12h';
 };
 
+const normalizeBillingCycleType = (input, fallback = 'first_of_month') => {
+  const allowed = new Set(['first_of_month', 'fixed_day', 'enrollment_day', 'cycle_days']);
+  return allowed.has(input) ? input : fallback;
+};
+
+const normalizeDueDay = (input, fallback = 1) => {
+  const num = Number(input);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(28, Math.max(1, Math.round(num)));
+};
+
+const normalizeCycleDays = (input, fallback = 30) => {
+  const num = Number(input);
+  if (!Number.isFinite(num) || num <= 0) return fallback;
+  return Math.min(365, Math.round(num));
+};
+
 const generateSmartSlug = (names, rawSlug, currentId) => {
   if (rawSlug && !rawSlug.startsWith('academy-')) {
     const cleanedCustom = rawSlug
@@ -190,7 +207,7 @@ export default function Settings({
       try {
         if (isSubscribed) setLoadingData(true);
 
-        const [academyRes, timeFormatRes] = await Promise.all([
+        const [academyRes, extraSettingsRes] = await Promise.all([
           supabase
             .from('academies')
             .select('*')
@@ -198,16 +215,18 @@ export default function Settings({
             .maybeSingle(),
           supabase
             .from('settings')
-            .select('value')
+            .select('key, value')
             .eq('academy_id', targetAcademyId)
-            .eq('key', 'time_format')
-            .maybeSingle()
+            .in('key', ['time_format', 'billing_cycle_type', 'billing_due_day', 'billing_cycle_days'])
         ]);
 
         if (academyRes.error) throw academyRes.error;
-        if (timeFormatRes.error) throw timeFormatRes.error;
+        if (extraSettingsRes.error) throw extraSettingsRes.error;
 
         const data = academyRes.data;
+        const settingsMap = new Map(
+          (extraSettingsRes.data || []).map((row) => [row.key, row.value])
+        );
 
         if (data && isSubscribed) {
           let parsedName = { ar: '', en: '', tr: '', fr: '', ur: '', id: '' };
@@ -230,7 +249,19 @@ export default function Settings({
           }
 
           const loadedWeekendDays = normalizeWeekendArray(data.weekend_days, ['friday', 'saturday']);
-          const loadedTimeFormat = normalizeTimeFormat(timeFormatRes.data?.value, '12h');
+          const loadedTimeFormat = normalizeTimeFormat(settingsMap.get('time_format'), '12h');
+          const loadedBillingCycleType = normalizeBillingCycleType(
+            settingsMap.get('billing_cycle_type') ?? data.billing_cycle_type,
+            'first_of_month'
+          );
+          const loadedBillingDueDay = normalizeDueDay(
+            settingsMap.get('billing_due_day') ?? data.billing_due_day,
+            1
+          );
+          const loadedBillingCycleDays = normalizeCycleDays(
+            settingsMap.get('billing_cycle_days') ?? data.billing_cycle_days,
+            30
+          );
 
           const loaded = {
             ...data,
@@ -245,9 +276,9 @@ export default function Settings({
             phone_country_code:
               data.phone_country_code || data.country_code || currentCountryCode || 'EG',
             calendar_type: data.calendar_type || 'gregorian',
-            billing_cycle_type: data.billing_cycle_type || 'first_of_month',
-            billing_due_day: Math.min(28, Math.max(1, Number(data.billing_due_day) || 1)),
-            billing_cycle_days: Math.max(1, Number(data.billing_cycle_days) || 30),
+            billing_cycle_type: loadedBillingCycleType,
+            billing_due_day: loadedBillingDueDay,
+            billing_cycle_days: loadedBillingCycleDays,
             time_format: loadedTimeFormat,
             contact_email: data.contact_email || '',
             contact_phone: data.contact_phone || '',
@@ -442,8 +473,9 @@ export default function Settings({
       const cleanSlug = generateSmartSlug(formData.name, formData.slug, targetAcademyId);
       const normalizedWeekend = normalizeWeekendArray(formData.weekend_days, ['friday', 'saturday']);
       const normalizedTimeFormat = normalizeTimeFormat(formData.time_format, '12h');
-      const safeDueDay = Math.min(28, Math.max(1, Number(formData.billing_due_day) || 1));
-      const safeCycleDays = Math.max(1, Number(formData.billing_cycle_days) || 30);
+      const safeBillingCycleType = normalizeBillingCycleType(formData.billing_cycle_type, 'first_of_month');
+      const safeDueDay = normalizeDueDay(formData.billing_due_day, 1);
+      const safeCycleDays = normalizeCycleDays(formData.billing_cycle_days, 30);
       const rawMax = formData.max_students_per_group;
       const parsedMaxStudents =
         rawMax === '' || rawMax === null || rawMax === undefined
@@ -462,9 +494,6 @@ export default function Settings({
           ? String(formData.phone_country_code).toUpperCase()
           : null,
         calendar_type: formData.calendar_type || 'gregorian',
-        billing_cycle_type: formData.billing_cycle_type || 'first_of_month',
-        billing_due_day: safeDueDay,
-        billing_cycle_days: safeCycleDays,
         contact_email: formData.contact_email,
         contact_phone: formData.contact_phone,
         website: formData.website,
@@ -484,25 +513,56 @@ export default function Settings({
 
       if (error) throw error;
 
+      const nowIso = new Date().toISOString();
       const { error: settingsError } = await supabase
         .from('settings')
         .upsert(
-          {
-            academy_id: targetAcademyId,
-            key: 'time_format',
-            value: normalizedTimeFormat,
-            value_type: 'string',
-            updated_at: new Date().toISOString()
-          },
+          [
+            {
+              academy_id: targetAcademyId,
+              key: 'time_format',
+              value: normalizedTimeFormat,
+              value_type: 'string',
+              updated_at: nowIso
+            },
+            {
+              academy_id: targetAcademyId,
+              key: 'billing_cycle_type',
+              value: safeBillingCycleType,
+              value_type: 'string',
+              updated_at: nowIso
+            },
+            {
+              academy_id: targetAcademyId,
+              key: 'billing_due_day',
+              value: String(safeDueDay),
+              value_type: 'number',
+              updated_at: nowIso
+            },
+            {
+              academy_id: targetAcademyId,
+              key: 'billing_cycle_days',
+              value: String(safeCycleDays),
+              value_type: 'number',
+              updated_at: nowIso
+            }
+          ],
           { onConflict: 'academy_id,key' }
         );
 
       if (settingsError) throw settingsError;
 
+      const syncedBillingFields = {
+        billing_cycle_type: safeBillingCycleType,
+        billing_due_day: safeDueDay,
+        billing_cycle_days: safeCycleDays,
+        time_format: normalizedTimeFormat
+      };
+
       const committedFormData = {
         ...formData,
         ...updatePayload,
-        time_format: normalizedTimeFormat
+        ...syncedBillingFields
       };
 
       setFormData(committedFormData);
@@ -514,11 +574,11 @@ export default function Settings({
       showToast(t('settings.saveSuccess', 'تم حفظ الإعدادات بنجاح'), 'success');
 
       if (typeof updateAcademyState === 'function') {
-        updateAcademyState({ ...updatePayload, time_format: normalizedTimeFormat, id: targetAcademyId });
+        updateAcademyState({ ...updatePayload, ...syncedBillingFields, id: targetAcademyId });
       }
 
       if (typeof onAcademyUpdate === 'function') {
-        onAcademyUpdate({ ...updatePayload, time_format: normalizedTimeFormat, id: targetAcademyId });
+        onAcademyUpdate({ ...updatePayload, ...syncedBillingFields, id: targetAcademyId });
       }
     } catch (error) {
       console.error('Error saving settings:', error);
