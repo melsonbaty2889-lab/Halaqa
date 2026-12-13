@@ -37,6 +37,37 @@ export const checkIsPartial = (status, amount = 0, expectedFee = 0) => {
   return true;
 };
 
+const parseStudentNotesObj = (student) => {
+  if (!student || typeof student !== 'object') return null;
+  if (student.notes && typeof student.notes === 'object') return student.notes;
+  if (typeof student.notes === 'string') {
+    try {
+      const parsed = JSON.parse(student.notes);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+};
+
+export const isStudentInTrial = (student) => {
+  if (!student || typeof student !== 'object') return false;
+  if (student.is_trial === true) return true;
+  const statusVal = String(student.status || student.enrollment_status || student.trial_status || '')
+    .trim()
+    .toLowerCase();
+  if (['trial', 'in_trial', 'trial_period', 'تجربة', 'فترة تجربة'].includes(statusVal)) {
+    return true;
+  }
+  const notesObj = parseStudentNotesObj(student);
+  if (notesObj?.is_trial === true) return true;
+  const noteStatus = String(notesObj?.status || notesObj?.trial_status || '')
+    .trim()
+    .toLowerCase();
+  return ['trial', 'in_trial', 'trial_period'].includes(noteStatus);
+};
+
 const extractMonthKey = (value) => {
   if (!value) return '';
   if (typeof value === 'string') {
@@ -69,16 +100,29 @@ const extractDayOfMonth = (value) => {
   return parsed.getUTCDate();
 };
 
-export const getStudentEnrollmentMonth = (student) => {
-  if (!student || typeof student !== 'object') return '';
-  const candidates = [
+const getEffectiveStartCandidates = (student) => {
+  if (!student || typeof student !== 'object') return [];
+  const notesObj = parseStudentNotesObj(student);
+  return [
+    student.official_enrollment_date,
+    student.official_start_date,
+    student.confirmed_at,
+    student.activated_at,
+    student.trial_ends_at,
+    notesObj?.official_enrollment_date,
+    notesObj?.official_start_date,
+    notesObj?.trial_ends_at,
     student.enrollment_date,
     student.enrolled_at,
     student.joined_at,
     student.start_date,
     student.created_at
   ];
-  for (const candidate of candidates) {
+};
+
+export const getStudentEnrollmentMonth = (student) => {
+  if (!student || typeof student !== 'object') return '';
+  for (const candidate of getEffectiveStartCandidates(student)) {
     const monthKey = extractMonthKey(candidate);
     if (monthKey) return monthKey;
   }
@@ -87,14 +131,7 @@ export const getStudentEnrollmentMonth = (student) => {
 
 export const getStudentEnrollmentDay = (student) => {
   if (!student || typeof student !== 'object') return 1;
-  const candidates = [
-    student.enrollment_date,
-    student.enrolled_at,
-    student.joined_at,
-    student.start_date,
-    student.created_at
-  ];
-  for (const candidate of candidates) {
+  for (const candidate of getEffectiveStartCandidates(student)) {
     const day = extractDayOfMonth(candidate);
     if (day !== null) return Math.min(28, Math.max(1, day));
   }
@@ -201,17 +238,7 @@ export const getExpectedFee = (student, plansMap = {}) => {
     return Number.isFinite(planNum) && planNum >= 0 ? planNum : 0;
   }
 
-  const notesObj =
-    typeof student.notes === 'string'
-      ? (() => {
-          try {
-            return JSON.parse(student.notes);
-          } catch {
-            return null;
-          }
-        })()
-      : student.notes;
-
+  const notesObj = parseStudentNotesObj(student);
   const rawNoteFee =
     notesObj && typeof notesObj === 'object' ? notesObj.subscription_fee : undefined;
   const num = Number(rawNoteFee);
