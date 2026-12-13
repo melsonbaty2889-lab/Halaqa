@@ -41,6 +41,15 @@ const resolvePlanName = (rawName, currentLang, isRtl) => {
   return '';
 };
 
+const normalizeCurrencyCode = (rawCode, fallbackCode, t) => {
+  const resolved = resolveCurrencyCode(null, rawCode || fallbackCode, t);
+  const clean = String(resolved || fallbackCode || 'USD')
+    .trim()
+    .toUpperCase();
+  const match = clean.match(/\b[A-Z]{3}\b/);
+  return match ? match[0] : 'USD';
+};
+
 export default function PaymentPlansManager({ dir, academyId, academyCurrency }) {
   const { t, i18n } = useTranslation();
   const currentLang = (i18n.language || DEFAULT_LANGUAGE).split('-')[0].toLowerCase();
@@ -50,7 +59,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
 
   const currencies = useMemo(() => getCurrencies(t), [t]);
   const defaultCurrency = useMemo(
-    () => resolveCurrencyCode(null, academyCurrency, t),
+    () => normalizeCurrencyCode(academyCurrency, 'USD', t),
     [academyCurrency, t]
   );
 
@@ -127,6 +136,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
         .from('payment_plans')
         .select('*')
         .eq('academy_id', academyId)
+        .eq('is_archived', false)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -143,7 +153,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
   }, [fetchPlans]);
 
   const startEditPlan = (plan) => {
-    if (!hasYearlySubscription) return;
+    if (!hasYearlySubscription || loading) return;
     const meta = typeof plan?.metadata === 'object' && plan.metadata !== null ? plan.metadata : {};
     const planNameObj = typeof plan?.name === 'object' && plan.name !== null ? plan.name : {};
     setEditingPlan(plan);
@@ -151,7 +161,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
     setNameEn(planNameObj.en || '');
     setPrice(plan?.price != null ? String(plan.price) : '');
     setDurationDays(plan?.duration_days != null ? String(plan.duration_days) : '30');
-    setCurrency(resolveCurrencyCode(null, plan?.currency || defaultCurrency, t));
+    setCurrency(normalizeCurrencyCode(plan?.currency, defaultCurrency, t));
     setCustomTrack(meta.track || '');
     setCustomCategory(meta.category || meta.age_group || '');
     setCustomSystem(meta.system || meta.billing_system || '');
@@ -222,6 +232,8 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
 
       const parsedDuration = parseInt(durationDays, 10);
       const safeDuration = Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 30;
+      const safeCurrency = normalizeCurrencyCode(currency, defaultCurrency, t);
+      const nowIso = new Date().toISOString();
 
       if (editingPlan?.id) {
         const { error } = await supabase
@@ -230,10 +242,10 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
             name: namePayload,
             price: numericPrice,
             duration_days: safeDuration,
-            currency: resolveCurrencyCode(null, currency || defaultCurrency, t),
-            is_active: isActive,
+            currency: safeCurrency,
+            is_active: Boolean(isActive),
             metadata: metadataPayload,
-            updated_at: new Date().toISOString()
+            updated_at: nowIso
           })
           .eq('id', editingPlan.id)
           .eq('academy_id', academyId);
@@ -250,8 +262,8 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
             name: namePayload,
             price: numericPrice,
             duration_days: safeDuration,
-            currency: resolveCurrencyCode(null, currency || defaultCurrency, t),
-            is_active: isActive,
+            currency: safeCurrency,
+            is_active: Boolean(isActive),
             is_archived: false,
             metadata: metadataPayload
           }
@@ -277,13 +289,17 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
   };
 
   const handleArchivePlan = async (planId) => {
-    if (!academyId || !planId || !hasYearlySubscription) return;
+    if (!academyId || !planId || !hasYearlySubscription || loading) return;
     setLoading(true);
     setMessage(null);
     try {
       const { error } = await supabase
         .from('payment_plans')
-        .update({ is_archived: true, is_active: false, updated_at: new Date().toISOString() })
+        .update({
+          is_archived: true,
+          is_active: false,
+          updated_at: new Date().toISOString()
+        })
         .eq('id', planId)
         .eq('academy_id', academyId);
       if (error) throw error;
@@ -378,8 +394,9 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
           {editingPlan && (
             <button
               type="button"
+              disabled={loading}
               onClick={resetForm}
-              className="text-xs font-bold text-semantic-textSecondary hover:text-semantic-textPrimary inline-flex items-center gap-1 bg-transparent border-0 cursor-pointer"
+              className="text-xs font-bold text-semantic-textSecondary hover:text-semantic-textPrimary disabled:opacity-50 inline-flex items-center gap-1 bg-transparent border-0 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
               <span>{t('common.cancel', 'إلغاء')}</span>
@@ -601,7 +618,7 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
                         {plan.price}
                       </span>
                       <span className="text-xs text-semantic-textSecondary">
-                        {resolveCurrencyCode(null, plan.currency || defaultCurrency, t)}
+                        {normalizeCurrencyCode(plan.currency, defaultCurrency, t)}
                       </span>
                       <span className="text-[11px] text-semantic-textMuted">
                         / {plan.duration_days || 30} {t('common.days', 'يوم')}
@@ -611,16 +628,18 @@ export default function PaymentPlansManager({ dir, academyId, academyCurrency })
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
+                        disabled={loading}
                         onClick={() => startEditPlan(plan)}
-                        className="p-1.5 rounded-lg bg-semantic-surfaceCard text-semantic-textPrimary border border-semantic-borderCard hover:border-semantic-actionPrimary cursor-pointer"
+                        className="p-1.5 rounded-lg bg-semantic-surfaceCard text-semantic-textPrimary border border-semantic-borderCard hover:border-semantic-actionPrimary disabled:opacity-50 cursor-pointer"
                         title={t('common.edit', 'تعديل')}
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
+                        disabled={loading}
                         onClick={() => handleArchivePlan(plan.id)}
-                        className="p-1.5 rounded-lg bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/30 hover:opacity-90 cursor-pointer"
+                        className="p-1.5 rounded-lg bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/30 hover:opacity-90 disabled:opacity-50 cursor-pointer"
                         title={t('common.archive', 'أرشفة')}
                       >
                         <Archive className="w-3.5 h-3.5" />
