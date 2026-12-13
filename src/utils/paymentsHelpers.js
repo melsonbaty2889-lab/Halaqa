@@ -1,5 +1,6 @@
 /* src/utils/paymentsHelpers.js */
 import { formatName, formatCurrency, formatNumber, formatPhoneNumber } from './formatters';
+import { formatGregorianDate, formatHijriDate } from './dateUtils';
 import { getSubscriptionReminderTemplate } from './whatsappTemplates';
 import { getCurrenciesMap } from '@/constants/currencies';
 import { COUNTRIES_MAP } from '@/constants/countries';
@@ -54,6 +55,20 @@ const extractMonthKey = (value) => {
   return `${parsed.getUTCFullYear()}-${String(parsed.getUTCMonth() + 1).padStart(2, '0')}`;
 };
 
+const extractDayOfMonth = (value) => {
+  if (!value) return null;
+  if (typeof value === 'string') {
+    const match = value.trim().match(/^\d{4}-\d{1,2}-(\d{1,2})/);
+    if (match) {
+      const day = Number(match[1]);
+      if (day >= 1 && day <= 31) return day;
+    }
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.getUTCDate();
+};
+
 export const getStudentEnrollmentMonth = (student) => {
   if (!student || typeof student !== 'object') return '';
   const candidates = [
@@ -68,6 +83,22 @@ export const getStudentEnrollmentMonth = (student) => {
     if (monthKey) return monthKey;
   }
   return '';
+};
+
+export const getStudentEnrollmentDay = (student) => {
+  if (!student || typeof student !== 'object') return 1;
+  const candidates = [
+    student.enrollment_date,
+    student.enrolled_at,
+    student.joined_at,
+    student.start_date,
+    student.created_at
+  ];
+  for (const candidate of candidates) {
+    const day = extractDayOfMonth(candidate);
+    if (day !== null) return Math.min(28, Math.max(1, day));
+  }
+  return 1;
 };
 
 export const isMonthBeforeEnrollment = (student, monthStr) => {
@@ -94,6 +125,72 @@ const resolvePlanRecord = (student, plansMap = {}) => {
     return plansMap[planId];
   }
   return null;
+};
+
+export const resolveDueDateForMonth = (student, monthStr, academyConfig = {}, plansMap = {}) => {
+  const match = String(monthStr || '').trim().match(/^(\d{4})-(\d{1,2})$/);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  if (!Number.isFinite(year) || !Number.isFinite(monthIdx) || monthIdx < 0 || monthIdx > 11) {
+    return null;
+  }
+
+  const maxDaysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+  const linkedPlan = resolvePlanRecord(student, plansMap);
+  const cycleType =
+    academyConfig?.billing_cycle_type ||
+    academyConfig?.billingCycleType ||
+    'first_of_month';
+
+  if (cycleType === 'fixed_day') {
+    const fixedDay = Math.min(28, Math.max(1, Number(academyConfig?.billing_due_day ?? academyConfig?.billingDueDay) || 1));
+    return new Date(year, monthIdx, Math.min(fixedDay, maxDaysInMonth));
+  }
+
+  if (cycleType === 'enrollment_day') {
+    const enrollDay = getStudentEnrollmentDay(student);
+    return new Date(year, monthIdx, Math.min(enrollDay, maxDaysInMonth));
+  }
+
+  if (cycleType === 'cycle_days') {
+    const planDays = Number(linkedPlan?.duration_days);
+    const configDays = Number(academyConfig?.billing_cycle_days ?? academyConfig?.billingCycleDays);
+    const cycleDays = Math.max(1, (Number.isFinite(planDays) && planDays > 0 ? planDays : configDays) || 30);
+    const enrollDay = getStudentEnrollmentDay(student);
+    const baseDate = new Date(year, monthIdx, Math.min(enrollDay, maxDaysInMonth));
+    if (cycleDays !== 30) {
+      return new Date(baseDate.getTime() + (cycleDays - 30) * 24 * 60 * 60 * 1000);
+    }
+    return baseDate;
+  }
+
+  return new Date(year, monthIdx, 1);
+};
+
+export const formatBillingCalendarDate = (
+  dateObj,
+  { calendarType = 'gregorian', lang = 'ar', separator = ' • ' } = {}
+) => {
+  if (!dateObj) return '';
+  const date = dateObj instanceof Date ? dateObj : new Date(dateObj);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const mode = String(calendarType || 'gregorian').toLowerCase();
+  const gregorianText = formatGregorianDate(date, lang);
+  const hijriText = formatHijriDate(date, lang);
+
+  if (mode === 'hijri') {
+    return hijriText || gregorianText;
+  }
+  if (mode === 'both') {
+    if (gregorianText && hijriText) {
+      return `${gregorianText}${separator}${hijriText}`;
+    }
+    return gregorianText || hijriText;
+  }
+  return gregorianText || hijriText;
 };
 
 export const getExpectedFee = (student, plansMap = {}) => {
