@@ -39,7 +39,6 @@ const normalizeTimeFormat = (input, fallback = '12h') => {
   return input === '24h' ? '24h' : fallback === '24h' ? '24h' : '12h';
 };
 
-// دالة ذكية لتوليد الـ Slug
 const generateSmartSlug = (names, rawSlug, currentId) => {
   if (rawSlug && !rawSlug.startsWith('academy-')) {
     const cleanedCustom = rawSlug
@@ -79,7 +78,6 @@ export default function Settings({
 }) {
   const { t, i18n } = useTranslation();
 
-  // 🛡️ استخراج الـ Context مع حماية كاملة واسترجاع احتياطي فوراً من الـ LocalStorage
   const academyContext = useAcademy() || {};
   const { academy, currentAcademy, academyId: contextAcademyId, updateAcademyState } = academyContext;
 
@@ -133,7 +131,6 @@ export default function Settings({
   const isDirtyRef = useRef(false);
   const initialDataRef = useRef({});
 
-  // حالة البيانات الأساسية مع تحصين القيم
   const [formData, setFormData] = useState({
     name: { ar: '', en: '', tr: '', fr: '', ur: '', id: '' },
     slug: '',
@@ -145,6 +142,9 @@ export default function Settings({
     country_code: currentCountryCode || 'EG',
     phone_country_code: currentCountryCode || 'EG',
     calendar_type: 'gregorian',
+    billing_cycle_type: 'first_of_month',
+    billing_due_day: 1,
+    billing_cycle_days: 30,
     time_format: '12h',
     contact_email: '',
     contact_phone: '',
@@ -170,7 +170,6 @@ export default function Settings({
     setIsDirty(hasChanged);
   };
 
-  // تغليف setFormData لضمان تحديث حالة isDirty عند الاستيراد المباشر
   const handleSetFormData = (updater) => {
     setFormData((prev) => {
       const nextValue = typeof updater === 'function' ? updater(prev) : updater;
@@ -179,7 +178,6 @@ export default function Settings({
     });
   };
 
-  // جلب البيانات من قاعدة البيانات بأمان
   useEffect(() => {
     let isSubscribed = true;
 
@@ -247,6 +245,9 @@ export default function Settings({
             phone_country_code:
               data.phone_country_code || data.country_code || currentCountryCode || 'EG',
             calendar_type: data.calendar_type || 'gregorian',
+            billing_cycle_type: data.billing_cycle_type || 'first_of_month',
+            billing_due_day: Math.min(28, Math.max(1, Number(data.billing_due_day) || 1)),
+            billing_cycle_days: Math.max(1, Number(data.billing_cycle_days) || 30),
             time_format: loadedTimeFormat,
             contact_email: data.contact_email || '',
             contact_phone: data.contact_phone || '',
@@ -280,7 +281,6 @@ export default function Settings({
     };
   }, [targetAcademyId, currentCurrency, currentTimezone, currentCountryCode]);
 
-  // تحديث الحقول
   const updateField = (field, value) => {
     setFormData((prev) => {
       const updated = { ...prev, [field]: value };
@@ -297,7 +297,6 @@ export default function Settings({
     }
   };
 
-  // تحديث الاسم بأي لغة مدعومة
   const handleNameChange = (lang, value) => {
     setFormData((prev) => {
       const currentName = prev.name || {};
@@ -314,7 +313,6 @@ export default function Settings({
     });
   };
 
-  // رفع الشعار
   const handleLogoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file || !targetAcademyId) return;
@@ -383,7 +381,6 @@ export default function Settings({
     }
   };
 
-  // حذف الشعار
   const handleRemoveLogo = async () => {
     if (!targetAcademyId) return;
 
@@ -426,7 +423,6 @@ export default function Settings({
     }
   };
 
-  // حفظ التغييرات
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!targetAcademyId || saving) return;
@@ -446,6 +442,8 @@ export default function Settings({
       const cleanSlug = generateSmartSlug(formData.name, formData.slug, targetAcademyId);
       const normalizedWeekend = normalizeWeekendArray(formData.weekend_days, ['friday', 'saturday']);
       const normalizedTimeFormat = normalizeTimeFormat(formData.time_format, '12h');
+      const safeDueDay = Math.min(28, Math.max(1, Number(formData.billing_due_day) || 1));
+      const safeCycleDays = Math.max(1, Number(formData.billing_cycle_days) || 30);
       const rawMax = formData.max_students_per_group;
       const parsedMaxStudents =
         rawMax === '' || rawMax === null || rawMax === undefined
@@ -464,6 +462,9 @@ export default function Settings({
           ? String(formData.phone_country_code).toUpperCase()
           : null,
         calendar_type: formData.calendar_type || 'gregorian',
+        billing_cycle_type: formData.billing_cycle_type || 'first_of_month',
+        billing_due_day: safeDueDay,
+        billing_cycle_days: safeCycleDays,
         contact_email: formData.contact_email,
         contact_phone: formData.contact_phone,
         website: formData.website,
@@ -575,7 +576,6 @@ export default function Settings({
       className="w-full max-w-5xl mx-auto space-y-6 text-start px-2 sm:px-4 text-semantic-textPrimary"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      {/* شريط التبويبات */}
       <div className="flex border-b border-semantic-borderCard gap-2 overflow-x-auto custom-scrollbar scroll-smooth">
         {steps.map((step) => {
           const Icon = step.icon;
@@ -599,7 +599,6 @@ export default function Settings({
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6 !overflow-visible">
-        {/* التنبيهات */}
         {toastMessage && (
           <div
             className={`p-4 rounded-xl text-xs font-bold flex items-center justify-between transition-all shadow-md animate-in fade-in slide-in-from-top-2 ${
@@ -622,7 +621,6 @@ export default function Settings({
           </div>
         )}
 
-        {/* التبويب الأول */}
         <div className={`space-y-6 !overflow-visible ${activeStep === 'general' ? 'block' : 'hidden'}`}>
           <IdentityTab
             formData={formData}
@@ -636,7 +634,6 @@ export default function Settings({
           <ContactRegionalTab formData={formData} updateField={updateField} />
         </div>
 
-        {/* التبويب الثاني */}
         <div className={`space-y-6 !overflow-visible ${activeStep === 'system' ? 'block' : 'hidden'}`}>
           <QuranicPoliciesTab formData={formData} updateField={updateField} />
           <DataBackupTab
@@ -647,7 +644,6 @@ export default function Settings({
           />
         </div>
 
-        {/* شريط الإجراءات الخاص بحفظ إعدادات الأكاديمية */}
         {activeStep !== 'documents' && (
           <div className="flex flex-row items-center justify-between gap-3 pt-5 border-t border-semantic-borderCard w-full">
             <button
@@ -677,7 +673,6 @@ export default function Settings({
         )}
       </form>
 
-      {/* تبويب مستندات الأكاديمية */}
       {canViewAcademyDocuments && activeStep === 'documents' && (
         <div className="space-y-6 !overflow-visible">
           <AcademyDocumentsManager
