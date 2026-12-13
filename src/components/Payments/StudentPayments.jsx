@@ -15,11 +15,8 @@ import Select from '@/components/UI/Select';
 import { LANGUAGES_MAP, DEFAULT_LANGUAGE } from '@/constants/languages';
 import { getCurrenciesMap } from '@/constants/currencies';
 import {
-  checkIsPaid,
   checkIsPartial,
   getExpectedFee,
-  isMonthBeforeEnrollment,
-  resolveStudentName,
   resolveCountryCode,
   resolveCurrencyCode,
   formatPaymentAmount,
@@ -28,10 +25,10 @@ import {
   getAvailableChannelsForStudent,
   dispatchReminderChannel
 } from '@/utils/paymentsHelpers';
-import { checkAcademyHasActiveYearlySubscription } from '@/utils/subscriptionUtils';
 import PaymentPlansManager from './PaymentPlansManager';
 import CollectPaymentModal from './CollectPaymentModal';
 import PaymentReminderModal from './PaymentReminderModal';
+import { usePaymentsLedger } from './usePaymentsLedger';
 
 const RTL_LANGUAGES = new Set(['ar', 'ur']);
 
@@ -90,11 +87,6 @@ export default function StudentPayments({
   };
 
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth());
-  const [paymentsData, setPaymentsData] = useState({});
-  const [dbPaymentMethods, setDbPaymentMethods] = useState([]);
-  const [plansData, setPlansData] = useState({});
-  const [hasYearlySubscription, setHasYearlySubscription] = useState(false);
-  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [toastMessage, setToastMessage] = useState('');
@@ -114,6 +106,34 @@ export default function StudentPayments({
   const [waTone, setWaTone] = useState('encouraging');
   const [waChannel, setWaChannel] = useState('whatsapp');
 
+  const {
+    paymentsData,
+    setPaymentsData,
+    dbPaymentMethods,
+    setDbPaymentMethods,
+    plansData,
+    hasYearlySubscription,
+    loading,
+    fetchPlans,
+    refreshAll,
+    getStudentName,
+    formatMoney,
+    summary,
+    filteredRows
+  } = usePaymentsLedger({
+    students,
+    academyId,
+    academyCurrency,
+    selectedMonth,
+    searchTerm,
+    statusFilter,
+    currencySymbol,
+    currenciesMap,
+    currentLang,
+    onRefresh,
+    t
+  });
+
   useEffect(() => {
     if (!toastMessage) return;
     const timer = setTimeout(() => {
@@ -122,69 +142,11 @@ export default function StudentPayments({
     return () => clearTimeout(timer);
   }, [toastMessage]);
 
-  const academyStudents = useMemo(() => {
-    if (!Array.isArray(students) || !academyId) return [];
-    const seen = new Set();
-    return students.filter((s) => {
-      if (!s || !s.id) return false;
-      if (s.academy_id && s.academy_id !== academyId) return false;
-      if (seen.has(s.id)) return false;
-      seen.add(s.id);
-      return true;
-    });
-  }, [students, academyId]);
-
-  const getStudentName = useCallback(
-    (student) => resolveStudentName(student, currentLang, ''),
-    [currentLang]
-  );
-
-  const formatMoney = useCallback(
-    (amount, currencyCode = currencySymbol) => {
-      const code = currencyCode || currencySymbol || 'USD';
-      const decimals = currenciesMap[code]?.decimals ?? 2;
-      const num = Number(amount);
-      const safeAmount = Number.isFinite(num) ? num : 0;
-      return new Intl.NumberFormat('en-US', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: decimals
-      }).format(safeAmount);
-    },
-    [currencySymbol, currenciesMap]
-  );
-
-  const plansMap = useMemo(() => plansData, [plansData]);
-
-  const buildStudentPaymentRow = useCallback(
-    (student) => {
-      const rec = paymentsData[student.id];
-      const baseExpected = getExpectedFee(student, plansMap);
-      const isBeforeEnrollment = !rec && isMonthBeforeEnrollment(student, selectedMonth);
-      const expected = isBeforeEnrollment ? 0 : baseExpected;
-      const isPaid = checkIsPaid(rec?.status, rec?.amount, expected);
-      const isPartial = checkIsPartial(rec?.status, rec?.amount, expected);
-      const rowCurrency = resolveCurrencyCode(student, academyCurrency, t, plansMap);
-      const paidAmount = rec ? Number(rec.amount) || 0 : 0;
-      const remainingAmount = isBeforeEnrollment ? 0 : Math.max(0, expected - paidAmount);
-      const notesText = (rec?.notes || '').trim();
-
-      return {
-        student,
-        name: getStudentName(student),
-        rec,
-        expected,
-        isBeforeEnrollment,
-        isPaid,
-        isPartial,
-        rowCurrency,
-        recordedMethod: rec?.payment_method,
-        paidAmount,
-        remainingAmount,
-        notesText
-      };
-    },
-    [paymentsData, plansMap, selectedMonth, academyCurrency, t, getStudentName]
-  );
+  useEffect(() => {
+    if (!academyId || !hasYearlySubscription) {
+      setShowPlansView(false);
+    }
+  }, [academyId, hasYearlySubscription]);
 
   const changeMonth = (delta) => {
     const [year, month] = selectedMonth.split('-').map(Number);
@@ -206,96 +168,6 @@ export default function StudentPayments({
     },
     [currentLang]
   );
-
-  const fetchPayments = useCallback(async () => {
-    if (!academyId) {
-      setPaymentsData({});
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('payments')
-        .select('id, student_id, academy_id, amount, currency, status, notes, payment_method')
-        .eq('month', selectedMonth)
-        .eq('academy_id', academyId);
-
-      if (!error && data) {
-        const mapped = {};
-        const seenMethods = new Set();
-        data.forEach((r) => {
-          if (r.academy_id === academyId) {
-            mapped[r.student_id] = r;
-            if (r.payment_method && ALLOWED_DB_PAYMENT_METHODS.has(r.payment_method)) {
-              seenMethods.add(r.payment_method);
-            }
-          }
-        });
-        setPaymentsData(mapped);
-        setDbPaymentMethods(Array.from(seenMethods));
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedMonth, academyId]);
-
-  const fetchPlans = useCallback(async () => {
-    if (!academyId) {
-      setPlansData({});
-      return;
-    }
-    try {
-      const { data, error } = await supabase
-        .from('payment_plans')
-        .select('id, academy_id, price, currency, is_active, is_archived')
-        .eq('academy_id', academyId);
-
-      if (!error && Array.isArray(data)) {
-        const mapped = {};
-        data.forEach((p) => {
-          if (p.academy_id === academyId && !p.is_archived) {
-            mapped[p.id] = p;
-          }
-        });
-        setPlansData(mapped);
-      }
-    } catch (err) {
-      console.error('Error fetching plans map:', err);
-    }
-  }, [academyId]);
-
-  const fetchYearlySubscriptionStatus = useCallback(async () => {
-    if (!academyId) {
-      setHasYearlySubscription(false);
-      setShowPlansView(false);
-      return;
-    }
-    const isYearlyActive = await checkAcademyHasActiveYearlySubscription(supabase, academyId);
-    setHasYearlySubscription(isYearlyActive);
-    if (!isYearlyActive) {
-      setShowPlansView(false);
-    }
-  }, [academyId]);
-
-  useEffect(() => {
-    let active = true;
-    const run = async () => {
-      if (!active) return;
-      await Promise.all([fetchPayments(), fetchPlans(), fetchYearlySubscriptionStatus()]);
-    };
-    run();
-    return () => {
-      active = false;
-    };
-  }, [fetchPayments, fetchPlans, fetchYearlySubscriptionStatus]);
-
-  const handleRefreshAll = useCallback(async () => {
-    if (onRefresh) {
-      await onRefresh();
-    }
-    await Promise.all([fetchPayments(), fetchPlans(), fetchYearlySubscriptionStatus()]);
-  }, [onRefresh, fetchPayments, fetchPlans, fetchYearlySubscriptionStatus]);
 
   const handleOpenPlans = useCallback(() => {
     if (!hasYearlySubscription) return;
@@ -344,7 +216,7 @@ export default function StudentPayments({
       name: getStudentName(student),
       expectedAmount: expected,
       countryCode: studentCountryCode,
-      currency: resolveCurrencyCode(student, academyCurrency, t, plansMap),
+      currency: resolveCurrencyCode(student, academyCurrency, t, plansData),
       paymentMethods: methods,
       record
     });
@@ -411,12 +283,12 @@ export default function StudentPayments({
   const generateWAMsg = useCallback(
     (student, toneType) => {
       const rec = paymentsData[student.id];
-      const expected = getExpectedFee(student, plansMap);
+      const expected = getExpectedFee(student, plansData);
       const paidAmount = rec ? Number(rec.amount) || 0 : 0;
       const isPartial = checkIsPartial(rec?.status, rec?.amount, expected);
       const targetAmount = isPartial ? Math.max(0, expected - paidAmount) : expected;
 
-      const studentCurrency = resolveCurrencyCode(student, academyCurrency, t, plansMap);
+      const studentCurrency = resolveCurrencyCode(student, academyCurrency, t, plansData);
       const feeFormatted = formatPaymentAmount(targetAmount, studentCurrency, currentLang);
       const monthLabel = formatMonthDisplay(selectedMonth);
 
@@ -433,7 +305,7 @@ export default function StudentPayments({
     },
     [
       paymentsData,
-      plansMap,
+      plansData,
       academyCurrency,
       t,
       currentLang,
@@ -478,62 +350,6 @@ export default function StudentPayments({
       setToastMessage(t('payments.channels.sentToast', 'تم تجهيز الإشعار للإرسال'));
     }
   };
-
-  const studentRows = useMemo(
-    () => academyStudents.map((s) => buildStudentPaymentRow(s)),
-    [academyStudents, buildStudentPaymentRow]
-  );
-
-  const summary = useMemo(() => {
-    let totalCollected = 0;
-    let totalPending = 0;
-    let paidCount = 0;
-    let partialCount = 0;
-    let pendingCount = 0;
-
-    studentRows.forEach((row) => {
-      if (row.isBeforeEnrollment) {
-        return;
-      }
-      if (row.isPaid) {
-        paidCount += 1;
-        totalCollected += row.rec ? row.paidAmount || row.expected : row.expected;
-      } else if (row.isPartial) {
-        partialCount += 1;
-        totalCollected += row.paidAmount;
-        totalPending += row.remainingAmount;
-      } else {
-        pendingCount += 1;
-        totalPending += row.expected;
-      }
-    });
-
-    return {
-      total: studentRows.length,
-      paidCount,
-      partialCount,
-      pendingCount,
-      totalCollected,
-      totalPending
-    };
-  }, [studentRows]);
-
-  const filteredRows = useMemo(() => {
-    const q = searchTerm.toLowerCase().trim();
-    const rawPhoneQuery = searchTerm.trim();
-
-    return studentRows.filter((row) => {
-      const matchesSearch =
-        !q ||
-        row.name.toLowerCase().includes(q) ||
-        (row.student.phone || '').includes(rawPhoneQuery);
-
-      if (statusFilter === 'paid') return matchesSearch && row.isPaid;
-      if (statusFilter === 'partial') return matchesSearch && row.isPartial;
-      if (statusFilter === 'pending') return matchesSearch && !row.isBeforeEnrollment && !row.isPaid && !row.isPartial;
-      return matchesSearch;
-    });
-  }, [studentRows, searchTerm, statusFilter]);
 
   const resetFilters = () => {
     setSearchTerm('');
@@ -600,7 +416,7 @@ export default function StudentPayments({
           'payments.subtitle',
           'متابعة المدفوعات والمستحقات الشهرية وإدارة السجلات المالية للأكاديمية'
         )}
-        icon={DollarSign}
+        icon={Wallet}
         actionButtonText={hasYearlySubscription ? t('payments.managePlans', 'خطط الأسعار') : undefined}
         onActionButtonClick={hasYearlySubscription ? handleOpenPlans : undefined}
         statsGrid={
@@ -726,15 +542,15 @@ export default function StudentPayments({
         filteredCount={filteredRows.length}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={resetFilters}
-        onRefresh={handleRefreshAll}
+        onRefresh={refreshAll}
         countUnitText={t('students.unit', 'طالب')}
         isLoading={loading}
         isRtl={isRtl}
         t={t}
       >
         {filteredRows.length === 0 ? (
-          <div className="text-center py-12 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard space-y-2">
-            <DollarSign className="w-10 h-10 text-semantic-textSecondary mx-auto" />
+          <div className="text-center py-10 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard space-y-2">
+            <Wallet className="w-8 h-8 text-semantic-textSecondary mx-auto" />
             <p className="text-semantic-textPrimary font-medium text-sm">
               {t('payments.empty', 'لا توجد سجلات مطابقة لمعايير البحث أو التصفية.')}
             </p>
