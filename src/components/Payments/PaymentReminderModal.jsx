@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Sparkles, Building2, Target, Send } from 'lucide-react';
+import { Sparkles, Building2, Target, Send, Check } from 'lucide-react';
 import { UI } from '@/theme/styles';
 import Input from '@/components/UI/Input';
 import Modal from '@/components/UI/Modal';
@@ -16,11 +16,37 @@ export default function PaymentReminderModal({
   onChannelChange,
   waMessage = '',
   onMessageChange,
-  onSend
+  onSend,
+  sending = false
 }) {
   const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  useEffect(() => {
+    if (!open) setCopied(false);
+  }, [open]);
+
+  const handleActionClick = async () => {
+    if (sending || !onSend) return;
+    await onSend();
+    if (waChannel === 'copy') {
+      setCopied(true);
+    }
+  };
 
   const getSendLabel = () => {
+    if (sending) {
+      return t('payments.collectModal.saving', 'جاري الحفظ...');
+    }
+    if (waChannel === 'copy' && copied) {
+      return t('payments.channels.copied', 'تم النسخ');
+    }
     if (waChannel === 'telegram') {
       return t('payments.channels.sendTelegram', 'إرسال عبر تليجرام');
     }
@@ -66,8 +92,9 @@ export default function PaymentReminderModal({
               <button
                 key={tItem.id}
                 type="button"
+                disabled={sending}
                 onClick={() => onToneChange(tItem.id)}
-                className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
+                className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 disabled:opacity-50 disabled:pointer-events-none transition-all cursor-pointer ${
                   isSelected
                     ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
                     : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
@@ -91,8 +118,9 @@ export default function PaymentReminderModal({
                 <button
                   key={ch.id}
                   type="button"
+                  disabled={sending}
                   onClick={() => onChannelChange(ch.id)}
-                  className={`py-1.5 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                  className={`py-1.5 px-3 rounded-xl border text-xs font-semibold disabled:opacity-50 disabled:pointer-events-none transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-semantic-actionPrimary text-semantic-textPrimary border-semantic-actionPrimary'
                       : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
@@ -107,19 +135,27 @@ export default function PaymentReminderModal({
 
         <Input
           as="textarea"
+          disabled={sending}
           value={waMessage}
           onChange={(e) => onMessageChange(e.target.value)}
-          rows={6}
-          style={{ lineHeight: 1.6 }}
+          rows={7}
+          className="resize-none text-xs sm:text-sm"
+          style={{ lineHeight: 1.65 }}
         />
 
         <div className="flex items-center gap-2.5">
-          <button type="button" onClick={onSend} className={`${UI.btnEmerald} flex-1`}>
-            <Send size={16} />
+          <button
+            type="button"
+            disabled={sending}
+            onClick={handleActionClick}
+            className={`${UI.btnEmerald} flex-1`}
+          >
+            {waChannel === 'copy' && copied ? <Check size={16} /> : <Send size={16} />}
             <span>{getSendLabel()}</span>
           </button>
           <button
             type="button"
+            disabled={sending}
             onClick={onClose}
             className={`${UI.btnSecondary} w-auto px-5`}
           >
