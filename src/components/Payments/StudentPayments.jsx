@@ -404,7 +404,7 @@ export default function StudentPayments({
     }
   };
 
-    const generateWAMsg = useCallback(
+  const generateWAMsg = useCallback(
     (student, toneType) => {
       const rec = paymentsData[student.id];
       const expected = getExpectedFee(student, plansMap);
@@ -423,6 +423,7 @@ export default function StudentPayments({
         tone: toneType,
         academyName,
         isRtl,
+        lang: currentLang,
         t
       });
     },
@@ -459,7 +460,7 @@ export default function StudentPayments({
   const handleSendWA = async () => {
     if (!selectedStudentForWA) return;
     const studentCountryCode = resolveCountryCode(selectedStudentForWA, academyCountry);
-    await dispatchReminderChannel({
+    const res = await dispatchReminderChannel({
       channel: waChannel,
       student: selectedStudentForWA,
       countryCode: studentCountryCode,
@@ -467,6 +468,11 @@ export default function StudentPayments({
       subjectText: t('payments.reminder.subject', 'تذكير باشتراك')
     });
     setIsWhatsAppOpen(false);
+    if (res?.copied) {
+      setToastMessage(t('payments.channels.copiedToast', 'تم نسخ نص الإشعار إلى الحافظة'));
+    } else if (res?.ok) {
+      setToastMessage(t('payments.channels.sentToast', 'تم تجهيز الإشعار للإرسال'));
+    }
   };
 
   const studentRows = useMemo(
