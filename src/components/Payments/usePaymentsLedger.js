@@ -19,6 +19,63 @@ const ALLOWED_DB_PAYMENT_METHODS = new Set([
   'other'
 ]);
 
+const extractYearMonthKey = (rawValue) => {
+  if (!rawValue) return null;
+  if (typeof rawValue === 'string') {
+    const trimmed = rawValue.trim();
+    const ymMatch = trimmed.match(/^(\d{4})-(\d{1,2})/);
+    if (ymMatch) {
+      const year = Number(ymMatch[1]);
+      const month = Number(ymMatch[2]);
+      if (year >= 1970 && month >= 1 && month <= 12) {
+        return year * 100 + month;
+      }
+    }
+  }
+  const dateObj = new Date(rawValue);
+  if (!Number.isNaN(dateObj.getTime())) {
+    return dateObj.getUTCFullYear() * 100 + (dateObj.getUTCMonth() + 1);
+  }
+  return null;
+};
+
+const parseSelectedMonthKey = (monthStr) => {
+  if (typeof monthStr !== 'string') return null;
+  const match = monthStr.trim().match(/^(\d{4})-(\d{1,2})$/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
+    return null;
+  }
+  return year * 100 + month;
+};
+
+const checkStudentBeforeMonth = (student, selectedMonth) => {
+  if (isMonthBeforeEnrollment(student, selectedMonth)) {
+    return true;
+  }
+  const selectedKey = parseSelectedMonthKey(selectedMonth);
+  if (!selectedKey || !student) return false;
+
+  const candidateDates = [
+    student.enrollment_date,
+    student.enrolled_at,
+    student.joined_at,
+    student.start_date,
+    student.created_at
+  ];
+
+  for (const rawDate of candidateDates) {
+    const enrollKey = extractYearMonthKey(rawDate);
+    if (enrollKey !== null) {
+      return selectedKey < enrollKey;
+    }
+  }
+
+  return false;
+};
+
 export function usePaymentsLedger({
   students,
   academyId,
@@ -160,14 +217,16 @@ export function usePaymentsLedger({
   const studentRows = useMemo(() => {
     return academyStudents.map((student) => {
       const rec = paymentsData[student.id];
-      const expected = getExpectedFee(student, plansData);
-      const isBeforeEnrollment = !rec && isMonthBeforeEnrollment(student, selectedMonth);
+      const baseExpected = getExpectedFee(student, plansData);
+      const isBeforeEnrollment = !rec && checkStudentBeforeMonth(student, selectedMonth);
+      const expected = isBeforeEnrollment ? 0 : baseExpected;
       const effectiveDueTarget = isBeforeEnrollment ? 0 : expected;
       const isPaid = checkIsPaid(rec?.status, rec?.amount, effectiveDueTarget);
       const isPartial = !isBeforeEnrollment && checkIsPartial(rec?.status, rec?.amount, expected);
       const rowCurrency = resolveCurrencyCode(student, academyCurrency, t, plansData);
       const paidAmount = rec ? Number(rec.amount) || 0 : 0;
       const remainingAmount = isBeforeEnrollment ? 0 : Math.max(0, expected - paidAmount);
+      const canCollect = Boolean(rec) || (!isBeforeEnrollment && expected > 0);
       const notesText = (rec?.notes || '').trim();
 
       return {
@@ -178,6 +237,7 @@ export function usePaymentsLedger({
         isBeforeEnrollment,
         isPaid,
         isPartial,
+        canCollect,
         rowCurrency,
         recordedMethod: rec?.payment_method,
         paidAmount,
@@ -255,4 +315,4 @@ export function usePaymentsLedger({
     summary,
     filteredRows
   };
-          }
+        }
