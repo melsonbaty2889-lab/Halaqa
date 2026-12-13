@@ -5,6 +5,9 @@ import {
   checkIsPartial,
   getExpectedFee,
   isMonthBeforeEnrollment,
+  isStudentInTrial,
+  resolveDueDateForMonth,
+  formatBillingCalendarDate,
   resolveStudentName,
   resolveCurrencyCode
 } from '@/utils/paymentsHelpers';
@@ -59,6 +62,11 @@ const checkStudentBeforeMonth = (student, selectedMonth) => {
   if (!selectedKey || !student) return false;
 
   const candidateDates = [
+    student.official_enrollment_date,
+    student.official_start_date,
+    student.confirmed_at,
+    student.activated_at,
+    student.trial_ends_at,
     student.enrollment_date,
     student.enrolled_at,
     student.joined_at,
@@ -80,6 +88,8 @@ export function usePaymentsLedger({
   students,
   academyId,
   academyCurrency,
+  academyConfig = {},
+  calendarType = 'gregorian',
   selectedMonth,
   searchTerm,
   statusFilter,
@@ -168,7 +178,7 @@ export function usePaymentsLedger({
     try {
       const { data, error } = await supabase
         .from('payment_plans')
-        .select('id, academy_id, price, currency, is_active, is_archived')
+        .select('id, academy_id, price, currency, duration_days, is_active, is_archived')
         .eq('academy_id', academyId);
 
       if (!error && Array.isArray(data)) {
@@ -214,11 +224,15 @@ export function usePaymentsLedger({
     await Promise.all([fetchPayments(), fetchPlans(), fetchYearlySubscriptionStatus()]);
   }, [onRefresh, fetchPayments, fetchPlans, fetchYearlySubscriptionStatus]);
 
+  const effectiveCalendarType =
+    calendarType || academyConfig?.calendar_type || 'gregorian';
+
   const studentRows = useMemo(() => {
     return academyStudents.map((student) => {
       const rec = paymentsData[student.id];
-      const baseExpected = getExpectedFee(student, plansData);
-      const isBeforeEnrollment = !rec && checkStudentBeforeMonth(student, selectedMonth);
+      const inTrial = !rec && isStudentInTrial(student);
+      const baseExpected = inTrial ? 0 : getExpectedFee(student, plansData);
+      const isBeforeEnrollment = !rec && (inTrial || checkStudentBeforeMonth(student, selectedMonth));
       const expected = isBeforeEnrollment ? 0 : baseExpected;
       const effectiveDueTarget = isBeforeEnrollment ? 0 : expected;
       const isPaid = checkIsPaid(rec?.status, rec?.amount, effectiveDueTarget);
@@ -228,12 +242,22 @@ export function usePaymentsLedger({
       const remainingAmount = isBeforeEnrollment ? 0 : Math.max(0, expected - paidAmount);
       const canCollect = Boolean(rec) || (!isBeforeEnrollment && expected > 0);
       const notesText = (rec?.notes || '').trim();
+      const dueDate = isBeforeEnrollment
+        ? null
+        : resolveDueDateForMonth(student, selectedMonth, academyConfig, plansData);
+      const dueDateLabel = dueDate
+        ? formatBillingCalendarDate(dueDate, {
+            calendarType: effectiveCalendarType,
+            lang: currentLang
+          })
+        : '';
 
       return {
         student,
         name: getStudentName(student),
         rec,
         expected,
+        isTrial: inTrial,
         isBeforeEnrollment,
         isPaid,
         isPartial,
@@ -242,10 +266,23 @@ export function usePaymentsLedger({
         recordedMethod: rec?.payment_method,
         paidAmount,
         remainingAmount,
-        notesText
+        notesText,
+        dueDate,
+        dueDateLabel
       };
     });
-  }, [academyStudents, paymentsData, plansData, selectedMonth, academyCurrency, t, getStudentName]);
+  }, [
+    academyStudents,
+    paymentsData,
+    plansData,
+    selectedMonth,
+    academyConfig,
+    effectiveCalendarType,
+    currentLang,
+    academyCurrency,
+    t,
+    getStudentName
+  ]);
 
   const summary = useMemo(() => {
     let totalCollected = 0;
@@ -315,4 +352,4 @@ export function usePaymentsLedger({
     summary,
     filteredRows
   };
-        }
+    }
