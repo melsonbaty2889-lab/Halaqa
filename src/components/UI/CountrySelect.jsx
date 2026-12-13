@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Check, Search } from 'lucide-react';
-import { COUNTRIES_LIST, COUNTRIES_MAP } from '@/constants/countries';
+import { COUNTRIES_LIST, COUNTRIES_MAP, getCountryName } from '@/constants/countries';
 
 export default function CountrySelect({
   value = 'EG',
@@ -33,10 +33,16 @@ export default function CountrySelect({
   const filteredCountries = COUNTRIES_LIST.filter((country) => {
     const query = searchQuery.toLowerCase().trim();
     if (!query) return true;
+    const localizedName = getCountryName(country, lang).toLowerCase();
     const nameAr = (country.nameAr || '').toLowerCase();
     const nameEn = (country.nameEn || '').toLowerCase();
     const dialCode = (country.dialCode || '').toLowerCase();
-    return nameAr.includes(query) || nameEn.includes(query) || dialCode.includes(query);
+    return (
+      localizedName.includes(query) ||
+      nameAr.includes(query) ||
+      nameEn.includes(query) ||
+      dialCode.includes(query)
+    );
   });
 
   const handleSelect = (code) => {
@@ -45,9 +51,9 @@ export default function CountrySelect({
     setSearchQuery('');
   };
 
-  const selectedName = lang === 'ar' ? selectedCountry?.nameAr : selectedCountry?.nameEn;
+  const selectedName = getCountryName(selectedCountry, lang);
 
-  // التعديل الوحيد: ضمان الفتح باتجاه يسار الحقل لمنع خروج القائمة من الشاشة
+  // ضمان الفتح باتجاه الحقل لمنع خروج القائمة من الشاشة
   const dropdownPositionClass = showDialCode
     ? 'left-0'
     : (effectiveIsRtl ? 'right-0' : 'left-0');
@@ -98,7 +104,7 @@ export default function CountrySelect({
             {filteredCountries.length > 0 ? (
               filteredCountries.map((country) => {
                 const isSelected = country.code === selectedCountry?.code;
-                const countryName = lang === 'ar' ? country.nameAr : country.nameEn;
+                const countryName = getCountryName(country, lang);
                 return (
                   <button
                     key={country.code}
@@ -131,4 +137,4 @@ export default function CountrySelect({
       )}
     </div>
   );
-}
+    }
