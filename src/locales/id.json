@@ -1196,10 +1196,12 @@
       "customSystem": "حسب نظام الأكاديمية",
       "customTrack": "اكتب مسار الأكاديمية",
       "description": "تفاصيل الحصص والمتابعة...",
+      "durationDays": "عدد أيام سريان الخطة",
       "name": "الخطة الشهرية الأساسية",
       "nameAr": "اكتب اسم الخطة كما تحددها الأكاديمية",
       "nameEn": "Enter plan name defined by the academy",
       "planName": "مثال: خطة شهرية - حفظ القرآن",
+      "price": "أدخل قيمة الخطة",
       "regions": "أي دولة أو منطقة أو عالمي"
     },
     "showAdvanced": "خيارات إضافية (اختياري)",
