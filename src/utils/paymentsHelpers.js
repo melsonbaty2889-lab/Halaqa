@@ -36,6 +36,34 @@ export const checkIsPartial = (status, amount = 0, expectedFee = 0) => {
   return true;
 };
 
+const extractMonthKey = (value) => {
+  if (!value) return '';
+  if (typeof value === 'string') {
+    const match = value.trim().match(/^(\d{4}-\d{2})/);
+    if (match) return match[1];
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}`;
+};
+
+export const getStudentEnrollmentMonth = (student) => {
+  if (!student || typeof student !== 'object') return '';
+  const candidates = [student.joined_at, student.enrolled_at, student.created_at];
+  for (const candidate of candidates) {
+    const monthKey = extractMonthKey(candidate);
+    if (monthKey) return monthKey;
+  }
+  return '';
+};
+
+export const isMonthBeforeEnrollment = (student, monthStr) => {
+  if (!monthStr) return false;
+  const enrollmentMonth = getStudentEnrollmentMonth(student);
+  if (!enrollmentMonth) return false;
+  return String(monthStr).slice(0, 7) < enrollmentMonth;
+};
+
 const resolvePlanRecord = (student, plansMap = {}) => {
   if (!student) return null;
   if (student.payment_plans && typeof student.payment_plans === 'object') {
@@ -155,13 +183,15 @@ export const buildPaymentReminderMessage = ({
   tone = 'encouraging',
   academyName = '',
   isRtl = true,
+  lang = null,
   t,
 }) => {
   const baseTemplate = getSubscriptionReminderTemplate(
     student,
     amountText,
     periodText,
-    isRtl
+    isRtl,
+    lang
   );
 
   const academyLine = academyName ? `\n— ${academyName}` : '';
