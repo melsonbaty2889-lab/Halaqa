@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UI } from '@/theme/styles';
 import Input from '@/components/UI/Input';
 import Modal from '@/components/UI/Modal';
+import { getCurrenciesMap } from '@/constants/currencies';
 
 export default function CollectPaymentModal({
   open,
@@ -23,11 +24,23 @@ export default function CollectPaymentModal({
 }) {
   const { t } = useTranslation();
 
+  const currenciesMap = useMemo(() => getCurrenciesMap(t), [t]);
+  const activeCurrency = collectStudent?.currency || currencySymbol;
+
+  const formatCompactNumber = (val) => {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return '0';
+    const decimals = currenciesMap[activeCurrency]?.decimals ?? 2;
+    return new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: decimals
+    }).format(num);
+  };
+
   const expectedNum = Number(collectStudent?.expectedAmount) || 0;
   const enteredNum = parseFloat(collectAmount);
   const hasValidAmount = Number.isFinite(enteredNum) && enteredNum > 0;
   const isOverExpected = expectedNum > 0 && hasValidAmount && enteredNum > expectedNum;
-  const activeCurrency = collectStudent?.currency || currencySymbol;
 
   const existingRecord = collectStudent?.record;
   const existingAmountNum = existingRecord ? Number(existingRecord.amount) || 0 : 0;
@@ -84,7 +97,7 @@ export default function CollectPaymentModal({
                 >
                   {t('payments.collectModal.addRemaining', {
                     defaultValue: 'إضافة المتبقي (+{{amount}} {{currency}})',
-                    amount: remainingAmount,
+                    amount: formatCompactNumber(remainingAmount),
                     currency: activeCurrency
                   })}
                 </button>
@@ -99,7 +112,7 @@ export default function CollectPaymentModal({
                 >
                   {t('payments.collectModal.fillFull', {
                     defaultValue: 'كامل الاشتراك ({{amount}} {{currency}})',
-                    amount: expectedNum,
+                    amount: formatCompactNumber(expectedNum),
                     currency: activeCurrency
                   })}
                 </button>
@@ -112,7 +125,7 @@ export default function CollectPaymentModal({
               {t('payments.collectModal.overExpectedWarning', {
                 defaultValue:
                   'تنبيه: المبلغ المدخل أكبر من قيمة الاشتراك المعتادة ({{expected}} {{currency}}). سيتم حفظه كما هو.',
-                expected: expectedNum,
+                expected: formatCompactNumber(expectedNum),
                 currency: activeCurrency
               })}
             </p>
