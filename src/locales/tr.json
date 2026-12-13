@@ -382,6 +382,7 @@
   },
   "btnSave": "اعتماد الحلقة وتأكيد الجدولة",
   "calendar": {
+    "both": "ميلادي وهجري معاً",
     "gregorian": "",
     "hijri": ""
   },
@@ -1506,6 +1507,15 @@
   "set": "تعيين",
   "settings": {
     "advancedRegional": "",
+    "billingCycle": {
+      "cycleDays": "دورة بعدد أيام محدد",
+      "enrollmentDay": "حسب يوم التحاق الطالب",
+      "firstOfMonth": "أول كل شهر",
+      "fixedDay": "يوم ثابت من الشهر (1 - 28)"
+    },
+    "billingCycleDays": "مدة دورة الاستحقاق (بالأيام)",
+    "billingCycleType": "نظام مواعيد استحقاق المدفوعات",
+    "billingDueDay": "يوم الاستحقاق الشهري (1 - 28)",
     "calendarType": "نوع التقويم",
     "country": "الدولة",
     "currency": "العملة الرسمية",

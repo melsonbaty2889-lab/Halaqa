@@ -320,6 +320,7 @@
     "upgrade": "Upgrade"
   },
   "calendar": {
+    "both": "ميلادي وهجري معاً",
     "gregorian": "Gregorian",
     "hijri": "Hijri"
   },
@@ -1287,6 +1288,15 @@
   "set": "Set",
   "settings": {
     "advancedRegional": "Advanced Regional Settings",
+    "billingCycle": {
+      "cycleDays": "دورة بعدد أيام محدد",
+      "enrollmentDay": "حسب يوم التحاق الطالب",
+      "firstOfMonth": "أول كل شهر",
+      "fixedDay": "يوم ثابت من الشهر (1 - 28)"
+    },
+    "billingCycleDays": "مدة دورة الاستحقاق (بالأيام)",
+    "billingCycleType": "نظام مواعيد استحقاق المدفوعات",
+    "billingDueDay": "يوم الاستحقاق الشهري (1 - 28)",
     "calendarType": "Calendar Type",
     "country": "Country",
     "currency": "Official Currency",
