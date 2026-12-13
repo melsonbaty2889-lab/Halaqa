@@ -951,9 +951,12 @@
       "name": "اسم الخطة",
       "nameAr": "اسم الخطة (عربي)",
       "nameEn": "اسم الخطة (إنجليزي)",
+      "nameLanguage": "لغة الاسم",
+      "planName": "اسم الخطة",
       "price": "السعر",
       "regions": "الدول أو المناطق المستهدفة (اختياري)"
     },
+    "hideAdvanced": "إخفاء الخيارات الإضافية",
     "missingAcademy": "يرجى تحديد الأكاديمية لإدارة خطط الأسعار والاشتراكات.",
     "noDescription": "بدون وصف",
     "placeholders": {
@@ -964,8 +967,10 @@
       "name": "الخطة الشهرية الأساسية",
       "nameAr": "اكتب اسم الخطة كما تحددها الأكاديمية",
       "nameEn": "Enter plan name defined by the academy",
+      "planName": "مثال: خطة شهرية - حفظ القرآن",
       "regions": "أي دولة أو منطقة أو عالمي"
     },
+    "showAdvanced": "خيارات إضافية (اختياري)",
     "systems": {
       "monthly": "شهري",
       "per_session": "بالحصة / الجلسة",
