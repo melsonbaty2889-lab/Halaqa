@@ -322,6 +322,7 @@ export default function StudentPayments({
 
     setCollectStudent({
       id: student.id,
+      planId: student.plan_id || null,
       name: getStudentName(student),
       expectedAmount: expected,
       countryCode: studentCountryCode,
@@ -352,11 +353,14 @@ export default function StudentPayments({
         amountNum >= collectStudent.expectedAmount && collectStudent.expectedAmount > 0;
       const status = isCompletedPayment ? 'completed' : 'pending';
       const safeMethod = ALLOWED_DB_PAYMENT_METHODS.has(paymentMethod) ? paymentMethod : 'cash';
+      const resolvedPlanId =
+        collectStudent.record?.plan_id || collectStudent.planId || null;
 
       const payload = {
         ...(collectStudent.record?.id ? { id: collectStudent.record.id } : {}),
         student_id: collectStudent.id,
         academy_id: academyId,
+        plan_id: resolvedPlanId,
         month: selectedMonth,
         amount: amountNum,
         currency: collectStudent.currency || currencySymbol,
