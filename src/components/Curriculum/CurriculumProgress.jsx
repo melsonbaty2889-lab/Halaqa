@@ -4,8 +4,18 @@ import { supabase } from '@/lib/supabase';
 import { BookOpen } from 'lucide-react';
 import { UI } from '@/theme/styles';
 
+const resolveLocalizedValue = (val, lang = 'ar') => {
+  if (!val) return '';
+  if (typeof val === 'string') return val;
+  if (typeof val === 'object') {
+    return val[lang] || val.ar || val.en || Object.values(val)[0] || '';
+  }
+  return String(val);
+};
+
 export default function CurriculumProgress({ studentId, student, dir = 'rtl' }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const currentLang = i18n?.language || 'ar';
   const [progress, setProgress] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -22,17 +32,78 @@ export default function CurriculumProgress({ studentId, student, dir = 'rtl' }) 
     try {
       const { data, error } = await supabase
         .from('student_progress')
-        .select('*, curricula(name)')
-        .eq('student_id', studentId);
+        .select(`
+          id,
+          status,
+          score,
+          is_archived,
+          item_id,
+          curriculum_items!inner (
+            id,
+            title,
+            level_id,
+            curriculum_levels!inner (
+              id,
+              title,
+              curriculum_id,
+              curricula!inner (
+                id,
+                title
+              )
+            )
+          )
+        `)
+        .eq('student_id', studentId)
+        .eq('is_archived', false);
 
       if (error) throw error;
-      setProgress(Array.isArray(data) ? data : []);
+
+      const groupedByCurriculum = new Map();
+
+      (data || []).forEach((row) => {
+        const levelObj = row.curriculum_items?.curriculum_levels || null;
+        const curriculumObj = levelObj?.curricula || null;
+        const curriculumId = curriculumObj?.id || levelObj?.curriculum_id || row.id;
+        const curriculumName =
+          resolveLocalizedValue(curriculumObj?.title, currentLang) ||
+          t('curriculum.progress.defaultCurriculum', 'المنهج');
+
+        if (!groupedByCurriculum.has(curriculumId)) {
+          groupedByCurriculum.set(curriculumId, {
+            id: curriculumId,
+            curriculumName,
+            totalItems: 0,
+            completedItems: 0
+          });
+        }
+
+        const entry = groupedByCurriculum.get(curriculumId);
+        entry.totalItems += 1;
+        if (row.status === 'completed') {
+          entry.completedItems += 1;
+        }
+      });
+
+      const computedList = Array.from(groupedByCurriculum.values()).map((entry) => {
+        const rawPercent =
+          entry.totalItems > 0 ? Math.round((entry.completedItems / entry.totalItems) * 100) : 0;
+        const safePercent = Math.max(0, Math.min(100, rawPercent));
+        return {
+          id: entry.id,
+          curriculumName: entry.curriculumName,
+          completionPercentage: safePercent,
+          completedItems: entry.completedItems,
+          totalItems: entry.totalItems
+        };
+      });
+
+      setProgress(computedList);
     } catch (err) {
       console.error('🚨 Error fetching curriculum progress:', err.message);
     } finally {
       setLoading(false);
     }
-  }, [studentId]);
+  }, [studentId, currentLang, t]);
 
   useEffect(() => {
     fetchProgress();
@@ -69,32 +140,27 @@ export default function CurriculumProgress({ studentId, student, dir = 'rtl' }) 
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {progress.map((item) => {
-            const rawPercent = Number(item.completion_percentage) || 0;
-            const safePercent = Math.max(0, Math.min(100, rawPercent));
-
-            return (
-              <div
-                key={item.id}
-                className="p-3.5 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl space-y-2"
-              >
-                <div className="flex justify-between items-center gap-2 text-xs">
-                  <span className="font-bold text-semantic-textPrimary truncate">
-                    {item.curricula?.name || t('curriculum.progress.defaultCurriculum', 'المنهج')}
-                  </span>
-                  <span className="text-semantic-actionPrimary font-bold font-mono shrink-0">
-                    {safePercent}%
-                  </span>
-                </div>
-                <div className="w-full h-2 bg-semantic-surfaceSecondary rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-semantic-actionPrimary transition-all duration-500"
-                    style={{ width: `${safePercent}%` }}
-                  />
-                </div>
+          {progress.map((item) => (
+            <div
+              key={item.id}
+              className="p-3.5 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl space-y-2"
+            >
+              <div className="flex justify-between items-center gap-2 text-xs">
+                <span className="font-bold text-semantic-textPrimary truncate">
+                  {item.curriculumName}
+                </span>
+                <span className="text-semantic-actionPrimary font-bold font-mono shrink-0">
+                  {item.completionPercentage}% ({item.completedItems}/{item.totalItems})
+                </span>
               </div>
-            );
-          })}
+              <div className="w-full h-2 bg-semantic-surfaceSecondary rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-semantic-actionPrimary transition-all duration-500"
+                  style={{ width: `${item.completionPercentage}%` }}
+                />
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>
