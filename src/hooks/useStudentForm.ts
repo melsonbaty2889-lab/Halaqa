@@ -2,7 +2,6 @@
 import { useState, useEffect, useCallback, useRef, ChangeEvent, FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { calculateAge } from '@/utils/dateUtils';
 import { parsePhoneNumber, detectUserCountryCode, normalizePhone } from '@/utils/formatters';
 import { COUNTRIES_LIST } from '@/constants/countries';
 
@@ -47,7 +46,7 @@ export interface StudentToEdit {
   parent_name?: string | null;
   parent_phone?: string | null;
   parent_whatsapp?: string | null;
-  notes?: { text?: string; subscription_fee?: number | string | null } | string | null;
+  notes?: { text?: string; subscription_fee?: number | string | null; parent_whatsapp?: string | null } | string | null;
   [key: string]: any;
 }
 
@@ -57,6 +56,7 @@ export interface UseStudentFormProps {
   isOpen?: boolean;
   studentToEdit?: StudentToEdit | null;
   academyId?: string | null;
+  defaultCountry?: string | null;
   onSuccess?: (data: any) => void | Promise<void>;
   onClose?: () => void;
   t?: TranslateFunction;
@@ -99,6 +99,7 @@ export const useStudentForm = ({
   isOpen = false,
   studentToEdit = null,
   academyId = null,
+  defaultCountry = null,
   onSuccess,
   onClose,
   t,
@@ -108,7 +109,7 @@ export const useStudentForm = ({
   const [formData, setFormData] = useState<StudentFormData>(initialFormState);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [showParentFields, setShowParentFields] = useState<boolean>(true);
+  const [showParentFields, setShowParentFields] = useState<boolean>(false);
   const [isWhatsappManuallyEdited, setIsWhatsappManuallyEdited] = useState<boolean>(false);
 
   const isMounted = useRef<boolean>(true);
@@ -125,19 +126,21 @@ export const useStudentForm = ({
     [t]
   );
 
-  const getCountryCodeFromDial = (rawPhone: string) => {
+  const getCountryCodeFromDial = useCallback((rawPhone: string, fallbackCountry?: string) => {
     const { dialCode, phone } = parsePhoneNumber(rawPhone);
     let code = '';
     if (dialCode) {
       const found = COUNTRIES_LIST.find((c) => c.dialCode === dialCode);
       if (found) code = found.code;
     }
-    if (!code) code = detectUserCountryCode();
+    if (!code) code = fallbackCountry || detectUserCountryCode() || '';
     return { code, phone: phone || rawPhone };
-  };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
+
+    const preferredDefaultCountry = (defaultCountry || detectUserCountryCode() || '').toUpperCase();
 
     if (studentToEdit) {
       let nameObj: Record<string, string> = { ar: '', en: '', tr: '', fr: '', ur: '', id: '' };
@@ -156,22 +159,29 @@ export const useStudentForm = ({
           : { text: typeof studentToEdit.notes === 'string' ? studentToEdit.notes : '' };
 
       const rawPhone = studentToEdit.parent_phone || studentToEdit.parents?.phone || '';
-      const rawWhatsapp = studentToEdit.parent_whatsapp || '';
+      const rawWhatsapp = studentToEdit.parent_whatsapp || notesObj?.parent_whatsapp || '';
 
-      const phoneParsed = getCountryCodeFromDial(rawPhone);
-      const whatsappParsed = getCountryCodeFromDial(rawWhatsapp);
+      const phoneParsed = getCountryCodeFromDial(rawPhone, preferredDefaultCountry);
+      const whatsappParsed = getCountryCodeFromDial(rawWhatsapp, preferredDefaultCountry);
 
       const savedFee =
         notesObj?.subscription_fee !== undefined && notesObj?.subscription_fee !== null
           ? String(notesObj.subscription_fee)
           : '';
 
+      const hasParentData = Boolean(
+        studentToEdit.parent_name ||
+          studentToEdit.parents?.name ||
+          studentToEdit.parent_id ||
+          studentToEdit.parents?.id
+      );
+
       if (isMounted.current) {
         setFormData({
           name: nameObj,
           gender: studentToEdit.gender || 'male',
           birth_date: studentToEdit.birth_date || '',
-          country: studentToEdit.country || '',
+          country: studentToEdit.country || preferredDefaultCountry,
           nationality: studentToEdit.nationality || '',
           halaqa_id: studentToEdit.halaqa_id || '',
           preferred_riwayah: studentToEdit.preferred_riwayah || '',
@@ -190,20 +200,16 @@ export const useStudentForm = ({
         });
 
         setIsWhatsappManuallyEdited(Boolean(rawWhatsapp && rawWhatsapp !== rawPhone));
-        setShowParentFields(
-          studentToEdit.birth_date
-            ? (calculateAge(studentToEdit.birth_date) ?? 0) < 18
-            : true
-        );
+        setShowParentFields(hasParentData);
       }
     } else if (isMounted.current) {
-      const defaultCountry = detectUserCountryCode();
       setFormData({
         ...initialFormState,
-        parent_phone_country: defaultCountry,
-        parent_whatsapp_country: defaultCountry,
+        country: preferredDefaultCountry,
+        parent_phone_country: preferredDefaultCountry,
+        parent_whatsapp_country: preferredDefaultCountry,
       });
-      setShowParentFields(true);
+      setShowParentFields(false);
       setIsWhatsappManuallyEdited(false);
     }
 
@@ -211,7 +217,7 @@ export const useStudentForm = ({
       setErrors({});
       setSubmitError(null);
     }
-  }, [studentToEdit, isOpen, currentLang]);
+  }, [studentToEdit, isOpen, currentLang, defaultCountry, getCountryCodeFromDial]);
 
   const handleNameChange = (langKey: string, value: string) => {
     setFormData((prev) => ({
@@ -233,7 +239,6 @@ export const useStudentForm = ({
     }
 
     setFormData((prev) => ({ ...prev, birth_date: bDate }));
-    setShowParentFields(bDate ? (calculateAge(bDate) ?? 0) < 18 : true);
   };
 
   const handlePhoneCountryChange = (code: string) => {
@@ -353,8 +358,10 @@ export const useStudentForm = ({
         delete notesPayload.text;
       }
 
-      if (showParentFields && fullWhatsapp) {
+      if (fullWhatsapp) {
         notesPayload.parent_whatsapp = fullWhatsapp;
+      } else {
+        delete notesPayload.parent_whatsapp;
       }
 
       const trimmedFee = String(formData.subscription_fee ?? '').trim();
