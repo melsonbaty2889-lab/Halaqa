@@ -188,14 +188,17 @@ export default function AffiliateRewards({
           </span>
 
           <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
-            <div className="flex-1 min-w-0 bg-semantic-bgMain border border-semantic-borderInput rounded-lg px-3 py-2 text-semantic-textSecondary text-xs font-mono whitespace-nowrap overflow-hidden text-ellipsis dir-ltr text-left">
+            <div
+              dir="ltr"
+              className="flex-1 min-w-0 bg-semantic-surfaceInput border border-semantic-borderInput rounded-lg px-3 py-2.5 text-semantic-textSecondary text-xs font-mono overflow-x-auto whitespace-nowrap text-left"
+            >
               {referralLink}
             </div>
 
             <button
               type="button"
               onClick={() => handleCopy(referralLink)}
-              className={`${UI.btnPrimary} px-3.5 py-2 min-h-[40px] text-xs shrink-0 justify-center`}
+              className={`${UI.btnPrimary} w-full sm:w-auto px-4 py-2 min-h-[40px] text-xs shrink-0 justify-center`}
             >
               {copiedLink ? <Check size={14} /> : <Copy size={14} />}
               <span>{copiedLink ? t('affiliate.copied', 'تم النسخ') : t('affiliate.copyLink', 'نسخ')}</span>
@@ -230,19 +233,19 @@ export default function AffiliateRewards({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <div className={`${UI.card} p-3 flex items-center justify-between gap-2`}>
-          <div>
-            <div className="text-xs text-semantic-textSecondary mb-0.5">{t('affiliate.totalReferrals', 'إجمالي الإحالات')}</div>
+        <div className={`${UI.card} p-3 flex items-center justify-between gap-2 min-w-0`}>
+          <div className="min-w-0">
+            <div className="text-xs text-semantic-textSecondary mb-0.5 truncate">{t('affiliate.totalReferrals', 'إجمالي الإحالات')}</div>
             <div className="text-lg font-extrabold text-semantic-textPrimary">{stats.totalReferrals}</div>
           </div>
-          <div className="w-9 h-9 rounded-lg bg-semantic-bgCard border border-semantic-borderInput text-semantic-textSecondary flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-lg bg-semantic-surfaceSecondary border border-semantic-borderInput text-semantic-textSecondary flex items-center justify-center shrink-0">
             <Users size={18} />
           </div>
         </div>
 
-        <div className={`${UI.card} p-3 flex items-center justify-between gap-2`}>
-          <div>
-            <div className="text-xs text-semantic-textSecondary mb-0.5">{t('affiliate.activeAcademies', 'أكاديميات مشتركة')}</div>
+        <div className={`${UI.card} p-3 flex items-center justify-between gap-2 min-w-0`}>
+          <div className="min-w-0">
+            <div className="text-xs text-semantic-textSecondary mb-0.5 truncate">{t('affiliate.activeAcademies', 'أكاديميات مشتركة')}</div>
             <div className="text-lg font-extrabold text-semantic-textPrimary">{stats.activeAcademies}</div>
           </div>
           <div className="w-9 h-9 rounded-lg bg-semantic-successBg border border-semantic-successBorder text-semantic-success flex items-center justify-center shrink-0">
@@ -250,10 +253,10 @@ export default function AffiliateRewards({
           </div>
         </div>
 
-        <div className={`${UI.card} border-semantic-actionPrimary/40 p-3 flex items-center justify-between gap-2`}>
-          <div>
-            <div className="text-xs text-semantic-actionPrimary mb-0.5">{t('affiliate.pendingDiscount', 'خصم التجديد القادم')}</div>
-            <div className="text-base font-extrabold text-semantic-actionPrimary font-mono">
+        <div className={`${UI.card} border-semantic-actionPrimary/40 p-3 flex items-center justify-between gap-2 min-w-0`}>
+          <div className="min-w-0">
+            <div className="text-xs text-semantic-actionPrimary mb-0.5 truncate">{t('affiliate.pendingDiscount', 'خصم التجديد القادم')}</div>
+            <div className="text-base font-extrabold text-semantic-actionPrimary font-mono truncate">
               {stats.pendingDiscount.toLocaleString()} {resolvedCurrency}
             </div>
           </div>
@@ -262,10 +265,10 @@ export default function AffiliateRewards({
           </div>
         </div>
 
-        <div className={`${UI.card} border-semantic-successBorder p-3 flex items-center justify-between gap-2`}>
-          <div>
-            <div className="text-xs text-semantic-success mb-0.5">{t('affiliate.totalDiscountEarned', 'إجمالي الوفر')}</div>
-            <div className="text-base font-extrabold text-semantic-success font-mono">
+        <div className={`${UI.card} border-semantic-successBorder p-3 flex items-center justify-between gap-2 min-w-0`}>
+          <div className="min-w-0">
+            <div className="text-xs text-semantic-success mb-0.5 truncate">{t('affiliate.totalDiscountEarned', 'إجمالي الوفر')}</div>
+            <div className="text-base font-extrabold text-semantic-success font-mono truncate">
               {stats.totalDiscountEarned.toLocaleString()} {resolvedCurrency}
             </div>
           </div>
@@ -283,7 +286,7 @@ export default function AffiliateRewards({
           </div>
         ) : referralList.length === 0 ? (
           <div className="text-center flex flex-col items-center gap-2 py-4">
-            <div className="w-10 h-10 rounded-full bg-semantic-bgMain border border-semantic-borderInput flex items-center justify-center text-semantic-textMuted">
+            <div className="w-10 h-10 rounded-full bg-semantic-surfaceInput border border-semantic-borderInput flex items-center justify-center text-semantic-textMuted">
               <Sparkles size={18} />
             </div>
             <h3 className="text-semantic-textPrimary text-sm font-bold m-0">
@@ -322,7 +325,7 @@ export default function AffiliateRewards({
                             ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
                             : item.status === 'subscribed'
                               ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary border-semantic-actionPrimary/30'
-                              : 'bg-semantic-bgMain text-semantic-textSecondary border-semantic-borderInput'
+                              : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput'
                         }`}>
                           {item.status === 'rewarded'
                             ? t('affiliate.status.rewarded', 'تم الخصم')
