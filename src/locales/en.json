@@ -533,6 +533,20 @@
     "sar": "sar",
     "usd": "usd"
   },
+  "curriculum": {
+    "addModal": {
+      "label": "اسم المستوى أو المنهج",
+      "placeholder": "مثال: المستوى الأول - جزء عم",
+      "save": "حفظ المستوى",
+      "title": "إضافة مستوى منهج جديد"
+    },
+    "emptyStudents": "لا يوجد طلاب مرتبطون بالأكاديمية حالياً",
+    "loading": "جاري تحميل المناهج...",
+    "tabs": {
+      "progress": "متابعة تقدم الطلاب",
+      "structure": "هيكل المناهج والمستويات"
+    }
+  },
   "dashboard": {
     "actions": {
       "startHalaqa": "Launch Learning Halaqa",
