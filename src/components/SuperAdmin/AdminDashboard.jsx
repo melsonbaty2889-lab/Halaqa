@@ -270,7 +270,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
 
   const handleSelectAcademyItem = (academyItem) => {
     if (typeof onSelectAcademy === 'function') {
-      onSelectAcademy(academyItem, ROLES.ADMIN);
+      onSelectAcademy(academyItem, ROLES.SUPER_ADMIN);
     }
   };
 
@@ -288,7 +288,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
       <div className="w-full bg-semantic-bgPage text-semantic-textPrimary p-4 sm:p-6 rounded-2xl font-cairo" dir="rtl">
         <div className="flex justify-between items-center mb-6 card-surface p-4 rounded-2xl border border-semantic-borderCard">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 font-bold">
+            <div className="w-10 h-10 rounded-xl bg-semantic-surfaceSecondary border border-semantic-borderInput flex items-center justify-center text-semantic-actionPrimary font-bold">
               <Building2 size={22} />
             </div>
             <div>
@@ -317,7 +317,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
       
       {/* Toast Message */}
       {toastMessage && (
-        <div className={`fixed bottom-5 left-5 z-[5000] px-4 py-3 rounded-xl shadow-2xl text-xs font-bold border transition-all ${
+        <div className={`fixed bottom-5 start-5 z-50 px-4 py-3 rounded-xl shadow-main text-xs font-bold border transition-all ${
           toastMessage.type === 'error' ? 'bg-semantic-dangerBg border-semantic-danger text-semantic-danger' : 'bg-semantic-successBg border-semantic-successBorder text-semantic-success'
         }`}>
           {toastMessage.text}
@@ -327,7 +327,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
       {/* Header Bar */}
       <div className="flex justify-between items-center mb-6 card-surface p-4 rounded-2xl border border-semantic-borderCard">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-400 font-bold">
+          <div className="w-10 h-10 rounded-xl bg-semantic-surfaceSecondary border border-semantic-borderInput flex items-center justify-center text-semantic-actionPrimary font-bold">
             <Building2 size={22} />
           </div>
           <div>
@@ -354,32 +354,32 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
       <div className="flex flex-col md:flex-row gap-3 mb-4 justify-between items-stretch md:items-center card-surface p-3 rounded-xl border border-semantic-borderCard">
         
         <div className="relative flex-1">
-          <Search size={16} className="absolute right-3 top-3 text-semantic-textMuted" />
+          <Search size={16} className="absolute end-3 top-3 text-semantic-textMuted" />
           <input
             type="text"
             placeholder="بحث باسم الأكاديمية أو المالك أو البريد..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className={`${UI.input} pr-9`}
+            className={`${UI.input} pe-9`}
           />
         </div>
 
         <div className="flex gap-2 items-center flex-wrap">
           <div className="flex bg-semantic-surfaceInput p-1 rounded-lg border border-semantic-borderInput text-xs">
-            <button type="button" onClick={() => setActiveTab('all')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${activeTab === 'all' ? 'bg-semantic-surfaceCard text-semantic-textPrimary shadow-sm' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
+            <button type="button" onClick={() => setActiveTab('all')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${activeTab === 'all' ? 'bg-semantic-surfaceCard text-semantic-textPrimary shadow-main' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
               الكل
             </button>
-            <button type="button" onClick={() => setActiveTab('active')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${activeTab === 'active' ? 'bg-semantic-successBg text-semantic-success shadow-sm' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
+            <button type="button" onClick={() => setActiveTab('active')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${activeTab === 'active' ? 'bg-semantic-successBg text-semantic-success shadow-main' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
               النشطة
             </button>
-            <button type="button" onClick={() => setActiveTab('blocked')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${activeTab === 'blocked' ? 'bg-semantic-dangerBg text-semantic-danger shadow-sm' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
+            <button type="button" onClick={() => setActiveTab('blocked')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer ${activeTab === 'blocked' ? 'bg-semantic-dangerBg text-semantic-danger shadow-main' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
               المحظورة
             </button>
-            <button type="button" onClick={() => setActiveTab('pending_subscriptions')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${activeTab === 'pending_subscriptions' ? 'bg-amber-500/20 text-amber-400 shadow-sm' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
+            <button type="button" onClick={() => setActiveTab('pending_subscriptions')} className={`px-3 py-1 rounded-md font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${activeTab === 'pending_subscriptions' ? 'bg-semantic-actionPrimary/20 text-semantic-actionPrimary shadow-main' : 'text-semantic-textSecondary hover:text-semantic-textPrimary'}`}>
               <CreditCard size={14} />
               طلبات معلقة
               {pendingSubscriptions.length > 0 && (
-                <span className="bg-amber-500 text-slate-950 text-[10px] font-black px-1.5 py-0.2 rounded-full">
+                <span className="bg-semantic-actionPrimary text-semantic-textPrimary text-[10px] font-black px-1.5 py-0.5 rounded-full">
                   {pendingSubscriptions.length}
                 </span>
               )}
@@ -400,15 +400,15 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
 
       {/* Bulk Action Controls */}
       {selectedAcademyIds.length > 0 && activeTab !== 'pending_subscriptions' && (
-        <div className="bg-sky-500/10 border border-sky-500/30 rounded-xl p-3 mb-4 flex items-center justify-between gap-2 animate-fade-in">
-          <span className="text-xs text-sky-400 font-bold">
+        <div className="bg-semantic-surfaceSecondary border border-semantic-borderHover rounded-xl p-3 mb-4 flex items-center justify-between gap-2 animate-fade-in">
+          <span className="text-xs text-semantic-actionPrimary font-bold">
             {`تم تحديد ${selectedAcademyIds.length} أكاديمية`}
           </span>
           <div className="flex gap-2">
-            <button type="button" onClick={() => handleBulkStatus(true)} disabled={processingId === 'bulk'} className="bg-semantic-success hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all">
+            <button type="button" onClick={() => handleBulkStatus(true)} disabled={processingId === 'bulk'} className={`${UI.btnEmerald} px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all`}>
               تفعيل الكل
             </button>
-            <button type="button" onClick={() => handleBulkStatus(false)} disabled={processingId === 'bulk'} className="bg-semantic-danger hover:bg-rose-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all">
+            <button type="button" onClick={() => handleBulkStatus(false)} disabled={processingId === 'bulk'} className="bg-semantic-danger hover:opacity-90 text-semantic-textPrimary px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all">
               حظر الكل
             </button>
           </div>
@@ -438,10 +438,10 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
                 <div key={sub.id} className="card-surface p-5 rounded-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-semantic-borderCard hover:border-semantic-borderHover transition-all">
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-extrabold text-sm text-sky-400">
+                      <span className="font-extrabold text-sm text-semantic-actionPrimary">
                         {academyName}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-semantic-actionPrimary/15 text-semantic-actionPrimary border border-semantic-actionPrimary/30">
                         قيد المراجعة
                       </span>
                     </div>
@@ -456,13 +456,13 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 w-full md:w-auto justify-end border-t md:border-t-0 pt-3 md:pt-0 border-semantic-borderCard">
+                  <div className="flex items-center gap-2 w-full md:w-auto justify-end border-t md:border-t-0 pt-3 md:pt-0 border-semantic-borderCard flex-wrap">
                     {receiptUrl ? (
                       <a
                         href={receiptUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-semantic-surfaceInput hover:bg-semantic-surfaceSecondary text-sky-400 border border-semantic-borderInput transition-all"
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-semantic-surfaceInput hover:bg-semantic-surfaceSecondary text-semantic-textPrimary border border-semantic-borderInput transition-all"
                       >
                         <FileText size={15} />
                         معاينة الإشعار
@@ -486,7 +486,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
                       type="button"
                       onClick={() => handleApproveSubscription(sub)}
                       disabled={processingId === sub.id}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-slate-950 bg-emerald-400 hover:bg-emerald-300 transition-all cursor-pointer shadow-md"
+                      className={`${UI.btnEmerald} px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-main`}
                     >
                       {processingId === sub.id ? <RefreshCw className="animate-spin" size={15} /> : <CheckCircle2 size={15} />}
                       تفعيل الرخصة
@@ -536,8 +536,8 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
 
       {/* Reject Subscription Modal */}
       {rejectModalSub && (
-        <div className="fixed inset-0 z-[5000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" dir="rtl">
-          <div className="card-surface w-full max-w-md p-5 rounded-2xl border border-semantic-borderCard space-y-4 shadow-2xl">
+        <div className="fixed inset-0 z-50 bg-semantic-bgPage/80 backdrop-blur-xs flex items-center justify-center p-4" dir="rtl">
+          <div className="dropdown-surface w-full max-w-md p-5 rounded-2xl border border-semantic-borderCard space-y-4 shadow-main">
             <div className="flex items-center justify-between border-b border-semantic-borderCard pb-3">
               <h3 className="text-sm font-extrabold text-semantic-textPrimary m-0">
                 رفض طلب اشتراك ({getSafeText(rejectModalSub.academies?.name) || 'أكاديمية'})
@@ -565,7 +565,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
                 placeholder="اكتب سبب رفض طلب الاشتراك..."
-                className={`${UI.input} resize-none`}
+                className={`${UI.input} resize-none h-24`}
               />
             </div>
 
@@ -585,7 +585,7 @@ export default function AdminDashboard({ onLogout, onSelectAcademy }) {
                 type="button"
                 onClick={handleConfirmRejectSubscription}
                 disabled={processingId === rejectModalSub.id || !rejectReason.trim()}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-semantic-danger hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-bold text-semantic-textPrimary bg-semantic-danger hover:opacity-90 disabled:opacity-50 cursor-pointer"
               >
                 {processingId === rejectModalSub.id ? 'جاري الرفض...' : 'تأكيد الرفض'}
               </button>
