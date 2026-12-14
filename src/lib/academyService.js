@@ -29,6 +29,56 @@ export const registerAcademyAdmin = async ({
   return data;
 };
 
+/**
+ * مراجعة طلب اشتراك أكاديمية (اعتماد أو رفض) بواسطة السوبر أدمن
+ */
+export const reviewSaasSubscriptionRequest = async ({
+  subscriptionId,
+  action,
+  rejectionReason = null,
+}) => {
+  const { data, error } = await supabase.rpc('review_saas_subscription_request', {
+    p_subscription_id: subscriptionId,
+    p_action: action,
+    p_rejection_reason: rejectionReason,
+  });
+
+  if (error) {
+    throw new Error(error.message || 'تعذر تنفيذ مراجعة طلب الاشتراك');
+  }
+
+  return data;
+};
+
+/**
+ * اعتماد/تفعيل اشتراك أكاديمية مباشرة بواسطة السوبر أدمن
+ */
+export const approveAcademySubscriptionRpc = async ({
+  academyId,
+  planType,
+  price = 0,
+  paymentMethod = null,
+  notes = null,
+  couponId = null,
+}) => {
+  const { data, error } = await supabase.rpc('approve_academy_subscription', {
+    p_academy_id: academyId,
+    p_plan_type: planType,
+    p_price: price,
+    p_payment_method: paymentMethod,
+    p_notes: notes,
+    p_coupon_id: couponId,
+  });
+
+  if (error) {
+    throw new Error(error.message || 'تعذر اعتماد اشتراك الأكاديمية');
+  }
+
+  return data;
+};
+
 export default {
   registerAcademyAdmin,
+  reviewSaasSubscriptionRequest,
+  approveAcademySubscriptionRpc,
 };
