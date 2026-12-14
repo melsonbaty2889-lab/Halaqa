@@ -1,8 +1,16 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useTranslation } from 'react-i18next';
 
-export type SubscriptionStatus = 'trial' | 'active' | 'pending_verification' | 'unpaid' | 'canceled' | 'past_due' | string;
+export type SubscriptionStatus =
+  | 'trial'
+  | 'active'
+  | 'pending_verification'
+  | 'unpaid'
+  | 'canceled'
+  | 'past_due'
+  | string;
+
 export type PlanDuration = 'monthly' | 'yearly' | string;
 
 export interface SaasSubscription {
@@ -39,20 +47,30 @@ export interface UseSubscriptionReturn {
   refetch: () => Promise<void>;
 }
 
+const DEFAULT_COMPUTED = {
+  isActive: false,
+  isTrial: false,
+  daysRemaining: 0,
+  status: 'trial' as SubscriptionStatus,
+};
+
 export function useSubscription(explicitAcademyId?: string | null): UseSubscriptionReturn {
   const { t } = useTranslation();
+  const isMountedRef = useRef<boolean>(true);
+
   const [subscription, setSubscription] = useState<SaasSubscription | null>(null);
   const [academyId, setAcademyId] = useState<string | null>(explicitAcademyId || null);
-  const [computedData, setComputedData] = useState({
-    isActive: false,
-    isTrial: false,
-    daysRemaining: 0,
-    status: 'trial',
-  });
+  const [computedData, setComputedData] = useState(DEFAULT_COMPUTED);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  // 1. جلب academy_id إذا لم يتم تمريره
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   useEffect(() => {
     if (explicitAcademyId) {
       setAcademyId(explicitAcademyId);
@@ -64,7 +82,7 @@ export function useSubscription(explicitAcademyId?: string | null): UseSubscript
     async function resolveAcademyId() {
       try {
         const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
+        if (!user || !isSubscribed) return;
 
         const { data: profile } = await supabase
           .from('profiles')
@@ -72,8 +90,8 @@ export function useSubscription(explicitAcademyId?: string | null): UseSubscript
           .eq('id', user.id)
           .maybeSingle();
 
-        if (profile?.academy_id && isSubscribed) {
-          setAcademyId(profile.academy_id);
+        if (isSubscribed) {
+          setAcademyId(profile?.academy_id || null);
         }
       } catch (err) {
         console.error('🚨 Error resolving academy_id:', err);
@@ -87,17 +105,22 @@ export function useSubscription(explicitAcademyId?: string | null): UseSubscript
     };
   }, [explicitAcademyId]);
 
-  // 2. دالة جلب بيانات الاشتراك والأكاديمية
   const fetchSubscription = useCallback(async () => {
     if (!academyId) {
-      setSubscription(null);
-      setLoading(false);
+      if (isMountedRef.current) {
+        setSubscription(null);
+        setComputedData(DEFAULT_COMPUTED);
+        setError(null);
+        setLoading(false);
+      }
       return;
     }
 
     try {
-      setLoading(true);
-      setError(null);
+      if (isMountedRef.current) {
+        setLoading(true);
+        setError(null);
+      }
 
       const [subRes, academyRes] = await Promise.all([
         supabase
@@ -115,8 +138,9 @@ export function useSubscription(explicitAcademyId?: string | null): UseSubscript
       ]);
 
       if (subRes.error) throw subRes.error;
+      if (!isMountedRef.current) return;
 
-      const subData = subRes.data as SaasSubscription | null;
+      const subData = (subRes.data as SaasSubscription | null) || null;
       const academyIsActive = academyRes.data?.is_active !== false;
 
       let computed: any = null;
@@ -127,6 +151,8 @@ export function useSubscription(explicitAcademyId?: string | null): UseSubscript
       } catch {
         computed = null;
       }
+
+      if (!isMountedRef.current) return;
 
       setSubscription(subData);
 
@@ -146,7 +172,9 @@ export function useSubscription(explicitAcademyId?: string | null): UseSubscript
         hasValidTime = diffTime > 0;
       }
 
-      const calcIsActive = academyIsActive && (subData?.status === 'active' ? hasValidTime || !targetExpiryStr : hasValidTime);
+      const calcIsActive =
+        academyIsActive &&
+        (subData?.status === 'active' ? hasValidTime || !targetExpiryStr : hasValidTime);
 
       const finalIsActive = computed ? Boolean(computed.is_active) && academyIsActive : calcIsActive;
       const finalIsTrial = computed ? Boolean(computed.is_trial) : (isTrialStatus && hasValidTime);
@@ -159,17 +187,21 @@ export function useSubscription(explicitAcademyId?: string | null): UseSubscript
       });
     } catch (err: any) {
       console.error('🚨 Error fetching subscription:', err);
-      const fallbackMsg = t('subscription.errors.fetchFailed', 'فشل جلب بيانات الاشتراك');
-      setError(err?.message || fallbackMsg);
+      if (isMountedRef.current) {
+        const fallbackMsg = t('subscription.errors.fetchFailed', 'فشل جلب بيانات الاشتراك');
+        setError(err?.message || fallbackMsg);
+      }
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
     }
   }, [academyId, t]);
 
-  // 3. الاشتراك بالبث المباشر (Realtime) في قناة فريدة قبل subscribe()
   useEffect(() => {
     if (!academyId || !supabase || typeof supabase.channel !== 'function') {
       setSubscription(null);
+      setComputedData(DEFAULT_COMPUTED);
       setLoading(false);
       return;
     }
