@@ -1,6 +1,5 @@
 import { supabase } from '@/lib/supabase';
 
-// 🛡️ دالة مساعدة لمعالجة النصوص والأسماء بدقة
 export const getSafeText = (val, defaultVal = '') => {
   if (val === null || val === undefined) return defaultVal;
 
@@ -30,7 +29,6 @@ export const getSafeText = (val, defaultVal = '') => {
   return String(val);
 };
 
-// 📊 1. جلب بيانات الإحصائيات العامة والأكاديميات (مع ربط التواريخ والاشتراكات)
 export const fetchAdminDashboardData = async ({ activeTab, sortBy }) => {
   const [
     { count: totalCount },
@@ -47,7 +45,7 @@ export const fetchAdminDashboardData = async ({ activeTab, sortBy }) => {
   ]);
 
   const revenueByCurrency = (allSubsForRevenue || [])
-    .filter((sub) => sub.status === 'active' || sub.status === 'approved' || sub.status === 'completed')
+    .filter((sub) => sub.status === 'active')
     .reduce((acc, sub) => {
       const currency = (sub.currency || 'EGP').trim().toUpperCase();
       const price = Number(sub.price) || 0;
@@ -57,7 +55,7 @@ export const fetchAdminDashboardData = async ({ activeTab, sortBy }) => {
 
   const { data: subData, error: subErr } = await supabase
     .from('saas_subscriptions')
-    .select(`*, academies (*), profiles (*)`)
+    .select(`*, academies (*), payerProfile:profiles!payer_id (*)`)
     .eq('status', 'pending_verification')
     .order('created_at', { ascending: false });
 
@@ -87,9 +85,7 @@ export const fetchAdminDashboardData = async ({ activeTab, sortBy }) => {
     acadQuery = acadQuery.eq('is_active', false);
   }
 
-  if (sortBy === 'created_at_desc') {
-    acadQuery = acadQuery.order('created_at', { ascending: false });
-  } else if (sortBy === 'created_at_asc') {
+  if (sortBy === 'created_at_asc') {
     acadQuery = acadQuery.order('created_at', { ascending: true });
   } else {
     acadQuery = acadQuery.order('created_at', { ascending: false });
@@ -148,7 +144,6 @@ export const fetchAdminDashboardData = async ({ activeTab, sortBy }) => {
   };
 };
 
-// 🔎 2. جلب التفاصيل العميقة لأكاديمية محددة
 export const fetchAcademyDeepDetails = async (academyId) => {
   const [
     { count: stCount },
@@ -167,7 +162,6 @@ export const fetchAcademyDeepDetails = async (academyId) => {
   };
 };
 
-// 📱 3. حفظ رقم هاتف المالك
 export const saveOwnerPhone = async (ownerId, phone) => {
   const cleanPhone = String(phone || '').replace(/\D/g, '');
   const { error } = await supabase
@@ -179,7 +173,6 @@ export const saveOwnerPhone = async (ownerId, phone) => {
   return cleanPhone;
 };
 
-// 🔒 4. تفعيل أو حظر أكاديمية واحدة أو جماعي
 export const updateAcademyStatus = async (ids, isStatusActive) => {
   const academyIds = Array.isArray(ids) ? ids : [ids];
   const { error } = await supabase
@@ -190,7 +183,6 @@ export const updateAcademyStatus = async (ids, isStatusActive) => {
   if (error) throw error;
 };
 
-// ⏳ 5. تمديد اشتراك أكاديمية بمدد محددة وبشكل آمن
 export const extendAcademySubscription = async (academyId, daysToAdd) => {
   const { data: subs, error: fetchErr } = await supabase
     .from('saas_subscriptions')
@@ -273,4 +265,15 @@ export const extendAcademySubscription = async (academyId, daysToAdd) => {
 
     if (error) throw error;
   }
+};
+
+export const reviewSubscriptionRequest = async (subscriptionId, action, rejectionReason = null) => {
+  const { data, error } = await supabase.rpc('review_saas_subscription_request', {
+    p_subscription_id: subscriptionId,
+    p_action: action,
+    p_rejection_reason: rejectionReason
+  });
+
+  if (error) throw error;
+  return data;
 };
