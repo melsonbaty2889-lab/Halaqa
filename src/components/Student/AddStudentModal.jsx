@@ -46,6 +46,41 @@ const AddStudentModal = ({
   const currentLang = (i18n.language || 'ar').split('-')[0].toLowerCase();
   const isRtl = i18n.dir() === 'rtl';
 
+  const [academyCountry, setAcademyCountry] = useState('');
+  const [paymentPlans, setPaymentPlans] = useState([]);
+  const [contactMode, setContactMode] = useState('student');
+
+  useEffect(() => {
+    let active = true;
+    const targetAcademyId = academyId || studentToEdit?.academy_id;
+
+    const loadAcademyCountry = async () => {
+      if (!isOpen || !targetAcademyId) {
+        if (active) setAcademyCountry('');
+        return;
+      }
+
+      try {
+        const { data, error } = await supabase
+          .from('academies')
+          .select('country')
+          .eq('id', targetAcademyId)
+          .maybeSingle();
+
+        if (!error && active) {
+          setAcademyCountry(data?.country ? String(data.country).toUpperCase() : '');
+        }
+      } catch (err) {
+        console.error('Error fetching academy country:', err);
+      }
+    };
+
+    loadAcademyCountry();
+    return () => {
+      active = false;
+    };
+  }, [isOpen, academyId, studentToEdit?.academy_id]);
+
   const {
     formData,
     setFormData,
@@ -62,10 +97,16 @@ const AddStudentModal = ({
     handleWhatsappChange,
     handleCopyPhoneToWhatsapp,
     handleSubmit,
-  } = useStudentForm({ isOpen, studentToEdit, academyId, onSuccess, onClose, t, currentLang });
-
-  const [paymentPlans, setPaymentPlans] = useState([]);
-  const [contactMode, setContactMode] = useState('student');
+  } = useStudentForm({
+    isOpen,
+    studentToEdit,
+    academyId,
+    defaultCountry: academyCountry,
+    onSuccess,
+    onClose,
+    t,
+    currentLang,
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -100,40 +141,6 @@ const AddStudentModal = ({
     setContactMode(mode);
     setShowParentFields(mode === 'parent');
   };
-
-  useEffect(() => {
-    let active = true;
-    const targetAcademyId = academyId || studentToEdit?.academy_id;
-
-    const loadAcademyDefaults = async () => {
-      if (!isOpen || !targetAcademyId || studentToEdit) return;
-
-      try {
-        const { data, error } = await supabase
-          .from('academies')
-          .select('country')
-          .eq('id', targetAcademyId)
-          .maybeSingle();
-
-        if (!error && data?.country && active) {
-          const academyCountry = String(data.country).toUpperCase();
-          setFormData((prev) => ({
-            ...prev,
-            country: prev.country || academyCountry,
-            parent_phone_country: academyCountry,
-            parent_whatsapp_country: academyCountry,
-          }));
-        }
-      } catch (err) {
-        console.error('Error fetching academy country:', err);
-      }
-    };
-
-    loadAcademyDefaults();
-    return () => {
-      active = false;
-    };
-  }, [isOpen, academyId, studentToEdit, setFormData]);
 
   useEffect(() => {
     let active = true;
