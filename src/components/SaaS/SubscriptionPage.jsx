@@ -30,6 +30,7 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [submittedIsManual, setSubmittedIsManual] = useState(true);
 
   const currentRegionData = useMemo(() => {
     return SUBSCRIPTION_PLANS[region] || SUBSCRIPTION_PLANS.USD;
@@ -168,19 +169,22 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
         }
       }
 
+      const gatewayValue = methodId || (isManual ? 'manual' : 'online');
+
       const { error: rpcError } = await supabase.rpc('request_saas_subscription', {
         p_academy_id: resolvedAcademyId,
         p_plan_duration: selectedPlan,
         p_price: finalPrice,
         p_currency: currentRegionData.defaultCurrency || 'EGP',
-        p_payment_gateway: methodId || (isManual ? 'manual' : 'online'),
+        p_payment_gateway: gatewayValue,
         p_metadata: {
           region,
           transaction_ref: txId,
           receipt_url: receiptUrl,
           discount_applied: appliedDiscount,
           promo_code_used: promoCode,
-          base_price: basePrice
+          base_price: basePrice,
+          is_manual: Boolean(isManual)
         }
       });
 
@@ -189,6 +193,7 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
         return;
       }
 
+      setSubmittedIsManual(Boolean(isManual));
       setIsSubmitted(true);
     } catch (err) {
       console.error('🚨 الخطأ عند معالجة طلب الاشتراك:', err);
@@ -237,7 +242,9 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
               {t('subscription.successTitle', 'تم استلام طلب الاشتراك بنجاح')}
             </h2>
             <p className={`${UI.subtitle} text-xs sm:text-sm leading-relaxed text-semantic-textSecondary`}>
-              {t('subscription.successDesc', 'جاري مراجعة إشعار التحويل وتفعيل خطة الاشتراك الخاصة بأكاديميتك في أقرب وقت.')}
+              {submittedIsManual
+                ? t('subscription.successDescManual', 'جاري مراجعة إشعار التحويل وتفعيل خطة الاشتراك الخاصة بأكاديميتك في أقرب وقت.')
+                : t('subscription.successDescOnline', 'تم تسجيل طلب الاشتراك وجاري تأكيد حالة الدفع وتفعيل خطة الأكاديمية.')}
             </p>
             <button
               type="button"
@@ -341,4 +348,4 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
       </div>
     </div>
   );
-            }
+}
