@@ -237,7 +237,8 @@ export function usePaymentsLedger({
       const effectiveDueTarget = isBeforeEnrollment ? 0 : expected;
       const isPaid = checkIsPaid(rec?.status, rec?.amount, effectiveDueTarget);
       const isPartial = !isBeforeEnrollment && checkIsPartial(rec?.status, rec?.amount, expected);
-      const rowCurrency = resolveCurrencyCode(student, academyCurrency, t, plansData);
+      const rowCurrency =
+        rec?.currency || resolveCurrencyCode(student, academyCurrency, t, plansData);
       const paidAmount = rec ? Number(rec.amount) || 0 : 0;
       const remainingAmount = isBeforeEnrollment ? 0 : Math.max(0, expected - paidAmount);
       const canCollect = Boolean(rec) || (!isBeforeEnrollment && expected > 0);
@@ -370,4 +371,4 @@ export function usePaymentsLedger({
     summary,
     filteredRows
   };
-}
+      }
