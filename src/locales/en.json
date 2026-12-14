@@ -1554,6 +1554,8 @@
       "trial": "trial"
     },
     "successDesc": "Your transfer receipt is being reviewed and your academy's subscription plan will be activated shortly.",
+    "successDescManual": "جاري مراجعة إشعار التحويل وتفعيل خطة الاشتراك الخاصة بأكاديميتك في أقرب وقت.",
+    "successDescOnline": "تم تسجيل طلب الاشتراك وجاري تأكيد حالة الدفع وتفعيل خطة الأكاديمية.",
     "successTitle": "Subscription Request Received Successfully",
     "summaryBasePrice": "Base Price:",
     "summaryDiscount": "Promo Code Discount:",
