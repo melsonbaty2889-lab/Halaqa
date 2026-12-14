@@ -290,19 +290,36 @@ export function usePaymentsLedger({
     let paidCount = 0;
     let partialCount = 0;
     let pendingCount = 0;
+    const totalsByCurrency = {};
+
+    const addToCurrencyBucket = (code, bucket, amount) => {
+      const curr = String(code || currencySymbol || 'USD').trim().toUpperCase();
+      const safeNum = Number(amount);
+      if (!Number.isFinite(safeNum) || safeNum <= 0) return;
+
+      if (!totalsByCurrency[curr]) {
+        totalsByCurrency[curr] = { collected: 0, pending: 0 };
+      }
+      totalsByCurrency[curr][bucket] += safeNum;
+    };
 
     studentRows.forEach((row) => {
       if (row.isBeforeEnrollment) return;
       if (row.isPaid) {
         paidCount += 1;
-        totalCollected += row.rec ? row.paidAmount : row.expected;
+        const paidVal = row.rec ? row.paidAmount : row.expected;
+        totalCollected += paidVal;
+        addToCurrencyBucket(row.rowCurrency, 'collected', paidVal);
       } else if (row.isPartial) {
         partialCount += 1;
         totalCollected += row.paidAmount;
         totalPending += row.remainingAmount;
+        addToCurrencyBucket(row.rowCurrency, 'collected', row.paidAmount);
+        addToCurrencyBucket(row.rowCurrency, 'pending', row.remainingAmount);
       } else {
         pendingCount += 1;
         totalPending += row.expected;
+        addToCurrencyBucket(row.rowCurrency, 'pending', row.expected);
       }
     });
 
@@ -312,9 +329,10 @@ export function usePaymentsLedger({
       partialCount,
       pendingCount,
       totalCollected,
-      totalPending
+      totalPending,
+      totalsByCurrency
     };
-  }, [studentRows]);
+  }, [studentRows, currencySymbol]);
 
   const filteredRows = useMemo(() => {
     const q = searchTerm.toLowerCase().trim();
@@ -352,4 +370,4 @@ export function usePaymentsLedger({
     summary,
     filteredRows
   };
-    }
+}
