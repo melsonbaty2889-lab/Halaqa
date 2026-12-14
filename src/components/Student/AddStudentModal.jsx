@@ -107,23 +107,14 @@ const AddStudentModal = ({
     const cleanPlanId = selectedPlanId || '';
     const chosenPlan = paymentPlans.find((p) => String(p.id) === String(cleanPlanId));
 
-    setFormData((prev) => {
-      const nextState = {
-        ...prev,
-        plan_id: cleanPlanId
-      };
-
-      if (
-        chosenPlan &&
-        chosenPlan.price !== undefined &&
-        chosenPlan.price !== null &&
-        String(prev.subscription_fee ?? '').trim() === ''
-      ) {
-        nextState.subscription_fee = String(chosenPlan.price);
-      }
-
-      return nextState;
-    });
+    setFormData((prev) => ({
+      ...prev,
+      plan_id: cleanPlanId,
+      subscription_fee:
+        chosenPlan && chosenPlan.price !== undefined && chosenPlan.price !== null
+          ? String(chosenPlan.price)
+          : prev.subscription_fee,
+    }));
   };
 
   const planOptions = useMemo(() => {
