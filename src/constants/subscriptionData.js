@@ -161,7 +161,7 @@ export const calculateFinalPrice = (basePrice, discountPercent = 0) => {
   const safeBase = Number.isFinite(numericPrice) && numericPrice > 0 ? numericPrice : 0;
   const numericDiscount = Number(discountPercent);
   if (!Number.isFinite(numericDiscount) || numericDiscount <= 0) return safeBase;
-  const clampedDiscount = Math.min(100, numericDiscount);
+  const clampedDiscount = Math.min(100, Math.max(0, numericDiscount));
   const discounted = safeBase * (1 - clampedDiscount / 100);
   return Math.max(0, Math.round(discounted));
 };
