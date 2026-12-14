@@ -105,6 +105,40 @@ const AddStudentModal = ({
     let active = true;
     const targetAcademyId = academyId || studentToEdit?.academy_id;
 
+    const loadAcademyDefaults = async () => {
+      if (!isOpen || !targetAcademyId || studentToEdit) return;
+
+      try {
+        const { data, error } = await supabase
+          .from('academies')
+          .select('country')
+          .eq('id', targetAcademyId)
+          .maybeSingle();
+
+        if (!error && data?.country && active) {
+          const academyCountry = String(data.country).toUpperCase();
+          setFormData((prev) => ({
+            ...prev,
+            country: prev.country || academyCountry,
+            parent_phone_country: academyCountry,
+            parent_whatsapp_country: academyCountry,
+          }));
+        }
+      } catch (err) {
+        console.error('Error fetching academy country:', err);
+      }
+    };
+
+    loadAcademyDefaults();
+    return () => {
+      active = false;
+    };
+  }, [isOpen, academyId, studentToEdit, setFormData]);
+
+  useEffect(() => {
+    let active = true;
+    const targetAcademyId = academyId || studentToEdit?.academy_id;
+
     const loadPlans = async () => {
       if (!isOpen || !targetAcademyId) {
         if (active) setPaymentPlans([]);
