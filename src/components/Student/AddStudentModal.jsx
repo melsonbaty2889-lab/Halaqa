@@ -87,7 +87,6 @@ const AddStudentModal = ({
           setPaymentPlans(
             data.filter(
               (plan) =>
-                plan.academy_id === targetAcademyId &&
                 !plan.is_archived &&
                 (plan.is_active !== false || plan.id === studentToEdit?.plan_id)
             )
@@ -103,6 +102,29 @@ const AddStudentModal = ({
       active = false;
     };
   }, [isOpen, academyId, studentToEdit?.academy_id, studentToEdit?.plan_id]);
+
+  const handlePlanChange = (selectedPlanId) => {
+    const cleanPlanId = selectedPlanId || '';
+    const chosenPlan = paymentPlans.find((p) => String(p.id) === String(cleanPlanId));
+
+    setFormData((prev) => {
+      const nextState = {
+        ...prev,
+        plan_id: cleanPlanId
+      };
+
+      if (
+        chosenPlan &&
+        chosenPlan.price !== undefined &&
+        chosenPlan.price !== null &&
+        String(prev.subscription_fee ?? '').trim() === ''
+      ) {
+        nextState.subscription_fee = String(chosenPlan.price);
+      }
+
+      return nextState;
+    });
+  };
 
   const planOptions = useMemo(() => {
     return paymentPlans.map((plan) => {
@@ -355,7 +377,7 @@ const AddStudentModal = ({
                   label={t('students.select_plan', 'خطة الاشتراك')}
                   placeholder={t('students.ph_select_plan', 'اختر خطة الأكاديمية...')}
                   value={formData.plan_id || ''}
-                  onChange={(val) => setFormData({ ...formData, plan_id: val || '' })}
+                  onChange={handlePlanChange}
                   options={planOptions}
                 />
               </div>
