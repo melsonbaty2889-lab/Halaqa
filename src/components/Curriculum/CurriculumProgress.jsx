@@ -4,13 +4,15 @@ import { supabase } from '@/lib/supabase';
 import { BookOpen } from 'lucide-react';
 import { UI } from '@/theme/styles';
 
-const resolveLocalizedValue = (val, lang = 'ar') => {
-  if (!val) return '';
-  if (typeof val === 'string') return val;
+const toSafeText = (val, lang = 'ar') => {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'string' || typeof val === 'number') return String(val);
   if (typeof val === 'object') {
-    return val[lang] || val.ar || val.en || Object.values(val)[0] || '';
+    const picked = val[lang] || val.ar || val.en || Object.values(val)[0];
+    if (typeof picked === 'string' || typeof picked === 'number') return String(picked);
+    return '';
   }
-  return String(val);
+  return '';
 };
 
 export default function CurriculumProgress({ studentId, student, dir = 'rtl' }) {
@@ -19,7 +21,7 @@ export default function CurriculumProgress({ studentId, student, dir = 'rtl' }) 
   const [progress, setProgress] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const studentName = student?.full_name || student?.name || '';
+  const studentName = toSafeText(student?.full_name || student?.name, currentLang);
 
   const fetchProgress = useCallback(async () => {
     if (!studentId) {
@@ -65,7 +67,7 @@ export default function CurriculumProgress({ studentId, student, dir = 'rtl' }) 
         const curriculumObj = levelObj?.curricula || null;
         const curriculumId = curriculumObj?.id || levelObj?.curriculum_id || row.id;
         const curriculumName =
-          resolveLocalizedValue(curriculumObj?.title, currentLang) ||
+          toSafeText(curriculumObj?.title, currentLang) ||
           t('curriculum.progress.defaultCurriculum', 'المنهج');
 
         if (!groupedByCurriculum.has(curriculumId)) {
@@ -90,7 +92,7 @@ export default function CurriculumProgress({ studentId, student, dir = 'rtl' }) 
         const safePercent = Math.max(0, Math.min(100, rawPercent));
         return {
           id: entry.id,
-          curriculumName: entry.curriculumName,
+          curriculumName: toSafeText(entry.curriculumName, currentLang),
           completionPercentage: safePercent,
           completedItems: entry.completedItems,
           totalItems: entry.totalItems
@@ -121,11 +123,11 @@ export default function CurriculumProgress({ studentId, student, dir = 'rtl' }) 
             <h3 className="font-bold text-base text-semantic-textPrimary m-0 truncate">
               {t('curriculum.progress.title', 'مستوى التقدم في المنهج')}
             </h3>
-            {studentName && (
+            {studentName ? (
               <p className="text-xs text-semantic-textSecondary m-0 truncate">
                 {studentName}
               </p>
-            )}
+            ) : null}
           </div>
         </div>
       </div>
