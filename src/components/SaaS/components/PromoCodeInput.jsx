@@ -8,13 +8,14 @@ const getText = (t, key, fallback, options = {}) => {
   return translated && translated !== key ? translated : fallback;
 };
 
-export default function PromoCodeInput({ 
-  promoCode = '', 
-  setPromoCode, 
-  onApply, 
+export default function PromoCodeInput({
+  promoCode = '',
+  setPromoCode,
+  onApply,
   onRemove,
-  appliedDiscount = 0, 
-  error = '' 
+  appliedDiscount = 0,
+  error = '',
+  isRTL = false
 }) {
   const { t } = useTranslation();
 
@@ -50,17 +51,20 @@ export default function PromoCodeInput({
   }, [onRemove, setPromoCode]);
 
   return (
-    <div className={`${UI.card} border-dashed border-semantic-actionPrimary/40 rounded-2xl p-4 mb-8 max-w-xl mx-auto shadow-xl transition-all duration-200`}>
+    <div
+      dir={isRTL ? 'rtl' : 'ltr'}
+      className={`${UI.card} border-dashed border-semantic-actionPrimary/40 rounded-2xl p-4 mb-8 max-w-xl mx-auto shadow-xl transition-all duration-200`}
+    >
       <div className="flex items-center justify-center gap-2 mb-3">
-        <Tag size={16} className="text-semantic-actionPrimary" />
+        <Tag size={16} className="text-semantic-actionPrimary shrink-0" />
         <span className="font-bold text-xs text-semantic-textPrimary">
           {getText(t, 'subscription.promo.haveCode', 'هل لديك كود خصم مخصص؟')}
         </span>
       </div>
 
       <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <input 
+        <div className="relative flex-1 min-w-0">
+          <input
             type="text"
             value={safeCode}
             onChange={(e) => setPromoCode && setPromoCode(e.target.value.toUpperCase())}
@@ -88,20 +92,24 @@ export default function PromoCodeInput({
           onClick={handleApply}
           disabled={isApplyDisabled}
           aria-label={getText(t, 'subscription.promo.apply', 'تطبيق')}
-          className={`${UI.btnPrimary} !w-auto shrink-0 h-[44px] min-h-[44px] px-6 text-xs disabled:opacity-50 disabled:cursor-not-allowed`}
+          className={`${UI.btnPrimary} !w-auto shrink-0 h-[44px] min-h-[44px] px-5 sm:px-6 text-xs disabled:opacity-50 disabled:cursor-not-allowed`}
         >
           {getText(t, 'subscription.promo.apply', 'تطبيق')}
         </button>
       </div>
 
       {appliedDiscount > 0 && (
-        <div className="mt-2.5 flex items-center justify-between p-2.5 px-3 rounded-lg border border-semantic-successBorder/30 bg-semantic-successBg/10 text-semantic-success text-xs font-semibold">
-          <div className="flex items-center gap-1.5">
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-2.5 flex items-center justify-between gap-2 p-2.5 px-3 rounded-lg border border-semantic-successBorder/30 bg-semantic-successBg/10 text-semantic-success text-xs font-semibold"
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
             <CheckCircle2 size={14} className="shrink-0" />
-            <span>
+            <span className="truncate">
               {getText(
-                t, 
-                'subscription.promo.success', 
+                t,
+                'subscription.promo.success',
                 `تم تطبيق خصم بقيمة ${appliedDiscount}% بنجاح!`,
                 { discount: appliedDiscount }
               )}
@@ -112,7 +120,7 @@ export default function PromoCodeInput({
             type="button"
             onClick={handleRemoveDiscount}
             aria-label={getText(t, 'subscription.promo.remove', 'إلغاء الخصم')}
-            className="text-[10px] underline hover:opacity-80 transition-opacity cursor-pointer text-semantic-success"
+            className="text-[10px] underline hover:opacity-80 transition-opacity cursor-pointer text-semantic-success shrink-0"
           >
             {getText(t, 'subscription.promo.remove', 'إلغاء الخصم')}
           </button>
@@ -120,7 +128,10 @@ export default function PromoCodeInput({
       )}
 
       {error && (
-        <div className="mt-2.5 flex items-center gap-1.5 p-2.5 rounded-lg border border-semantic-danger/30 bg-semantic-dangerBg text-semantic-danger text-xs font-semibold">
+        <div
+          role="alert"
+          className="mt-2.5 flex items-center gap-1.5 p-2.5 rounded-lg border border-semantic-danger/30 bg-semantic-dangerBg text-semantic-danger text-xs font-semibold"
+        >
           <AlertCircle size={14} className="shrink-0" />
           <span>{error}</span>
         </div>
