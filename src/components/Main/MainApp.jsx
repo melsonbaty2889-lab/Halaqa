@@ -97,7 +97,7 @@ const safeLazy = (importFn) => {
       return {
         default: () => (
           <div className="p-4 text-semantic-danger text-center font-semibold font-cairo">
-            {t ? t('system.section_load_error', 'تعذر تحميل هذا القسم، يرجى إعادة تنشيط الصفحة.') : 'تعذر تحميل هذا القسم، يرجى إعادة تنشيط الصفحة.'}
+            تعذر تحميل هذا القسم، يرجى إعادة تنشيط الصفحة.
           </div>
         )
       };
@@ -852,7 +852,23 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
         return <CommunicationsAndReportsHub academyId={academyId} isRtl={isRtl} students={students} countryCode={countryCode} />;
       case 'referrals':
       case 'affiliate-rewards':
-        return <AffiliateRewards academyId={academyId} currency={currency} isRtl={isRtl} currentLang={currentLang} />;
+        return isStaffOrAdmin ? (
+          <AffiliateRewards
+            academyId={academyId}
+            currency={currency}
+            isRtl={isRtl}
+            currentLang={currentLang}
+          />
+        ) : (
+          <InteractiveQuran
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={normalizedRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
+        );
       default:
         return isStaffOrAdmin
           ? <Dashboard session={session} userRole={normalizedRole} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
