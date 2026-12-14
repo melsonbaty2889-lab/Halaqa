@@ -225,6 +225,24 @@ export default function StudentPayments({
     t
   });
 
+  const extraCurrencyLines = useMemo(() => {
+    const byCurr = summary?.totalsByCurrency || {};
+    const baseCode = String(currencySymbol || 'USD').trim().toUpperCase();
+
+    const collectedExtra = Object.entries(byCurr)
+      .filter(([code, vals]) => code !== baseCode && (vals?.collected || 0) > 0)
+      .map(([code, vals]) => `${formatMoney(vals.collected, code)} ${code}`);
+
+    const pendingExtra = Object.entries(byCurr)
+      .filter(([code, vals]) => code !== baseCode && (vals?.pending || 0) > 0)
+      .map(([code, vals]) => `${formatMoney(vals.pending, code)} ${code}`);
+
+    return {
+      collectedText: collectedExtra.join(' • '),
+      pendingText: pendingExtra.join(' • ')
+    };
+  }, [summary?.totalsByCurrency, currencySymbol, formatMoney]);
+
   useEffect(() => {
     if (!toastMessage) return;
     const timer = setTimeout(() => {
@@ -559,6 +577,11 @@ export default function StudentPayments({
               <p className="text-base sm:text-xl font-bold text-semantic-success mt-1 whitespace-nowrap">
                 {formatMoney(summary.totalCollected)} {currencySymbol}
               </p>
+              {extraCurrencyLines.collectedText && (
+                <p className="text-[10px] text-semantic-textSecondary mt-0.5 truncate" dir="ltr">
+                  + {extraCurrencyLines.collectedText}
+                </p>
+              )}
             </div>
 
             <div
@@ -576,6 +599,11 @@ export default function StudentPayments({
               <p className="text-base sm:text-xl font-bold text-semantic-error mt-1 whitespace-nowrap">
                 {formatMoney(summary.totalPending)} {currencySymbol}
               </p>
+              {extraCurrencyLines.pendingText && (
+                <p className="text-[10px] text-semantic-textSecondary mt-0.5 truncate" dir="ltr">
+                  + {extraCurrencyLines.pendingText}
+                </p>
+              )}
             </div>
 
             <div
