@@ -6,14 +6,25 @@ import CurriculumStructure from './CurriculumStructure';
 import CurriculumProgress from './CurriculumProgress';
 import { BookOpen, Layers, Loader2 } from 'lucide-react';
 
+const resolveLocalizedValue = (val, lang = 'ar') => {
+  if (!val) return '';
+  if (typeof val === 'string') return val;
+  if (typeof val === 'object') {
+    return val[lang] || val.ar || val.en || Object.values(val)[0] || '';
+  }
+  return String(val);
+};
+
 export default function CurriculumManagement({ academyId, students = [], isRtl: isRtlProp }) {
   const { t, i18n } = useTranslation();
+  const currentLang = i18n?.language || 'ar';
   const isRtl =
     isRtlProp !== undefined
       ? isRtlProp
       : (i18n?.dir ? i18n.dir() === 'rtl' : true);
 
   const [levels, setLevels] = useState([]);
+  const [defaultCurriculumId, setDefaultCurriculumId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -23,25 +34,75 @@ export default function CurriculumManagement({ academyId, students = [], isRtl: 
   const fetchCurricula = useCallback(async () => {
     if (!academyId) {
       setLevels([]);
+      setDefaultCurriculumId(null);
       setLoading(false);
       return;
     }
 
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data: curriculaRows, error: curriculaError } = await supabase
         .from('curricula')
-        .select('*')
-        .eq('academy_id', academyId);
+        .select('id, title, is_active, created_at')
+        .eq('academy_id', academyId)
+        .order('created_at', { ascending: true });
 
-      if (error) throw error;
+      if (curriculaError) throw curriculaError;
 
-      const formattedLevels = (data || []).map((item) => ({
-        id: item.id,
-        level_name: item.name || item.title,
-        items_count: Array.isArray(item.items) ? item.items.length : 0,
-        items: Array.isArray(item.items) ? item.items : []
-      }));
+      const curriculaList = Array.isArray(curriculaRows) ? curriculaRows : [];
+      const primaryCurriculum = curriculaList[0] || null;
+      setDefaultCurriculumId(primaryCurriculum?.id || null);
+
+      if (curriculaList.length === 0) {
+        setLevels([]);
+        setLoading(false);
+        return;
+      }
+
+      const curriculumIds = curriculaList.map((c) => c.id);
+
+      const { data: levelsRows, error: levelsError } = await supabase
+        .from('curriculum_levels')
+        .select('id, curriculum_id, title, order_index, passing_score')
+        .in('curriculum_id', curriculumIds)
+        .order('order_index', { ascending: true });
+
+      if (levelsError) throw levelsError;
+
+      const levelsList = Array.isArray(levelsRows) ? levelsRows : [];
+      const levelIds = levelsList.map((l) => l.id);
+
+      let itemsByLevelId = {};
+      if (levelIds.length > 0) {
+        const { data: itemsRows, error: itemsError } = await supabase
+          .from('curriculum_items')
+          .select('id, level_id, title, order_index')
+          .in('level_id', levelIds)
+          .order('order_index', { ascending: true });
+
+        if (itemsError) throw itemsError;
+
+        itemsByLevelId = (itemsRows || []).reduce((acc, item) => {
+          const key = item.level_id;
+          if (!acc[key]) acc[key] = [];
+          acc[key].push({
+            id: item.id,
+            title: resolveLocalizedValue(item.title, currentLang)
+          });
+          return acc;
+        }, {});
+      }
+
+      const formattedLevels = levelsList.map((lvl) => {
+        const lvlItems = itemsByLevelId[lvl.id] || [];
+        return {
+          id: lvl.id,
+          curriculum_id: lvl.curriculum_id,
+          level_name: resolveLocalizedValue(lvl.title, currentLang),
+          items_count: lvlItems.length,
+          items: lvlItems
+        };
+      });
 
       setLevels(formattedLevels);
     } catch (err) {
@@ -49,7 +110,7 @@ export default function CurriculumManagement({ academyId, students = [], isRtl: 
     } finally {
       setLoading(false);
     }
-  }, [academyId]);
+  }, [academyId, currentLang]);
 
   useEffect(() => {
     fetchCurricula();
@@ -62,24 +123,51 @@ export default function CurriculumManagement({ academyId, students = [], isRtl: 
 
     setSaving(true);
     try {
-      const { data, error } = await supabase
-        .from('curricula')
-        .insert([{ academy_id: academyId, name: cleanName, items: [] }])
-        .select();
+      let targetCurriculumId = defaultCurriculumId;
 
-      if (error) throw error;
+      if (!targetCurriculumId) {
+        const { data: createdCurriculum, error: curriculumCreateError } = await supabase
+          .from('curricula')
+          .insert([
+            {
+              academy_id: academyId,
+              title: { ar: cleanName, en: cleanName }
+            }
+          ])
+          .select('id')
+          .single();
 
-      if (Array.isArray(data) && data.length > 0) {
-        setLevels((prev) => [
-          ...prev,
-          {
-            id: data[0].id,
-            level_name: data[0].name || data[0].title || cleanName,
-            items_count: 0,
-            items: []
-          }
-        ]);
+        if (curriculumCreateError) throw curriculumCreateError;
+        targetCurriculumId = createdCurriculum.id;
+        setDefaultCurriculumId(targetCurriculumId);
       }
+
+      const nextOrderIndex = levels.length + 1;
+      const { data: createdLevel, error: levelError } = await supabase
+        .from('curriculum_levels')
+        .insert([
+          {
+            curriculum_id: targetCurriculumId,
+            title: { ar: cleanName, en: cleanName },
+            order_index: nextOrderIndex
+          }
+        ])
+        .select('id, curriculum_id, title, order_index')
+        .single();
+
+      if (levelError) throw levelError;
+
+      setLevels((prev) => [
+        ...prev,
+        {
+          id: createdLevel.id,
+          curriculum_id: createdLevel.curriculum_id,
+          level_name: resolveLocalizedValue(createdLevel.title, currentLang) || cleanName,
+          items_count: 0,
+          items: []
+        }
+      ]);
+
       setNewLevelName('');
       setShowAddModal(false);
     } catch (err) {
