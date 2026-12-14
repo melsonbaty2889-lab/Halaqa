@@ -232,17 +232,25 @@ export const formatBillingCalendarDate = (
 
 export const getExpectedFee = (student, plansMap = {}) => {
   if (!student) return 0;
+
+  const notesObj = parseStudentNotesObj(student);
+  const rawNoteFee =
+    notesObj && typeof notesObj === 'object' ? notesObj.subscription_fee : undefined;
+
+  if (rawNoteFee !== undefined && rawNoteFee !== null && String(rawNoteFee).trim() !== '') {
+    const noteNum = Number(rawNoteFee);
+    if (Number.isFinite(noteNum) && noteNum >= 0) {
+      return noteNum;
+    }
+  }
+
   const linkedPlan = resolvePlanRecord(student, plansMap);
   if (linkedPlan && linkedPlan.price !== undefined && linkedPlan.price !== null) {
     const planNum = Number(linkedPlan.price);
     return Number.isFinite(planNum) && planNum >= 0 ? planNum : 0;
   }
 
-  const notesObj = parseStudentNotesObj(student);
-  const rawNoteFee =
-    notesObj && typeof notesObj === 'object' ? notesObj.subscription_fee : undefined;
-  const num = Number(rawNoteFee);
-  return Number.isFinite(num) && num >= 0 ? num : 0;
+  return 0;
 };
 
 export const resolveStudentName = (student, lang = 'ar', fallback = '') => {
