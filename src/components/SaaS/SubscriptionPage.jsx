@@ -32,6 +32,12 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [submittedIsManual, setSubmittedIsManual] = useState(true);
 
+  const handleBackClick = useCallback(() => {
+    if (typeof onBack === 'function') {
+      onBack();
+    }
+  }, [onBack]);
+
   const currentRegionData = useMemo(() => {
     return SUBSCRIPTION_PLANS[region] || SUBSCRIPTION_PLANS.USD;
   }, [region]);
@@ -170,12 +176,13 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
       }
 
       const gatewayValue = methodId || (isManual ? 'manual' : 'online');
+      const currencyCode = currentRegionData.currencyCode || 'EGP';
 
       const { error: rpcError } = await supabase.rpc('request_saas_subscription', {
         p_academy_id: resolvedAcademyId,
         p_plan_duration: selectedPlan,
         p_price: finalPrice,
-        p_currency: currentRegionData.defaultCurrency || 'EGP',
+        p_currency: currencyCode,
         p_payment_gateway: gatewayValue,
         p_metadata: {
           region,
@@ -215,7 +222,7 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
             <div className="flex items-center justify-start pb-4 border-b border-semantic-borderCard">
               <button
                 type="button"
-                onClick={onBack}
+                onClick={handleBackClick}
                 aria-label={t('subscription.backToDashboard', 'العودة إلى لوحة التحكم')}
                 className={`${UI.card} flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold transition-all cursor-pointer border hover:opacity-90 text-semantic-textSecondary`}
               >
@@ -248,7 +255,7 @@ export default function SubscriptionPage({ onBack, academyId: propAcademyId }) {
             </p>
             <button
               type="button"
-              onClick={onBack}
+              onClick={handleBackClick}
               className={`${UI.btnEmerald} mt-6 px-6 py-3.5 rounded-xl text-xs sm:text-sm font-bold w-full transition-all cursor-pointer shadow-lg`}
             >
               {t('subscription.backToDashboard', 'العودة إلى مركز التحكم والتحليلات')}
