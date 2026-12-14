@@ -69,6 +69,24 @@ const AddStudentModal = ({
 
   useEffect(() => {
     if (!isOpen) return;
+
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverscroll = document.body.style.overscrollBehavior;
+
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
+
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
     const hasExistingParent = Boolean(
       studentToEdit?.parent_name ||
         studentToEdit?.parent_phone ||
@@ -165,12 +183,11 @@ const AddStudentModal = ({
   if (!isOpen) return null;
 
   return (
-    <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200" 
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 pb-20 sm:p-4 bg-black/80 backdrop-blur-sm overscroll-none animate-in fade-in duration-200"
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl w-full max-w-2xl max-h-[85vh] sm:max-h-[90vh] flex flex-col shadow-2xl relative my-auto text-semantic-textPrimary">
-        
+      <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl w-full max-w-2xl max-h-[calc(100dvh-6rem)] sm:max-h-[90vh] flex flex-col shadow-2xl relative text-semantic-textPrimary">
         {/* Header */}
         <div className="flex items-center justify-between p-4 sm:p-5 border-b border-semantic-borderCard bg-semantic-surfaceCard rounded-t-2xl shrink-0 z-20">
           <div className="flex items-center gap-2.5">
@@ -198,10 +215,10 @@ const AddStudentModal = ({
         </div>
 
         {/* Form Body */}
-        <form 
-          id="add-student-form" 
-          onSubmit={handleSubmit} 
-          className="p-4 sm:p-6 space-y-6 overflow-y-auto flex-1 custom-scrollbar min-h-0"
+        <form
+          id="add-student-form"
+          onSubmit={handleSubmit}
+          className="p-4 sm:p-6 space-y-6 overflow-y-auto overscroll-contain flex-1 custom-scrollbar min-h-0"
         >
           {submitError && (
             <div className="p-3 rounded-xl text-xs bg-semantic-danger/10 text-semantic-danger border border-semantic-danger/20 flex items-center gap-2">
@@ -592,7 +609,6 @@ const AddStudentModal = ({
               : t('students.add_btn', 'إضافة الطالب')}
           </button>
         </div>
-
       </div>
     </div>
   );
