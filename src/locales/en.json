@@ -1551,6 +1551,7 @@
     "selectPlan": "Select This Plan",
     "selectReceiptFile": "Choose receipt file or take a photo",
     "status": {
+      "pendingTitle": "",
       "trial": "trial"
     },
     "successDesc": "Your transfer receipt is being reviewed and your academy's subscription plan will be activated shortly.",
