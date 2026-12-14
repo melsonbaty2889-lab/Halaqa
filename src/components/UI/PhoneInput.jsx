@@ -10,13 +10,22 @@ export default function PhoneInput({
   onPhoneChange = () => {},
   error = '',
   label = '',
+  placeholder = '1234567890',
+  inputName = 'phone',
   lang = 'ar',
   activeRtl,
   isArabic,
   isRtl,
   t = (k, d) => d
 }) {
-  const effectiveRtl = isRtl !== undefined ? isRtl : (activeRtl !== undefined ? activeRtl : (isArabic !== undefined ? isArabic : lang === 'ar' || lang === 'ur'));
+  const effectiveRtl =
+    isRtl !== undefined
+      ? isRtl
+      : activeRtl !== undefined
+        ? activeRtl
+        : isArabic !== undefined
+          ? isArabic
+          : lang === 'ar' || lang === 'ur';
 
   useEffect(() => {
     if (!countryCode) {
@@ -34,7 +43,7 @@ export default function PhoneInput({
           {label}
         </label>
       )}
-      
+
       {/* ضمان اتجاه LTR للحاوية لمنع انعكاس الترتيب في اللغات RTL */}
       <div className="flex items-start gap-2" dir="ltr">
         <div className="w-28 sm:w-32 shrink-0">
@@ -52,11 +61,11 @@ export default function PhoneInput({
         <div className="flex-1" dir="ltr">
           <Input
             type="tel"
-            name="phone"
+            name={inputName}
             value={phone}
             onChange={onPhoneChange}
             error={error}
-            placeholder="1000000000"
+            placeholder={placeholder}
             activeRtl={false}
             className="text-left font-mono"
             dir="ltr"
@@ -65,4 +74,4 @@ export default function PhoneInput({
       </div>
     </div>
   );
-}
+          }
