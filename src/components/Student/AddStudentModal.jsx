@@ -65,6 +65,23 @@ const AddStudentModal = ({
   } = useStudentForm({ isOpen, studentToEdit, academyId, onSuccess, onClose, t, currentLang });
 
   const [paymentPlans, setPaymentPlans] = useState([]);
+  const [contactMode, setContactMode] = useState('student');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const hasExistingParent = Boolean(
+      studentToEdit?.parent_name ||
+        studentToEdit?.parent_phone ||
+        studentToEdit?.parents?.name ||
+        studentToEdit?.parents?.phone
+    );
+    setContactMode(hasExistingParent ? 'parent' : 'student');
+  }, [isOpen, studentToEdit]);
+
+  const handleContactModeChange = (mode) => {
+    setContactMode(mode);
+    setShowParentFields(mode === 'parent');
+  };
 
   useEffect(() => {
     let active = true;
@@ -400,44 +417,90 @@ const AddStudentModal = ({
             </div>
           </div>
 
-          {/* 4. بيانات ولي الأمر */}
+          {/* 4. بيانات التواصل وولي الأمر */}
           <div className="space-y-4 pt-4 border-t border-semantic-borderCard relative z-10">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-semibold text-semantic-actionPrimary uppercase tracking-wider flex items-center gap-1.5">
                 <Shield className="w-4 h-4" />
-                <span>{t('students.parent_info', 'بيانات ولي الأمر')}</span>
+                <span>{t('students.contact_and_guardian', 'بيانات التواصل وولي الأمر')}</span>
               </h3>
 
-              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                <span className="text-xs text-semantic-textSecondary">
-                  {showParentFields ? t('common.enabled', 'مفعل') : t('common.disabled', 'معطل')}
-                </span>
-                <div className="relative">
-                  <input
-                    type="checkbox"
-                    checked={showParentFields}
-                    onChange={() => setShowParentFields(!showParentFields)}
-                    className="sr-only"
-                  />
-                  <div
-                    className={`w-9 h-5 rounded-full transition-colors ${
-                      showParentFields ? 'bg-semantic-actionPrimary' : 'bg-semantic-surfaceInput border border-semantic-borderInput'
-                    }`}
-                  />
-                  <div
-                    className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform ${
-                      showParentFields ? 'translate-x-4' : 'translate-x-0'
-                    }`}
-                  />
-                </div>
-              </label>
+              <div className="inline-flex rounded-xl bg-semantic-surfaceInput p-1 border border-semantic-borderInput">
+                <button
+                  type="button"
+                  onClick={() => handleContactModeChange('student')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    contactMode === 'student'
+                      ? 'bg-semantic-actionPrimary text-white'
+                      : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
+                  }`}
+                >
+                  {t('students.contact_self', 'الطالب نفسه')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleContactModeChange('parent')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    contactMode === 'parent'
+                      ? 'bg-semantic-actionPrimary text-white'
+                      : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
+                  }`}
+                >
+                  {t('students.contact_guardian', 'ولي الأمر / مسؤول')}
+                </button>
+              </div>
             </div>
 
-            {showParentFields && (
+            {contactMode === 'student' && (
+              <div className="space-y-4 bg-semantic-surfaceInput/40 p-4 rounded-xl border border-semantic-borderCard animate-in fade-in duration-150">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <PhoneInput
+                      label={t('students.student_phone', 'هاتف الطالب')}
+                      countryCode={formData.parent_phone_country}
+                      phone={formData.parent_phone}
+                      onCountryChange={handlePhoneCountryChange}
+                      onPhoneChange={handlePhoneChange}
+                      error={errors.parent_phone}
+                      lang={currentLang}
+                      activeRtl={isRtl}
+                      t={t}
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      {formData.parent_phone && (
+                        <button
+                          type="button"
+                          onClick={handleCopyPhoneToWhatsapp}
+                          className="text-[11px] text-semantic-actionPrimary hover:underline transition-all cursor-pointer mr-auto"
+                        >
+                          {t('common.same_as_phone', 'نفس الهاتف')}
+                        </button>
+                      )}
+                    </div>
+                    <PhoneInput
+                      label={t('students.student_whatsapp', 'واتساب الطالب')}
+                      countryCode={formData.parent_whatsapp_country}
+                      phone={formData.parent_whatsapp}
+                      onCountryChange={handleWhatsappCountryChange}
+                      onPhoneChange={handleWhatsappChange}
+                      error={errors.parent_whatsapp}
+                      lang={currentLang}
+                      activeRtl={isRtl}
+                      t={t}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {contactMode === 'parent' && showParentFields && (
               <div className="space-y-4 bg-semantic-surfaceInput/40 p-4 rounded-xl border border-semantic-borderCard animate-in fade-in duration-150">
                 <div>
                   <label className="block text-xs font-medium text-semantic-textSecondary mb-1.5">
-                    {t('students.parent_name', 'اسم ولي الأمر')}
+                    {t('students.parent_name', 'اسم ولي الأمر أو المسؤول')}
                   </label>
                   <input
                     type="text"
