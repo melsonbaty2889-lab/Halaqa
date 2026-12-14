@@ -3,10 +3,11 @@ import { ChevronDown, Check, Search } from 'lucide-react';
 import { COUNTRIES_LIST, COUNTRIES_MAP, getCountryName } from '@/constants/countries';
 
 export default function CountrySelect({
-  value = 'EG',
+  value = '',
   onChange = () => {},
   disabled = false,
   showDialCode = false,
+  placeholder = '',
   lang = 'ar',
   isArabic,
   isRtl,
@@ -16,9 +17,18 @@ export default function CountrySelect({
   const [searchQuery, setSearchQuery] = useState('');
   const dropdownRef = useRef(null);
 
-  const effectiveIsRtl = isRtl !== undefined ? isRtl : (isArabic !== undefined ? isArabic : lang === 'ar' || lang === 'ur');
+  const effectiveIsRtl =
+    isRtl !== undefined
+      ? isRtl
+      : isArabic !== undefined
+        ? isArabic
+        : lang === 'ar' || lang === 'ur';
 
-  const selectedCountry = COUNTRIES_MAP[value?.toUpperCase()] || COUNTRIES_LIST.find((c) => c.code === value) || COUNTRIES_LIST[0];
+  const selectedCountry = value
+    ? COUNTRIES_MAP[value.toUpperCase()] ||
+      COUNTRIES_LIST.find((c) => c.code?.toLowerCase() === value.toLowerCase()) ||
+      null
+    : null;
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -51,12 +61,15 @@ export default function CountrySelect({
     setSearchQuery('');
   };
 
-  const selectedName = getCountryName(selectedCountry, lang);
+  const selectedName = selectedCountry
+    ? getCountryName(selectedCountry, lang)
+    : placeholder || t('common.selectCountry', 'اختر الدولة...');
 
-  // ضمان الفتح باتجاه الحقل لمنع خروج القائمة من الشاشة
   const dropdownPositionClass = showDialCode
     ? 'left-0'
-    : (effectiveIsRtl ? 'right-0' : 'left-0');
+    : effectiveIsRtl
+      ? 'right-0'
+      : 'left-0';
 
   return (
     <div className="relative w-full" ref={dropdownRef}>
@@ -68,16 +81,27 @@ export default function CountrySelect({
         className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-lg border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary hover:bg-semantic-surfaceCard/80 transition-colors disabled:opacity-50 h-10"
       >
         <span className="flex items-center gap-2 truncate" dir="ltr">
-          <span>{selectedCountry?.flag}</span>
+          {selectedCountry?.flag && <span>{selectedCountry.flag}</span>}
           {showDialCode ? (
             <span className="text-semantic-textSecondary font-mono">
-              ({selectedCountry?.dialCode})
+              {selectedCountry?.dialCode ? `(${selectedCountry.dialCode})` : selectedName}
             </span>
           ) : (
-            <span className="truncate text-semantic-textPrimary">{selectedName}</span>
+            <span
+              className={`truncate ${
+                selectedCountry ? 'text-semantic-textPrimary' : 'text-semantic-textSecondary'
+              }`}
+            >
+              {selectedName}
+            </span>
           )}
         </span>
-        <ChevronDown size={14} className={`shrink-0 transition-transform text-semantic-textSecondary ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown
+          size={14}
+          className={`shrink-0 transition-transform text-semantic-textSecondary ${
+            isOpen ? 'rotate-180' : ''
+          }`}
+        />
       </button>
 
       {isOpen && (
@@ -86,7 +110,12 @@ export default function CountrySelect({
         >
           <div className="p-2 border-b border-semantic-borderCard sticky top-0 bg-semantic-surfaceCard z-10">
             <div className="relative flex items-center">
-              <Search size={14} className={`absolute ${effectiveIsRtl ? 'right-2.5' : 'left-2.5'} text-semantic-textSecondary`} />
+              <Search
+                size={14}
+                className={`absolute ${
+                  effectiveIsRtl ? 'right-2.5' : 'left-2.5'
+                } text-semantic-textSecondary`}
+              />
               <input
                 type="text"
                 value={searchQuery}
@@ -118,11 +147,18 @@ export default function CountrySelect({
                   >
                     <span className="flex items-center gap-2 min-w-0 flex-1">
                       <span className="shrink-0">{country.flag}</span>
-                      <span className="text-right leading-tight whitespace-normal">{countryName}</span>
+                      <span className="text-right leading-tight whitespace-normal">
+                        {countryName}
+                      </span>
                     </span>
-                    <span dir="ltr" className="flex items-center gap-1 shrink-0 text-semantic-textSecondary">
+                    <span
+                      dir="ltr"
+                      className="flex items-center gap-1 shrink-0 text-semantic-textSecondary"
+                    >
                       {showDialCode && <span className="font-mono">({country.dialCode})</span>}
-                      {isSelected && <Check size={14} className="text-semantic-actionPrimary shrink-0" />}
+                      {isSelected && (
+                        <Check size={14} className="text-semantic-actionPrimary shrink-0" />
+                      )}
                     </span>
                   </button>
                 );
@@ -137,4 +173,4 @@ export default function CountrySelect({
       )}
     </div>
   );
-    }
+          }
