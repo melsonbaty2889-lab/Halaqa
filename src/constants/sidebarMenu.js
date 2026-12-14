@@ -15,7 +15,8 @@ import {
   Flame,
   ShieldCheck,
   FolderOpen,
-  FileBarChart
+  FileBarChart,
+  Gift
 } from "lucide-react";
 import { ROLES, sanitizeRole, isSuperAdmin } from "@/constants/roles";
 
@@ -140,6 +141,12 @@ export const getMenuSections = (t, userRole = ROLES.ADMIN) => {
           label: safeT('menu.items.finance', 'المالية والاشتراكات'), 
           icon: CreditCard, 
           roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.PARENT, ROLES.STUDENT] 
+        },
+        { 
+          id: 'referrals', 
+          label: safeT('menu.items.referrals', 'الإحالات والمكافآت'), 
+          icon: Gift, 
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN] 
         },
         { 
           id: 'audit_logs', 
