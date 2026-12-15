@@ -554,6 +554,31 @@ export default function useCurriculumManagement({
       const cleanTitle = (form?.titleText || '').trim();
       if (!cleanTitle || !form?.level_id || saving) return false;
 
+      const fromAyah = parseNullableInt(form.from_ayah);
+      const toAyah = parseNullableInt(form.to_ayah);
+      const fromPage = parseNullableInt(form.from_page);
+      const toPage = parseNullableInt(form.to_page);
+
+      if (fromAyah !== null && toAyah !== null && toAyah < fromAyah) {
+        showError(
+          translate(
+            'curriculum.errors.invalidAyahRange',
+            'رقم آية النهاية يجب أن يكون أكبر من أو يساوي آية البداية.'
+          )
+        );
+        return false;
+      }
+
+      if (fromPage !== null && toPage !== null && toPage < fromPage) {
+        showError(
+          translate(
+            'curriculum.errors.invalidPageRange',
+            'رقم صفحة النهاية يجب أن يكون أكبر من أو يساوي صفحة البداية.'
+          )
+        );
+        return false;
+      }
+
       setSaving(true);
       clearFeedback();
       try {
@@ -563,15 +588,15 @@ export default function useCurriculumManagement({
         const payload = {
           level_id: form.level_id,
           title: buildLocalizedTitle(existingItem?.title, cleanTitle, normalizedLang),
-          item_type: (form.item_type || '').trim() || 'general',
-          content_type: (form.content_type || '').trim() || 'text',
+          item_type: (form.item_type || '').trim() || 'lesson',
+          content_type: (form.content_type || '').trim() || 'quran',
           surah_number: parseNullableInt(form.surah_number),
-          from_ayah: parseNullableInt(form.from_ayah),
-          to_ayah: parseNullableInt(form.to_ayah),
+          from_ayah: fromAyah,
+          to_ayah: toAyah,
           book_name: (form.book_name || '').trim() || null,
           chapter_number: parseNullableInt(form.chapter_number),
-          from_page: parseNullableInt(form.from_page),
-          to_page: parseNullableInt(form.to_page),
+          from_page: fromPage,
+          to_page: toPage,
           estimated_duration: parseNullableInt(form.estimated_duration),
         };
 
