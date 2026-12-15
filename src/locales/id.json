@@ -539,6 +539,8 @@
     "loggingOut": "جاري تسجيل الخروج...",
     "logout": "تسجيل الخروج",
     "male": "ذكر",
+    "moveDown": "نقل لأسفل",
+    "moveUp": "نقل لأعلى",
     "no_search_results": "لا توجد نتائج تطابق بحثك",
     "noData": "لا توجد بيانات متاحة",
     "noOptions": "لا توجد خيارات متاحة",
@@ -556,6 +558,7 @@
     "recitationCount": "تسميع",
     "refresh": "تحديث",
     "remove": "إلغاء",
+    "rename": "إعادة تسمية",
     "reset_filters": "إلغاء الفلاتر",
     "reset_zoom": "إعادة ضبط",
     "restore": "استعادة",
@@ -651,6 +654,9 @@
       "title": "إضافة مستوى منهج جديد"
     },
     "emptyStudents": "لا يوجد طلاب مرتبطون بالأكاديمية حالياً",
+    "items": {
+      "add": "إضافة عنصر"
+    },
     "loading": "جاري تحميل المناهج...",
     "progress": {
       "defaultCurriculum": "المنهج",

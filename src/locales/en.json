@@ -466,6 +466,8 @@
     "loggingOut": "Signing out...",
     "logout": "Sign Out",
     "male": "Male",
+    "moveDown": "نقل لأسفل",
+    "moveUp": "نقل لأعلى",
     "no_search_results": "No results match your search",
     "noData": "No data available",
     "noOptions": "No options available",
@@ -480,6 +482,7 @@
     "quickSearch": "Quick search...",
     "refresh": "Refresh Data",
     "remove": "Remove",
+    "rename": "إعادة تسمية",
     "reset_filters": "Reset Filters",
     "reset_zoom": "Reset",
     "restore": "Restore",
@@ -565,6 +568,9 @@
       "title": "إضافة مستوى منهج جديد"
     },
     "emptyStudents": "لا يوجد طلاب مرتبطون بالأكاديمية حالياً",
+    "items": {
+      "add": "إضافة عنصر"
+    },
     "loading": "جاري تحميل المناهج...",
     "progress": {
       "defaultCurriculum": "المنهج",
