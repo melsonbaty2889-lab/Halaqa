@@ -100,7 +100,7 @@ export default function CurriculumModals({
               }
               placeholder={t(
                 'curriculum.modal.namePlaceholder',
-                'مثال: منهج حفظ القرآن الكريم'
+                'مثال: منهج حفظ القرآن أو شرح متن علمي'
               )}
               className={UI.input}
               required
@@ -114,7 +114,7 @@ export default function CurriculumModals({
               setCurriculumModal((prev) => ({ ...prev, category: val || 'quran' }))
             }
             options={categoryOptions}
-            searchable={false}
+            searchable={true}
             disabled={saving}
             dir={dir}
             t={t}
