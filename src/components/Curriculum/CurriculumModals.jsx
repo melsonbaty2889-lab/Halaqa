@@ -3,6 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { UI } from '@/theme/styles';
 import Modal from '@/components/UI/Modal';
 import Select from '@/components/UI/Select';
+import {
+  CURRICULUM_CATEGORY_OPTIONS,
+  CURRICULUM_CONTENT_TYPE_OPTIONS,
+  CURRICULUM_ITEM_TYPE_OPTIONS,
+  mapOptionsWithTranslation,
+} from '@/constants/curriculumOptions';
 
 export const EMPTY_ITEM_FORM = {
   id: null,
@@ -39,39 +45,9 @@ export default function CurriculumModals({
   const dir = isRtl ? 'rtl' : 'ltr';
   const contentType = itemModal?.form?.content_type || 'quran';
 
-  const categoryOptions = [
-    { value: 'quran', label: t('curriculum.categories.quran', 'القرآن الكريم') },
-    { value: 'tajweed', label: t('curriculum.categories.tajweed', 'التجويد') },
-    { value: 'tafsir', label: t('curriculum.categories.tafsir', 'التفسير') },
-    { value: 'aqeedah', label: t('curriculum.categories.aqeedah', 'العقيدة') },
-    { value: 'fiqh', label: t('curriculum.categories.fiqh', 'الفقه') },
-    { value: 'usul_fiqh', label: t('curriculum.categories.usul_fiqh', 'أصول الفقه') },
-    { value: 'hadith', label: t('curriculum.categories.hadith', 'الحديث') },
-    { value: 'seerah', label: t('curriculum.categories.seerah', 'السيرة النبوية') },
-    { value: 'arabic', label: t('curriculum.categories.arabic', 'اللغة العربية') },
-    { value: 'general', label: t('curriculum.categories.general', 'عام') },
-    { value: 'other', label: t('curriculum.categories.other', 'أخرى') },
-  ];
-
-  const itemTypeOptions = [
-    { value: 'lesson', label: t('curriculum.itemTypes.lesson', 'درس') },
-    { value: 'memorization', label: t('curriculum.itemTypes.memorization', 'حفظ') },
-    { value: 'review', label: t('curriculum.itemTypes.review', 'مراجعة') },
-    { value: 'exam', label: t('curriculum.itemTypes.exam', 'اختبار') },
-    { value: 'assignment', label: t('curriculum.itemTypes.assignment', 'واجب') },
-    { value: 'activity', label: t('curriculum.itemTypes.activity', 'نشاط') },
-  ];
-
-  const contentTypeOptions = [
-    { value: 'quran', label: t('curriculum.contentTypes.quran', 'القرآن الكريم') },
-    { value: 'tajweed', label: t('curriculum.contentTypes.tajweed', 'التجويد') },
-    { value: 'aqeedah', label: t('curriculum.contentTypes.aqeedah', 'العقيدة') },
-    { value: 'fiqh', label: t('curriculum.contentTypes.fiqh', 'الفقه') },
-    { value: 'hadith', label: t('curriculum.contentTypes.hadith', 'الحديث') },
-    { value: 'seerah', label: t('curriculum.contentTypes.seerah', 'السيرة النبوية') },
-    { value: 'arabic', label: t('curriculum.contentTypes.arabic', 'اللغة العربية') },
-    { value: 'other', label: t('curriculum.contentTypes.other', 'أخرى') },
-  ];
+  const categoryOptions = mapOptionsWithTranslation(CURRICULUM_CATEGORY_OPTIONS, t);
+  const itemTypeOptions = mapOptionsWithTranslation(CURRICULUM_ITEM_TYPE_OPTIONS, t);
+  const contentTypeOptions = mapOptionsWithTranslation(CURRICULUM_CONTENT_TYPE_OPTIONS, t);
 
   return (
     <>
