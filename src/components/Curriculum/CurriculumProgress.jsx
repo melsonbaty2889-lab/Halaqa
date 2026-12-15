@@ -8,14 +8,29 @@ const toSafeText = (val, lang = 'ar') => {
   if (val === null || val === undefined) return '';
   if (typeof val === 'string' || typeof val === 'number') return String(val);
   if (typeof val === 'object') {
-    const picked = val[lang] || val.ar || val.en || Object.values(val)[0];
+    const normalizedLang = String(lang || 'ar').split('-')[0].toLowerCase();
+    const picked =
+      val[normalizedLang] ||
+      val[lang] ||
+      val.ar ||
+      val.en ||
+      val.fr ||
+      val.tr ||
+      val.ur ||
+      val.id ||
+      Object.values(val).find((v) => typeof v === 'string' || typeof v === 'number');
     if (typeof picked === 'string' || typeof picked === 'number') return String(picked);
     return '';
   }
   return '';
 };
 
-export default function CurriculumProgress({ studentId, student, dir = 'rtl' }) {
+export default function CurriculumProgress({
+  studentId,
+  student,
+  refreshKey = 0,
+  dir = 'rtl'
+}) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
   const [progress, setProgress] = useState([]);
@@ -101,11 +116,11 @@ export default function CurriculumProgress({ studentId, student, dir = 'rtl' }) 
 
       setProgress(computedList);
     } catch (err) {
-      console.error('🚨 Error fetching curriculum progress:', err.message);
+      console.error('Error fetching curriculum progress:', err.message);
     } finally {
       setLoading(false);
     }
-  }, [studentId, currentLang, t]);
+  }, [studentId, currentLang, refreshKey, t]);
 
   useEffect(() => {
     fetchProgress();
