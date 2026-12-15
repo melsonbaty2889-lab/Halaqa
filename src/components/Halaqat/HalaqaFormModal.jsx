@@ -1,10 +1,11 @@
 /* src/components/Halaqat/HalaqaFormModal.jsx */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Save, AlertCircle, Calendar, Clock } from 'lucide-react';
+import { Save, AlertCircle, Calendar, Clock, BookOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Modal from '@/components/UI/Modal';
 import { UI } from '@/theme/styles';
 import { Input, Select, CustomTimePicker } from '@/components/UI';
+import { supabase } from '@/lib/supabase';
 import { getTrackOptions, getTargetAudienceOptions, getHalaqaTypeOptions } from './HalaqaConstants';
 import { isStartTimeBeforeEndTime } from '@/utils/dateUtils';
 import {
@@ -21,21 +22,28 @@ import {
   checkHalaqaAgainstTeacherSchedule
 } from '@/hooks/useTeacherAvailability';
 
-const resolveHalaqaDisplayName = (halaqa, currentLang, isRtl) => {
-  if (!halaqa) return '';
-  if (typeof halaqa.name === 'object' && halaqa.name !== null) {
+const toSafeLocalizedText = (val, currentLang, isRtl) => {
+  if (!val) return '';
+  if (typeof val === 'string') return val;
+  if (typeof val === 'number') return String(val);
+  if (typeof val === 'object') {
     return (
-      halaqa.name[currentLang] ||
-      (isRtl ? halaqa.name.ar || halaqa.name.en : halaqa.name.en || halaqa.name.ar) ||
-      halaqa.name.tr ||
-      halaqa.name.fr ||
-      halaqa.name.ur ||
-      halaqa.name.id ||
-      Object.values(halaqa.name).find((v) => typeof v === 'string' && v.trim() !== '') ||
+      val[currentLang] ||
+      (isRtl ? val.ar || val.en : val.en || val.ar) ||
+      val.tr ||
+      val.fr ||
+      val.ur ||
+      val.id ||
+      Object.values(val).find((v) => typeof v === 'string' && v.trim() !== '') ||
       ''
     );
   }
-  return halaqa.name || '';
+  return '';
+};
+
+const resolveHalaqaDisplayName = (halaqa, currentLang, isRtl) => {
+  if (!halaqa) return '';
+  return toSafeLocalizedText(halaqa.name, currentLang, isRtl);
 };
 
 export default function HalaqaFormModal({
@@ -63,6 +71,8 @@ export default function HalaqaFormModal({
   const [availabilityWarning, setAvailabilityWarning] = useState('');
   const [conflictWarning, setConflictWarning] = useState('');
   const [loading, setLoading] = useState(false);
+  const [curriculaOptions, setCurriculaOptions] = useState([]);
+  const [loadingCurricula, setLoadingCurricula] = useState(false);
 
   const daysOptions = getDaysOptions(t);
 
@@ -111,6 +121,45 @@ export default function HalaqaFormModal({
       setLoading(false);
     }
   }, [isVisible]);
+
+  useEffect(() => {
+    let active = true;
+    async function fetchCurricula() {
+      if (!isVisible || !resolvedAcademyId) {
+        if (active) setCurriculaOptions([]);
+        return;
+      }
+      setLoadingCurricula(true);
+      try {
+        const { data, error } = await supabase
+          .from('curricula')
+          .select('id, title, category, is_active')
+          .eq('academy_id', resolvedAcademyId)
+          .order('created_at', { ascending: true });
+
+        if (!error && active) {
+          const mapped = (Array.isArray(data) ? data : []).map((c) => {
+            const label =
+              toSafeLocalizedText(c.title, currentLang, isRtl) ||
+              t('curriculum.untitled', 'منهج بدون عنوان');
+            return {
+              value: c.id,
+              label
+            };
+          });
+          setCurriculaOptions(mapped);
+        }
+      } catch (err) {
+        console.warn('Could not fetch curricula for halaqa form:', err);
+      } finally {
+        if (active) setLoadingCurricula(false);
+      }
+    }
+    fetchCurricula();
+    return () => {
+      active = false;
+    };
+  }, [isVisible, resolvedAcademyId, currentLang, isRtl, t]);
 
   const selectedDays = useMemo(
     () =>
@@ -420,6 +469,7 @@ export default function HalaqaFormModal({
       teaching_type: formData?.teaching_type || 'online',
       target_audience: formData?.target_audience || 'kids',
       teacher_id: formData?.teacher_id || null,
+      curriculum_id: formData?.curriculum_id || null,
       start_time: startTime,
       end_time: endTime,
       max_students: formData?.max_students ? parseInt(formData.max_students, 10) : null
@@ -475,6 +525,26 @@ export default function HalaqaFormModal({
               placeholder={t('halaqaNamePlaceholder', 'أدخل اسم الحلقة')}
               value={getCurrentName()}
               onChange={handleNameChange}
+            />
+          </div>
+
+          {/* المنهج المرتبط بالحلقة */}
+          <div>
+            <label className="block text-xs font-bold text-semantic-textPrimary mb-1 flex items-center gap-1.5 text-start">
+              <BookOpen size={13} className="text-semantic-actionPrimary shrink-0" />
+              <span>{t('halaqas.curriculumLabel', 'المنهج المعتمد للحلقة')}</span>
+            </label>
+            <Select
+              title={t('halaqas.curriculumLabel', 'المنهج المعتمد للحلقة')}
+              placeholder={
+                loadingCurricula
+                  ? t('loading', 'جاري التحميل...')
+                  : t('halaqas.curriculumPlaceholder', 'اختر المنهج (اختياري)...')
+              }
+              value={formData?.curriculum_id || ''}
+              onChange={(v) => handleChange('curriculum_id', v || null)}
+              options={curriculaOptions}
+              disabled={loadingCurricula}
             />
           </div>
 
