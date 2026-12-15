@@ -4,11 +4,8 @@ import { UI } from '@/theme/styles';
 import Select from '@/components/UI/Select';
 import useCurriculumManagement, { toSafeText } from '@/hooks/useCurriculumManagement';
 import CurriculumStructure from './CurriculumStructure';
-import CurriculumProgress from './CurriculumProgress';
 import CurriculumModals, { EMPTY_ITEM_FORM } from './CurriculumModals';
 import {
-  BookOpen,
-  Layers,
   Loader2,
   Plus,
   Pencil,
@@ -19,7 +16,6 @@ import {
 
 export default function CurriculumManagement({
   academyId,
-  students = [],
   isRtl: isRtlProp
 }) {
   const { t, i18n } = useTranslation();
@@ -39,7 +35,6 @@ export default function CurriculumManagement({
     levels,
     loading,
     saving,
-    dataVersion,
     feedback,
     clearFeedback,
     showError,
@@ -56,8 +51,6 @@ export default function CurriculumManagement({
     currentLang,
     t,
   });
-
-  const [activeTab, setActiveTab] = useState('structure');
 
   const [curriculumModal, setCurriculumModal] = useState({
     open: false,
@@ -226,35 +219,6 @@ export default function CurriculumManagement({
       dir={isRtl ? 'rtl' : 'ltr'}
       className="space-y-5 font-cairo text-semantic-textPrimary"
     >
-      {/* Tab Navigation */}
-      <div className="flex flex-wrap border-b border-semantic-borderCard gap-3 sm:gap-5">
-        <button
-          type="button"
-          onClick={() => setActiveTab('structure')}
-          className={`pb-3 px-2 font-bold text-xs sm:text-sm flex items-center gap-2 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
-            activeTab === 'structure'
-              ? 'border-semantic-actionPrimary text-semantic-actionPrimary'
-              : 'border-transparent text-semantic-textSecondary hover:text-semantic-textPrimary'
-          }`}
-        >
-          <Layers className="w-4 h-4 shrink-0" />
-          <span>{t('curriculum.tabs.structure', 'هيكل المناهج والمستويات')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('progress')}
-          className={`pb-3 px-2 font-bold text-xs sm:text-sm flex items-center gap-2 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
-            activeTab === 'progress'
-              ? 'border-semantic-actionPrimary text-semantic-actionPrimary'
-              : 'border-transparent text-semantic-textSecondary hover:text-semantic-textPrimary'
-          }`}
-        >
-          <BookOpen className="w-4 h-4 shrink-0" />
-          <span>{t('curriculum.tabs.progress', 'متابعة تقدم الطلاب')}</span>
-        </button>
-      </div>
-
       {/* Feedback Banner */}
       {feedback.text && (
         <div
@@ -283,46 +247,44 @@ export default function CurriculumManagement({
       )}
 
       {/* Curriculum Picker & Actions */}
-      {activeTab === 'structure' && (
-        <div className={`${UI.card} p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3`}>
-          <div className="flex-1 min-w-0">
-            <Select
-              label={t('curriculum.picker.label', 'المنهج الدراسي النشط')}
-              value={selectedCurriculumId}
-              onChange={(val) => selectCurriculum(val || '')}
-              options={curriculumOptions}
-              placeholder={t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
-              noOptionsMessage={t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
-              disabled={loading || saving || curriculumOptions.length === 0}
-              dir={isRtl ? 'rtl' : 'ltr'}
-              t={t}
-            />
-          </div>
+      <div className={`${UI.card} p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3`}>
+        <div className="flex-1 min-w-0">
+          <Select
+            label={t('curriculum.picker.label', 'المنهج الدراسي النشط')}
+            value={selectedCurriculumId}
+            onChange={(val) => selectCurriculum(val || '')}
+            options={curriculumOptions}
+            placeholder={t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
+            noOptionsMessage={t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
+            disabled={loading || saving || curriculumOptions.length === 0}
+            dir={isRtl ? 'rtl' : 'ltr'}
+            t={t}
+          />
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {activeCurriculum && (
-              <button
-                type="button"
-                onClick={openRenameCurriculumModal}
-                disabled={saving}
-                className={`${UI.btnSecondary} w-auto px-3 py-2 text-xs whitespace-nowrap`}
-              >
-                <Pencil className="w-3.5 h-3.5 shrink-0" />
-                <span>{t('curriculum.picker.rename', 'تعديل اسم المنهج')}</span>
-              </button>
-            )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {activeCurriculum && (
             <button
               type="button"
-              onClick={openCreateCurriculumModal}
+              onClick={openRenameCurriculumModal}
               disabled={saving}
-              className={`${UI.btnPrimary} w-auto px-3.5 py-2 text-xs whitespace-nowrap`}
+              className={`${UI.btnSecondary} w-auto px-3 py-2 text-xs whitespace-nowrap`}
             >
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>{t('curriculum.picker.create', 'منهج جديد')}</span>
+              <Pencil className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('curriculum.picker.rename', 'تعديل اسم المنهج')}</span>
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={openCreateCurriculumModal}
+            disabled={saving}
+            className={`${UI.btnPrimary} w-auto px-3.5 py-2 text-xs whitespace-nowrap`}
+          >
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>{t('curriculum.picker.create', 'منهج جديد')}</span>
+          </button>
         </div>
-      )}
+      </div>
 
       {/* Main Content */}
       {loading ? (
@@ -330,7 +292,7 @@ export default function CurriculumManagement({
           <Loader2 className="w-4 h-4 animate-spin text-semantic-actionPrimary" />
           <span>{t('curriculum.loading', 'جاري تحميل المناهج...')}</span>
         </div>
-      ) : activeTab === 'structure' ? (
+      ) : (
         <CurriculumStructure
           levels={levels}
           onAddLevel={openAddLevelModal}
@@ -344,29 +306,6 @@ export default function CurriculumManagement({
           onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
           dir={isRtl ? 'rtl' : 'ltr'}
         />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {students.length === 0 ? (
-            <div
-              className={`${UI.card} col-span-full text-center py-8 text-semantic-textSecondary text-xs`}
-            >
-              {t(
-                'curriculum.emptyStudents',
-                'لا يوجد طلاب مرتبطون بالأكاديمية حالياً'
-              )}
-            </div>
-          ) : (
-            students.map((student) => (
-              <CurriculumProgress
-                key={`${student.id}-${dataVersion}`}
-                studentId={student.id}
-                student={student}
-                refreshKey={dataVersion}
-                dir={isRtl ? 'rtl' : 'ltr'}
-              />
-            ))
-          )}
-        </div>
       )}
 
       <CurriculumModals
