@@ -1,5 +1,17 @@
 // src/constants/subscriptionData.js
 
+const tr = (t, key, fallback) =>
+  typeof t === 'function' ? t(key, fallback) : fallback;
+
+const YEARLY_BADGES = {
+  ar: 'توفير شهرين مجاناً 🔥',
+  en: 'Save 2 Months 🔥',
+  fr: '2 mois gratuits 🔥',
+  tr: '2 Ay Ücretsiz 🔥',
+  ur: '2 ماہ مفت حاصل کریں 🔥',
+  id: 'Hemat 2 Bulan 🔥'
+};
+
 export const SUBSCRIPTION_PLANS = {
   EGP: {
     code: 'EGP',
@@ -11,12 +23,12 @@ export const SUBSCRIPTION_PLANS = {
       yearly: {
         price: 1800,
         periodDays: 365,
-        badgeAr: 'توفير شهرين مجاناً 🔥',
-        badgeEn: 'Save 2 Months 🔥',
-        badgeFr: '2 mois gratuits 🔥',
-        badgeTr: '2 Ay Ücretsiz 🔥',
-        badgeUr: '2 ماہ مفت حاصل کریں 🔥',
-        badgeId: 'Hemat 2 Bulan 🔥'
+        badgeAr: YEARLY_BADGES.ar,
+        badgeEn: YEARLY_BADGES.en,
+        badgeFr: YEARLY_BADGES.fr,
+        badgeTr: YEARLY_BADGES.tr,
+        badgeUr: YEARLY_BADGES.ur,
+        badgeId: YEARLY_BADGES.id
       }
     }
   },
@@ -30,12 +42,12 @@ export const SUBSCRIPTION_PLANS = {
       yearly: {
         price: 750,
         periodDays: 365,
-        badgeAr: 'توفير شهرين مجاناً 🔥',
-        badgeEn: 'Save 2 Months 🔥',
-        badgeFr: '2 mois gratuits 🔥',
-        badgeTr: '2 Ay Ücretsiz 🔥',
-        badgeUr: '2 ماہ مفت حاصل کریں 🔥',
-        badgeId: 'Hemat 2 Bulan 🔥'
+        badgeAr: YEARLY_BADGES.ar,
+        badgeEn: YEARLY_BADGES.en,
+        badgeFr: YEARLY_BADGES.fr,
+        badgeTr: YEARLY_BADGES.tr,
+        badgeUr: YEARLY_BADGES.ur,
+        badgeId: YEARLY_BADGES.id
       }
     }
   },
@@ -49,12 +61,12 @@ export const SUBSCRIPTION_PLANS = {
       yearly: {
         price: 140,
         periodDays: 365,
-        badgeAr: 'توفير شهرين مجاناً 🔥',
-        badgeEn: 'Save 2 Months 🔥',
-        badgeFr: '2 mois gratuits 🔥',
-        badgeTr: '2 Ay Ücretsiz 🔥',
-        badgeUr: '2 ماہ مفت حاصل کریں 🔥',
-        badgeId: 'Hemat 2 Bulan 🔥'
+        badgeAr: YEARLY_BADGES.ar,
+        badgeEn: YEARLY_BADGES.en,
+        badgeFr: YEARLY_BADGES.fr,
+        badgeTr: YEARLY_BADGES.tr,
+        badgeUr: YEARLY_BADGES.ur,
+        badgeId: YEARLY_BADGES.id
       }
     }
   }
@@ -123,17 +135,16 @@ export const detectUserCurrencyRegion = (userLoc = '') => {
 
 export const detectUserRegion = detectUserCurrencyRegion;
 
-export const getPrices = (t = (key) => key) => {
+export const getPrices = (t) => {
   const result = {};
   const activeKeys = ['EGP', 'SAR', 'USD'];
 
   activeKeys.forEach((region) => {
     const regData = SUBSCRIPTION_PLANS[region];
-    const translatedCurr = typeof t === 'function' ? t(regData.currencyKey) : '';
     result[region] = {
       monthly: regData.plans.monthly.price,
       yearly: regData.plans.yearly.price,
-      curr: translatedCurr && translatedCurr !== regData.currencyKey ? translatedCurr : regData.defaultCurrency
+      curr: tr(t, regData.currencyKey, regData.defaultCurrency)
     };
   });
 
@@ -142,6 +153,14 @@ export const getPrices = (t = (key) => key) => {
   result.global = result.USD;
 
   return result;
+};
+
+export const getYearlyBadge = (lang = 'ar', t) => {
+  if (typeof t === 'function') {
+    return tr(t, 'subscription.badges.yearlySave', YEARLY_BADGES.ar);
+  }
+  const normalizedLang = String(lang || 'ar').split('-')[0].toLowerCase();
+  return YEARLY_BADGES[normalizedLang] || YEARLY_BADGES.ar;
 };
 
 export const validateCoupon = (code) => {
