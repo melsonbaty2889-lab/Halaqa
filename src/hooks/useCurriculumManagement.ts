@@ -64,12 +64,11 @@ const buildLocalizedTitle = (
       }
     }
   }
-  const activeKey = SUPPORTED_LANGS.includes(lang as (typeof SUPPORTED_LANGS)[number])
-    ? lang
+  const normalized = String(lang || 'ar').split('-')[0].toLowerCase();
+  const activeKey = SUPPORTED_LANGS.includes(normalized as (typeof SUPPORTED_LANGS)[number])
+    ? normalized
     : 'ar';
   base[activeKey] = cleanTitle;
-  if (!base.ar) base.ar = cleanTitle;
-  if (!base.en) base.en = cleanTitle;
   return base;
 };
 
