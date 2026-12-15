@@ -8,8 +8,8 @@ export const EMPTY_ITEM_FORM = {
   id: null,
   level_id: '',
   titleText: '',
-  item_type: 'general',
-  content_type: 'text',
+  item_type: 'lesson',
+  content_type: 'quran',
   surah_number: '',
   from_ayah: '',
   to_ayah: '',
@@ -37,20 +37,40 @@ export default function CurriculumModals({
 }) {
   const { t } = useTranslation();
   const dir = isRtl ? 'rtl' : 'ltr';
-  const contentType = itemModal?.form?.content_type || 'text';
+  const contentType = itemModal?.form?.content_type || 'quran';
 
   const categoryOptions = [
-    { value: 'quran', label: t('curriculum.categories.quran', 'القرآن الكريم والتجويد') },
-    { value: 'islamic', label: t('curriculum.categories.islamic', 'العلوم الشرعية') },
-    { value: 'general', label: t('curriculum.categories.general', 'مواد تعليمية عامة') },
+    { value: 'quran', label: t('curriculum.categories.quran', 'القرآن الكريم') },
+    { value: 'tajweed', label: t('curriculum.categories.tajweed', 'التجويد') },
+    { value: 'tafsir', label: t('curriculum.categories.tafsir', 'التفسير') },
+    { value: 'aqeedah', label: t('curriculum.categories.aqeedah', 'العقيدة') },
+    { value: 'fiqh', label: t('curriculum.categories.fiqh', 'الفقه') },
+    { value: 'usul_fiqh', label: t('curriculum.categories.usul_fiqh', 'أصول الفقه') },
+    { value: 'hadith', label: t('curriculum.categories.hadith', 'الحديث') },
+    { value: 'seerah', label: t('curriculum.categories.seerah', 'السيرة النبوية') },
+    { value: 'arabic', label: t('curriculum.categories.arabic', 'اللغة العربية') },
+    { value: 'general', label: t('curriculum.categories.general', 'عام') },
+    { value: 'other', label: t('curriculum.categories.other', 'أخرى') },
+  ];
+
+  const itemTypeOptions = [
+    { value: 'lesson', label: t('curriculum.itemTypes.lesson', 'درس') },
+    { value: 'memorization', label: t('curriculum.itemTypes.memorization', 'حفظ') },
+    { value: 'review', label: t('curriculum.itemTypes.review', 'مراجعة') },
+    { value: 'exam', label: t('curriculum.itemTypes.exam', 'اختبار') },
+    { value: 'assignment', label: t('curriculum.itemTypes.assignment', 'واجب') },
+    { value: 'activity', label: t('curriculum.itemTypes.activity', 'نشاط') },
   ];
 
   const contentTypeOptions = [
-    { value: 'quran', label: t('curriculum.contentTypes.quran', 'قرآن كريم (quran)') },
-    { value: 'book', label: t('curriculum.contentTypes.book', 'كتاب / مرجع (book)') },
-    { value: 'video', label: t('curriculum.contentTypes.video', 'مرئي / فيديو (video)') },
-    { value: 'audio', label: t('curriculum.contentTypes.audio', 'صوتي / تلاوة (audio)') },
-    { value: 'text', label: t('curriculum.contentTypes.text', 'نص / درس (text)') },
+    { value: 'quran', label: t('curriculum.contentTypes.quran', 'القرآن الكريم') },
+    { value: 'tajweed', label: t('curriculum.contentTypes.tajweed', 'التجويد') },
+    { value: 'aqeedah', label: t('curriculum.contentTypes.aqeedah', 'العقيدة') },
+    { value: 'fiqh', label: t('curriculum.contentTypes.fiqh', 'الفقه') },
+    { value: 'hadith', label: t('curriculum.contentTypes.hadith', 'الحديث') },
+    { value: 'seerah', label: t('curriculum.contentTypes.seerah', 'السيرة النبوية') },
+    { value: 'arabic', label: t('curriculum.contentTypes.arabic', 'اللغة العربية') },
+    { value: 'other', label: t('curriculum.contentTypes.other', 'أخرى') },
   ];
 
   return (
@@ -236,22 +256,21 @@ export default function CurriculumModals({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
-            <div>
-              <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-                {t('curriculum.items.itemType', 'نوع العنصر')}
-              </label>
-              <input
-                type="text"
-                value={itemModal?.form?.item_type || 'general'}
-                onChange={(e) =>
-                  setItemModal((prev) => ({
-                    ...prev,
-                    form: { ...prev.form, item_type: e.target.value },
-                  }))
-                }
-                className={UI.input}
-              />
-            </div>
+            <Select
+              label={t('curriculum.items.itemType', 'نوع العنصر')}
+              value={itemModal?.form?.item_type || 'lesson'}
+              onChange={(val) =>
+                setItemModal((prev) => ({
+                  ...prev,
+                  form: { ...prev.form, item_type: val || 'lesson' },
+                }))
+              }
+              options={itemTypeOptions}
+              searchable={false}
+              disabled={saving}
+              dir={dir}
+              t={t}
+            />
 
             <Select
               label={t('curriculum.items.contentType', 'نوع المحتوى')}
@@ -259,7 +278,7 @@ export default function CurriculumModals({
               onChange={(val) =>
                 setItemModal((prev) => ({
                   ...prev,
-                  form: { ...prev.form, content_type: val || 'text' },
+                  form: { ...prev.form, content_type: val || 'quran' },
                 }))
               }
               options={contentTypeOptions}
@@ -465,7 +484,7 @@ export default function CurriculumModals({
             <p className="text-semantic-textSecondary m-0">
               {t('curriculum.items.contentType', 'نوع المحتوى')}:{' '}
               <span className="font-mono text-semantic-textPrimary">
-                {selectedItemInfo.item.content_type || 'text'}
+                {selectedItemInfo.item.content_type || 'quran'}
               </span>
             </p>
             {selectedItemInfo.item.surah_number && (
