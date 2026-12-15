@@ -1,5 +1,8 @@
 // src/constants/studentConstants.js
 
+const tr = (t, key, fallback) =>
+  typeof t === 'function' ? t(key, fallback) : fallback;
+
 export const STUDENT_STATUS_KEYS = [
   { value: 'active', labelKey: 'status_active', defaultAr: 'نشط', defaultEn: 'Active' },
   { value: 'paused', labelKey: 'status_paused', defaultAr: 'موقوف', defaultEn: 'Paused' },
@@ -16,3 +19,21 @@ export const PAYMENT_PLAN_KEYS = [
   { value: 'per_hour', labelKey: 'plan_per_hour', defaultAr: 'بالساعة', defaultEn: 'Per Hour' },
   { value: 'free', labelKey: 'plan_free', defaultAr: 'مجاني / منحة', defaultEn: 'Free / Scholarship' },
 ];
+
+export const getStudentStatusOptions = (t) =>
+  STUDENT_STATUS_KEYS.map((item) => ({
+    value: item.value,
+    label: tr(t, item.labelKey, item.defaultAr),
+  }));
+
+export const getGenderOptions = (t) =>
+  GENDER_KEYS.map((item) => ({
+    value: item.value,
+    label: tr(t, item.labelKey, item.defaultAr),
+  }));
+
+export const getPaymentPlanOptions = (t) =>
+  PAYMENT_PLAN_KEYS.map((item) => ({
+    value: item.value,
+    label: tr(t, item.labelKey, item.defaultAr),
+  }));
