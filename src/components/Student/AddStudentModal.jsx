@@ -16,18 +16,18 @@ const parseLocalDate = (dateStr) => {
   return new Date(year, month - 1, day);
 };
 
-const resolveLocalizedPlanName = (rawName, currentLang, isRtl) => {
-  if (!rawName) return '';
-  if (typeof rawName === 'string') return rawName;
-  if (typeof rawName === 'object') {
+const resolveLocalizedText = (rawVal, currentLang, isRtl) => {
+  if (!rawVal) return '';
+  if (typeof rawVal === 'string') return rawVal;
+  if (typeof rawVal === 'object') {
     return (
-      rawName[currentLang] ||
-      (isRtl ? rawName.ar || rawName.en : rawName.en || rawName.ar) ||
-      rawName.tr ||
-      rawName.fr ||
-      rawName.ur ||
-      rawName.id ||
-      Object.values(rawName).find((v) => typeof v === 'string' && v.trim() !== '') ||
+      rawVal[currentLang] ||
+      (isRtl ? rawVal.ar || rawVal.en : rawVal.en || rawVal.ar) ||
+      rawVal.tr ||
+      rawVal.fr ||
+      rawVal.ur ||
+      rawVal.id ||
+      Object.values(rawVal).find((v) => typeof v === 'string' && v.trim() !== '') ||
       ''
     );
   }
@@ -48,6 +48,7 @@ const AddStudentModal = ({
 
   const [academyCountry, setAcademyCountry] = useState('');
   const [paymentPlans, setPaymentPlans] = useState([]);
+  const [curriculumLevels, setCurriculumLevels] = useState([]);
   const [contactMode, setContactMode] = useState('student');
 
   useEffect(() => {
@@ -179,6 +180,72 @@ const AddStudentModal = ({
     };
   }, [isOpen, academyId, studentToEdit?.academy_id, studentToEdit?.plan_id]);
 
+  useEffect(() => {
+    let active = true;
+    const targetAcademyId = academyId || studentToEdit?.academy_id;
+
+    const loadCurriculumLevels = async () => {
+      if (!isOpen || !targetAcademyId) {
+        if (active) setCurriculumLevels([]);
+        return;
+      }
+
+      try {
+        const { data: curriculaRows, error: currErr } = await supabase
+          .from('curricula')
+          .select('id, title')
+          .eq('academy_id', targetAcademyId);
+
+        if (currErr || !Array.isArray(curriculaRows) || curriculaRows.length === 0) {
+          if (active) setCurriculumLevels([]);
+          return;
+        }
+
+        const selectedHalaqa = (Array.isArray(halaqas) ? halaqas : []).find(
+          (h) => String(h.id) === String(formData?.halaqa_id)
+        );
+        const preferredCurriculumId = selectedHalaqa?.curriculum_id || null;
+
+        const targetCurriculumIds = preferredCurriculumId
+          ? [preferredCurriculumId]
+          : curriculaRows.map((c) => c.id);
+
+        const { data: levelsRows, error: lvlErr } = await supabase
+          .from('curriculum_levels')
+          .select('id, curriculum_id, title, order_index')
+          .in('curriculum_id', targetCurriculumIds)
+          .order('order_index', { ascending: true });
+
+        if (!lvlErr && active) {
+          const currTitleMap = curriculaRows.reduce((acc, c) => {
+            acc[c.id] = resolveLocalizedText(c.title, currentLang, isRtl);
+            return acc;
+          }, {});
+
+          const formatted = (Array.isArray(levelsRows) ? levelsRows : []).map((lvl) => {
+            const levelTitle =
+              resolveLocalizedText(lvl.title, currentLang, isRtl) ||
+              t('curriculum.levels.untitled', 'مستوى بدون عنوان');
+            const currTitle = !preferredCurriculumId ? currTitleMap[lvl.curriculum_id] : '';
+            return {
+              value: lvl.id,
+              label: currTitle ? `${currTitle} — ${levelTitle}` : levelTitle,
+            };
+          });
+
+          setCurriculumLevels(formatted);
+        }
+      } catch (err) {
+        console.error('Error fetching curriculum levels for student form:', err);
+      }
+    };
+
+    loadCurriculumLevels();
+    return () => {
+      active = false;
+    };
+  }, [isOpen, academyId, studentToEdit?.academy_id, halaqas, formData?.halaqa_id, currentLang, isRtl, t]);
+
   const handlePlanChange = (selectedPlanId) => {
     const cleanPlanId = selectedPlanId || '';
     const chosenPlan = paymentPlans.find((p) => String(p.id) === String(cleanPlanId));
@@ -195,7 +262,7 @@ const AddStudentModal = ({
 
   const planOptions = useMemo(() => {
     return paymentPlans.map((plan) => {
-      const title = resolveLocalizedPlanName(plan.name, currentLang, isRtl) || plan.id;
+      const title = resolveLocalizedText(plan.name, currentLang, isRtl) || plan.id;
       const meta =
         typeof plan?.metadata === 'object' && plan.metadata !== null ? plan.metadata : {};
       const extraDetails = [meta.track, meta.category || meta.age_group, meta.system]
@@ -386,6 +453,20 @@ const AddStudentModal = ({
 
               <div>
                 <Select
+                  label={t('students.curriculum_level', 'المستوى المنهجي')}
+                  placeholder={t('students.ph_select_curriculum_level', 'اختر المستوى...')}
+                  value={formData.curriculum_level_id || ''}
+                  onChange={(val) =>
+                    setFormData({ ...formData, curriculum_level_id: val || null })
+                  }
+                  options={curriculumLevels}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 relative z-20">
+              <div>
+                <Select
                   label={t('students.preferred_riwayah', 'الرواية المفضلة')}
                   placeholder={t('students.ph_select_riwayah', 'اختر الرواية...')}
                   value={formData.preferred_riwayah}
@@ -396,9 +477,7 @@ const AddStudentModal = ({
                   }))}
                 />
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 relative z-20">
               <div>
                 <label className="block text-xs font-medium text-semantic-textSecondary mb-1.5">
                   {t('students.current_juz', 'الجزء الحالي (1 - 30)')}
@@ -408,7 +487,12 @@ const AddStudentModal = ({
                   min="1"
                   max="30"
                   value={formData.current_juz ?? ''}
-                  onChange={(e) => setFormData({ ...formData, current_juz: e.target.value ? parseInt(e.target.value, 10) : null })}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      current_juz: e.target.value ? parseInt(e.target.value, 10) : null,
+                    })
+                  }
                   placeholder="1 - 30"
                   className="w-full px-3 py-2 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl text-semantic-textPrimary text-sm focus:outline-none focus:border-semantic-actionPrimary transition-colors"
                 />
