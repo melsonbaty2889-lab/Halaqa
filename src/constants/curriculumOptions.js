@@ -1,8 +1,14 @@
 export const CURRICULUM_CATEGORY_OPTIONS = [
-  { value: 'quran', key: 'curriculum.categories.quran', fallback: 'القرآن الكريم والتجويد' },
-  { value: 'fiqh', key: 'curriculum.categories.islamic', fallback: 'العلوم الشرعية' },
+  { value: 'quran', key: 'curriculum.categories.quran', fallback: 'القرآن الكريم' },
+  { value: 'tajweed', key: 'curriculum.categories.tajweed', fallback: 'التجويد' },
+  { value: 'tafsir', key: 'curriculum.categories.tafsir', fallback: 'التفسير' },
+  { value: 'aqeedah', key: 'curriculum.categories.aqeedah', fallback: 'العقيدة' },
+  { value: 'fiqh', key: 'curriculum.categories.fiqh', fallback: 'الفقه' },
+  { value: 'usul_fiqh', key: 'curriculum.categories.usul_fiqh', fallback: 'أصول الفقه' },
+  { value: 'hadith', key: 'curriculum.categories.hadith', fallback: 'الحديث' },
+  { value: 'seerah', key: 'curriculum.categories.seerah', fallback: 'السيرة النبوية' },
   { value: 'arabic', key: 'curriculum.categories.arabic', fallback: 'اللغة العربية' },
-  { value: 'general', key: 'curriculum.categories.general', fallback: 'مواد تعليمية عامة' },
+  { value: 'general', key: 'curriculum.categories.general', fallback: 'عام' },
   { value: 'other', key: 'curriculum.categories.other', fallback: 'أخرى' },
 ];
 
