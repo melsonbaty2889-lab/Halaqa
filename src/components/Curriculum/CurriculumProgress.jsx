@@ -65,7 +65,8 @@ export default function CurriculumProgress({
               curriculum_id,
               curricula!inner (
                 id,
-                title
+                title,
+                category
               )
             )
           )
@@ -89,6 +90,7 @@ export default function CurriculumProgress({
           groupedByCurriculum.set(curriculumId, {
             id: curriculumId,
             curriculumName,
+            category: curriculumObj?.category || '',
             totalItems: 0,
             completedItems: 0
           });
@@ -106,11 +108,8 @@ export default function CurriculumProgress({
           entry.totalItems > 0 ? Math.round((entry.completedItems / entry.totalItems) * 100) : 0;
         const safePercent = Math.max(0, Math.min(100, rawPercent));
         return {
-          id: entry.id,
-          curriculumName: toSafeText(entry.curriculumName, currentLang),
-          completionPercentage: safePercent,
-          completedItems: entry.completedItems,
-          totalItems: entry.totalItems
+          ...entry,
+          completionPercentage: safePercent
         };
       });
 
@@ -145,6 +144,12 @@ export default function CurriculumProgress({
             ) : null}
           </div>
         </div>
+
+        {!loading && progress.length > 0 && (
+          <span className="text-[11px] px-2.5 py-1 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary font-mono shrink-0">
+            {progress.length} {t('curriculum.unit', 'منهج')}
+          </span>
+        )}
       </div>
 
       {loading ? (
