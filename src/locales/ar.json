@@ -541,15 +541,31 @@
     },
     "categories": {
       "all": "جميع التصنيفات",
+      "aqeedah": "العقيدة",
+      "arabic": "اللغة العربية",
+      "fiqh": "الفقه",
       "general": "مواد تعليمية عامة",
+      "hadith": "الحديث",
       "islamic": "العلوم الشرعية",
+      "other": "أخرى",
       "quran": "القرآن الكريم والتجويد",
-      "quranShort": "القرآن والتجويد"
+      "quranShort": "القرآن والتجويد",
+      "seerah": "السيرة النبوية",
+      "tafsir": "التفسير",
+      "tajweed": "التجويد",
+      "usul_fiqh": "أصول الفقه"
     },
     "contentTypes": {
+      "aqeedah": "العقيدة",
+      "arabic": "اللغة العربية",
       "audio": "صوتي / تلاوة (audio)",
       "book": "كتاب / مرجع (book)",
+      "fiqh": "الفقه",
+      "hadith": "الحديث",
+      "other": "أخرى",
       "quran": "قرآن كريم (quran)",
+      "seerah": "السيرة النبوية",
+      "tajweed": "التجويد",
       "text": "نص / درس (text)",
       "video": "مرئي / فيديو (video)"
     },
@@ -585,6 +601,14 @@
       "toAyah": "إلى آية",
       "toPage": "إلى ص",
       "untitled": "عنصر بدون عنوان"
+    },
+    "itemTypes": {
+      "activity": "نشاط",
+      "assignment": "واجب",
+      "exam": "اختبار",
+      "lesson": "درس",
+      "memorization": "حفظ",
+      "review": "مراجعة"
     },
     "levels": {
       "confirmDelete": "هل أنت متأكد من حذف هذا المستوى وجميع العناصر التابعة له؟",
