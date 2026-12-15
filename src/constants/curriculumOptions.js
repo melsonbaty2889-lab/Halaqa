@@ -8,7 +8,7 @@ export const CURRICULUM_CATEGORY_OPTIONS = [
   { value: 'hadith', key: 'curriculum.categories.hadith', fallback: 'الحديث' },
   { value: 'seerah', key: 'curriculum.categories.seerah', fallback: 'السيرة النبوية' },
   { value: 'arabic', key: 'curriculum.categories.arabic', fallback: 'اللغة العربية' },
-  { value: 'general', key: 'curriculum.categories.general', fallback: 'عام' },
+  { value: 'general', key: 'curriculum.categories.general', fallback: 'مواد تعليمية عامة' },
   { value: 'other', key: 'curriculum.categories.other', fallback: 'أخرى' },
 ];
 
