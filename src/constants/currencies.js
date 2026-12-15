@@ -40,7 +40,14 @@ export const getCurrenciesMap = (t) => {
   }, {});
 };
 
+export const getCurrencyByCode = (code, t) => {
+  const normalizedCode = String(code || '').toUpperCase();
+  return getCurrencies(t).find((curr) => curr.code === normalizedCode) || null;
+};
+
 export const notifyCurrencyChange = (newCurrency) => {
   localStorage.setItem('app_currency', newCurrency);
   window.dispatchEvent(new CustomEvent('currencyChanged', { detail: newCurrency }));
 };
+
+export default getCurrencies;
