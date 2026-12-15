@@ -1,6 +1,7 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UI } from '@/theme/styles';
+import Select from '@/components/UI/Select';
 import useCurriculumManagement, { toSafeText } from '@/hooks/useCurriculumManagement';
 import CurriculumStructure from './CurriculumStructure';
 import CurriculumProgress from './CurriculumProgress';
@@ -79,6 +80,15 @@ export default function CurriculumManagement({
   });
 
   const [selectedItemInfo, setSelectedItemInfo] = useState(null);
+
+  const curriculumOptions = useMemo(
+    () =>
+      curricula.map((c) => ({
+        value: c.id,
+        label: c.displayTitle,
+      })),
+    [curricula]
+  );
 
   const openCreateCurriculumModal = useCallback(() => {
     setCurriculumModal({
@@ -276,27 +286,17 @@ export default function CurriculumManagement({
       {activeTab === 'structure' && (
         <div className={`${UI.card} p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3`}>
           <div className="flex-1 min-w-0">
-            <label className="block text-xs font-bold text-semantic-textSecondary mb-1.5">
-              {t('curriculum.picker.label', 'المنهج الدراسي النشط')}
-            </label>
-            <select
+            <Select
+              label={t('curriculum.picker.label', 'المنهج الدراسي النشط')}
               value={selectedCurriculumId}
-              onChange={(e) => selectCurriculum(e.target.value)}
-              disabled={loading || saving || curricula.length === 0}
-              className={UI.input}
-            >
-              {curricula.length === 0 ? (
-                <option value="">
-                  {t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
-                </option>
-              ) : (
-                curricula.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.displayTitle}
-                  </option>
-                ))
-              )}
-            </select>
+              onChange={(val) => selectCurriculum(val || '')}
+              options={curriculumOptions}
+              placeholder={t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
+              noOptionsMessage={t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
+              disabled={loading || saving || curriculumOptions.length === 0}
+              dir={isRtl ? 'rtl' : 'ltr'}
+              t={t}
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
