@@ -1,0 +1,743 @@
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/lib/supabase';
+
+export type TranslateFn = (key: string, fallback?: string) => string;
+
+export interface UseCurriculumManagementProps {
+  academyId?: string | null;
+  currentLang?: string;
+  t?: TranslateFn;
+}
+
+export interface CurriculumItemFormValues {
+  id: string | null;
+  level_id: string;
+  titleText: string;
+  item_type: string;
+  content_type: string;
+  surah_number: string | number;
+  from_ayah: string | number;
+  to_ayah: string | number;
+  book_name: string;
+  chapter_number: string | number;
+  from_page: string | number;
+  to_page: string | number;
+  estimated_duration: string | number;
+}
+
+const SUPPORTED_LANGS = ['ar', 'en', 'fr', 'tr', 'ur', 'id'] as const;
+
+export const toSafeText = (val: unknown, lang = 'ar'): string => {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'string' || typeof val === 'number') return String(val);
+  if (typeof val === 'object') {
+    const obj = val as Record<string, unknown>;
+    const normalizedLang = String(lang || 'ar').split('-')[0].toLowerCase();
+    const picked =
+      obj[normalizedLang] ||
+      obj[lang] ||
+      obj.ar ||
+      obj.en ||
+      obj.fr ||
+      obj.tr ||
+      obj.ur ||
+      obj.id ||
+      Object.values(obj).find((v) => typeof v === 'string' || typeof v === 'number');
+    if (typeof picked === 'string' || typeof picked === 'number') return String(picked);
+    return '';
+  }
+  return '';
+};
+
+const buildLocalizedTitle = (
+  existingTitle: unknown,
+  cleanTitle: string,
+  lang: string
+): Record<string, string> => {
+  const base: Record<string, string> = {};
+  if (existingTitle && typeof existingTitle === 'object') {
+    for (const key of SUPPORTED_LANGS) {
+      const currentVal = (existingTitle as Record<string, unknown>)[key];
+      if (typeof currentVal === 'string' && currentVal.trim()) {
+        base[key] = currentVal.trim();
+      }
+    }
+  }
+  const activeKey = SUPPORTED_LANGS.includes(lang as (typeof SUPPORTED_LANGS)[number])
+    ? lang
+    : 'ar';
+  base[activeKey] = cleanTitle;
+  if (!base.ar) base.ar = cleanTitle;
+  if (!base.en) base.en = cleanTitle;
+  return base;
+};
+
+const parseNullableInt = (val: unknown): number | null => {
+  if (val === '' || val === null || val === undefined) return null;
+  const num = Number(val);
+  return Number.isNaN(num) ? null : Math.trunc(num);
+};
+
+export default function useCurriculumManagement({
+  academyId,
+  currentLang = 'ar',
+  t,
+}: UseCurriculumManagementProps = {}) {
+  const queryClient = useQueryClient();
+  const normalizedLang = String(currentLang || 'ar').split('-')[0].toLowerCase();
+
+  const translate = useCallback(
+    (key: string, fallback: string) => (t ? t(key, fallback) : fallback),
+    [t]
+  );
+
+  const [curricula, setCurricula] = useState<any[]>([]);
+  const [selectedCurriculumId, setSelectedCurriculumId] = useState<string>('');
+  const [levels, setLevels] = useState<any[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [saving, setSaving] = useState<boolean>(false);
+  const [dataVersion, setDataVersion] = useState<number>(0);
+  const [feedback, setFeedback] = useState<{ type: '' | 'success' | 'error'; text: string }>({
+    type: '',
+    text: '',
+  });
+
+  const activeCurriculum = useMemo(
+    () => curricula.find((c) => c.id === selectedCurriculumId) || null,
+    [curricula, selectedCurriculumId]
+  );
+
+  const clearFeedback = useCallback(() => {
+    setFeedback({ type: '', text: '' });
+  }, []);
+
+  const showSuccess = useCallback((msg: string) => {
+    setFeedback({ type: 'success', text: msg });
+  }, []);
+
+  const showError = useCallback((msg: string) => {
+    setFeedback({ type: 'error', text: msg });
+  }, []);
+
+  const fetchCurriculumDetails = useCallback(
+    async (curriculumId: string) => {
+      if (!curriculumId) {
+        setLevels([]);
+        return;
+      }
+
+      const { data: levelsRows, error: levelsError } = await supabase
+        .from('curriculum_levels')
+        .select('id, curriculum_id, title, order_index, passing_score')
+        .eq('curriculum_id', curriculumId)
+        .order('order_index', { ascending: true });
+
+      if (levelsError) throw levelsError;
+
+      const levelsList = Array.isArray(levelsRows) ? levelsRows : [];
+      const levelIds = levelsList.map((l) => l.id);
+
+      let itemsByLevelId: Record<string, any[]> = {};
+      if (levelIds.length > 0) {
+        const { data: itemsRows, error: itemsError } = await supabase
+          .from('curriculum_items')
+          .select(`
+            id,
+            level_id,
+            title,
+            item_type,
+            content_type,
+            surah_number,
+            from_ayah,
+            to_ayah,
+            book_name,
+            chapter_number,
+            from_page,
+            to_page,
+            estimated_duration,
+            order_index
+          `)
+          .in('level_id', levelIds)
+          .order('order_index', { ascending: true });
+
+        if (itemsError) throw itemsError;
+
+        itemsByLevelId = (itemsRows || []).reduce((acc: Record<string, any[]>, row: any) => {
+          if (!acc[row.level_id]) acc[row.level_id] = [];
+          acc[row.level_id].push({
+            ...row,
+            displayTitle:
+              toSafeText(row.title, normalizedLang) ||
+              translate('curriculum.items.untitled', 'عنصر بدون عنوان'),
+          });
+          return acc;
+        }, {});
+      }
+
+      const formatted = levelsList.map((lvl: any) => {
+        const lvlItems = itemsByLevelId[lvl.id] || [];
+        return {
+          ...lvl,
+          level_name:
+            toSafeText(lvl.title, normalizedLang) ||
+            translate('curriculum.levels.untitled', 'مستوى بدون عنوان'),
+          items_count: lvlItems.length,
+          items: lvlItems,
+        };
+      });
+
+      setLevels(formatted);
+    },
+    [normalizedLang, translate]
+  );
+
+  const loadAllCurricula = useCallback(
+    async (preferredCurriculumId = '') => {
+      if (!academyId) {
+        setCurricula([]);
+        setSelectedCurriculumId('');
+        setLevels([]);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const { data: curriculaRows, error } = await supabase
+          .from('curricula')
+          .select('id, academy_id, title, category, is_active, created_at')
+          .eq('academy_id', academyId)
+          .order('created_at', { ascending: true });
+
+        if (error) throw error;
+
+        const list = (Array.isArray(curriculaRows) ? curriculaRows : []).map((c: any) => ({
+          ...c,
+          displayTitle:
+            toSafeText(c.title, normalizedLang) ||
+            translate('curriculum.untitled', 'منهج بدون عنوان'),
+        }));
+
+        setCurricula(list);
+
+        const targetId =
+          preferredCurriculumId && list.some((c) => c.id === preferredCurriculumId)
+            ? preferredCurriculumId
+            : list.some((c) => c.id === selectedCurriculumId)
+            ? selectedCurriculumId
+            : list[0]?.id || '';
+
+        setSelectedCurriculumId(targetId);
+        await fetchCurriculumDetails(targetId);
+      } catch (err: any) {
+        console.error('Error loading curricula:', err);
+        showError(
+          err?.message ||
+            translate('curriculum.errors.loadFailed', 'تعذر تحميل بيانات المناهج والمستويات.')
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [academyId, normalizedLang, selectedCurriculumId, fetchCurriculumDetails, showError, translate]
+  );
+
+  useEffect(() => {
+    loadAllCurricula();
+  }, [academyId]);
+
+  const selectCurriculum = useCallback(
+    async (nextId: string) => {
+      setSelectedCurriculumId(nextId);
+      clearFeedback();
+      setLoading(true);
+      try {
+        await fetchCurriculumDetails(nextId);
+      } catch (err: any) {
+        showError(
+          err?.message ||
+            translate('curriculum.errors.loadFailed', 'تعذر تحميل مستويات المنهج المختار.')
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [clearFeedback, fetchCurriculumDetails, showError, translate]
+  );
+
+  const invalidateCurriculaCache = useCallback(() => {
+    if (academyId) {
+      queryClient.invalidateQueries({ queryKey: ['curricula', academyId] });
+    }
+  }, [academyId, queryClient]);
+
+  const saveCurriculum = useCallback(
+    async ({
+      mode,
+      title,
+      category,
+    }: {
+      mode: 'create' | 'rename';
+      title: string;
+      category?: string;
+    }): Promise<boolean> => {
+      const cleanTitle = (title || '').trim();
+      if (!cleanTitle || !academyId || saving) return false;
+
+      setSaving(true);
+      clearFeedback();
+      try {
+        if (mode === 'create') {
+          const { data: created, error } = await supabase
+            .from('curricula')
+            .insert([
+              {
+                academy_id: academyId,
+                title: buildLocalizedTitle(null, cleanTitle, normalizedLang),
+                category: category || 'quran',
+                is_active: true,
+              },
+            ])
+            .select('id')
+            .single();
+
+          if (error) throw error;
+          invalidateCurriculaCache();
+          await loadAllCurricula(created.id);
+          setDataVersion((v) => v + 1);
+          showSuccess(
+            translate('curriculum.messages.curriculumCreated', 'تم إنشاء المنهج بنجاح.')
+          );
+          return true;
+        }
+
+        if (mode === 'rename' && activeCurriculum) {
+          const updatedTitleJson = buildLocalizedTitle(
+            activeCurriculum.title,
+            cleanTitle,
+            normalizedLang
+          );
+
+          const { error } = await supabase
+            .from('curricula')
+            .update({
+              title: updatedTitleJson,
+              category: category || activeCurriculum.category || 'quran',
+            })
+            .eq('id', activeCurriculum.id)
+            .eq('academy_id', academyId);
+
+          if (error) throw error;
+          invalidateCurriculaCache();
+          await loadAllCurricula(activeCurriculum.id);
+          setDataVersion((v) => v + 1);
+          showSuccess(
+            translate('curriculum.messages.curriculumRenamed', 'تم تحديث اسم المنهج بنجاح.')
+          );
+          return true;
+        }
+
+        return false;
+      } catch (err: any) {
+        showError(
+          err?.message ||
+            translate('curriculum.errors.saveCurriculumFailed', 'تعذر حفظ بيانات المنهج.')
+        );
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [
+      academyId,
+      saving,
+      clearFeedback,
+      normalizedLang,
+      invalidateCurriculaCache,
+      loadAllCurricula,
+      showSuccess,
+      translate,
+      activeCurriculum,
+      showError,
+    ]
+  );
+
+  const saveLevel = useCallback(
+    async ({
+      mode,
+      levelId,
+      title,
+      passingScore,
+    }: {
+      mode: 'create' | 'rename';
+      levelId?: string | null;
+      title: string;
+      passingScore?: number | string;
+    }): Promise<boolean> => {
+      const cleanTitle = (title || '').trim();
+      if (!cleanTitle || !selectedCurriculumId || saving) return false;
+
+      setSaving(true);
+      clearFeedback();
+      try {
+        const parsedPassing = Math.max(0, Math.min(100, Number(passingScore) || 70));
+
+        if (mode === 'create') {
+          const nextOrder =
+            levels.reduce(
+              (maxVal, lvl) => Math.max(maxVal, Number(lvl.order_index) || 0),
+              0
+            ) + 1;
+
+          const { error } = await supabase.from('curriculum_levels').insert([
+            {
+              curriculum_id: selectedCurriculumId,
+              title: buildLocalizedTitle(null, cleanTitle, normalizedLang),
+              order_index: nextOrder,
+              passing_score: parsedPassing,
+            },
+          ]);
+
+          if (error) throw error;
+          await fetchCurriculumDetails(selectedCurriculumId);
+          setDataVersion((v) => v + 1);
+          showSuccess(
+            translate('curriculum.messages.levelCreated', 'تم إضافة المستوى بنجاح.')
+          );
+          return true;
+        }
+
+        if (mode === 'rename' && levelId) {
+          const targetLvl = levels.find((l) => l.id === levelId);
+          const updatedTitleJson = buildLocalizedTitle(
+            targetLvl?.title,
+            cleanTitle,
+            normalizedLang
+          );
+
+          const { error } = await supabase
+            .from('curriculum_levels')
+            .update({
+              title: updatedTitleJson,
+              passing_score: parsedPassing,
+            })
+            .eq('id', levelId);
+
+          if (error) throw error;
+          await fetchCurriculumDetails(selectedCurriculumId);
+          setDataVersion((v) => v + 1);
+          showSuccess(
+            translate('curriculum.messages.levelRenamed', 'تم تعديل المستوى بنجاح.')
+          );
+          return true;
+        }
+
+        return false;
+      } catch (err: any) {
+        showError(
+          err?.message ||
+            translate('curriculum.errors.saveLevelFailed', 'تعذر حفظ بيانات المستوى.')
+        );
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [
+      selectedCurriculumId,
+      saving,
+      clearFeedback,
+      levels,
+      normalizedLang,
+      fetchCurriculumDetails,
+      showSuccess,
+      translate,
+      showError,
+    ]
+  );
+
+  const deleteLevel = useCallback(
+    async (level: any) => {
+      if (!level?.id || saving) return;
+      setSaving(true);
+      clearFeedback();
+      try {
+        const { error } = await supabase
+          .from('curriculum_levels')
+          .delete()
+          .eq('id', level.id);
+
+        if (error) throw error;
+        await fetchCurriculumDetails(selectedCurriculumId);
+        setDataVersion((v) => v + 1);
+        showSuccess(
+          translate('curriculum.messages.levelDeleted', 'تم حذف المستوى بنجاح.')
+        );
+      } catch (err: any) {
+        showError(
+          err?.message ||
+            translate('curriculum.errors.deleteLevelFailed', 'تعذر حذف المستوى.')
+        );
+      } finally {
+        setSaving(false);
+      }
+    },
+    [
+      saving,
+      clearFeedback,
+      fetchCurriculumDetails,
+      selectedCurriculumId,
+      showSuccess,
+      translate,
+      showError,
+    ]
+  );
+
+  const reorderLevel = useCallback(
+    async (levelIdx: number, direction: 'up' | 'down') => {
+      const swapIdx = direction === 'up' ? levelIdx - 1 : levelIdx + 1;
+      if (swapIdx < 0 || swapIdx >= levels.length || saving) return;
+
+      setSaving(true);
+      clearFeedback();
+      try {
+        const reordered = [...levels];
+        const [moved] = reordered.splice(levelIdx, 1);
+        reordered.splice(swapIdx, 0, moved);
+
+        const offsetBase = 10000;
+        for (let i = 0; i < reordered.length; i += 1) {
+          const { error: tempErr } = await supabase
+            .from('curriculum_levels')
+            .update({ order_index: offsetBase + i + 1 })
+            .eq('id', reordered[i].id);
+          if (tempErr) throw tempErr;
+        }
+
+        for (let i = 0; i < reordered.length; i += 1) {
+          const { error: finalErr } = await supabase
+            .from('curriculum_levels')
+            .update({ order_index: i + 1 })
+            .eq('id', reordered[i].id);
+          if (finalErr) throw finalErr;
+        }
+
+        await fetchCurriculumDetails(selectedCurriculumId);
+        setDataVersion((v) => v + 1);
+        showSuccess(
+          translate('curriculum.messages.levelsReordered', 'تم تحديث ترتيب المستويات.')
+        );
+      } catch (err: any) {
+        showError(
+          err?.message ||
+            translate('curriculum.errors.reorderFailed', 'تعذر إعادة ترتيب المستويات.')
+        );
+      } finally {
+        setSaving(false);
+      }
+    },
+    [
+      levels,
+      saving,
+      clearFeedback,
+      fetchCurriculumDetails,
+      selectedCurriculumId,
+      showSuccess,
+      translate,
+      showError,
+    ]
+  );
+
+  const saveItem = useCallback(
+    async (form: CurriculumItemFormValues): Promise<boolean> => {
+      const cleanTitle = (form?.titleText || '').trim();
+      if (!cleanTitle || !form?.level_id || saving) return false;
+
+      setSaving(true);
+      clearFeedback();
+      try {
+        const targetLevel = levels.find((l) => l.id === form.level_id);
+        const existingItem = targetLevel?.items?.find((it: any) => it.id === form.id);
+
+        const payload = {
+          level_id: form.level_id,
+          title: buildLocalizedTitle(existingItem?.title, cleanTitle, normalizedLang),
+          item_type: (form.item_type || '').trim() || 'general',
+          content_type: (form.content_type || '').trim() || 'text',
+          surah_number: parseNullableInt(form.surah_number),
+          from_ayah: parseNullableInt(form.from_ayah),
+          to_ayah: parseNullableInt(form.to_ayah),
+          book_name: (form.book_name || '').trim() || null,
+          chapter_number: parseNullableInt(form.chapter_number),
+          from_page: parseNullableInt(form.from_page),
+          to_page: parseNullableInt(form.to_page),
+          estimated_duration: parseNullableInt(form.estimated_duration),
+        };
+
+        if (form.id) {
+          const { error } = await supabase
+            .from('curriculum_items')
+            .update(payload)
+            .eq('id', form.id);
+
+          if (error) throw error;
+          showSuccess(
+            translate('curriculum.messages.itemUpdated', 'تم تحديث عنصر المنهج بنجاح.')
+          );
+        } else {
+          const currentItems = targetLevel?.items || [];
+          const nextOrder =
+            currentItems.reduce(
+              (maxVal: number, it: any) => Math.max(maxVal, Number(it.order_index) || 0),
+              0
+            ) + 1;
+
+          const { error } = await supabase
+            .from('curriculum_items')
+            .insert([{ ...payload, order_index: nextOrder }]);
+
+          if (error) throw error;
+          showSuccess(
+            translate('curriculum.messages.itemCreated', 'تم إضافة عنصر المنهج بنجاح.')
+          );
+        }
+
+        await fetchCurriculumDetails(selectedCurriculumId);
+        setDataVersion((v) => v + 1);
+        return true;
+      } catch (err: any) {
+        showError(
+          err?.message ||
+            translate('curriculum.errors.saveItemFailed', 'تعذر حفظ عنصر المنهج.')
+        );
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [
+      saving,
+      clearFeedback,
+      levels,
+      normalizedLang,
+      showSuccess,
+      translate,
+      fetchCurriculumDetails,
+      selectedCurriculumId,
+      showError,
+    ]
+  );
+
+  const deleteItem = useCallback(
+    async (item: any) => {
+      if (!item?.id || saving) return;
+      setSaving(true);
+      clearFeedback();
+      try {
+        const { error } = await supabase
+          .from('curriculum_items')
+          .delete()
+          .eq('id', item.id);
+
+        if (error) throw error;
+        await fetchCurriculumDetails(selectedCurriculumId);
+        setDataVersion((v) => v + 1);
+        showSuccess(
+          translate('curriculum.messages.itemDeleted', 'تم حذف عنصر المنهج بنجاح.')
+        );
+      } catch (err: any) {
+        showError(
+          err?.message ||
+            translate('curriculum.errors.deleteItemFailed', 'تعذر حذف عنصر المنهج.')
+        );
+      } finally {
+        setSaving(false);
+      }
+    },
+    [
+      saving,
+      clearFeedback,
+      fetchCurriculumDetails,
+      selectedCurriculumId,
+      showSuccess,
+      translate,
+      showError,
+    ]
+  );
+
+  const reorderItem = useCallback(
+    async (level: any, itemIdx: number, direction: 'up' | 'down') => {
+      const items = Array.isArray(level?.items) ? [...level.items] : [];
+      const swapIdx = direction === 'up' ? itemIdx - 1 : itemIdx + 1;
+      if (swapIdx < 0 || swapIdx >= items.length || saving) return;
+
+      setSaving(true);
+      clearFeedback();
+      try {
+        const [moved] = items.splice(itemIdx, 1);
+        items.splice(swapIdx, 0, moved);
+
+        const offsetBase = 10000;
+        for (let i = 0; i < items.length; i += 1) {
+          const { error: tempErr } = await supabase
+            .from('curriculum_items')
+            .update({ order_index: offsetBase + i + 1 })
+            .eq('id', items[i].id);
+          if (tempErr) throw tempErr;
+        }
+
+        for (let i = 0; i < items.length; i += 1) {
+          const { error: finalErr } = await supabase
+            .from('curriculum_items')
+            .update({ order_index: i + 1 })
+            .eq('id', items[i].id);
+          if (finalErr) throw finalErr;
+        }
+
+        await fetchCurriculumDetails(selectedCurriculumId);
+        setDataVersion((v) => v + 1);
+        showSuccess(
+          translate('curriculum.messages.itemsReordered', 'تم تحديث ترتيب العناصر.')
+        );
+      } catch (err: any) {
+        showError(
+          err?.message ||
+            translate('curriculum.errors.reorderFailed', 'تعذر إعادة ترتيب العناصر.')
+        );
+      } finally {
+        setSaving(false);
+      }
+    },
+    [
+      saving,
+      clearFeedback,
+      fetchCurriculumDetails,
+      selectedCurriculumId,
+      showSuccess,
+      translate,
+      showError,
+    ]
+  );
+
+  return {
+    curricula,
+    selectedCurriculumId,
+    activeCurriculum,
+    levels,
+    loading,
+    saving,
+    dataVersion,
+    feedback,
+    clearFeedback,
+    showError,
+    selectCurriculum,
+    saveCurriculum,
+    saveLevel,
+    deleteLevel,
+    reorderLevel,
+    saveItem,
+    deleteItem,
+    reorderItem,
+  };
+}
