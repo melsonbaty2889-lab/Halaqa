@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BookOpen,
@@ -12,7 +12,12 @@ import {
   ArrowDown,
   FilePlus2
 } from 'lucide-react';
-import { UI } from '@/theme/styles';
+import Card from '@/components/UI/Card';
+import Btn from '@/components/UI/Btn';
+import Badge from '@/components/UI/Badge';
+import EmptyState from '@/components/UI/EmptyState';
+import ConfirmModal from '@/components/UI/ConfirmModal';
+import { toSafeText } from '@/hooks/useCurriculumManagement';
 
 export default function CurriculumStructure({
   levels = [],
@@ -27,219 +32,337 @@ export default function CurriculumStructure({
   onSelectItem,
   dir = 'rtl'
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const currentLang = i18n?.language || 'ar';
   const isRtl = dir === 'rtl';
   const DirectionIcon = isRtl ? ChevronLeft : ChevronRight;
 
+  const [pendingDelete, setPendingDelete] = useState(null);
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    if (pendingDelete.kind === 'level' && onDeleteLevel) {
+      await onDeleteLevel(pendingDelete.level);
+    } else if (pendingDelete.kind === 'item' && onDeleteItem) {
+      await onDeleteItem(pendingDelete.item, pendingDelete.level);
+    }
+    setPendingDelete(null);
+  };
+
   return (
-    <div
-      dir={dir}
-      className={`${UI.card} w-full p-4 sm:p-5 shadow-main flex flex-col gap-4 font-cairo text-semantic-textPrimary`}
-    >
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-semantic-borderCard pb-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <BookOpen className="w-5 h-5 text-semantic-actionPrimary shrink-0" />
-          <h3 className="font-bold text-sm sm:text-base text-semantic-textPrimary m-0 truncate">
-            {t('curriculum.structure.title', 'هيكل المناهج ومستويات الحفظ')}
-          </h3>
+    <>
+      <Card
+        dir={dir}
+        className="w-full font-cairo text-semantic-textPrimary"
+        style={{ padding: isRtl ? '16px' : '16px' }}
+      >
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-semantic-borderCard pb-3 mb-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <BookOpen className="w-5 h-5 text-semantic-actionPrimary shrink-0" />
+            <h3 className="font-bold text-sm sm:text-base text-semantic-textPrimary m-0 truncate">
+              {t('curriculum.structure.title', 'هيكل المناهج ومستويات الحفظ')}
+            </h3>
+          </div>
+
+          {onAddLevel && (
+            <Btn
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onAddLevel}
+              startIcon={<Plus className="w-4 h-4 shrink-0" />}
+              className="whitespace-nowrap"
+            >
+              {t('curriculum.structure.addLevel', 'إضافة مستوى')}
+            </Btn>
+          )}
         </div>
 
-        {onAddLevel && (
-          <button
-            type="button"
-            onClick={onAddLevel}
-            className={`${UI.btnSecondary} w-auto px-3 py-1.5 text-xs whitespace-nowrap`}
-          >
-            <Plus className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
-            <span>{t('curriculum.structure.addLevel', 'إضافة مستوى')}</span>
-          </button>
-        )}
-      </div>
+        {/* Levels List */}
+        <div className="flex flex-col gap-3">
+          {levels.length === 0 ? (
+            <EmptyState
+              title={t('curriculum.structure.emptyTitle', 'لا توجد مستويات مسجلة')}
+              description={t(
+                'curriculum.structure.empty',
+                'لا توجد مستويات منهجية مسجلة لهذا المنهج'
+              )}
+              icon={Layers}
+              actionText={
+                onAddLevel
+                  ? t('curriculum.structure.addLevel', 'إضافة مستوى')
+                  : undefined
+              }
+              onAction={onAddLevel}
+              isRtl={isRtl}
+            />
+          ) : (
+            levels.map((level, levelIdx) => {
+              const levelTitle =
+                level.displayTitle ||
+                level.level_name ||
+                toSafeText(level.title, currentLang) ||
+                t('curriculum.levels.untitled', 'مستوى بدون عنوان');
 
-      {/* Levels List */}
-      <div className="flex flex-col gap-3">
-        {levels.length === 0 ? (
-          <div className="text-center py-8 text-semantic-textSecondary text-xs sm:text-sm">
-            {t('curriculum.structure.empty', 'لا توجد مستويات منهجية مسجلة لهذا المنهج')}
-          </div>
-        ) : (
-          levels.map((level, levelIdx) => {
-            const itemsCount =
-              level.items_count ?? (Array.isArray(level.items) ? level.items.length : 0);
+              const itemsCount =
+                level.items_count ?? (Array.isArray(level.items) ? level.items.length : 0);
 
-            return (
-              <div
-                key={level.id}
-                className="p-3.5 sm:p-4 rounded-xl bg-semantic-surfaceInput border border-semantic-borderInput flex flex-col gap-3"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="p-2 rounded-lg bg-semantic-successBg text-semantic-success border border-semantic-successBorder shrink-0">
-                      <Layers className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="block text-sm font-bold text-semantic-textPrimary truncate">
-                        {level.level_name || level.name}
-                      </span>
-                      {level.passing_score !== undefined && level.passing_score !== null && (
-                        <span className="block text-[11px] text-semantic-textSecondary font-mono">
-                          {t('curriculum.levels.passingScore', 'درجة النجاح (%)')}: {level.passing_score}%
+              return (
+                <Card
+                  key={level.id}
+                  style={{
+                    padding: 14,
+                    background: 'var(--color-surface-input)',
+                    boxShadow: 'none'
+                  }}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="p-2 rounded-lg bg-semantic-successBg text-semantic-success border border-semantic-successBorder shrink-0">
+                        <Layers className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="block text-sm font-bold text-semantic-textPrimary truncate">
+                          {levelTitle}
                         </span>
+                        {level.passing_score !== undefined && level.passing_score !== null && (
+                          <span className="block text-[11px] text-semantic-textSecondary font-mono">
+                            {t('curriculum.levels.passingScore', 'درجة النجاح (%)')}: {level.passing_score}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <Badge
+                        color="var(--color-text-secondary)"
+                        className="font-mono whitespace-nowrap"
+                      >
+                        {itemsCount} {t('curriculum.structure.itemsCount', 'عناصر')}
+                      </Badge>
+
+                      {onReorderLevel && (
+                        <>
+                          <Btn
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={levelIdx === 0}
+                            onClick={() => onReorderLevel(levelIdx, 'up')}
+                            aria-label={t('common.moveUp', 'نقل لأعلى')}
+                            title={t('common.moveUp', 'نقل لأعلى')}
+                            style={{ padding: '6px 8px', minHeight: 34 }}
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </Btn>
+                          <Btn
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={levelIdx === levels.length - 1}
+                            onClick={() => onReorderLevel(levelIdx, 'down')}
+                            aria-label={t('common.moveDown', 'نقل لأسفل')}
+                            title={t('common.moveDown', 'نقل لأسفل')}
+                            style={{ padding: '6px 8px', minHeight: 34 }}
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </Btn>
+                        </>
+                      )}
+
+                      {onAddItem && (
+                        <Btn
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => onAddItem(level)}
+                          aria-label={t('curriculum.items.add', 'إضافة عنصر')}
+                          title={t('curriculum.items.add', 'إضافة عنصر')}
+                          style={{ padding: '6px 8px', minHeight: 34 }}
+                        >
+                          <FilePlus2 className="w-3.5 h-3.5" />
+                        </Btn>
+                      )}
+
+                      {onRenameLevel && (
+                        <Btn
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => onRenameLevel(level)}
+                          aria-label={t('common.rename', 'إعادة تسمية')}
+                          title={t('common.rename', 'إعادة تسمية')}
+                          style={{ padding: '6px 8px', minHeight: 34 }}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </Btn>
+                      )}
+
+                      {onDeleteLevel && (
+                        <Btn
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          onClick={() =>
+                            setPendingDelete({
+                              kind: 'level',
+                              level,
+                              title: levelTitle
+                            })
+                          }
+                          aria-label={t('common.delete', 'حذف')}
+                          title={t('common.delete', 'حذف')}
+                          style={{ padding: '6px 8px', minHeight: 34 }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Btn>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-xs px-2.5 py-1 rounded-lg bg-semantic-surfaceSecondary text-semantic-textSecondary font-mono whitespace-nowrap">
-                      {itemsCount} {t('curriculum.structure.itemsCount', 'عناصر')}
-                    </span>
+                  {/* Items Grid */}
+                  {Array.isArray(level.items) && level.items.length > 0 && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-3">
+                      {level.items.map((item, itemIdx) => {
+                        const itemTitle =
+                          item.displayTitle ||
+                          toSafeText(item.title, currentLang) ||
+                          t('curriculum.items.untitled', 'عنصر بدون عنوان');
 
-                    {onReorderLevel && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={levelIdx === 0}
-                          onClick={() => onReorderLevel(levelIdx, 'up')}
-                          title={t('common.moveUp', 'نقل لأعلى')}
-                          className="p-1.5 rounded-lg bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary disabled:opacity-30 cursor-pointer"
-                        >
-                          <ArrowUp className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={levelIdx === levels.length - 1}
-                          onClick={() => onReorderLevel(levelIdx, 'down')}
-                          title={t('common.moveDown', 'نقل لأسفل')}
-                          className="p-1.5 rounded-lg bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary disabled:opacity-30 cursor-pointer"
-                        >
-                          <ArrowDown className="w-3.5 h-3.5" />
-                        </button>
-                      </>
-                    )}
+                        return (
+                          <div
+                            key={item.id}
+                            className="p-2.5 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard hover:border-semantic-borderHover flex items-center justify-between gap-2 transition-all group"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => onSelectItem && onSelectItem(item, level)}
+                              className="flex-1 min-w-0 flex items-center justify-between gap-2 text-start cursor-pointer bg-transparent border-0 p-0"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <span className="block text-xs font-semibold text-semantic-textSecondary group-hover:text-semantic-textPrimary transition-colors truncate">
+                                  {itemTitle}
+                                </span>
+                                <span className="block text-[10px] text-semantic-textMuted font-mono truncate">
+                                  {item.content_type || 'text'}
+                                  {item.surah_number ? ` · S${item.surah_number}` : ''}
+                                  {item.from_ayah || item.to_ayah
+                                    ? ` (${item.from_ayah || ''}-${item.to_ayah || ''})`
+                                    : ''}
+                                  {item.book_name ? ` · ${item.book_name}` : ''}
+                                  {item.from_page || item.to_page
+                                    ? ` · P${item.from_page || ''}-${item.to_page || ''}`
+                                    : ''}
+                                </span>
+                              </div>
+                              <DirectionIcon className="w-3.5 h-3.5 text-semantic-textMuted group-hover:text-semantic-actionPrimary transition-colors shrink-0" />
+                            </button>
 
-                    {onAddItem && (
-                      <button
-                        type="button"
-                        onClick={() => onAddItem(level)}
-                        title={t('curriculum.items.add', 'إضافة عنصر')}
-                        className="p-1.5 rounded-lg bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-actionPrimary hover:border-semantic-borderHover cursor-pointer"
-                      >
-                        <FilePlus2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                            <div className="flex items-center gap-1 shrink-0">
+                              {onReorderItem && (
+                                <>
+                                  <Btn
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={itemIdx === 0}
+                                    onClick={() => onReorderItem(level, itemIdx, 'up')}
+                                    aria-label={t('common.moveUp', 'نقل لأعلى')}
+                                    title={t('common.moveUp', 'نقل لأعلى')}
+                                    style={{ padding: '4px 6px', minHeight: 30 }}
+                                  >
+                                    <ArrowUp className="w-3 h-3" />
+                                  </Btn>
+                                  <Btn
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={itemIdx === level.items.length - 1}
+                                    onClick={() => onReorderItem(level, itemIdx, 'down')}
+                                    aria-label={t('common.moveDown', 'نقل لأسفل')}
+                                    title={t('common.moveDown', 'نقل لأسفل')}
+                                    style={{ padding: '4px 6px', minHeight: 30 }}
+                                  >
+                                    <ArrowDown className="w-3 h-3" />
+                                  </Btn>
+                                </>
+                              )}
 
-                    {onRenameLevel && (
-                      <button
-                        type="button"
-                        onClick={() => onRenameLevel(level)}
-                        title={t('common.rename', 'إعادة تسمية')}
-                        className="p-1.5 rounded-lg bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                              {onEditItem && (
+                                <Btn
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => onEditItem(item, level)}
+                                  aria-label={t('common.edit', 'تعديل')}
+                                  title={t('common.edit', 'تعديل')}
+                                  style={{ padding: '4px 6px', minHeight: 30 }}
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                </Btn>
+                              )}
 
-                    {onDeleteLevel && (
-                      <button
-                        type="button"
-                        onClick={() => onDeleteLevel(level)}
-                        title={t('common.delete', 'حذف')}
-                        className="p-1.5 rounded-lg bg-semantic-dangerBg border border-semantic-danger/30 text-semantic-danger hover:opacity-90 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Items Grid */}
-                {Array.isArray(level.items) && level.items.length > 0 && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-0.5">
-                    {level.items.map((item, itemIdx) => (
-                      <div
-                        key={item.id}
-                        className="p-2.5 rounded-lg bg-semantic-surfaceCard border border-semantic-borderCard hover:border-semantic-borderHover flex items-center justify-between gap-2 transition-all group"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => onSelectItem && onSelectItem(item, level)}
-                          className="flex-1 min-w-0 flex items-center justify-between gap-2 text-start cursor-pointer"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <span className="block text-xs font-semibold text-semantic-textSecondary group-hover:text-semantic-textPrimary transition-colors truncate">
-                              {item.displayTitle}
-                            </span>
-                            <span className="block text-[10px] text-semantic-textMuted font-mono truncate">
-                              {item.content_type || 'text'}
-                              {item.surah_number ? ` · S${item.surah_number}` : ''}
-                              {item.from_ayah || item.to_ayah
-                                ? ` (${item.from_ayah || ''}-${item.to_ayah || ''})`
-                                : ''}
-                              {item.book_name ? ` · ${item.book_name}` : ''}
-                              {item.from_page || item.to_page
-                                ? ` · P${item.from_page || ''}-${item.to_page || ''}`
-                                : ''}
-                            </span>
+                              {onDeleteItem && (
+                                <Btn
+                                  type="button"
+                                  variant="danger"
+                                  size="sm"
+                                  onClick={() =>
+                                    setPendingDelete({
+                                      kind: 'item',
+                                      item,
+                                      level,
+                                      title: itemTitle
+                                    })
+                                  }
+                                  aria-label={t('common.delete', 'حذف')}
+                                  title={t('common.delete', 'حذف')}
+                                  style={{ padding: '4px 6px', minHeight: 30 }}
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </Btn>
+                              )}
+                            </div>
                           </div>
-                          <DirectionIcon className="w-3.5 h-3.5 text-semantic-textMuted group-hover:text-semantic-actionPrimary transition-colors shrink-0" />
-                        </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </Card>
+              );
+            })
+          )}
+        </div>
+      </Card>
 
-                        <div className="flex items-center gap-1 shrink-0">
-                          {onReorderItem && (
-                            <>
-                              <button
-                                type="button"
-                                disabled={itemIdx === 0}
-                                onClick={() => onReorderItem(level, itemIdx, 'up')}
-                                title={t('common.moveUp', 'نقل لأعلى')}
-                                className="p-1 text-semantic-textMuted hover:text-semantic-textPrimary disabled:opacity-30 cursor-pointer"
-                              >
-                                <ArrowUp className="w-3 h-3" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={itemIdx === level.items.length - 1}
-                                onClick={() => onReorderItem(level, itemIdx, 'down')}
-                                title={t('common.moveDown', 'نقل لأسفل')}
-                                className="p-1 text-semantic-textMuted hover:text-semantic-textPrimary disabled:opacity-30 cursor-pointer"
-                              >
-                                <ArrowDown className="w-3 h-3" />
-                              </button>
-                            </>
-                          )}
-
-                          {onEditItem && (
-                            <button
-                              type="button"
-                              onClick={() => onEditItem(item, level)}
-                              title={t('common.edit', 'تعديل')}
-                              className="p-1 text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer"
-                            >
-                              <Pencil className="w-3 h-3" />
-                            </button>
-                          )}
-
-                          {onDeleteItem && (
-                            <button
-                              type="button"
-                              onClick={() => onDeleteItem(item, level)}
-                              title={t('common.delete', 'حذف')}
-                              className="p-1 text-semantic-danger hover:opacity-80 cursor-pointer"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })
-        )}
-      </div>
-    </div>
+      <ConfirmModal
+        isOpen={Boolean(pendingDelete)}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={handleConfirmDelete}
+        variant="danger"
+        title={
+          pendingDelete?.kind === 'level'
+            ? t('curriculum.levels.deleteTitle', 'حذف المستوى')
+            : t('curriculum.items.deleteTitle', 'حذف العنصر')
+        }
+        message={
+          pendingDelete?.kind === 'level'
+            ? t(
+                'curriculum.levels.confirmDelete',
+                'هل أنت متأكد من حذف هذا المستوى وجميع العناصر التابعة له؟'
+              )
+            : t(
+                'curriculum.items.confirmDelete',
+                'هل أنت متأكد من حذف هذا العنصر من المنهج؟'
+              )
+        }
+        confirmText={t('common.delete', 'حذف')}
+        cancelText={t('common.cancel', 'إلغاء')}
+        t={t}
+        lang={currentLang}
+        isArabic={isRtl}
+      />
+    </>
   );
 }
