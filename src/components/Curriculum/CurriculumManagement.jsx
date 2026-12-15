@@ -4,6 +4,10 @@ import { UI } from '@/theme/styles';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
 import useCurriculumManagement, { toSafeText } from '@/hooks/useCurriculumManagement';
+import {
+  CURRICULUM_CATEGORY_OPTIONS,
+  mapOptionsWithTranslation,
+} from '@/constants/curriculumOptions';
 import CurriculumStructure from './CurriculumStructure';
 import CurriculumModals, { EMPTY_ITEM_FORM } from './CurriculumModals';
 import {
@@ -116,9 +120,7 @@ export default function CurriculumManagement({
   const categoryOptions = useMemo(
     () => [
       { label: t('curriculum.categories.all', 'جميع التصنيفات'), value: 'all' },
-      { label: t('curriculum.categories.quran', 'القرآن الكريم والتجويد'), value: 'quran' },
-      { label: t('curriculum.categories.islamic', 'العلوم الشرعية'), value: 'islamic' },
-      { label: t('curriculum.categories.general', 'مواد تعليمية عامة'), value: 'general' },
+      ...mapOptionsWithTranslation(CURRICULUM_CATEGORY_OPTIONS, t),
     ],
     [t]
   );
@@ -235,8 +237,8 @@ export default function CurriculumManagement({
           id: item.id,
           level_id: item.level_id || level.id,
           titleText: toSafeText(item.title, currentLang) || item.displayTitle || '',
-          item_type: item.item_type || 'general',
-          content_type: item.content_type || 'text',
+          item_type: item.item_type || 'lesson',
+          content_type: item.content_type || 'quran',
           surah_number: item.surah_number ?? '',
           from_ayah: item.from_ayah ?? '',
           to_ayah: item.to_ayah ?? '',
