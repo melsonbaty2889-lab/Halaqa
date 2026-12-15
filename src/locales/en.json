@@ -567,11 +567,73 @@
       "save": "حفظ المستوى",
       "title": "إضافة مستوى منهج جديد"
     },
+    "categories": {
+      "general": "مواد تعليمية عامة",
+      "islamic": "العلوم الشرعية",
+      "quran": "القرآن الكريم والتجويد"
+    },
     "emptyStudents": "لا يوجد طلاب مرتبطون بالأكاديمية حالياً",
+    "errors": {
+      "deleteItemFailed": "تعذر حذف عنصر المنهج.",
+      "deleteLevelFailed": "تعذر حذف المستوى.",
+      "loadFailed": "تعذر تحميل مستويات المنهج المختار.",
+      "noCurriculumSelected": "يرجى اختيار أو إنشاء منهج أولاً قبل إضافة مستوى.",
+      "reorderFailed": "تعذر إعادة ترتيب العناصر.",
+      "saveCurriculumFailed": "تعذر حفظ بيانات المنهج.",
+      "saveItemFailed": "تعذر حفظ عنصر المنهج.",
+      "saveLevelFailed": "تعذر حفظ بيانات المستوى."
+    },
     "items": {
-      "add": "إضافة عنصر"
+      "add": "إضافة عنصر",
+      "addTitle": "إضافة عنصر جديد للمستوى",
+      "bookName": "اسم الكتاب / المرجع",
+      "chapterNumber": "رقم الباب/الفصل",
+      "contentType": "نوع المحتوى",
+      "duration": "المدة التقديرية (دقيقة)",
+      "editTitle": "تعديل عنصر المنهج",
+      "fromAyah": "من آية",
+      "fromPage": "من ص",
+      "itemType": "نوع العنصر",
+      "levelLabel": "المستوى",
+      "pages": "الصفحات",
+      "surahNumber": "رقم السورة",
+      "titleLabel": "عنوان العنصر أو الدرس",
+      "titlePlaceholder": "مثال: سورة النبأ أو الفصل الأول",
+      "toAyah": "إلى آية",
+      "toPage": "إلى ص",
+      "untitled": "عنصر بدون عنوان"
+    },
+    "levels": {
+      "editTitle": "تعديل بيانات المستوى",
+      "passingScore": "درجة النجاح (%)",
+      "untitled": "مستوى بدون عنوان"
     },
     "loading": "جاري تحميل المناهج...",
+    "messages": {
+      "curriculumCreated": "تم إنشاء المنهج بنجاح.",
+      "curriculumRenamed": "تم تحديث اسم المنهج بنجاح.",
+      "itemCreated": "تم إضافة عنصر المنهج بنجاح.",
+      "itemDeleted": "تم حذف عنصر المنهج بنجاح.",
+      "itemsReordered": "تم تحديث ترتيب العناصر.",
+      "itemUpdated": "تم تحديث عنصر المنهج بنجاح.",
+      "levelCreated": "تم إضافة المستوى بنجاح.",
+      "levelDeleted": "تم حذف المستوى بنجاح.",
+      "levelRenamed": "تم تعديل المستوى بنجاح.",
+      "levelsReordered": "تم تحديث ترتيب المستويات."
+    },
+    "modal": {
+      "categoryLabel": "تصنيف المنهج",
+      "createTitle": "إنشاء منهج جديد",
+      "nameLabel": "اسم المنهج",
+      "namePlaceholder": "مثال: منهج حفظ القرآن الكريم",
+      "renameTitle": "تعديل بيانات المنهج"
+    },
+    "picker": {
+      "create": "منهج جديد",
+      "empty": "لا توجد مناهج مضافة بعد",
+      "label": "المنهج الدراسي النشط",
+      "rename": "تعديل اسم المنهج"
+    },
     "progress": {
       "defaultCurriculum": "المنهج",
       "empty": "لا يوجد تقدم مسجل لهذا الطالب بعد",
@@ -587,7 +649,8 @@
     "tabs": {
       "progress": "متابعة تقدم الطلاب",
       "structure": "هيكل المناهج والمستويات"
-    }
+    },
+    "untitled": "منهج بدون عنوان"
   },
   "dashboard": {
     "actions": {
