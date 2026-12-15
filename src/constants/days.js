@@ -1,8 +1,11 @@
 /* src/constants/days.js */
 
+const tr = (t, key, fallback) =>
+  typeof t === 'function' ? t(key, fallback) : fallback;
+
 const DAY_ALIASES = {
   Saturday: [
-    'sat', 'saturday', 'السبت', 'الاحد', 'سبت',
+    'sat', 'saturday', 'السبت', 'سبت',
     'samedi', 'sam',
     'cumartesi', 'cmt',
     'ہفتہ', 'ہفتہ وار',
@@ -65,38 +68,38 @@ export const DAYS_ENUM = {
 export const getDaysOptions = (t) => [
   {
     value: DAYS_ENUM.SATURDAY,
-    label: typeof t === 'function' ? t('days.saturday', 'السبت') : 'السبت',
-    short: typeof t === 'function' ? t('days.sat', 'سبت') : 'سبت'
+    label: tr(t, 'days.saturday', 'السبت'),
+    short: tr(t, 'days.sat', 'سبت')
   },
   {
     value: DAYS_ENUM.SUNDAY,
-    label: typeof t === 'function' ? t('days.sunday', 'الأحد') : 'الأحد',
-    short: typeof t === 'function' ? t('days.sun', 'أحد') : 'أحد'
+    label: tr(t, 'days.sunday', 'الأحد'),
+    short: tr(t, 'days.sun', 'أحد')
   },
   {
     value: DAYS_ENUM.MONDAY,
-    label: typeof t === 'function' ? t('days.monday', 'الإثنين') : 'الإثنين',
-    short: typeof t === 'function' ? t('days.mon', 'إثنين') : 'إثنين'
+    label: tr(t, 'days.monday', 'الإثنين'),
+    short: tr(t, 'days.mon', 'إثنين')
   },
   {
     value: DAYS_ENUM.TUESDAY,
-    label: typeof t === 'function' ? t('days.tuesday', 'الثلاثاء') : 'الثلاثاء',
-    short: typeof t === 'function' ? t('days.tue', 'ثلاثاء') : 'ثلاثاء'
+    label: tr(t, 'days.tuesday', 'الثلاثاء'),
+    short: tr(t, 'days.tue', 'ثلاثاء')
   },
   {
     value: DAYS_ENUM.WEDNESDAY,
-    label: typeof t === 'function' ? t('days.wednesday', 'الأربعاء') : 'الأربعاء',
-    short: typeof t === 'function' ? t('days.wed', 'أربعاء') : 'أربعاء'
+    label: tr(t, 'days.wednesday', 'الأربعاء'),
+    short: tr(t, 'days.wed', 'أربعاء')
   },
   {
     value: DAYS_ENUM.THURSDAY,
-    label: typeof t === 'function' ? t('days.thursday', 'الخميس') : 'الخميس',
-    short: typeof t === 'function' ? t('days.thu', 'خميس') : 'خميس'
+    label: tr(t, 'days.thursday', 'الخميس'),
+    short: tr(t, 'days.thu', 'خميس')
   },
   {
     value: DAYS_ENUM.FRIDAY,
-    label: typeof t === 'function' ? t('days.friday', 'الجمعة') : 'الجمعة',
-    short: typeof t === 'function' ? t('days.fri', 'جمعة') : 'جمعة'
+    label: tr(t, 'days.friday', 'الجمعة'),
+    short: tr(t, 'days.fri', 'جمعة')
   }
 ];
 
@@ -121,3 +124,5 @@ export const getDayLabel = (dayValue, t) => {
   );
   return found ? found.label : dayValue;
 };
+
+export default getDaysOptions;
