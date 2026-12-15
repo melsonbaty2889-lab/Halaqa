@@ -1,5 +1,4 @@
 // src/components/Student/StudentProfile.jsx
-
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { 
@@ -9,6 +8,7 @@ import {
 import { formatName, formatRiwayah, formatCountry } from '@/utils/formatters';
 import { calculateAge } from '@/utils/dateUtils';
 import StudentDocuments from './StudentDocuments';
+import CurriculumProgress from '@/components/Curriculum/CurriculumProgress';
 
 // 🟢 دالة آمنة لاستخراج اسم الحلقة بناءً على اللغة
 const getHalaqaName = (h, isRtl) => {
@@ -159,59 +159,67 @@ const StudentProfile = ({ student, academyId, halaqas = [], onBack, onEdit, onDe
       {/* محتوى التبويب */}
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-5 space-y-4 shadow-sm">
-            <h3 className="text-sm font-bold text-semantic-textPrimary border-b border-semantic-borderCard pb-2 flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-semantic-actionPrimary" />
-              <span>{t('students.academic_info', 'البيانات الأكاديمية')}</span>
-            </h3>
-            <div className="space-y-3 text-sm">
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">{t('students.halaqa', 'الحلقة:')}</span>
-                <span className="text-semantic-textPrimary font-medium">{halaqaName}</span>
-              </div>
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">{t('students.preferred_riwayah', 'الرواية المفضلة:')}</span>
-                <span className="text-semantic-textPrimary font-medium">
-                  {formatRiwayah(student.preferred_riwayah, currentLang, t('common.unspecified', 'غير محددة'))}
-                </span>
-              </div>
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">{t('students.current_juz', 'الجزء الحالي:')}</span>
-                <span className="text-semantic-textPrimary font-medium">
-                  {student.current_juz ? `${t('students.juz', 'الجزء')} ${student.current_juz}` : t('common.unspecified', 'غير محدد')}
-                </span>
-              </div>
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">{t('students.memorization_system', 'نظام المراجعة:')}</span>
-                <span className="text-semantic-textPrimary font-medium">
-                  {getMemorizationSystemLabel(student.memorization_system)}
-                </span>
-              </div>
-              <div>
-                <span className="text-semantic-textSecondary block text-xs">{t('students.status', 'حالة الطالب:')}</span>
-                <span className="inline-block mt-1">
-                  {isArchived ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-warning/10 text-semantic-warning border border-semantic-warning/20">
-                      <Archive className="w-3 h-3" />
-                      <span>{student.status === 'graduated' ? t('common.graduated', 'متخرج') : t('common.archived', 'مؤرشف')}</span>
-                    </span>
-                  ) : student.status === 'active' ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-success/10 text-semantic-success border border-semantic-success/20">
-                      <UserCheck className="w-3 h-3" />
-                      <span>{t('common.active', 'نشط')}</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-error/10 text-semantic-error border border-semantic-error/20">
-                      <UserX className="w-3 h-3" />
-                      <span>{t('common.inactive', 'غير نشط')}</span>
-                    </span>
-                  )}
-                </span>
+          <div className="space-y-6">
+            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-5 space-y-4 shadow-sm">
+              <h3 className="text-sm font-bold text-semantic-textPrimary border-b border-semantic-borderCard pb-2 flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-semantic-actionPrimary" />
+                <span>{t('students.academic_info', 'البيانات الأكاديمية')}</span>
+              </h3>
+              <div className="space-y-3 text-sm">
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">{t('students.halaqa', 'الحلقة:')}</span>
+                  <span className="text-semantic-textPrimary font-medium">{halaqaName}</span>
+                </div>
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">{t('students.preferred_riwayah', 'الرواية المفضلة:')}</span>
+                  <span className="text-semantic-textPrimary font-medium">
+                    {formatRiwayah(student.preferred_riwayah, currentLang, t('common.unspecified', 'غير محددة'))}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">{t('students.current_juz', 'الجزء الحالي:')}</span>
+                  <span className="text-semantic-textPrimary font-medium">
+                    {student.current_juz ? `${t('students.juz', 'الجزء')} ${student.current_juz}` : t('common.unspecified', 'غير محدد')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">{t('students.memorization_system', 'نظام المراجعة:')}</span>
+                  <span className="text-semantic-textPrimary font-medium">
+                    {getMemorizationSystemLabel(student.memorization_system)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-semantic-textSecondary block text-xs">{t('students.status', 'حالة الطالب:')}</span>
+                  <span className="inline-block mt-1">
+                    {isArchived ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-warning/10 text-semantic-warning border border-semantic-warning/20">
+                        <Archive className="w-3 h-3" />
+                        <span>{student.status === 'graduated' ? t('common.graduated', 'متخرج') : t('common.archived', 'مؤرشف')}</span>
+                      </span>
+                    ) : student.status === 'active' ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-success/10 text-semantic-success border border-semantic-success/20">
+                        <UserCheck className="w-3 h-3" />
+                        <span>{t('common.active', 'نشط')}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-semantic-error/10 text-semantic-error border border-semantic-error/20">
+                        <UserX className="w-3 h-3" />
+                        <span>{t('common.inactive', 'غير نشط')}</span>
+                      </span>
+                    )}
+                  </span>
+                </div>
               </div>
             </div>
+
+            <CurriculumProgress
+              studentId={student.id}
+              student={student}
+              dir={isRtl ? 'rtl' : 'ltr'}
+            />
           </div>
 
-          <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-5 space-y-4 md:col-span-2 shadow-sm">
+          <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-5 space-y-4 md:col-span-2 shadow-sm self-start">
             <h3 className="text-sm font-bold text-semantic-textPrimary border-b border-semantic-borderCard pb-2">
               {t('students.personal_and_parent_info', 'البيانات الشخصية وولي الأمر')}
             </h3>
