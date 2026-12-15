@@ -49,6 +49,29 @@ export default function CurriculumModals({
   const itemTypeOptions = mapOptionsWithTranslation(CURRICULUM_ITEM_TYPE_OPTIONS, t);
   const contentTypeOptions = mapOptionsWithTranslation(CURRICULUM_CONTENT_TYPE_OPTIONS, t);
 
+  const handleContentTypeChange = (val) => {
+    const nextType = val || 'quran';
+    setItemModal((prev) => ({
+      ...prev,
+      form: {
+        ...prev.form,
+        content_type: nextType,
+        ...(nextType === 'quran'
+          ? {
+              book_name: '',
+              chapter_number: '',
+              from_page: '',
+              to_page: '',
+            }
+          : {
+              surah_number: '',
+              from_ayah: '',
+              to_ayah: '',
+            }),
+      },
+    }));
+  };
+
   return (
     <>
       {/* Modal: Create / Rename Curriculum */}
@@ -251,12 +274,7 @@ export default function CurriculumModals({
             <Select
               label={t('curriculum.items.contentType', 'نوع المحتوى')}
               value={contentType}
-              onChange={(val) =>
-                setItemModal((prev) => ({
-                  ...prev,
-                  form: { ...prev.form, content_type: val || 'quran' },
-                }))
-              }
+              onChange={handleContentTypeChange}
               options={contentTypeOptions}
               searchable={false}
               disabled={saving}
@@ -463,6 +481,14 @@ export default function CurriculumModals({
                 {selectedItemInfo.item.content_type || 'quran'}
               </span>
             </p>
+            {selectedItemInfo.item.item_type && (
+              <p className="text-semantic-textSecondary m-0">
+                {t('curriculum.items.itemType', 'نوع العنصر')}:{' '}
+                <span className="font-mono text-semantic-textPrimary">
+                  {selectedItemInfo.item.item_type}
+                </span>
+              </p>
+            )}
             {selectedItemInfo.item.surah_number && (
               <p className="text-semantic-textSecondary m-0">
                 {t('curriculum.items.surahNumber', 'رقم السورة')}:{' '}
@@ -487,6 +513,14 @@ export default function CurriculumModals({
                 <span className="font-mono text-semantic-textPrimary">
                   {selectedItemInfo.item.from_page || '—'} -{' '}
                   {selectedItemInfo.item.to_page || '—'}
+                </span>
+              </p>
+            )}
+            {selectedItemInfo.item.estimated_duration && (
+              <p className="text-semantic-textSecondary m-0">
+                {t('curriculum.items.duration', 'المدة التقديرية (دقيقة)')}:{' '}
+                <span className="font-mono text-semantic-textPrimary">
+                  {selectedItemInfo.item.estimated_duration}
                 </span>
               </p>
             )}
