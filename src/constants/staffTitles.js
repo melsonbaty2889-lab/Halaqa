@@ -1,37 +1,40 @@
 /* src/constants/staffTitles.js */
 
+const tr = (t, key, fallback) =>
+  typeof t === 'function' ? t(key, fallback) : fallback;
+
 export const getStaffTitles = (t) => [
   {
     value: 'quran_teacher',
-    label: t ? t('staff.titles.quranTeacher', 'معلّم قرآن') : 'معلّم قرآن'
+    label: tr(t, 'staff.titles.quranTeacher', 'معلّم قرآن')
   },
   {
     value: 'review_teacher',
-    label: t ? t('staff.titles.reviewTeacher', 'معلّم مراجعة') : 'معلّم مراجعة'
+    label: tr(t, 'staff.titles.reviewTeacher', 'معلّم مراجعة')
   },
   {
     value: 'sanad_teacher',
-    label: t ? t('staff.titles.sanadTeacher', 'مقرئ مجيز') : 'مقرئ مجيز'
+    label: tr(t, 'staff.titles.sanadTeacher', 'مقرئ مجيز')
   },
   {
     value: 'nouraniyah_teacher',
-    label: t ? t('staff.titles.nouraniyahTeacher', 'معلّم تأسيس') : 'معلّم تأسيس'
+    label: tr(t, 'staff.titles.nouraniyahTeacher', 'معلّم تأسيس')
   },
   {
     value: 'islamic_studies_teacher',
-    label: t ? t('staff.titles.islamicStudies', 'معلّم شرعي وعربي') : 'معلّم شرعي وعربي'
+    label: tr(t, 'staff.titles.islamicStudies', 'معلّم شرعي وعربي')
   },
   {
     value: 'halaqa_supervisor',
-    label: t ? t('staff.titles.halaqaSupervisor', 'مشرف حلقات') : 'مشرف حلقات'
+    label: tr(t, 'staff.titles.halaqaSupervisor', 'مشرف حلقات')
   },
   {
     value: 'examiner',
-    label: t ? t('staff.titles.examiner', 'مُختبر') : 'مُختبر'
+    label: tr(t, 'staff.titles.examiner', 'مُختبر')
   },
   {
     value: 'manager',
-    label: t ? t('staff.titles.manager', 'مشرف إداري') : 'مشرف إداري'
+    label: tr(t, 'staff.titles.manager', 'مشرف إداري')
   }
 ];
 
@@ -43,3 +46,5 @@ export const getStaffTitleLabel = (titleValue, t) => {
   const found = titles.find((item) => item.value === titleValue);
   return found ? found.label : titleValue || 'معلّم';
 };
+
+export default getStaffTitles;
