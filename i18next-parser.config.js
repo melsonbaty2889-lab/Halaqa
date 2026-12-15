@@ -31,15 +31,15 @@ export default {
 
   // إعدادات الـ Lexers لدعم React / JSX / TSX ومكون Trans
   lexers: {
-    js: [{ lexer: 'JsxLexer', functions: ['t', 'i18n.t', 'getText', 'safeT'] }],
-    jsx: [{ lexer: 'JsxLexer', functions: ['t', 'i18n.t', 'getText', 'safeT'] }],
-    ts: [{ lexer: 'JsxLexer', functions: ['t', 'i18n.t', 'getText', 'safeT'] }],
-    tsx: [{ lexer: 'JsxLexer', functions: ['t', 'i18n.t', 'getText', 'safeT'] }],
-    default: [{ lexer: 'JsxLexer', functions: ['t', 'i18n.t', 'getText', 'safeT'] }],
+    js: [{ lexer: 'JsxLexer', functions: ['t', 'i18n.t', 'getText', 'safeT', 'tr'] }],
+    jsx: [{ lexer: 'JsxLexer', functions: ['t', 'i18n.t', 'getText', 'safeT', 'tr'] }],
+    ts: [{ lexer: 'JsxLexer', functions: ['t', 'i18n.t', 'getText', 'safeT', 'tr'] }],
+    tsx: [{ lexer: 'JsxLexer', functions: ['t', 'i18n.t', 'getText', 'safeT', 'tr'] }],
+    default: [{ lexer: 'JsxLexer', functions: ['t', 'i18n.t', 'getText', 'safeT', 'tr'] }],
   },
 
   // الدوال المعتمدة لاستخراج النصوص
-  functions: ['t', 'i18n.t', 'getText', 'safeT'],
+  functions: ['t', 'i18n.t', 'getText', 'safeT', 'tr'],
 
   // دعم مكون <Trans /> الخاص بـ react-i18next
   componentFunctions: ['Trans'],
