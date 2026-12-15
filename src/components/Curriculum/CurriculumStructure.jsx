@@ -34,13 +34,13 @@ export default function CurriculumStructure({
   return (
     <div
       dir={dir}
-      className={`${UI.card} w-full p-5 shadow-main flex flex-col gap-4 font-cairo text-semantic-textPrimary`}
+      className={`${UI.card} w-full p-4 sm:p-5 shadow-main flex flex-col gap-4 font-cairo text-semantic-textPrimary`}
     >
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-semantic-borderCard pb-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-semantic-borderCard pb-3">
+        <div className="flex items-center gap-2 min-w-0">
           <BookOpen className="w-5 h-5 text-semantic-actionPrimary shrink-0" />
-          <h3 className="font-bold text-base text-semantic-textPrimary m-0">
+          <h3 className="font-bold text-sm sm:text-base text-semantic-textPrimary m-0 truncate">
             {t('curriculum.structure.title', 'هيكل المناهج ومستويات الحفظ')}
           </h3>
         </div>
@@ -49,7 +49,7 @@ export default function CurriculumStructure({
           <button
             type="button"
             onClick={onAddLevel}
-            className={`${UI.btnSecondary} w-auto px-3 py-1.5 text-xs`}
+            className={`${UI.btnSecondary} w-auto px-3 py-1.5 text-xs whitespace-nowrap`}
           >
             <Plus className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
             <span>{t('curriculum.structure.addLevel', 'إضافة مستوى')}</span>
@@ -60,7 +60,7 @@ export default function CurriculumStructure({
       {/* Levels List */}
       <div className="flex flex-col gap-3">
         {levels.length === 0 ? (
-          <div className="text-center py-8 text-semantic-textSecondary text-sm">
+          <div className="text-center py-8 text-semantic-textSecondary text-xs sm:text-sm">
             {t('curriculum.structure.empty', 'لا توجد مستويات منهجية مسجلة لهذا المنهج')}
           </div>
         ) : (
@@ -71,20 +71,27 @@ export default function CurriculumStructure({
             return (
               <div
                 key={level.id}
-                className="p-4 rounded-xl bg-semantic-surfaceInput border border-semantic-borderInput flex flex-col gap-2.5"
+                className="p-3.5 sm:p-4 rounded-xl bg-semantic-surfaceInput border border-semantic-borderInput flex flex-col gap-3"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="p-2 rounded-lg bg-semantic-successBg text-semantic-success border border-semantic-successBorder shrink-0">
                       <Layers className="w-4 h-4" />
                     </div>
-                    <span className="text-sm font-bold text-semantic-textPrimary truncate">
-                      {level.level_name || level.name}
-                    </span>
+                    <div className="min-w-0">
+                      <span className="block text-sm font-bold text-semantic-textPrimary truncate">
+                        {level.level_name || level.name}
+                      </span>
+                      {level.passing_score !== undefined && level.passing_score !== null && (
+                        <span className="block text-[11px] text-semantic-textSecondary font-mono">
+                          {t('curriculum.levels.passingScore', 'درجة النجاح (%)')}: {level.passing_score}%
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-xs px-2 py-0.5 rounded bg-semantic-surfaceSecondary text-semantic-textSecondary font-mono">
+                    <span className="text-xs px-2.5 py-1 rounded-lg bg-semantic-surfaceSecondary text-semantic-textSecondary font-mono whitespace-nowrap">
                       {itemsCount} {t('curriculum.structure.itemsCount', 'عناصر')}
                     </span>
 
@@ -148,7 +155,7 @@ export default function CurriculumStructure({
 
                 {/* Items Grid */}
                 {Array.isArray(level.items) && level.items.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-0.5">
                     {level.items.map((item, itemIdx) => (
                       <div
                         key={item.id}
@@ -235,4 +242,4 @@ export default function CurriculumStructure({
       </div>
     </div>
   );
-                                                             }
+}
