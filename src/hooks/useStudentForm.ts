@@ -12,6 +12,7 @@ export interface StudentFormData {
   country: string;
   nationality: string;
   halaqa_id: string;
+  curriculum_level_id: string;
   preferred_riwayah: string;
   current_juz: number | null | string;
   memorization_system: string;
@@ -37,6 +38,7 @@ export interface StudentToEdit {
   country?: string | null;
   nationality?: string | null;
   halaqa_id?: string | null;
+  curriculum_level_id?: string | null;
   preferred_riwayah?: string | null;
   current_juz?: number | null;
   memorization_system?: string | null;
@@ -80,6 +82,7 @@ const initialFormState: StudentFormData = {
   country: '',
   nationality: '',
   halaqa_id: '',
+  curriculum_level_id: '',
   preferred_riwayah: '',
   current_juz: null,
   memorization_system: '',
@@ -184,6 +187,7 @@ export const useStudentForm = ({
           country: studentToEdit.country || preferredDefaultCountry,
           nationality: studentToEdit.nationality || '',
           halaqa_id: studentToEdit.halaqa_id || '',
+          curriculum_level_id: studentToEdit.curriculum_level_id || '',
           preferred_riwayah: studentToEdit.preferred_riwayah || '',
           current_juz: studentToEdit.current_juz ?? null,
           memorization_system: studentToEdit.memorization_system || '',
@@ -382,6 +386,7 @@ export const useStudentForm = ({
         country: formData.country || null,
         nationality: formData.nationality || null,
         halaqa_id: formData.halaqa_id || null,
+        curriculum_level_id: formData.curriculum_level_id || null,
         preferred_riwayah: formData.preferred_riwayah || null,
         current_juz: formData.current_juz ? Number(formData.current_juz) : null,
         memorization_system: formData.memorization_system || null,
