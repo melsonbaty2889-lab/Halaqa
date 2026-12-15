@@ -1,5 +1,8 @@
 // src/constants/notificationConstants.js
 
+const tr = (t, key, fallback) =>
+  typeof t === 'function' ? t(key, fallback) : fallback;
+
 export const NOTIFICATION_TYPES = {
   LIVE_SESSION: 'live_session',
   RECITATION: 'recitation',
@@ -64,4 +67,72 @@ export const NOTIFICATION_CONFIG = {
     color: 'text-gray-500 bg-gray-500/10 border-gray-500/20',
     icon: 'Bell'
   }
+};
+
+export const getNotificationTypeOptions = (t) => [
+  {
+    value: NOTIFICATION_TYPES.LIVE_SESSION,
+    label: tr(t, 'notifications.types.liveSession', 'جلسة مباشرة'),
+    ...NOTIFICATION_CONFIG[NOTIFICATION_TYPES.LIVE_SESSION],
+  },
+  {
+    value: NOTIFICATION_TYPES.RECITATION,
+    label: tr(t, 'notifications.types.recitation', 'تسميع وتلاوة'),
+    ...NOTIFICATION_CONFIG[NOTIFICATION_TYPES.RECITATION],
+  },
+  {
+    value: NOTIFICATION_TYPES.ATTENDANCE,
+    label: tr(t, 'notifications.types.attendance', 'الحضور والغياب'),
+    ...NOTIFICATION_CONFIG[NOTIFICATION_TYPES.ATTENDANCE],
+  },
+  {
+    value: NOTIFICATION_TYPES.EXAM,
+    label: tr(t, 'notifications.types.exam', 'اختبار وتقييم'),
+    ...NOTIFICATION_CONFIG[NOTIFICATION_TYPES.EXAM],
+  },
+  {
+    value: NOTIFICATION_TYPES.BADGE,
+    label: tr(t, 'notifications.types.badge', 'شارة وإنجاز'),
+    ...NOTIFICATION_CONFIG[NOTIFICATION_TYPES.BADGE],
+  },
+  {
+    value: NOTIFICATION_TYPES.STREAK,
+    label: tr(t, 'notifications.types.streak', 'استمرارية المتابعة'),
+    ...NOTIFICATION_CONFIG[NOTIFICATION_TYPES.STREAK],
+  },
+  {
+    value: NOTIFICATION_TYPES.PAYMENT,
+    label: tr(t, 'notifications.types.payment', 'المدفوعات والاشتراكات'),
+    ...NOTIFICATION_CONFIG[NOTIFICATION_TYPES.PAYMENT],
+  },
+  {
+    value: NOTIFICATION_TYPES.CERTIFICATE,
+    label: tr(t, 'notifications.types.certificate', 'شهادة وإجازة'),
+    ...NOTIFICATION_CONFIG[NOTIFICATION_TYPES.CERTIFICATE],
+  },
+  {
+    value: NOTIFICATION_TYPES.SYSTEM_ALERT,
+    label: tr(t, 'notifications.types.systemAlert', 'تنبيه النظام'),
+    ...NOTIFICATION_CONFIG[NOTIFICATION_TYPES.SYSTEM_ALERT],
+  },
+  {
+    value: NOTIFICATION_TYPES.ANNOUNCEMENT,
+    label: tr(t, 'notifications.types.announcement', 'إعلان عام'),
+    ...NOTIFICATION_CONFIG[NOTIFICATION_TYPES.ANNOUNCEMENT],
+  },
+  {
+    value: NOTIFICATION_TYPES.MESSAGE,
+    label: tr(t, 'notifications.types.message', 'رسالة'),
+    ...NOTIFICATION_CONFIG[NOTIFICATION_TYPES.MESSAGE],
+  },
+  {
+    value: NOTIFICATION_TYPES.GENERAL,
+    label: tr(t, 'notifications.types.general', 'عام'),
+    ...NOTIFICATION_CONFIG[NOTIFICATION_TYPES.GENERAL],
+  },
+];
+
+export const getNotificationTypeLabel = (type, t) => {
+  const found = getNotificationTypeOptions(t).find((item) => item.value === type);
+  return found ? found.label : type || '';
 };
