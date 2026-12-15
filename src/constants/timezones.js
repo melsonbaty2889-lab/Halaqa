@@ -41,3 +41,10 @@ export const getTimezoneOptions = (t) => [
     label: tr(t, 'timezones.newYork', 'نيويورك، الولايات المتحدة (UTC-5 / UTC-4)')
   }
 ];
+
+export const getTimezoneLabel = (value, t) => {
+  const found = getTimezoneOptions(t).find((item) => item.value === value);
+  return found ? found.label : value || '';
+};
+
+export default getTimezoneOptions;
