@@ -1075,6 +1075,8 @@
     "active": "الحلقات النشطة",
     "add_new": "إنشاء حلقة جديدة",
     "all_status": "حالة الحلقة",
+    "curriculumLabel": "المنهج المعتمد للحلقة",
+    "curriculumPlaceholder": "اختر المنهج (اختياري)...",
     "filter_status_title": "حالة الحلقة",
     "no_active_halaqas": "لا توجد حلقات نشطة حالياً.",
     "no_archived_halaqas": "لا توجد حلقات مؤرشفة.",

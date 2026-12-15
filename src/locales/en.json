@@ -894,6 +894,8 @@
     "active": "Active Halaqat",
     "add_new": "Create New Halaqa",
     "all_status": "All Halaqat",
+    "curriculumLabel": "المنهج المعتمد للحلقة",
+    "curriculumPlaceholder": "اختر المنهج (اختياري)...",
     "filter_status_title": "Halaqa Status",
     "no_active_halaqas": "No active halaqat currently.",
     "no_archived_halaqas": "No archived halaqat.",
