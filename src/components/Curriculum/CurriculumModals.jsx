@@ -100,7 +100,7 @@ export default function CurriculumModals({
               }
               placeholder={t(
                 'curriculum.modal.namePlaceholder',
-                'مثال: منهج حفظ القرآن أو شرح متن علمي'
+                'مثال: منهج دراسي أو مسار تعليمي'
               )}
               className={UI.input}
               required
@@ -160,7 +160,7 @@ export default function CurriculumModals({
         <form onSubmit={onSaveLevel} className="space-y-4" dir={dir}>
           <div>
             <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-              {t('curriculum.addModal.label', 'اسم المستوى أو المنهج')}
+              {t('curriculum.addModal.label', 'اسم المستوى أو المرحلة')}
             </label>
             <input
               type="text"
@@ -170,7 +170,7 @@ export default function CurriculumModals({
               }
               placeholder={t(
                 'curriculum.addModal.placeholder',
-                'مثال: المستوى الأول - جزء عم'
+                'مثال: المستوى الأول أو الوحدة الأولى'
               )}
               className={UI.input}
               required
@@ -234,7 +234,7 @@ export default function CurriculumModals({
         <form onSubmit={onSaveItem} className="space-y-4" dir={dir}>
           <div>
             <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-              {t('curriculum.items.titleLabel', 'عنوان العنصر أو الدرس')}
+              {t('curriculum.items.titleLabel', 'عنوان العنصر')}
             </label>
             <input
               type="text"
@@ -247,7 +247,7 @@ export default function CurriculumModals({
               }
               placeholder={t(
                 'curriculum.items.titlePlaceholder',
-                'مثال: سورة النبأ أو الفصل الأول'
+                'مثال: وحدة دراسية أو مادة تعليمية'
               )}
               className={UI.input}
               required
@@ -284,7 +284,7 @@ export default function CurriculumModals({
 
             <div>
               <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-                {t('curriculum.items.duration', 'المدة التقديرية (دقيقة)')}
+                {t('curriculum.items.durationOptional', 'المدة التقديرية بالدقائق (اختياري)')}
               </label>
               <input
                 type="number"
@@ -305,7 +305,7 @@ export default function CurriculumModals({
             <div className="p-3 rounded-xl bg-semantic-surfaceInput/60 border border-semantic-borderInput grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
-                  {t('curriculum.items.surahNumber', 'رقم السورة')}
+                  {t('curriculum.items.surahNumberOptional', 'رقم السورة (اختياري)')}
                 </label>
                 <input
                   type="number"
@@ -324,7 +324,7 @@ export default function CurriculumModals({
 
               <div>
                 <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
-                  {t('curriculum.items.fromAyah', 'من آية')}
+                  {t('curriculum.items.fromAyahOptional', 'من آية (اختياري)')}
                 </label>
                 <input
                   type="number"
@@ -342,7 +342,7 @@ export default function CurriculumModals({
 
               <div>
                 <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
-                  {t('curriculum.items.toAyah', 'إلى آية')}
+                  {t('curriculum.items.toAyahOptional', 'إلى آية (اختياري)')}
                 </label>
                 <input
                   type="number"
@@ -364,7 +364,7 @@ export default function CurriculumModals({
             <div className="p-3 rounded-xl bg-semantic-surfaceInput/60 border border-semantic-borderInput grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div className="sm:col-span-2">
                 <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
-                  {t('curriculum.items.bookName', 'اسم الكتاب / المرجع')}
+                  {t('curriculum.items.bookNameOptional', 'اسم الكتاب أو المرجع (اختياري)')}
                 </label>
                 <input
                   type="text"
@@ -381,7 +381,7 @@ export default function CurriculumModals({
 
               <div>
                 <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
-                  {t('curriculum.items.chapterNumber', 'رقم الباب/الفصل')}
+                  {t('curriculum.items.chapterNumberOptional', 'رقم الباب أو الجزء (اختياري)')}
                 </label>
                 <input
                   type="number"
@@ -400,7 +400,7 @@ export default function CurriculumModals({
               <div className="grid grid-cols-2 gap-1.5">
                 <div>
                   <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
-                    {t('curriculum.items.fromPage', 'من ص')}
+                    {t('curriculum.items.fromPageOptional', 'من صفحة (اختياري)')}
                   </label>
                   <input
                     type="number"
@@ -417,7 +417,7 @@ export default function CurriculumModals({
                 </div>
                 <div>
                   <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
-                    {t('curriculum.items.toPage', 'إلى ص')}
+                    {t('curriculum.items.toPageOptional', 'إلى صفحة (اختياري)')}
                   </label>
                   <input
                     type="number"
@@ -501,7 +501,7 @@ export default function CurriculumModals({
             )}
             {selectedItemInfo.item.book_name && (
               <p className="text-semantic-textSecondary m-0">
-                {t('curriculum.items.bookName', 'اسم الكتاب / المرجع')}:{' '}
+                {t('curriculum.items.bookName', 'اسم الكتاب أو المرجع')}:{' '}
                 <span className="text-semantic-textPrimary">
                   {selectedItemInfo.item.book_name}
                 </span>
@@ -518,7 +518,7 @@ export default function CurriculumModals({
             )}
             {selectedItemInfo.item.estimated_duration && (
               <p className="text-semantic-textSecondary m-0">
-                {t('curriculum.items.duration', 'المدة التقديرية (دقيقة)')}:{' '}
+                {t('curriculum.items.duration', 'المدة التقديرية بالدقائق')}:{' '}
                 <span className="font-mono text-semantic-textPrimary">
                   {selectedItemInfo.item.estimated_duration}
                 </span>
