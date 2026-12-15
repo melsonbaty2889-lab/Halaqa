@@ -245,7 +245,7 @@ export default function CurriculumStructure({
                                   {itemTitle}
                                 </span>
                                 <span className="block text-[10px] text-semantic-textMuted font-mono truncate">
-                                  {item.content_type || 'text'}
+                                  {item.content_type || 'quran'}
                                   {item.surah_number ? ` · S${item.surah_number}` : ''}
                                   {item.from_ayah || item.to_ayah
                                     ? ` (${item.from_ayah || ''}-${item.to_ayah || ''})`
