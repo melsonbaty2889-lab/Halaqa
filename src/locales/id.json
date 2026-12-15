@@ -658,6 +658,13 @@
       "islamic": "العلوم الشرعية",
       "quran": "القرآن الكريم والتجويد"
     },
+    "contentTypes": {
+      "audio": "صوتي / تلاوة (audio)",
+      "book": "كتاب / مرجع (book)",
+      "quran": "قرآن كريم (quran)",
+      "text": "نص / درس (text)",
+      "video": "مرئي / فيديو (video)"
+    },
     "emptyStudents": "لا يوجد طلاب مرتبطون بالأكاديمية حالياً",
     "errors": {
       "deleteItemFailed": "تعذر حذف عنصر المنهج.",
