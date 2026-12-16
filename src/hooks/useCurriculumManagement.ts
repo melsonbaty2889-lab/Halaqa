@@ -3,6 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 
 export type TranslateFn = (key: string, fallback?: string) => string;
+export type CurriculumSourceType = 'structured' | 'file';
+export type CurriculumScopeType = 'academy_private' | 'academy_general';
 
 export interface UseCurriculumManagementProps {
   academyId?: string | null;
@@ -26,7 +28,17 @@ export interface CurriculumItemFormValues {
   estimated_duration: string | number;
 }
 
+export interface SaveCurriculumParams {
+  mode: 'create' | 'rename';
+  title: string;
+  category?: string;
+  sourceType?: CurriculumSourceType;
+  curriculumScope?: CurriculumScopeType;
+  file?: File | null;
+}
+
 const SUPPORTED_LANGS = ['ar', 'en', 'fr', 'tr', 'ur', 'id'] as const;
+const CURRICULA_BUCKET = 'documents';
 
 export const toSafeText = (val: unknown, lang = 'ar'): string => {
   if (val === null || val === undefined) return '';
@@ -76,6 +88,11 @@ const parseNullableInt = (val: unknown): number | null => {
   if (val === '' || val === null || val === undefined) return null;
   const num = Number(val);
   return Number.isNaN(num) ? null : Math.trunc(num);
+};
+
+const sanitizeStorageFileName = (fileName: string): string => {
+  const cleaned = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+  return cleaned || 'curriculum-file';
 };
 
 export default function useCurriculumManagement({
@@ -205,14 +222,48 @@ export default function useCurriculumManagement({
       try {
         const { data: curriculaRows, error } = await supabase
           .from('curricula')
-          .select('id, academy_id, title, category, is_active, created_at')
+          .select(`
+            id,
+            academy_id,
+            title,
+            category,
+            is_active,
+            created_at,
+            file_id,
+            source_type,
+            curriculum_scope
+          `)
           .eq('academy_id', academyId)
           .order('created_at', { ascending: true });
 
         if (error) throw error;
 
-        const list = (Array.isArray(curriculaRows) ? curriculaRows : []).map((c: any) => ({
+        const rawList = Array.isArray(curriculaRows) ? curriculaRows : [];
+        const fileIds = Array.from(
+          new Set(rawList.map((c: any) => c.file_id).filter(Boolean))
+        );
+
+        let filesById: Record<string, any> = {};
+        if (fileIds.length > 0) {
+          const { data: filesRows, error: filesError } = await supabase
+            .from('files')
+            .select('id, file_url, file_name, file_size, mime_type, bucket_name')
+            .in('id', fileIds)
+            .eq('academy_id', academyId);
+
+          if (filesError) throw filesError;
+
+          filesById = (filesRows || []).reduce((acc: Record<string, any>, f: any) => {
+            acc[f.id] = f;
+            return acc;
+          }, {});
+        }
+
+        const list = rawList.map((c: any) => ({
           ...c,
+          source_type: c.source_type || 'structured',
+          curriculum_scope: c.curriculum_scope || 'academy_private',
+          file: c.file_id ? filesById[c.file_id] || null : null,
           displayTitle:
             toSafeText(c.title, normalizedLang) ||
             translate('curriculum.untitled', 'منهج بدون عنوان'),
@@ -276,18 +327,68 @@ export default function useCurriculumManagement({
       mode,
       title,
       category,
-    }: {
-      mode: 'create' | 'rename';
-      title: string;
-      category?: string;
-    }): Promise<boolean> => {
+      sourceType = 'structured',
+      curriculumScope = 'academy_private',
+      file = null,
+    }: SaveCurriculumParams): Promise<boolean> => {
       const cleanTitle = (title || '').trim();
       if (!cleanTitle || !academyId || saving) return false;
 
+      if (mode === 'create' && sourceType === 'file' && !file) {
+        showError(
+          translate('curriculum.errors.fileRequired', 'برجاء اختيار ملف قبل الحفظ.')
+        );
+        return false;
+      }
+
       setSaving(true);
       clearFeedback();
+
+      let uploadedStoragePath: string | null = null;
+      let createdFileId: string | null = null;
+
       try {
         if (mode === 'create') {
+          if (sourceType === 'file' && file) {
+            const { data: userData } = await supabase.auth.getUser();
+            const currentUserId = userData?.user?.id || null;
+
+            const safeName = sanitizeStorageFileName(file.name);
+            uploadedStoragePath = `curricula/${academyId}/${Date.now()}-${safeName}`;
+
+            const { error: uploadError } = await supabase.storage
+              .from(CURRICULA_BUCKET)
+              .upload(uploadedStoragePath, file, {
+                contentType: file.type || 'application/octet-stream',
+                upsert: false,
+              });
+
+            if (uploadError) throw uploadError;
+
+            const { data: publicUrlData } = supabase.storage
+              .from(CURRICULA_BUCKET)
+              .getPublicUrl(uploadedStoragePath);
+
+            const { data: fileRow, error: fileInsertError } = await supabase
+              .from('files')
+              .insert([
+                {
+                  academy_id: academyId,
+                  file_url: publicUrlData?.publicUrl || uploadedStoragePath,
+                  file_name: file.name,
+                  file_size: file.size,
+                  mime_type: file.type || 'application/octet-stream',
+                  bucket_name: CURRICULA_BUCKET,
+                  created_by: currentUserId,
+                },
+              ])
+              .select('id')
+              .single();
+
+            if (fileInsertError) throw fileInsertError;
+            createdFileId = fileRow.id;
+          }
+
           const { data: created, error } = await supabase
             .from('curricula')
             .insert([
@@ -296,12 +397,16 @@ export default function useCurriculumManagement({
                 title: buildLocalizedTitle(null, cleanTitle, normalizedLang),
                 category: category || 'quran',
                 is_active: true,
+                source_type: sourceType,
+                curriculum_scope: curriculumScope,
+                file_id: createdFileId,
               },
             ])
             .select('id')
             .single();
 
           if (error) throw error;
+
           invalidateCurriculaCache();
           await loadAllCurricula(created.id);
           setDataVersion((v) => v + 1);
@@ -323,22 +428,31 @@ export default function useCurriculumManagement({
             .update({
               title: updatedTitleJson,
               category: category || activeCurriculum.category || 'quran',
+              curriculum_scope: curriculumScope || activeCurriculum.curriculum_scope || 'academy_private',
             })
             .eq('id', activeCurriculum.id)
             .eq('academy_id', academyId);
 
           if (error) throw error;
+
           invalidateCurriculaCache();
           await loadAllCurricula(activeCurriculum.id);
           setDataVersion((v) => v + 1);
           showSuccess(
-            translate('curriculum.messages.curriculumRenamed', 'تم تحديث اسم المنهج بنجاح.')
+            translate('curriculum.messages.curriculumRenamed', 'تم تحديث بيانات المنهج بنجاح.')
           );
           return true;
         }
 
         return false;
       } catch (err: any) {
+        if (createdFileId) {
+          await supabase.from('files').delete().eq('id', createdFileId);
+        }
+        if (uploadedStoragePath) {
+          await supabase.storage.from(CURRICULA_BUCKET).remove([uploadedStoragePath]);
+        }
+
         showError(
           err?.message ||
             translate('curriculum.errors.saveCurriculumFailed', 'تعذر حفظ بيانات المنهج.')
