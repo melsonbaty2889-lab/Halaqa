@@ -1,0 +1,86 @@
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { FileText, ExternalLink } from 'lucide-react';
+import Card from '@/components/UI/Card';
+import Btn from '@/components/UI/Btn';
+import Badge from '@/components/UI/Badge';
+
+export default function CurriculumFileCard({
+  curriculum,
+  openingFile = false,
+  onOpenFile,
+  dir = 'rtl',
+}) {
+  const { t } = useTranslation();
+
+  if (!curriculum) return null;
+
+  const fileObj = curriculum.file || null;
+  const fileName =
+    fileObj?.file_name ||
+    t('curriculum.file.defaultName', 'ملف المنهج المرفق');
+  const scopeLabel =
+    (curriculum.curriculum_scope || 'academy_private') === 'academy_general'
+      ? t('curriculum.scopes.general', 'مرجع عام للأكاديمية')
+      : t('curriculum.scopes.private', 'خاص بالأكاديمية');
+
+  const formatFileSize = (bytes) => {
+    if (!bytes || Number.isNaN(Number(bytes))) return '';
+    const sizeInMb = Number(bytes) / (1024 * 1024);
+    if (sizeInMb >= 1) {
+      return `${sizeInMb.toFixed(1)} MB`;
+    }
+    const sizeInKb = Math.max(1, Math.round(Number(bytes) / 1024));
+    return `${sizeInKb} KB`;
+  };
+
+  const sizeLabel = formatFileSize(fileObj?.file_size);
+
+  return (
+    <Card
+      dir={dir}
+      className="w-full font-cairo text-semantic-textPrimary"
+      style={{ padding: 16 }}
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="p-2.5 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-semantic-actionPrimary shrink-0">
+            <FileText className="w-5 h-5" />
+          </div>
+
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-bold text-sm sm:text-base text-semantic-textPrimary m-0 truncate">
+                {curriculum.displayTitle}
+              </h3>
+              <Badge color="var(--color-text-secondary)" className="whitespace-nowrap">
+                {scopeLabel}
+              </Badge>
+            </div>
+
+            <p className="text-xs text-semantic-textSecondary m-0 truncate">
+              {fileName}
+              {sizeLabel ? ` • ${sizeLabel}` : ''}
+            </p>
+          </div>
+        </div>
+
+        {onOpenFile && (
+          <Btn
+            type="button"
+            variant="primary"
+            size="sm"
+            disabled={openingFile || !fileObj}
+            onClick={onOpenFile}
+            startIcon={<ExternalLink className="w-4 h-4 shrink-0" />}
+            className="whitespace-nowrap shrink-0"
+          >
+            {openingFile
+              ? t('curriculum.file.opening', 'جاري الفتح...')
+              : t('curriculum.file.open', 'فتح الملف')}
+          </Btn>
+        )}
+      </div>
+    </Card>
+  );
+}
