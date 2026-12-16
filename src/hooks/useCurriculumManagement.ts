@@ -6,6 +6,12 @@ export type TranslateFn = (key: string, fallback?: string) => string;
 export type CurriculumSourceType = 'structured' | 'file';
 export type CurriculumScopeType = 'academy_private' | 'academy_general';
 
+export interface PreviewDocumentPayload {
+  file_url: string;
+  file_name: string;
+  mime_type: string;
+}
+
 export interface UseCurriculumManagementProps {
   academyId?: string | null;
   currentLang?: string;
@@ -355,27 +361,35 @@ export default function useCurriculumManagement({
   );
 
   const openCurriculumFile = useCallback(
-    async (curriculum: any): Promise<boolean> => {
+    async (curriculum: any): Promise<PreviewDocumentPayload | null> => {
       const fileObj = curriculum?.file;
       if (!fileObj) {
         showError(
           translate('curriculum.errors.fileNotFound', 'لا يوجد ملف مرفق بهذا المنهج.')
         );
-        return false;
+        return null;
       }
 
+      const fileName =
+        fileObj.file_name ||
+        curriculum?.displayTitle ||
+        translate('curriculum.file.defaultName', 'ملف المنهج المرفق');
+      const mimeType = fileObj.mime_type || '';
       const bucketName = fileObj.bucket_name || STORAGE_BUCKET;
       const storagePath = extractStoragePath(fileObj.file_url);
 
       if (!storagePath) {
         if (fileObj.file_url) {
-          window.open(fileObj.file_url, '_blank', 'noopener,noreferrer');
-          return true;
+          return {
+            file_url: fileObj.file_url,
+            file_name: fileName,
+            mime_type: mimeType,
+          };
         }
         showError(
           translate('curriculum.errors.invalidPath', 'تعذر تحديد مسار الملف في التخزين.')
         );
-        return false;
+        return null;
       }
 
       setOpeningFile(true);
@@ -383,7 +397,7 @@ export default function useCurriculumManagement({
       try {
         const { data, error } = await supabase.storage
           .from(bucketName)
-          .createSignedUrl(storagePath, 60);
+          .createSignedUrl(storagePath, 300);
 
         if (error) throw error;
         if (!data?.signedUrl) {
@@ -392,14 +406,17 @@ export default function useCurriculumManagement({
           );
         }
 
-        window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
-        return true;
+        return {
+          file_url: data.signedUrl,
+          file_name: fileName,
+          mime_type: mimeType,
+        };
       } catch (err: any) {
         showError(
           err?.message ||
             translate('curriculum.errors.openFileFailed', 'حدث خطأ أثناء فتح الملف.')
         );
-        return false;
+        return null;
       } finally {
         setOpeningFile(false);
       }
