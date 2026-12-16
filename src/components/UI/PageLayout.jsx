@@ -73,9 +73,9 @@ export default function PageLayout({
       {/* 3. شريط البحث والفلترة الموحد */}
       {!hideToolbar && (
         <div className="bg-semantic-surfaceCard/60 p-3 sm:p-4 rounded-2xl border border-semantic-borderCard space-y-3 shadow-md relative z-20">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
             {onSearchChange && (
-              <div className="relative w-full col-span-2 md:col-span-1 z-10">
+              <div className="relative w-full md:col-span-2 z-10">
                 <input
                   type="text"
                   value={searchQuery}
@@ -86,7 +86,11 @@ export default function PageLayout({
               </div>
             )}
 
-            {filtersChildren}
+            {filtersChildren && (
+              <div className="w-full md:col-span-2">
+                {filtersChildren}
+              </div>
+            )}
           </div>
 
           {/* سطر التذييل الموحد القياسي بنسبة 100% لجميع الشاشات */}
@@ -143,4 +147,4 @@ export default function PageLayout({
       )}
     </div>
   );
-                           }
+}
