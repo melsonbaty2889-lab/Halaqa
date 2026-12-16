@@ -489,6 +489,7 @@
     "unarchive": "إلغاء الأرشفة",
     "unknown": "غير معروف",
     "unspecified": "غير محدد",
+    "update": "تحديث",
     "upload": "رفع",
     "uploading": "جاري الرفع...",
     "user": "مستخدم",
@@ -590,6 +591,25 @@
       "empty": "لا يوجد تقدم مسجل لهذا الطالب بعد",
       "loading": "جاري تحميل البيانات...",
       "title": "مستوى التقدم في المنهج"
+    },
+    "questions": {
+      "addOption": "إضافة خيار",
+      "addQuestion": "إضافة سؤال",
+      "correctAnswerLabel": "الإجابة الصحيحة",
+      "empty": "لا توجد أسئلة مضافة لهذا العنصر بعد.",
+      "falseLabel": "خطأ",
+      "manageTitle": "إدارة أسئلة العنصر",
+      "optionLabel": "خيار",
+      "optionsLabel": "الخيارات",
+      "pointsLabel": "الدرجة",
+      "pts": "درجة",
+      "textLabel": "نص السؤال",
+      "trueLabel": "صح",
+      "typeLabel": "نوع السؤال",
+      "types": {
+        "multipleChoice": "اختيار من متعدد",
+        "trueFalse": "صح أو خطأ"
+      }
     },
     "scopes": {
       "general": "مرجع عام للأكاديمية",
