@@ -41,11 +41,13 @@ export default function CurriculumManagement({
     levels,
     loading,
     saving,
+    openingFile,
     feedback,
     clearFeedback,
     showError,
     selectCurriculum,
     loadAllCurricula,
+    openCurriculumFile,
     saveCurriculum,
     saveLevel,
     deleteLevel,
@@ -305,7 +307,7 @@ export default function CurriculumManagement({
 
   const activeSourceLabel =
     activeCurriculum?.source_type === 'file'
-      ? t('curriculum.sourceTypes.file', 'ملف جاهز')
+      ? t('curriculum.sourceTypes.file', 'ملف جاهز (كتاب أو ملف صوتي أو مستند أو صورة)')
       : t('curriculum.sourceTypes.structured', 'مستويات ودروس');
 
   return (
@@ -454,15 +456,19 @@ export default function CurriculumManagement({
               {activeCurriculum && (
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   {activeCurriculum.file?.file_url && (
-                    <a
-                      href={activeCurriculum.file.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => openCurriculumFile(activeCurriculum)}
+                      disabled={openingFile}
                       className={`${UI.btnPrimary} w-auto px-3 py-2 text-xs whitespace-nowrap inline-flex items-center gap-1.5`}
                     >
                       <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t('curriculum.file.open', 'فتح الملف')}</span>
-                    </a>
+                      <span>
+                        {openingFile
+                          ? t('curriculum.file.opening', 'جاري الفتح...')
+                          : t('curriculum.file.open', 'فتح الملف')}
+                      </span>
+                    </button>
                   )}
 
                   <button
