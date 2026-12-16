@@ -12,6 +12,8 @@ import {
 import CurriculumFileCard from './CurriculumFileCard';
 import CurriculumStructure from './CurriculumStructure';
 import CurriculumModals, { EMPTY_ITEM_FORM } from './CurriculumModals';
+import CurriculumQuestionsModal from './CurriculumQuestionsModal';
+import CurriculumQuizModal from './CurriculumQuizModal';
 import {
   BookOpen,
   Pencil,
@@ -22,6 +24,7 @@ import {
 
 export default function CurriculumManagement({
   academyId,
+  studentId = null,
   isRtl: isRtlProp,
 }) {
   const { t, i18n } = useTranslation();
@@ -64,6 +67,8 @@ export default function CurriculumManagement({
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [previewDoc, setPreviewDoc] = useState(null);
+  const [questionsTarget, setQuestionsTarget] = useState(null);
+  const [quizTarget, setQuizTarget] = useState(null);
 
   const [curriculumModal, setCurriculumModal] = useState({
     open: false,
@@ -452,6 +457,8 @@ export default function CurriculumManagement({
               onDeleteItem={deleteItem}
               onReorderItem={reorderItem}
               onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
+              onManageQuestions={(item, level) => setQuestionsTarget({ item, level })}
+              onTakeQuiz={(item, level) => setQuizTarget({ item, level })}
               dir={isRtl ? 'rtl' : 'ltr'}
             />
           )}
@@ -463,6 +470,24 @@ export default function CurriculumManagement({
         onClose={() => setPreviewDoc(null)}
         t={t}
         dir={isRtl ? 'rtl' : 'ltr'}
+      />
+
+      <CurriculumQuestionsModal
+        isOpen={Boolean(questionsTarget?.item?.id)}
+        onClose={() => setQuestionsTarget(null)}
+        item={questionsTarget?.item || null}
+        academyId={academyId}
+        isRtl={isRtl}
+      />
+
+      <CurriculumQuizModal
+        isOpen={Boolean(quizTarget?.item?.id)}
+        onClose={() => setQuizTarget(null)}
+        item={quizTarget?.item || null}
+        passingScore={quizTarget?.level?.passing_score ?? 70}
+        studentId={studentId}
+        academyId={academyId}
+        isRtl={isRtl}
       />
 
       <CurriculumModals
