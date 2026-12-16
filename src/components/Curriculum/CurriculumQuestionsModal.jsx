@@ -1,6 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Pencil, Trash2, HelpCircle, CheckCircle2, X } from 'lucide-react';
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  HelpCircle,
+  CheckCircle2,
+  X,
+  Copy,
+} from 'lucide-react';
 import { UI } from '@/theme/styles';
 import Modal from '@/components/UI/Modal';
 import Select from '@/components/UI/Select';
@@ -189,13 +197,16 @@ export default function CurriculumQuestionsModal({
     });
   };
 
-  const handleEditQuestion = (q) => {
+  const hydrateFormFromQuestion = (q, asDuplicate = false) => {
     setStatusNotice('');
+    const targetId = asDuplicate ? null : q.id;
+    const baseText = q.displayText || '';
+
     if (q.question_type === 'true_false') {
       setForm({
-        id: q.id,
+        id: targetId,
         questionType: 'true_false',
-        questionText: q.displayText || '',
+        questionText: baseText,
         options: createDefaultOptions(),
         correctAnswer: String(q.correct_answer || 'true'),
         points: q.points || 1,
@@ -205,22 +216,35 @@ export default function CurriculumQuestionsModal({
 
     const existingOpts = Array.isArray(q.formattedOptions) ? q.formattedOptions : [];
     const padded = existingOpts.map((o, idx) => ({
-      id: String(o.id ?? `opt_${idx + 1}`),
+      id: asDuplicate ? `opt_${idx + 1}` : String(o.id ?? `opt_${idx + 1}`),
       label: o.label || '',
     }));
     while (padded.length < 2) {
       padded.push({ id: `opt_${padded.length + 1}`, label: '' });
     }
 
+    const matchedIdx = existingOpts.findIndex(
+      (o, idx) => String(o.id ?? `opt_${idx + 1}`) === String(q.correct_answer)
+    );
+    const resolvedCorrect = asDuplicate
+      ? matchedIdx >= 0
+        ? padded[matchedIdx].id
+        : padded[0]?.id || 'opt_1'
+      : String(q.correct_answer || padded[0]?.id || 'opt_1');
+
     setForm({
-      id: q.id,
+      id: targetId,
       questionType: 'multiple_choice',
-      questionText: q.displayText || '',
+      questionText: baseText,
       options: padded,
-      correctAnswer: String(q.correct_answer || padded[0]?.id || 'opt_1'),
+      correctAnswer: resolvedCorrect,
       points: q.points || 1,
     });
   };
+
+  const handleEditQuestion = (q) => hydrateFormFromQuestion(q, false);
+
+  const handleDuplicateQuestion = (q) => hydrateFormFromQuestion(q, true);
 
   const handleDeleteQuestion = async (questionId) => {
     if (!questionId || saving) return;
@@ -498,6 +522,15 @@ export default function CurriculumQuestionsModal({
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleDuplicateQuestion(q)}
+                    disabled={saving}
+                    className={`${UI.btnSecondary} w-auto p-1.5 text-xs`}
+                    title={t('curriculum.questions.duplicate', 'تكرار السؤال')}
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleEditQuestion(q)}
