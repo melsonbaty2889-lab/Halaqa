@@ -74,7 +74,6 @@ export default function CurriculumModals({
 
   return (
     <>
-      {/* Modal: Create / Rename Curriculum */}
       <Modal
         open={Boolean(curriculumModal?.open)}
         onClose={() => {
@@ -127,14 +126,14 @@ export default function CurriculumModals({
                 setCurriculumModal((prev) => ({ ...prev, open: false }))
               }
               disabled={saving}
-              className={`${UI.btnSecondary} w-auto px-4 py-2 text-xs`}
+              className={`${UI.btnSecondary} w-auto px-4 py-2 text-xs whitespace-nowrap`}
             >
               {t('common.cancel', 'إلغاء')}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className={`${UI.btnPrimary} w-auto px-4 py-2 text-xs`}
+              className={`${UI.btnPrimary} w-auto px-4 py-2 text-xs whitespace-nowrap`}
             >
               {saving
                 ? t('common.saving', 'جاري الحفظ...')
@@ -144,7 +143,6 @@ export default function CurriculumModals({
         </form>
       </Modal>
 
-      {/* Modal: Create / Rename Level */}
       <Modal
         open={Boolean(levelModal?.open)}
         onClose={() => {
@@ -201,14 +199,14 @@ export default function CurriculumModals({
               type="button"
               onClick={() => setLevelModal((prev) => ({ ...prev, open: false }))}
               disabled={saving}
-              className={`${UI.btnSecondary} w-auto px-4 py-2 text-xs`}
+              className={`${UI.btnSecondary} w-auto px-4 py-2 text-xs whitespace-nowrap`}
             >
               {t('common.cancel', 'إلغاء')}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className={`${UI.btnPrimary} w-auto px-4 py-2 text-xs`}
+              className={`${UI.btnPrimary} w-auto px-4 py-2 text-xs whitespace-nowrap`}
             >
               {saving
                 ? t('common.saving', 'جاري الحفظ...')
@@ -218,7 +216,6 @@ export default function CurriculumModals({
         </form>
       </Modal>
 
-      {/* Modal: Create / Edit Curriculum Item */}
       <Modal
         open={Boolean(itemModal?.open)}
         onClose={() => {
@@ -443,14 +440,14 @@ export default function CurriculumModals({
                 setItemModal({ open: false, form: { ...EMPTY_ITEM_FORM } })
               }
               disabled={saving}
-              className={`${UI.btnSecondary} w-auto px-4 py-2 text-xs`}
+              className={`${UI.btnSecondary} w-auto px-4 py-2 text-xs whitespace-nowrap`}
             >
               {t('common.cancel', 'إلغاء')}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className={`${UI.btnPrimary} w-auto px-4 py-2 text-xs`}
+              className={`${UI.btnPrimary} w-auto px-4 py-2 text-xs whitespace-nowrap`}
             >
               {saving
                 ? t('common.saving', 'جاري الحفظ...')
@@ -460,7 +457,6 @@ export default function CurriculumModals({
         </form>
       </Modal>
 
-      {/* Modal: Item Details on Select */}
       <Modal
         open={Boolean(selectedItemInfo)}
         onClose={onCloseSelectedItem}
@@ -528,7 +524,7 @@ export default function CurriculumModals({
               <button
                 type="button"
                 onClick={onCloseSelectedItem}
-                className={`${UI.btnPrimary} w-auto px-4 py-2 text-xs`}
+                className={`${UI.btnPrimary} w-auto px-4 py-2 text-xs whitespace-nowrap`}
               >
                 {t('common.close', 'إغلاق')}
               </button>
