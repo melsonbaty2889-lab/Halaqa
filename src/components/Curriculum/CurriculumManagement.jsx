@@ -15,7 +15,9 @@ import {
   Pencil,
   CheckCircle2,
   AlertCircle,
-  X
+  X,
+  ExternalLink,
+  FileText,
 } from 'lucide-react';
 
 export default function CurriculumManagement({
@@ -59,12 +61,16 @@ export default function CurriculumManagement({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [scopeFilter, setScopeFilter] = useState('all');
 
   const [curriculumModal, setCurriculumModal] = useState({
     open: false,
     mode: 'create',
     title: '',
     category: 'quran',
+    sourceType: 'structured',
+    curriculumScope: 'academy_private',
+    file: null,
   });
 
   const [levelModal, setLevelModal] = useState({
@@ -84,14 +90,16 @@ export default function CurriculumManagement({
 
   const stats = useMemo(() => {
     const totalCurricula = curricula.length;
-    const activeCurricula = curricula.filter((c) => c && c.is_active !== false).length;
+    const generalCurricula = curricula.filter(
+      (c) => c && (c.curriculum_scope || 'academy_private') === 'academy_general'
+    ).length;
     const totalLevels = levels.length;
     const totalItems = levels.reduce(
       (sum, lvl) =>
         sum + (lvl.items_count ?? (Array.isArray(lvl.items) ? lvl.items.length : 0)),
       0
     );
-    return { totalCurricula, activeCurricula, totalLevels, totalItems };
+    return { totalCurricula, generalCurricula, totalLevels, totalItems };
   }, [curricula, levels]);
 
   const filteredCurricula = useMemo(
@@ -103,9 +111,11 @@ export default function CurriculumManagement({
         const matchesSearch = !q || titleStr.includes(q);
         const matchesCategory =
           categoryFilter === 'all' || (c.category || 'quran') === categoryFilter;
-        return matchesSearch && matchesCategory;
+        const itemScope = c.curriculum_scope || 'academy_private';
+        const matchesScope = scopeFilter === 'all' || itemScope === scopeFilter;
+        return matchesSearch && matchesCategory && matchesScope;
       }),
-    [curricula, searchQuery, categoryFilter]
+    [curricula, searchQuery, categoryFilter, scopeFilter]
   );
 
   const curriculumOptions = useMemo(
@@ -125,12 +135,27 @@ export default function CurriculumManagement({
     [t]
   );
 
+  const scopeFilterOptions = useMemo(
+    () => [
+      { label: t('curriculum.scopes.all', 'الكل (خاص وعام)'), value: 'all' },
+      { label: t('curriculum.scopes.private', 'خاص بالأكاديمية'), value: 'academy_private' },
+      {
+        label: t('curriculum.scopes.general', 'كتاب أو مرجع عام للأكاديمية'),
+        value: 'academy_general',
+      },
+    ],
+    [t]
+  );
+
   const hasActiveFilters =
-    Boolean((searchQuery || '').trim()) || categoryFilter !== 'all';
+    Boolean((searchQuery || '').trim()) ||
+    categoryFilter !== 'all' ||
+    scopeFilter !== 'all';
 
   const resetFilters = useCallback(() => {
     setSearchQuery('');
     setCategoryFilter('all');
+    setScopeFilter('all');
   }, []);
 
   const openCreateCurriculumModal = useCallback(() => {
@@ -139,8 +164,11 @@ export default function CurriculumManagement({
       mode: 'create',
       title: '',
       category: categoryFilter !== 'all' ? categoryFilter : 'quran',
+      sourceType: 'structured',
+      curriculumScope: scopeFilter !== 'all' ? scopeFilter : 'academy_private',
+      file: null,
     });
-  }, [categoryFilter]);
+  }, [categoryFilter, scopeFilter]);
 
   const openRenameCurriculumModal = useCallback(() => {
     if (!activeCurriculum) return;
@@ -149,6 +177,9 @@ export default function CurriculumManagement({
       mode: 'rename',
       title: toSafeText(activeCurriculum.title, currentLang) || activeCurriculum.displayTitle,
       category: activeCurriculum.category || 'quran',
+      sourceType: activeCurriculum.source_type || 'structured',
+      curriculumScope: activeCurriculum.curriculum_scope || 'academy_private',
+      file: null,
     });
   }, [activeCurriculum, currentLang]);
 
@@ -159,9 +190,12 @@ export default function CurriculumManagement({
         mode: curriculumModal.mode,
         title: curriculumModal.title,
         category: curriculumModal.category,
+        sourceType: curriculumModal.sourceType,
+        curriculumScope: curriculumModal.curriculumScope,
+        file: curriculumModal.file,
       });
       if (ok) {
-        setCurriculumModal((prev) => ({ ...prev, open: false }));
+        setCurriculumModal((prev) => ({ ...prev, open: false, file: null }));
       }
     },
     [saveCurriculum, curriculumModal]
@@ -172,7 +206,7 @@ export default function CurriculumManagement({
       showError(
         t(
           'curriculum.errors.noCurriculumSelected',
-          'يرجى اختيار أو إنشاء منهج أولاً قبل إضافة مستوى.'
+          'يرجى اختيار أو إضافة منهج أولاً قبل إضافة مستوى.'
         )
       );
       return;
@@ -264,27 +298,37 @@ export default function CurriculumManagement({
     [saveItem, itemModal.form]
   );
 
+  const activeScopeLabel =
+    (activeCurriculum?.curriculum_scope || 'academy_private') === 'academy_general'
+      ? t('curriculum.scopes.general', 'كتاب أو مرجع عام للأكاديمية')
+      : t('curriculum.scopes.private', 'خاص بالأكاديمية');
+
+  const activeSourceLabel =
+    activeCurriculum?.source_type === 'file'
+      ? t('curriculum.sourceTypes.file', 'ملف جاهز')
+      : t('curriculum.sourceTypes.structured', 'مستويات ودروس');
+
   return (
     <>
       <PageLayout
-        title={t('curriculum.pageTitle', 'إدارة المناهج والمستويات')}
-        subtitle={t('curriculum.pageSubtitle', 'تنظيم المناهج الدراسية والمستويات والعناصر التعليمية')}
+        title={t('curriculum.pageTitle', 'إدارة المناهج والكتب')}
+        subtitle={t('curriculum.pageSubtitle', 'تنظيم المناهج الخاصة والكتب والمراجع العامة داخل الأكاديمية')}
         icon={BookOpen}
         actionButtonText={t('curriculum.picker.create', 'منهج جديد')}
         onActionButtonClick={openCreateCurriculumModal}
         statsGrid={
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
             <div
-              onClick={() => setCategoryFilter('all')}
+              onClick={() => setScopeFilter('all')}
               className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
-                categoryFilter === 'all'
+                scopeFilter === 'all'
                   ? 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary'
                   : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
               }`}
             >
               <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-actionPrimary" />
               <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
-                {t('curriculum.stats.totalCurricula', 'إجمالي المناهج')}
+                {t('curriculum.stats.totalCurricula', 'إجمالي المناهج والكتب')}
               </p>
               <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
                 {stats.totalCurricula}
@@ -292,26 +336,30 @@ export default function CurriculumManagement({
             </div>
 
             <div
-              onClick={() => setCategoryFilter('quran')}
+              onClick={() =>
+                setScopeFilter((prev) =>
+                  prev === 'academy_general' ? 'all' : 'academy_general'
+                )
+              }
               className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
-                categoryFilter === 'quran'
+                scopeFilter === 'academy_general'
                   ? 'border-semantic-success ring-1 ring-semantic-success'
                   : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
               }`}
             >
               <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-success" />
               <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
-                {t('curriculum.categories.quranShort', 'القرآن والتجويد')}
+                {t('curriculum.stats.generalBooks', 'كتب ومراجع عامة')}
               </p>
               <p className="text-base sm:text-xl font-bold text-semantic-success mt-1">
-                {curricula.filter((c) => (c.category || 'quran') === 'quran').length}
+                {stats.generalCurricula}
               </p>
             </div>
 
             <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
               <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-warning" />
               <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
-                {t('curriculum.stats.levels', 'مستويات المنهج')}
+                {t('curriculum.stats.levels', 'المستويات')}
               </p>
               <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">
                 {stats.totalLevels}
@@ -321,7 +369,7 @@ export default function CurriculumManagement({
             <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
               <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-actionPrimary" />
               <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
-                {t('curriculum.stats.items', 'عناصر المنهج')}
+                {t('curriculum.stats.items', 'الدروس والعناصر')}
               </p>
               <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
                 {stats.totalItems}
@@ -331,14 +379,21 @@ export default function CurriculumManagement({
         }
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        searchPlaceholder={t('curriculum.searchPlaceholder', 'ابحث باسم المنهج...')}
+        searchPlaceholder={t('curriculum.searchPlaceholder', 'ابحث باسم المنهج أو الكتاب...')}
         filtersChildren={
-          <div className="relative z-30 col-span-2 md:col-span-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 col-span-2 relative z-30">
             <Select
               value={categoryFilter}
               onChange={(val) => setCategoryFilter(val || 'all')}
               options={categoryOptions}
               placeholder={t('curriculum.categories.all', 'جميع التصنيفات')}
+              searchable={false}
+            />
+            <Select
+              value={scopeFilter}
+              onChange={(val) => setScopeFilter(val || 'all')}
+              options={scopeFilterOptions}
+              placeholder={t('curriculum.scopes.all', 'الكل (خاص وعام)')}
               searchable={false}
             />
           </div>
@@ -380,32 +435,66 @@ export default function CurriculumManagement({
             </div>
           )}
 
-          <div className={`${UI.card} p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3`}>
-            <div className="flex-1 min-w-0">
-              <Select
-                label={t('curriculum.picker.label', 'المنهج الدراسي النشط')}
-                value={selectedCurriculumId}
-                onChange={(val) => selectCurriculum(val || '')}
-                options={curriculumOptions}
-                placeholder={t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
-                noOptionsMessage={t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
-                disabled={loading || saving || curriculumOptions.length === 0}
-                dir={isRtl ? 'rtl' : 'ltr'}
-                t={t}
-              />
+          <div className={`${UI.card} p-4 space-y-3`}>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <Select
+                  label={t('curriculum.picker.label', 'المنهج أو الكتاب المحدد')}
+                  value={selectedCurriculumId}
+                  onChange={(val) => selectCurriculum(val || '')}
+                  options={curriculumOptions}
+                  placeholder={t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
+                  noOptionsMessage={t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
+                  disabled={loading || saving || curriculumOptions.length === 0}
+                  dir={isRtl ? 'rtl' : 'ltr'}
+                  t={t}
+                />
+              </div>
+
+              {activeCurriculum && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {activeCurriculum.file?.file_url && (
+                    <a
+                      href={activeCurriculum.file.file_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`${UI.btnPrimary} w-auto px-3 py-2 text-xs whitespace-nowrap inline-flex items-center gap-1.5`}
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('curriculum.file.open', 'فتح الملف')}</span>
+                    </a>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={openRenameCurriculumModal}
+                    disabled={saving}
+                    className={`${UI.btnSecondary} w-auto px-3 py-2 text-xs whitespace-nowrap`}
+                  >
+                    <Pencil className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('curriculum.picker.rename', 'تعديل البيانات')}</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {activeCurriculum && (
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={openRenameCurriculumModal}
-                  disabled={saving}
-                  className={`${UI.btnSecondary} w-auto px-3 py-2 text-xs whitespace-nowrap`}
-                >
-                  <Pencil className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t('curriculum.picker.rename', 'تعديل اسم المنهج')}</span>
-                </button>
+              <div className="pt-2 border-t border-semantic-borderCard flex flex-wrap items-center justify-between gap-2 text-xs text-semantic-textSecondary">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-lg bg-semantic-surfaceInput border border-semantic-borderCard font-semibold text-semantic-textPrimary">
+                    {activeScopeLabel}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-semantic-surfaceInput border border-semantic-borderCard">
+                    {activeSourceLabel}
+                  </span>
+                </div>
+
+                {activeCurriculum.file?.file_name && (
+                  <div className="flex items-center gap-1.5 text-semantic-textPrimary min-w-0">
+                    <FileText className="w-3.5 h-3.5 text-semantic-actionPrimary shrink-0" />
+                    <span className="truncate">{activeCurriculum.file.file_name}</span>
+                  </div>
+                )}
               </div>
             )}
           </div>
