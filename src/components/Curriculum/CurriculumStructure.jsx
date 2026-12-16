@@ -54,9 +54,8 @@ export default function CurriculumStructure({
       <Card
         dir={dir}
         className="w-full font-cairo text-semantic-textPrimary"
-        style={{ padding: isRtl ? '16px' : '16px' }}
+        style={{ padding: 16 }}
       >
-        {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-semantic-borderCard pb-3 mb-4">
           <div className="flex items-center gap-2 min-w-0">
             <BookOpen className="w-5 h-5 text-semantic-actionPrimary shrink-0" />
@@ -79,7 +78,6 @@ export default function CurriculumStructure({
           )}
         </div>
 
-        {/* Levels List */}
         <div className="flex flex-col gap-3">
           {levels.length === 0 ? (
             <EmptyState
@@ -221,7 +219,6 @@ export default function CurriculumStructure({
                     </div>
                   </div>
 
-                  {/* Items Grid */}
                   {Array.isArray(level.items) && level.items.length > 0 && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-3">
                       {level.items.map((item, itemIdx) => {
