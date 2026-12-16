@@ -16,11 +16,11 @@ export const getCurriculumCategoryOptions = (t) => [
 ];
 
 export const getCurriculumContentTypeOptions = (t) => [
-  { value: 'quran', label: tr(t, 'curriculum.contentTypes.quran', 'تلاوة / قرآن') },
-  { value: 'book', label: tr(t, 'curriculum.contentTypes.book', 'كتاب / مرجع') },
-  { value: 'audio', label: tr(t, 'curriculum.contentTypes.audio', 'صوتي / تلاوة') },
-  { value: 'video', label: tr(t, 'curriculum.contentTypes.video', 'مرئي / فيديو') },
-  { value: 'text', label: tr(t, 'curriculum.contentTypes.text', 'نص / درس') },
+  { value: 'quran', label: tr(t, 'curriculum.contentTypes.quran', 'قرآن وتلاوة') },
+  { value: 'book', label: tr(t, 'curriculum.contentTypes.book', 'كتاب أو مرجع') },
+  { value: 'audio', label: tr(t, 'curriculum.contentTypes.audio', 'مقطع صوتي') },
+  { value: 'video', label: tr(t, 'curriculum.contentTypes.video', 'مقطع مرئي') },
+  { value: 'text', label: tr(t, 'curriculum.contentTypes.text', 'نص أو درس') },
 ];
 
 export const getCurriculumItemTypeOptions = (t) => [
