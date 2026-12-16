@@ -27,6 +27,9 @@ export const EMPTY_ITEM_FORM = {
   estimated_duration: '',
 };
 
+const CURRICULUM_FILE_ACCEPT =
+  '.pdf,.doc,.docx,.ppt,.pptx,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov,.jpg,.jpeg,.png,.webp';
+
 export default function CurriculumModals({
   isRtl = true,
   saving = false,
@@ -249,7 +252,7 @@ export default function CurriculumModals({
                 </span>
                 <input
                   type="file"
-                  accept=".pdf,.doc,.docx,.ppt,.pptx,.mp3,.wav,.ogg,.m4a,.jpg,.jpeg,.png,.webp"
+                  accept={CURRICULUM_FILE_ACCEPT}
                   disabled={saving}
                   onChange={(e) =>
                     setCurriculumModal((prev) => ({
