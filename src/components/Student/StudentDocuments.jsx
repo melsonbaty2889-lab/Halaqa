@@ -7,7 +7,7 @@ import {
   Loader2, AlertTriangle, CheckCircle2, AlertCircle 
 } from 'lucide-react';
 import DocumentUploadModal from './DocumentUploadModal';
-import DocumentPreviewModal from './DocumentPreviewModal';
+import DocumentPreviewModal from '@/components/UI/DocumentPreviewModal';
 import Select from '@/components/UI/Select';
 import { useStudentDocuments } from '@/hooks/useStudentDocuments';
 
