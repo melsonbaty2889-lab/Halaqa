@@ -8,6 +8,7 @@ import {
   CURRICULUM_CATEGORY_OPTIONS,
   mapOptionsWithTranslation,
 } from '@/constants/curriculumOptions';
+import CurriculumFileCard from './CurriculumFileCard';
 import CurriculumStructure from './CurriculumStructure';
 import CurriculumModals, { EMPTY_ITEM_FORM } from './CurriculumModals';
 import {
@@ -16,8 +17,6 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
-  ExternalLink,
-  FileText,
 } from 'lucide-react';
 
 export default function CurriculumManagement({
@@ -91,8 +90,8 @@ export default function CurriculumManagement({
 
   const stats = useMemo(() => {
     const totalCurricula = curricula.length;
-    const generalCurricula = curricula.filter(
-      (c) => c && (c.curriculum_scope || 'academy_private') === 'academy_general'
+    const fileCurricula = curricula.filter(
+      (c) => c && c.source_type === 'file'
     ).length;
     const totalLevels = levels.length;
     const totalItems = levels.reduce(
@@ -100,7 +99,7 @@ export default function CurriculumManagement({
         sum + (lvl.items_count ?? (Array.isArray(lvl.items) ? lvl.items.length : 0)),
       0
     );
-    return { totalCurricula, generalCurricula, totalLevels, totalItems };
+    return { totalCurricula, fileCurricula, totalLevels, totalItems };
   }, [curricula, levels]);
 
   const filteredCurricula = useMemo(
@@ -159,7 +158,9 @@ export default function CurriculumManagement({
     setCurriculumModal({
       open: true,
       mode: 'rename',
-      title: toSafeText(activeCurriculum.title, currentLang) || activeCurriculum.displayTitle,
+      title:
+        toSafeText(activeCurriculum.title, currentLang) ||
+        activeCurriculum.displayTitle,
       category: activeCurriculum.category || 'quran',
       sourceType: activeCurriculum.source_type || 'structured',
       curriculumScope: activeCurriculum.curriculum_scope || 'academy_private',
@@ -254,7 +255,8 @@ export default function CurriculumManagement({
         form: {
           id: item.id,
           level_id: item.level_id || level.id,
-          titleText: toSafeText(item.title, currentLang) || item.displayTitle || '',
+          titleText:
+            toSafeText(item.title, currentLang) || item.displayTitle || '',
           item_type: item.item_type || 'lesson',
           content_type: item.content_type || 'quran',
           surah_number: item.surah_number ?? '',
@@ -282,23 +284,15 @@ export default function CurriculumManagement({
     [saveItem, itemModal.form]
   );
 
-  const activeScopeLabel =
-    (activeCurriculum?.curriculum_scope || 'academy_private') === 'academy_general'
-      ? t('curriculum.scopes.general', 'مرجع عام للأكاديمية')
-      : t('curriculum.scopes.private', 'خاص بالأكاديمية');
-
-  const activeSourceLabel =
-    activeCurriculum?.source_type === 'file'
-      ? t('curriculum.sourceTypes.file', 'ملف جاهز')
-      : t('curriculum.sourceTypes.structured', 'مستويات ودروس');
+  const isFileCurriculum = activeCurriculum?.source_type === 'file';
 
   return (
     <>
       <PageLayout
-        title={t('curriculum.pageTitle', 'إدارة المناهج والمستويات')}
+        title={t('curriculum.pageTitle', 'المناهج والمستويات')}
         subtitle={t(
           'curriculum.pageSubtitle',
-          'تنظيم المناهج والمستويات والدروس بسهولة داخل الأكاديمية'
+          'إدارة المناهج والكتب والمستويات بوضوح وسهولة'
         )}
         icon={BookOpen}
         actionButtonText={t('curriculum.picker.create', 'منهج جديد')}
@@ -318,10 +312,10 @@ export default function CurriculumManagement({
             <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
               <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-success" />
               <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
-                {t('curriculum.stats.generalBooks', 'مراجع عامة')}
+                {t('curriculum.stats.fileBooks', 'ملفات وكتب')}
               </p>
               <p className="text-base sm:text-xl font-bold text-semantic-success mt-1">
-                {stats.generalCurricula}
+                {stats.fileCurricula}
               </p>
             </div>
 
@@ -397,11 +391,11 @@ export default function CurriculumManagement({
             </div>
           )}
 
-          <div className={`${UI.card} p-4 space-y-3`}>
+          <div className={`${UI.card} p-4`}>
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div className="flex-1 min-w-0">
                 <Select
-                  label={t('curriculum.picker.label', 'المنهج المحدد')}
+                  label={t('curriculum.picker.label', 'اختر المنهج')}
                   value={selectedCurriculumId}
                   onChange={(val) => selectCurriculum(val || '')}
                   options={curriculumOptions}
@@ -414,70 +408,41 @@ export default function CurriculumManagement({
               </div>
 
               {activeCurriculum && (
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {activeCurriculum.file?.file_url && (
-                    <button
-                      type="button"
-                      onClick={() => openCurriculumFile(activeCurriculum)}
-                      disabled={openingFile}
-                      className={`${UI.btnPrimary} w-auto px-3 py-2 text-xs whitespace-nowrap inline-flex items-center gap-1.5`}
-                    >
-                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                      <span>
-                        {openingFile
-                          ? t('curriculum.file.opening', 'جاري الفتح...')
-                          : t('curriculum.file.open', 'فتح الملف')}
-                      </span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={openRenameCurriculumModal}
-                    disabled={saving}
-                    className={`${UI.btnSecondary} w-auto px-3 py-2 text-xs whitespace-nowrap`}
-                  >
-                    <Pencil className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t('curriculum.picker.rename', 'تعديل البيانات')}</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={openRenameCurriculumModal}
+                  disabled={saving}
+                  className={`${UI.btnSecondary} w-auto px-3.5 py-2 text-xs whitespace-nowrap shrink-0`}
+                >
+                  <Pencil className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('curriculum.picker.rename', 'تعديل المنهج')}</span>
+                </button>
               )}
             </div>
-
-            {activeCurriculum && (
-              <div className="pt-2.5 border-t border-semantic-borderCard flex flex-wrap items-center justify-between gap-2 text-xs text-semantic-textSecondary">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-1 rounded-lg bg-semantic-surfaceInput border border-semantic-borderCard font-semibold text-semantic-textPrimary">
-                    {activeScopeLabel}
-                  </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-semantic-surfaceInput border border-semantic-borderCard">
-                    {activeSourceLabel}
-                  </span>
-                </div>
-
-                {activeCurriculum.file?.file_name && (
-                  <div className="flex items-center gap-1.5 text-semantic-textPrimary min-w-0">
-                    <FileText className="w-3.5 h-3.5 text-semantic-actionPrimary shrink-0" />
-                    <span className="truncate">{activeCurriculum.file.file_name}</span>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
-          <CurriculumStructure
-            levels={levels}
-            onAddLevel={openAddLevelModal}
-            onRenameLevel={openRenameLevelModal}
-            onDeleteLevel={deleteLevel}
-            onReorderLevel={reorderLevel}
-            onAddItem={openAddItemModal}
-            onEditItem={openEditItemModal}
-            onDeleteItem={deleteItem}
-            onReorderItem={reorderItem}
-            onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
-            dir={isRtl ? 'rtl' : 'ltr'}
-          />
+          {activeCurriculum && isFileCurriculum ? (
+            <CurriculumFileCard
+              curriculum={activeCurriculum}
+              openingFile={openingFile}
+              onOpenFile={() => openCurriculumFile(activeCurriculum)}
+              dir={isRtl ? 'rtl' : 'ltr'}
+            />
+          ) : (
+            <CurriculumStructure
+              levels={levels}
+              onAddLevel={openAddLevelModal}
+              onRenameLevel={openRenameLevelModal}
+              onDeleteLevel={deleteLevel}
+              onReorderLevel={reorderLevel}
+              onAddItem={openAddItemModal}
+              onEditItem={openEditItemModal}
+              onDeleteItem={deleteItem}
+              onReorderItem={reorderItem}
+              onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
+              dir={isRtl ? 'rtl' : 'ltr'}
+            />
+          )}
         </div>
       </PageLayout>
 
