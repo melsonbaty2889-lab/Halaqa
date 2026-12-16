@@ -11,6 +11,8 @@ import {
   ArrowUp,
   ArrowDown,
   FilePlus2,
+  HelpCircle,
+  ClipboardCheck,
 } from 'lucide-react';
 import Card from '@/components/UI/Card';
 import Btn from '@/components/UI/Btn';
@@ -38,6 +40,8 @@ export default function CurriculumStructure({
   onDeleteItem,
   onReorderItem,
   onSelectItem,
+  onManageQuestions,
+  onTakeQuiz,
   dir = 'rtl',
 }) {
   const { t, i18n } = useTranslation();
@@ -309,6 +313,34 @@ export default function CurriculumStructure({
                             </button>
 
                             <div className="flex items-center gap-1 shrink-0">
+                              {onManageQuestions && (
+                                <Btn
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => onManageQuestions(item, level)}
+                                  aria-label={t('curriculum.questions.manageBtn', 'الأسئلة')}
+                                  title={t('curriculum.questions.manageBtn', 'الأسئلة')}
+                                  style={ITEM_ICON_BTN_STYLE}
+                                >
+                                  <HelpCircle className="w-3 h-3" />
+                                </Btn>
+                              )}
+
+                              {onTakeQuiz && (
+                                <Btn
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => onTakeQuiz(item, level)}
+                                  aria-label={t('curriculum.quiz.startBtn', 'حل الأسئلة')}
+                                  title={t('curriculum.quiz.startBtn', 'حل الأسئلة')}
+                                  style={ITEM_ICON_BTN_STYLE}
+                                >
+                                  <ClipboardCheck className="w-3 h-3" />
+                                </Btn>
+                              )}
+
                               {onReorderItem && (
                                 <>
                                   <Btn
