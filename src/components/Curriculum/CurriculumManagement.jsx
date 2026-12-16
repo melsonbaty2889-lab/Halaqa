@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { UI } from '@/theme/styles';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
+import DocumentPreviewModal from '@/components/UI/DocumentPreviewModal';
 import useCurriculumManagement, { toSafeText } from '@/hooks/useCurriculumManagement';
 import {
   CURRICULUM_CATEGORY_OPTIONS,
@@ -62,6 +63,7 @@ export default function CurriculumManagement({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [previewDoc, setPreviewDoc] = useState(null);
 
   const [curriculumModal, setCurriculumModal] = useState({
     open: false,
@@ -140,6 +142,16 @@ export default function CurriculumManagement({
     setSearchQuery('');
     setCategoryFilter('all');
   }, []);
+
+  const handleOpenCurriculumFile = useCallback(
+    async (curriculum) => {
+      const payload = await openCurriculumFile(curriculum);
+      if (payload?.file_url) {
+        setPreviewDoc(payload);
+      }
+    },
+    [openCurriculumFile]
+  );
 
   const openCreateCurriculumModal = useCallback(() => {
     setCurriculumModal({
@@ -425,7 +437,7 @@ export default function CurriculumManagement({
             <CurriculumFileCard
               curriculum={activeCurriculum}
               openingFile={openingFile}
-              onOpenFile={() => openCurriculumFile(activeCurriculum)}
+              onOpenFile={() => handleOpenCurriculumFile(activeCurriculum)}
               dir={isRtl ? 'rtl' : 'ltr'}
             />
           ) : (
@@ -445,6 +457,13 @@ export default function CurriculumManagement({
           )}
         </div>
       </PageLayout>
+
+      <DocumentPreviewModal
+        previewDoc={previewDoc}
+        onClose={() => setPreviewDoc(null)}
+        t={t}
+        dir={isRtl ? 'rtl' : 'ltr'}
+      />
 
       <CurriculumModals
         isRtl={isRtl}
