@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BookOpen,
@@ -10,7 +10,7 @@ import {
   Trash2,
   ArrowUp,
   ArrowDown,
-  FilePlus2
+  FilePlus2,
 } from 'lucide-react';
 import Card from '@/components/UI/Card';
 import Btn from '@/components/UI/Btn';
@@ -18,6 +18,14 @@ import Badge from '@/components/UI/Badge';
 import EmptyState from '@/components/UI/EmptyState';
 import ConfirmModal from '@/components/UI/ConfirmModal';
 import { toSafeText } from '@/hooks/useCurriculumManagement';
+import {
+  CURRICULUM_CONTENT_TYPE_OPTIONS,
+  CURRICULUM_ITEM_TYPE_OPTIONS,
+  mapOptionsWithTranslation,
+} from '@/constants/curriculumOptions';
+
+const ICON_BTN_STYLE = { padding: '6px 8px', minHeight: 32 };
+const ITEM_ICON_BTN_STYLE = { padding: '4px 6px', minHeight: 28 };
 
 export default function CurriculumStructure({
   levels = [],
@@ -30,7 +38,7 @@ export default function CurriculumStructure({
   onDeleteItem,
   onReorderItem,
   onSelectItem,
-  dir = 'rtl'
+  dir = 'rtl',
 }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
@@ -38,6 +46,22 @@ export default function CurriculumStructure({
   const DirectionIcon = isRtl ? ChevronLeft : ChevronRight;
 
   const [pendingDelete, setPendingDelete] = useState(null);
+
+  const contentTypeMap = useMemo(() => {
+    const map = {};
+    mapOptionsWithTranslation(CURRICULUM_CONTENT_TYPE_OPTIONS, t).forEach((opt) => {
+      map[opt.value] = opt.label;
+    });
+    return map;
+  }, [t]);
+
+  const itemTypeMap = useMemo(() => {
+    const map = {};
+    mapOptionsWithTranslation(CURRICULUM_ITEM_TYPE_OPTIONS, t).forEach((opt) => {
+      map[opt.value] = opt.label;
+    });
+    return map;
+  }, [t]);
 
   const handleConfirmDelete = async () => {
     if (!pendingDelete) return;
@@ -47,6 +71,38 @@ export default function CurriculumStructure({
       await onDeleteItem(pendingDelete.item, pendingDelete.level);
     }
     setPendingDelete(null);
+  };
+
+  const formatItemSummary = (item) => {
+    const parts = [];
+    const contentLabel =
+      contentTypeMap[item.content_type || 'quran'] || item.content_type || '';
+    const itemTypeLabel = itemTypeMap[item.item_type] || '';
+
+    if (contentLabel) parts.push(contentLabel);
+    if (itemTypeLabel) parts.push(itemTypeLabel);
+
+    if (item.surah_number) {
+      const ayahPart =
+        item.from_ayah || item.to_ayah
+          ? ` (${item.from_ayah || '—'} - ${item.to_ayah || '—'})`
+          : '';
+      parts.push(`${t('curriculum.items.surahNumber', 'السورة')} ${item.surah_number}${ayahPart}`);
+    }
+
+    if (item.book_name) {
+      parts.push(item.book_name);
+    }
+
+    if (item.from_page || item.to_page) {
+      parts.push(
+        `${t('curriculum.items.pages', 'الصفحات')}: ${item.from_page || '—'} - ${
+          item.to_page || '—'
+        }`
+      );
+    }
+
+    return parts.join(' • ');
   };
 
   return (
@@ -60,7 +116,7 @@ export default function CurriculumStructure({
           <div className="flex items-center gap-2 min-w-0">
             <BookOpen className="w-5 h-5 text-semantic-actionPrimary shrink-0" />
             <h3 className="font-bold text-sm sm:text-base text-semantic-textPrimary m-0 truncate">
-              {t('curriculum.structure.title', 'هيكل المناهج ومستويات الحفظ')}
+              {t('curriculum.structure.title', 'مستويات ودروس المنهج')}
             </h3>
           </div>
 
@@ -81,16 +137,14 @@ export default function CurriculumStructure({
         <div className="flex flex-col gap-3">
           {levels.length === 0 ? (
             <EmptyState
-              title={t('curriculum.structure.emptyTitle', 'لا توجد مستويات مسجلة')}
+              title={t('curriculum.structure.emptyTitle', 'لا توجد مستويات بعد')}
               description={t(
                 'curriculum.structure.empty',
-                'لا توجد مستويات منهجية مسجلة لهذا المنهج'
+                'ابدأ بإضافة أول مستوى لتنظيم دروس هذا المنهج'
               )}
               icon={Layers}
               actionText={
-                onAddLevel
-                  ? t('curriculum.structure.addLevel', 'إضافة مستوى')
-                  : undefined
+                onAddLevel ? t('curriculum.structure.addLevel', 'إضافة مستوى') : undefined
               }
               onAction={onAddLevel}
               isRtl={isRtl}
@@ -112,7 +166,7 @@ export default function CurriculumStructure({
                   style={{
                     padding: 14,
                     background: 'var(--color-surface-input)',
-                    boxShadow: 'none'
+                    boxShadow: 'none',
                   }}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -125,8 +179,9 @@ export default function CurriculumStructure({
                           {levelTitle}
                         </span>
                         {level.passing_score !== undefined && level.passing_score !== null && (
-                          <span className="block text-[11px] text-semantic-textSecondary font-mono">
-                            {t('curriculum.levels.passingScore', 'درجة النجاح (%)')}: {level.passing_score}%
+                          <span className="block text-xs text-semantic-textSecondary">
+                            {t('curriculum.levels.passingScore', 'درجة النجاح (%)')}:{' '}
+                            {level.passing_score}%
                           </span>
                         )}
                       </div>
@@ -135,10 +190,24 @@ export default function CurriculumStructure({
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <Badge
                         color="var(--color-text-secondary)"
-                        className="font-mono whitespace-nowrap"
+                        className="whitespace-nowrap"
                       >
                         {itemsCount} {t('curriculum.structure.itemsCount', 'عناصر')}
                       </Badge>
+
+                      {onAddItem && (
+                        <Btn
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => onAddItem(level)}
+                          startIcon={<FilePlus2 className="w-3.5 h-3.5 shrink-0" />}
+                          className="whitespace-nowrap"
+                          style={ICON_BTN_STYLE}
+                        >
+                          {t('curriculum.items.add', 'إضافة عنصر')}
+                        </Btn>
+                      )}
 
                       {onReorderLevel && (
                         <>
@@ -150,7 +219,7 @@ export default function CurriculumStructure({
                             onClick={() => onReorderLevel(levelIdx, 'up')}
                             aria-label={t('common.moveUp', 'نقل لأعلى')}
                             title={t('common.moveUp', 'نقل لأعلى')}
-                            style={{ padding: '6px 8px', minHeight: 34 }}
+                            style={ICON_BTN_STYLE}
                           >
                             <ArrowUp className="w-3.5 h-3.5" />
                           </Btn>
@@ -162,25 +231,11 @@ export default function CurriculumStructure({
                             onClick={() => onReorderLevel(levelIdx, 'down')}
                             aria-label={t('common.moveDown', 'نقل لأسفل')}
                             title={t('common.moveDown', 'نقل لأسفل')}
-                            style={{ padding: '6px 8px', minHeight: 34 }}
+                            style={ICON_BTN_STYLE}
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
                           </Btn>
                         </>
-                      )}
-
-                      {onAddItem && (
-                        <Btn
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => onAddItem(level)}
-                          aria-label={t('curriculum.items.add', 'إضافة عنصر')}
-                          title={t('curriculum.items.add', 'إضافة عنصر')}
-                          style={{ padding: '6px 8px', minHeight: 34 }}
-                        >
-                          <FilePlus2 className="w-3.5 h-3.5" />
-                        </Btn>
                       )}
 
                       {onRenameLevel && (
@@ -191,7 +246,7 @@ export default function CurriculumStructure({
                           onClick={() => onRenameLevel(level)}
                           aria-label={t('common.rename', 'إعادة تسمية')}
                           title={t('common.rename', 'إعادة تسمية')}
-                          style={{ padding: '6px 8px', minHeight: 34 }}
+                          style={ICON_BTN_STYLE}
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </Btn>
@@ -206,12 +261,12 @@ export default function CurriculumStructure({
                             setPendingDelete({
                               kind: 'level',
                               level,
-                              title: levelTitle
+                              title: levelTitle,
                             })
                           }
                           aria-label={t('common.delete', 'حذف')}
                           title={t('common.delete', 'حذف')}
-                          style={{ padding: '6px 8px', minHeight: 34 }}
+                          style={ICON_BTN_STYLE}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Btn>
@@ -226,6 +281,7 @@ export default function CurriculumStructure({
                           item.displayTitle ||
                           toSafeText(item.title, currentLang) ||
                           t('curriculum.items.untitled', 'عنصر بدون عنوان');
+                        const summary = formatItemSummary(item);
 
                         return (
                           <div
@@ -241,17 +297,11 @@ export default function CurriculumStructure({
                                 <span className="block text-xs font-semibold text-semantic-textSecondary group-hover:text-semantic-textPrimary transition-colors truncate">
                                   {itemTitle}
                                 </span>
-                                <span className="block text-[10px] text-semantic-textMuted font-mono truncate">
-                                  {item.content_type || 'quran'}
-                                  {item.surah_number ? ` · S${item.surah_number}` : ''}
-                                  {item.from_ayah || item.to_ayah
-                                    ? ` (${item.from_ayah || ''}-${item.to_ayah || ''})`
-                                    : ''}
-                                  {item.book_name ? ` · ${item.book_name}` : ''}
-                                  {item.from_page || item.to_page
-                                    ? ` · P${item.from_page || ''}-${item.to_page || ''}`
-                                    : ''}
-                                </span>
+                                {summary && (
+                                  <span className="block text-[11px] text-semantic-textMuted truncate mt-0.5">
+                                    {summary}
+                                  </span>
+                                )}
                               </div>
                               <DirectionIcon className="w-3.5 h-3.5 text-semantic-textMuted group-hover:text-semantic-actionPrimary transition-colors shrink-0" />
                             </button>
@@ -267,7 +317,7 @@ export default function CurriculumStructure({
                                     onClick={() => onReorderItem(level, itemIdx, 'up')}
                                     aria-label={t('common.moveUp', 'نقل لأعلى')}
                                     title={t('common.moveUp', 'نقل لأعلى')}
-                                    style={{ padding: '4px 6px', minHeight: 30 }}
+                                    style={ITEM_ICON_BTN_STYLE}
                                   >
                                     <ArrowUp className="w-3 h-3" />
                                   </Btn>
@@ -279,7 +329,7 @@ export default function CurriculumStructure({
                                     onClick={() => onReorderItem(level, itemIdx, 'down')}
                                     aria-label={t('common.moveDown', 'نقل لأسفل')}
                                     title={t('common.moveDown', 'نقل لأسفل')}
-                                    style={{ padding: '4px 6px', minHeight: 30 }}
+                                    style={ITEM_ICON_BTN_STYLE}
                                   >
                                     <ArrowDown className="w-3 h-3" />
                                   </Btn>
@@ -294,7 +344,7 @@ export default function CurriculumStructure({
                                   onClick={() => onEditItem(item, level)}
                                   aria-label={t('common.edit', 'تعديل')}
                                   title={t('common.edit', 'تعديل')}
-                                  style={{ padding: '4px 6px', minHeight: 30 }}
+                                  style={ITEM_ICON_BTN_STYLE}
                                 >
                                   <Pencil className="w-3 h-3" />
                                 </Btn>
@@ -310,12 +360,12 @@ export default function CurriculumStructure({
                                       kind: 'item',
                                       item,
                                       level,
-                                      title: itemTitle
+                                      title: itemTitle,
                                     })
                                   }
                                   aria-label={t('common.delete', 'حذف')}
                                   title={t('common.delete', 'حذف')}
-                                  style={{ padding: '4px 6px', minHeight: 30 }}
+                                  style={ITEM_ICON_BTN_STYLE}
                                 >
                                   <Trash2 className="w-3 h-3" />
                                 </Btn>
