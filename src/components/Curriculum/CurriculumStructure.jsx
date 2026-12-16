@@ -31,6 +31,7 @@ const ITEM_ICON_BTN_STYLE = { padding: '4px 6px', minHeight: 28 };
 
 export default function CurriculumStructure({
   levels = [],
+  progressByItemId = {},
   onAddLevel,
   onRenameLevel,
   onDeleteLevel,
@@ -288,6 +289,11 @@ export default function CurriculumStructure({
                           toSafeText(item.title, currentLang) ||
                           t('curriculum.items.untitled', 'عنصر بدون عنوان');
                         const summary = formatItemSummary(item);
+                        const itemProg = progressByItemId?.[item.id];
+                        const hasScore =
+                          itemProg &&
+                          itemProg.score !== null &&
+                          itemProg.score !== undefined;
 
                         return (
                           <div
@@ -300,9 +306,16 @@ export default function CurriculumStructure({
                               className="flex-1 min-w-0 flex items-center justify-between gap-2 text-start cursor-pointer bg-transparent border-0 p-0"
                             >
                               <div className="min-w-0 flex-1">
-                                <span className="block text-xs font-semibold text-semantic-textSecondary group-hover:text-semantic-textPrimary transition-colors truncate">
-                                  {itemTitle}
-                                </span>
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="text-xs font-semibold text-semantic-textSecondary group-hover:text-semantic-textPrimary transition-colors truncate">
+                                    {itemTitle}
+                                  </span>
+                                  {hasScore && (
+                                    <span className="text-[10px] font-bold font-mono px-1.5 py-0.5 rounded bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary shrink-0">
+                                      {itemProg.score}%
+                                    </span>
+                                  )}
+                                </div>
                                 {summary && (
                                   <span className="block text-[11px] text-semantic-textMuted truncate mt-0.5">
                                     {summary}
