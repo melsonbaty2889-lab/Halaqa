@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { Upload } from 'lucide-react';
 import { UI } from '@/theme/styles';
 import Modal from '@/components/UI/Modal';
 import Select from '@/components/UI/Select';
@@ -45,9 +46,35 @@ export default function CurriculumModals({
   const dir = isRtl ? 'rtl' : 'ltr';
   const contentType = itemModal?.form?.content_type || 'quran';
 
+  const isCreateMode = curriculumModal?.mode === 'create';
+  const sourceType = curriculumModal?.sourceType || 'structured';
+  const curriculumScope = curriculumModal?.curriculumScope || 'academy_private';
+
   const categoryOptions = mapOptionsWithTranslation(CURRICULUM_CATEGORY_OPTIONS, t);
   const itemTypeOptions = mapOptionsWithTranslation(CURRICULUM_ITEM_TYPE_OPTIONS, t);
   const contentTypeOptions = mapOptionsWithTranslation(CURRICULUM_CONTENT_TYPE_OPTIONS, t);
+
+  const sourceTypeOptions = [
+    {
+      value: 'structured',
+      label: t('curriculum.sourceTypes.structured', 'منهج منظم (مستويات وعناصر)'),
+    },
+    {
+      value: 'file',
+      label: t('curriculum.sourceTypes.file', 'ملف مرفوع (PDF / صوت / Word / صورة)'),
+    },
+  ];
+
+  const scopeOptions = [
+    {
+      value: 'academy_private',
+      label: t('curriculum.scopes.private', 'خاص بالأكاديمية'),
+    },
+    {
+      value: 'academy_general',
+      label: t('curriculum.scopes.general', 'عام داخل الأكاديمية (كتاب / مرجع)'),
+    },
+  ];
 
   const handleContentTypeChange = (val) => {
     const nextType = val || 'quran';
@@ -80,16 +107,16 @@ export default function CurriculumModals({
           if (!saving) setCurriculumModal((prev) => ({ ...prev, open: false }));
         }}
         title={
-          curriculumModal?.mode === 'create'
+          isCreateMode
             ? t('curriculum.modal.createTitle', 'إنشاء منهج جديد')
             : t('curriculum.modal.renameTitle', 'تعديل بيانات المنهج')
         }
-        style={{ maxWidth: 460 }}
+        style={{ maxWidth: 480 }}
       >
         <form onSubmit={onSaveCurriculum} className="space-y-4" dir={dir}>
           <div>
             <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-              {t('curriculum.modal.nameLabel', 'اسم المنهج')}
+              {t('curriculum.modal.nameLabel', 'اسم المنهج أو الكتاب')}
             </label>
             <input
               type="text"
@@ -99,7 +126,7 @@ export default function CurriculumModals({
               }
               placeholder={t(
                 'curriculum.modal.namePlaceholder',
-                'مثال: منهج دراسي أو مسار تعليمي'
+                'مثال: منهج دراسي أو كتاب أو مذكرة'
               )}
               className={UI.input}
               required
@@ -118,6 +145,72 @@ export default function CurriculumModals({
             dir={dir}
             t={t}
           />
+
+          <Select
+            label={t('curriculum.modal.scopeLabel', 'نطاق المنهج داخل الأكاديمية')}
+            value={curriculumScope}
+            onChange={(val) =>
+              setCurriculumModal((prev) => ({
+                ...prev,
+                curriculumScope: val || 'academy_private',
+              }))
+            }
+            options={scopeOptions}
+            searchable={false}
+            disabled={saving}
+            dir={dir}
+            t={t}
+          />
+
+          {isCreateMode && (
+            <Select
+              label={t('curriculum.modal.sourceTypeLabel', 'طريقة إضافة المنهج')}
+              value={sourceType}
+              onChange={(val) =>
+                setCurriculumModal((prev) => ({
+                  ...prev,
+                  sourceType: val || 'structured',
+                  file: val === 'file' ? prev.file || null : null,
+                }))
+              }
+              options={sourceTypeOptions}
+              searchable={false}
+              disabled={saving}
+              dir={dir}
+              t={t}
+            />
+          )}
+
+          {isCreateMode && sourceType === 'file' && (
+            <div>
+              <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
+                {t('curriculum.modal.fileLabel', 'اختر الملف (PDF، صوت، Word، صورة)')}
+              </label>
+              <label className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-semantic-borderInput bg-semantic-surfaceInput hover:border-semantic-actionPrimary text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer">
+                <span className="truncate font-medium text-semantic-textPrimary min-w-0">
+                  {curriculumModal?.file
+                    ? curriculumModal.file.name
+                    : t('curriculum.modal.chooseFile', 'اختيار ملف من الجهاز')}
+                </span>
+                <span className="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg bg-semantic-actionPrimary/15 text-semantic-actionPrimary font-bold flex items-center gap-1">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{t('curriculum.modal.browse', 'استعراض')}</span>
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.ppt,.pptx,.mp3,.wav,.ogg,.m4a,.jpg,.jpeg,.png,.webp"
+                  disabled={saving}
+                  onChange={(e) =>
+                    setCurriculumModal((prev) => ({
+                      ...prev,
+                      file: e.target.files?.[0] || null,
+                    }))
+                  }
+                  className="hidden"
+                />
+              </label>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
             <button
