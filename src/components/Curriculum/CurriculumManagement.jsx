@@ -389,6 +389,10 @@ export default function CurriculumManagement({
   );
 
   const isFileCurriculum = activeCurriculum?.source_type === 'file';
+  const pickerPlaceholder =
+    curricula.length === 0
+      ? t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')
+      : t('curriculum.picker.selectPlaceholder', 'اختر منهجاً من القائمة');
 
   return (
     <>
@@ -471,19 +475,19 @@ export default function CurriculumManagement({
         <div className="space-y-4">
           {feedback.text && (
             <div
-              className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
+              className={`p-3.5 rounded-xl border text-xs font-bold flex items-start justify-between gap-2 ${
                 feedback.type === 'success'
                   ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
                   : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
               }`}
             >
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-start gap-2 min-w-0">
                 {feedback.type === 'error' ? (
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                 )}
-                <span className="truncate">{feedback.text}</span>
+                <span className="break-words leading-relaxed">{feedback.text}</span>
               </div>
               <button
                 type="button"
@@ -503,7 +507,7 @@ export default function CurriculumManagement({
                   value={selectedCurriculumId}
                   onChange={(val) => selectCurriculum(val || '')}
                   options={curriculumOptions}
-                  placeholder={t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
+                  placeholder={pickerPlaceholder}
                   noOptionsMessage={t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
                   disabled={loading || saving || curriculumOptions.length === 0}
                   dir={isRtl ? 'rtl' : 'ltr'}
