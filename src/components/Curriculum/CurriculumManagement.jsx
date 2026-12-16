@@ -39,6 +39,7 @@ export default function CurriculumManagement({
       : rtlLanguages.some((lng) => currentLang.startsWith(lng));
 
   const [resolvedStudentId, setResolvedStudentId] = useState(studentIdProp || null);
+  const [progressByItemId, setProgressByItemId] = useState({});
 
   useEffect(() => {
     if (studentIdProp) {
@@ -91,6 +92,37 @@ export default function CurriculumManagement({
       cancelled = true;
     };
   }, [academyId, studentIdProp]);
+
+  const fetchStudentItemProgress = useCallback(async () => {
+    if (!resolvedStudentId) {
+      setProgressByItemId({});
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('student_progress')
+        .select('item_id, status, score')
+        .eq('student_id', resolvedStudentId)
+        .eq('is_archived', false);
+
+      if (error) throw error;
+
+      const map = {};
+      (data || []).forEach((row) => {
+        if (row.item_id) {
+          map[row.item_id] = row;
+        }
+      });
+      setProgressByItemId(map);
+    } catch {
+      setProgressByItemId({});
+    }
+  }, [resolvedStudentId]);
+
+  useEffect(() => {
+    fetchStudentItemProgress();
+  }, [fetchStudentItemProgress]);
 
   const {
     curricula,
@@ -503,6 +535,7 @@ export default function CurriculumManagement({
           ) : (
             <CurriculumStructure
               levels={levels}
+              progressByItemId={progressByItemId}
               onAddLevel={openAddLevelModal}
               onRenameLevel={openRenameLevelModal}
               onDeleteLevel={deleteLevel}
@@ -543,6 +576,7 @@ export default function CurriculumManagement({
         studentId={resolvedStudentId}
         academyId={academyId}
         isRtl={isRtl}
+        onCompleted={fetchStudentItemProgress}
       />
 
       <CurriculumModals
