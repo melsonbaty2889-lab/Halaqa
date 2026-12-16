@@ -451,6 +451,7 @@
     "loggingOut": "جاري تسجيل الخروج...",
     "logout": "تسجيل الخروج",
     "male": "ذكر",
+    "minutesShort": "د",
     "moveDown": "نقل لأسفل",
     "moveUp": "نقل لأعلى",
     "noData": "لا توجد بيانات متاحة",
@@ -540,8 +541,10 @@
     "items": {
       "add": "إضافة عنصر",
       "addTitle": "إضافة درس أو عنصر",
+      "ayahs": "الآيات",
       "bookName": "الكتاب",
       "bookNameOptional": "اسم الكتاب (اختياري)",
+      "chapterNumber": "الباب",
       "chapterNumberOptional": "رقم الباب (اختياري)",
       "confirmDelete": "هل أنت متأكد من حذف هذا العنصر من المنهج؟",
       "contentType": "نوع المادة",
@@ -553,13 +556,16 @@
       "fromPageOptional": "من ص (اختياري)",
       "itemType": "نوع العنصر",
       "levelLabel": "المستوى",
+      "noExtraDetails": "لا توجد تفاصيل إضافية لهذا العنصر.",
       "pages": "الصفحات",
       "surahNumber": "السورة",
       "surahNumberOptional": "رقم السورة (اختياري)",
       "titleLabel": "عنوان الدرس أو العنصر",
       "titlePlaceholder": "مثال: أحكام النون الساكنة",
       "toAyahOptional": "إلى آية (اختياري)",
+      "toggleDetails": "تفاصيل العنصر",
       "toPageOptional": "إلى ص (اختياري)",
+      "type": "التصنيف",
       "untitled": "عنصر بدون عنوان"
     },
     "levels": {
@@ -568,6 +574,7 @@
       "editTitle": "تعديل المستوى",
       "passingScore": "درجة النجاح (%)",
       "passingScoreLabel": "درجة النجاح",
+      "toggleItems": "عرض عناصر المستوى",
       "untitled": "مستوى بدون عنوان"
     },
     "modal": {
