@@ -1,35 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { supabase } from '@/lib/supabase';
 import { BookOpen } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 import { UI } from '@/theme/styles';
-
-const toSafeText = (val, lang = 'ar') => {
-  if (val === null || val === undefined) return '';
-  if (typeof val === 'string' || typeof val === 'number') return String(val);
-  if (typeof val === 'object') {
-    const normalizedLang = String(lang || 'ar').split('-')[0].toLowerCase();
-    const picked =
-      val[normalizedLang] ||
-      val[lang] ||
-      val.ar ||
-      val.en ||
-      val.fr ||
-      val.tr ||
-      val.ur ||
-      val.id ||
-      Object.values(val).find((v) => typeof v === 'string' || typeof v === 'number');
-    if (typeof picked === 'string' || typeof picked === 'number') return String(picked);
-    return '';
-  }
-  return '';
-};
+import { toSafeText } from '@/hooks/useCurriculumManagement';
 
 export default function CurriculumProgress({
   studentId,
   student,
   refreshKey = 0,
-  dir = 'rtl'
+  dir = 'rtl',
 }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
@@ -92,7 +72,7 @@ export default function CurriculumProgress({
             curriculumName,
             category: curriculumObj?.category || '',
             totalItems: 0,
-            completedItems: 0
+            completedItems: 0,
           });
         }
 
@@ -105,17 +85,19 @@ export default function CurriculumProgress({
 
       const computedList = Array.from(groupedByCurriculum.values()).map((entry) => {
         const rawPercent =
-          entry.totalItems > 0 ? Math.round((entry.completedItems / entry.totalItems) * 100) : 0;
+          entry.totalItems > 0
+            ? Math.round((entry.completedItems / entry.totalItems) * 100)
+            : 0;
         const safePercent = Math.max(0, Math.min(100, rawPercent));
         return {
           ...entry,
-          completionPercentage: safePercent
+          completionPercentage: safePercent,
         };
       });
 
       setProgress(computedList);
     } catch (err) {
-      console.error('Error fetching curriculum progress:', err.message);
+      console.error('Error fetching curriculum progress:', err?.message || err);
     } finally {
       setLoading(false);
     }
@@ -128,13 +110,13 @@ export default function CurriculumProgress({
   return (
     <div
       dir={dir}
-      className={`${UI.card} w-full p-5 shadow-main flex flex-col gap-4 font-cairo text-semantic-textPrimary`}
+      className={`${UI.card} w-full p-4 sm:p-5 shadow-main flex flex-col gap-3.5 font-cairo text-semantic-textPrimary`}
     >
       <div className="flex items-center justify-between gap-2 border-b border-semantic-borderCard pb-3">
         <div className="flex items-center gap-2 min-w-0">
           <BookOpen className="w-5 h-5 text-semantic-actionPrimary shrink-0" />
           <div className="min-w-0">
-            <h3 className="font-bold text-base text-semantic-textPrimary m-0 truncate">
+            <h3 className="font-bold text-sm sm:text-base text-semantic-textPrimary m-0 truncate">
               {t('curriculum.progress.title', 'مستوى التقدم في المنهج')}
             </h3>
             {studentName ? (
@@ -146,7 +128,7 @@ export default function CurriculumProgress({
         </div>
 
         {!loading && progress.length > 0 && (
-          <span className="text-[11px] px-2.5 py-1 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary font-mono shrink-0">
+          <span className="text-xs px-2.5 py-1 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary shrink-0">
             {progress.length} {t('curriculum.unit', 'منهج')}
           </span>
         )}
@@ -171,7 +153,7 @@ export default function CurriculumProgress({
                 <span className="font-bold text-semantic-textPrimary truncate">
                   {item.curriculumName}
                 </span>
-                <span className="text-semantic-actionPrimary font-bold font-mono shrink-0">
+                <span className="text-semantic-actionPrimary font-bold shrink-0">
                   {item.completionPercentage}% ({item.completedItems}/{item.totalItems})
                 </span>
               </div>
