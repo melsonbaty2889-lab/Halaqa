@@ -57,11 +57,11 @@ export default function CurriculumModals({
   const sourceTypeOptions = [
     {
       value: 'structured',
-      label: t('curriculum.sourceTypes.structured', 'منهج منظم (مستويات وعناصر)'),
+      label: t('curriculum.sourceTypes.structured', 'مستويات ودروس'),
     },
     {
       value: 'file',
-      label: t('curriculum.sourceTypes.file', 'ملف مرفوع (PDF / صوت / Word / صورة)'),
+      label: t('curriculum.sourceTypes.file', 'ملف جاهز (كتاب، صوت، مستند، صورة)'),
     },
   ];
 
@@ -72,7 +72,7 @@ export default function CurriculumModals({
     },
     {
       value: 'academy_general',
-      label: t('curriculum.scopes.general', 'عام داخل الأكاديمية (كتاب / مرجع)'),
+      label: t('curriculum.scopes.general', 'كتاب أو مرجع عام للأكاديمية'),
     },
   ];
 
@@ -108,7 +108,7 @@ export default function CurriculumModals({
         }}
         title={
           isCreateMode
-            ? t('curriculum.modal.createTitle', 'إنشاء منهج جديد')
+            ? t('curriculum.modal.createTitle', 'إضافة منهج جديد')
             : t('curriculum.modal.renameTitle', 'تعديل بيانات المنهج')
         }
         style={{ maxWidth: 480 }}
@@ -126,7 +126,7 @@ export default function CurriculumModals({
               }
               placeholder={t(
                 'curriculum.modal.namePlaceholder',
-                'مثال: منهج دراسي أو كتاب أو مذكرة'
+                'مثال: تحفيظ جزء عم أو شرح كتاب الفقه'
               )}
               className={UI.input}
               required
@@ -147,7 +147,7 @@ export default function CurriculumModals({
           />
 
           <Select
-            label={t('curriculum.modal.scopeLabel', 'نطاق المنهج داخل الأكاديمية')}
+            label={t('curriculum.modal.scopeLabel', 'نوع المنهج داخل الأكاديمية')}
             value={curriculumScope}
             onChange={(val) =>
               setCurriculumModal((prev) => ({
@@ -184,7 +184,7 @@ export default function CurriculumModals({
           {isCreateMode && sourceType === 'file' && (
             <div>
               <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-                {t('curriculum.modal.fileLabel', 'اختر الملف (PDF، صوت، Word، صورة)')}
+                {t('curriculum.modal.fileLabel', 'اختر الملف (كتاب، صوت، مستند، صورة)')}
               </label>
               <label className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-semantic-borderInput bg-semantic-surfaceInput hover:border-semantic-actionPrimary text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer">
                 <span className="truncate font-medium text-semantic-textPrimary min-w-0">
@@ -243,7 +243,7 @@ export default function CurriculumModals({
         }}
         title={
           levelModal?.mode === 'create'
-            ? t('curriculum.addModal.title', 'إضافة مستوى منهج جديد')
+            ? t('curriculum.addModal.title', 'إضافة مستوى جديد')
             : t('curriculum.levels.editTitle', 'تعديل بيانات المستوى')
         }
         style={{ maxWidth: 460 }}
@@ -270,7 +270,7 @@ export default function CurriculumModals({
 
           <div>
             <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-              {t('curriculum.levels.passingScore', 'درجة النجاح (%)')}
+              {t('curriculum.levels.passingScore', 'نسبة النجاح المطلوبة (%)')}
             </label>
             <input
               type="number"
@@ -316,15 +316,15 @@ export default function CurriculumModals({
         }}
         title={
           itemModal?.form?.id
-            ? t('curriculum.items.editTitle', 'تعديل عنصر المنهج')
-            : t('curriculum.items.addTitle', 'إضافة عنصر جديد للمستوى')
+            ? t('curriculum.items.editTitle', 'تعديل الدرس أو العنصر')
+            : t('curriculum.items.addTitle', 'إضافة درس أو عنصر جديد')
         }
         style={{ maxWidth: 640 }}
       >
         <form onSubmit={onSaveItem} className="space-y-4" dir={dir}>
           <div>
             <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-              {t('curriculum.items.titleLabel', 'عنوان العنصر')}
+              {t('curriculum.items.titleLabel', 'عنوان الدرس أو العنصر')}
             </label>
             <input
               type="text"
@@ -337,7 +337,7 @@ export default function CurriculumModals({
               }
               placeholder={t(
                 'curriculum.items.titlePlaceholder',
-                'مثال: وحدة دراسية أو مادة تعليمية'
+                'مثال: أحكام النون الساكنة أو الدرس الأول'
               )}
               className={UI.input}
               required
@@ -362,7 +362,7 @@ export default function CurriculumModals({
             />
 
             <Select
-              label={t('curriculum.items.contentType', 'نوع المحتوى')}
+              label={t('curriculum.items.contentType', 'نوع المادة')}
               value={contentType}
               onChange={handleContentTypeChange}
               options={contentTypeOptions}
@@ -374,7 +374,7 @@ export default function CurriculumModals({
 
             <div>
               <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-                {t('curriculum.items.durationOptional', 'المدة التقديرية بالدقائق (اختياري)')}
+                {t('curriculum.items.durationOptional', 'المدة المتوقعة بالدقائق (اختياري)')}
               </label>
               <input
                 type="number"
@@ -565,15 +565,15 @@ export default function CurriculumModals({
               </strong>
             </p>
             <p className="text-semantic-textSecondary m-0">
-              {t('curriculum.items.contentType', 'نوع المحتوى')}:{' '}
-              <span className="font-mono text-semantic-textPrimary">
+              {t('curriculum.items.contentType', 'نوع المادة')}:{' '}
+              <span className="text-semantic-textPrimary">
                 {selectedItemInfo.item.content_type || 'quran'}
               </span>
             </p>
             {selectedItemInfo.item.item_type && (
               <p className="text-semantic-textSecondary m-0">
                 {t('curriculum.items.itemType', 'نوع العنصر')}:{' '}
-                <span className="font-mono text-semantic-textPrimary">
+                <span className="text-semantic-textPrimary">
                   {selectedItemInfo.item.item_type}
                 </span>
               </p>
@@ -581,7 +581,7 @@ export default function CurriculumModals({
             {selectedItemInfo.item.surah_number && (
               <p className="text-semantic-textSecondary m-0">
                 {t('curriculum.items.surahNumber', 'رقم السورة')}:{' '}
-                <span className="font-mono text-semantic-textPrimary">
+                <span className="text-semantic-textPrimary">
                   {selectedItemInfo.item.surah_number} (
                   {selectedItemInfo.item.from_ayah || '—'} -{' '}
                   {selectedItemInfo.item.to_ayah || '—'})
@@ -599,7 +599,7 @@ export default function CurriculumModals({
             {(selectedItemInfo.item.from_page || selectedItemInfo.item.to_page) && (
               <p className="text-semantic-textSecondary m-0">
                 {t('curriculum.items.pages', 'الصفحات')}:{' '}
-                <span className="font-mono text-semantic-textPrimary">
+                <span className="text-semantic-textPrimary">
                   {selectedItemInfo.item.from_page || '—'} -{' '}
                   {selectedItemInfo.item.to_page || '—'}
                 </span>
@@ -607,8 +607,8 @@ export default function CurriculumModals({
             )}
             {selectedItemInfo.item.estimated_duration && (
               <p className="text-semantic-textSecondary m-0">
-                {t('curriculum.items.duration', 'المدة التقديرية بالدقائق')}:{' '}
-                <span className="font-mono text-semantic-textPrimary">
+                {t('curriculum.items.duration', 'المدة المتوقعة بالدقائق')}:{' '}
+                <span className="text-semantic-textPrimary">
                   {selectedItemInfo.item.estimated_duration}
                 </span>
               </p>
