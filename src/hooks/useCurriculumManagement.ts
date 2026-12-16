@@ -38,7 +38,7 @@ export interface SaveCurriculumParams {
 }
 
 const SUPPORTED_LANGS = ['ar', 'en', 'fr', 'tr', 'ur', 'id'] as const;
-const CURRICULA_BUCKET = 'documents';
+const STORAGE_BUCKET = 'documents';
 
 export const toSafeText = (val: unknown, lang = 'ar'): string => {
   if (val === null || val === undefined) return '';
@@ -95,6 +95,43 @@ const sanitizeStorageFileName = (fileName: string): string => {
   return cleaned || 'curriculum-file';
 };
 
+const extractStoragePath = (fileUrl?: string | null): string | null => {
+  if (!fileUrl) return null;
+
+  try {
+    const parsed = new URL(fileUrl);
+    const possibleMarkers = [
+      `/object/public/${STORAGE_BUCKET}/`,
+      `/object/sign/${STORAGE_BUCKET}/`,
+      `/object/authenticated/${STORAGE_BUCKET}/`,
+      `/${STORAGE_BUCKET}/`,
+    ];
+
+    for (const marker of possibleMarkers) {
+      const idx = parsed.pathname.indexOf(marker);
+      if (idx !== -1) {
+        return decodeURIComponent(parsed.pathname.slice(idx + marker.length));
+      }
+    }
+  } catch {
+    const fallbackMarkers = [
+      `/object/public/${STORAGE_BUCKET}/`,
+      `/object/sign/${STORAGE_BUCKET}/`,
+      `/object/authenticated/${STORAGE_BUCKET}/`,
+      `/${STORAGE_BUCKET}/`,
+    ];
+
+    for (const marker of fallbackMarkers) {
+      const idx = fileUrl.indexOf(marker);
+      if (idx !== -1) {
+        return decodeURIComponent(fileUrl.slice(idx + marker.length).split('?')[0]);
+      }
+    }
+  }
+
+  return null;
+};
+
 export default function useCurriculumManagement({
   academyId,
   currentLang = 'ar',
@@ -113,6 +150,7 @@ export default function useCurriculumManagement({
   const [levels, setLevels] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
+  const [openingFile, setOpeningFile] = useState<boolean>(false);
   const [dataVersion, setDataVersion] = useState<number>(0);
   const [feedback, setFeedback] = useState<{ type: '' | 'success' | 'error'; text: string }>({
     type: '',
@@ -316,6 +354,59 @@ export default function useCurriculumManagement({
     [clearFeedback, fetchCurriculumDetails, showError, translate]
   );
 
+  const openCurriculumFile = useCallback(
+    async (curriculum: any): Promise<boolean> => {
+      const fileObj = curriculum?.file;
+      if (!fileObj) {
+        showError(
+          translate('curriculum.errors.fileNotFound', 'لا يوجد ملف مرفق بهذا المنهج.')
+        );
+        return false;
+      }
+
+      const bucketName = fileObj.bucket_name || STORAGE_BUCKET;
+      const storagePath = extractStoragePath(fileObj.file_url);
+
+      if (!storagePath) {
+        if (fileObj.file_url) {
+          window.open(fileObj.file_url, '_blank', 'noopener,noreferrer');
+          return true;
+        }
+        showError(
+          translate('curriculum.errors.invalidPath', 'تعذر تحديد مسار الملف في التخزين.')
+        );
+        return false;
+      }
+
+      setOpeningFile(true);
+      clearFeedback();
+      try {
+        const { data, error } = await supabase.storage
+          .from(bucketName)
+          .createSignedUrl(storagePath, 60);
+
+        if (error) throw error;
+        if (!data?.signedUrl) {
+          throw new Error(
+            translate('curriculum.errors.openFileFailed', 'لم يتم إنشاء رابط العرض المؤقت.')
+          );
+        }
+
+        window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+        return true;
+      } catch (err: any) {
+        showError(
+          err?.message ||
+            translate('curriculum.errors.openFileFailed', 'حدث خطأ أثناء فتح الملف.')
+        );
+        return false;
+      } finally {
+        setOpeningFile(false);
+      }
+    },
+    [clearFeedback, showError, translate]
+  );
+
   const invalidateCurriculaCache = useCallback(() => {
     if (academyId) {
       queryClient.invalidateQueries({ queryKey: ['curricula', academyId] });
@@ -357,7 +448,7 @@ export default function useCurriculumManagement({
             uploadedStoragePath = `curricula/${academyId}/${Date.now()}-${safeName}`;
 
             const { error: uploadError } = await supabase.storage
-              .from(CURRICULA_BUCKET)
+              .from(STORAGE_BUCKET)
               .upload(uploadedStoragePath, file, {
                 contentType: file.type || 'application/octet-stream',
                 upsert: false,
@@ -366,7 +457,7 @@ export default function useCurriculumManagement({
             if (uploadError) throw uploadError;
 
             const { data: publicUrlData } = supabase.storage
-              .from(CURRICULA_BUCKET)
+              .from(STORAGE_BUCKET)
               .getPublicUrl(uploadedStoragePath);
 
             const { data: fileRow, error: fileInsertError } = await supabase
@@ -378,7 +469,7 @@ export default function useCurriculumManagement({
                   file_name: file.name,
                   file_size: file.size,
                   mime_type: file.type || 'application/octet-stream',
-                  bucket_name: CURRICULA_BUCKET,
+                  bucket_name: STORAGE_BUCKET,
                   created_by: currentUserId,
                 },
               ])
@@ -428,7 +519,8 @@ export default function useCurriculumManagement({
             .update({
               title: updatedTitleJson,
               category: category || activeCurriculum.category || 'quran',
-              curriculum_scope: curriculumScope || activeCurriculum.curriculum_scope || 'academy_private',
+              curriculum_scope:
+                curriculumScope || activeCurriculum.curriculum_scope || 'academy_private',
             })
             .eq('id', activeCurriculum.id)
             .eq('academy_id', academyId);
@@ -450,7 +542,7 @@ export default function useCurriculumManagement({
           await supabase.from('files').delete().eq('id', createdFileId);
         }
         if (uploadedStoragePath) {
-          await supabase.storage.from(CURRICULA_BUCKET).remove([uploadedStoragePath]);
+          await supabase.storage.from(STORAGE_BUCKET).remove([uploadedStoragePath]);
         }
 
         showError(
@@ -865,11 +957,14 @@ export default function useCurriculumManagement({
     levels,
     loading,
     saving,
+    openingFile,
     dataVersion,
     feedback,
     clearFeedback,
     showError,
     selectCurriculum,
+    loadAllCurricula,
+    openCurriculumFile,
     saveCurriculum,
     saveLevel,
     deleteLevel,
