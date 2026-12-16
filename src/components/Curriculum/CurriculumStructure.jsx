@@ -282,7 +282,7 @@ export default function CurriculumStructure({
                   </div>
 
                   {Array.isArray(level.items) && level.items.length > 0 && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-3">
                       {level.items.map((item, itemIdx) => {
                         const itemTitle =
                           item.displayTitle ||
@@ -298,16 +298,16 @@ export default function CurriculumStructure({
                         return (
                           <div
                             key={item.id}
-                            className="p-2.5 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard hover:border-semantic-borderHover flex items-center justify-between gap-2 transition-all group"
+                            className="p-3 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard hover:border-semantic-borderHover flex flex-col gap-2 transition-all group"
                           >
                             <button
                               type="button"
                               onClick={() => onSelectItem && onSelectItem(item, level)}
-                              className="flex-1 min-w-0 flex items-center justify-between gap-2 text-start cursor-pointer bg-transparent border-0 p-0"
+                              className="w-full min-w-0 flex items-center justify-between gap-2 text-start cursor-pointer bg-transparent border-0 p-0"
                             >
                               <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  <span className="text-xs font-semibold text-semantic-textSecondary group-hover:text-semantic-textPrimary transition-colors truncate">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs sm:text-sm font-bold text-semantic-textPrimary group-hover:text-semantic-actionPrimary transition-colors truncate">
                                     {itemTitle}
                                   </span>
                                   {hasScore && (
@@ -322,10 +322,10 @@ export default function CurriculumStructure({
                                   </span>
                                 )}
                               </div>
-                              <DirectionIcon className="w-3.5 h-3.5 text-semantic-textMuted group-hover:text-semantic-actionPrimary transition-colors shrink-0" />
+                              <DirectionIcon className="w-4 h-4 text-semantic-textMuted group-hover:text-semantic-actionPrimary transition-colors shrink-0" />
                             </button>
 
-                            <div className="flex items-center gap-1 shrink-0">
+                            <div className="flex items-center justify-end gap-1 pt-1.5 border-t border-semantic-borderCard flex-wrap">
                               {onManageQuestions && (
                                 <Btn
                                   type="button"
@@ -336,7 +336,7 @@ export default function CurriculumStructure({
                                   title={t('curriculum.questions.manageBtn', 'الأسئلة')}
                                   style={ITEM_ICON_BTN_STYLE}
                                 >
-                                  <HelpCircle className="w-3 h-3" />
+                                  <HelpCircle className="w-3.5 h-3.5" />
                                 </Btn>
                               )}
 
@@ -350,7 +350,7 @@ export default function CurriculumStructure({
                                   title={t('curriculum.quiz.startBtn', 'حل الأسئلة')}
                                   style={ITEM_ICON_BTN_STYLE}
                                 >
-                                  <ClipboardCheck className="w-3 h-3" />
+                                  <ClipboardCheck className="w-3.5 h-3.5" />
                                 </Btn>
                               )}
 
@@ -366,7 +366,7 @@ export default function CurriculumStructure({
                                     title={t('common.moveUp', 'نقل لأعلى')}
                                     style={ITEM_ICON_BTN_STYLE}
                                   >
-                                    <ArrowUp className="w-3 h-3" />
+                                    <ArrowUp className="w-3.5 h-3.5" />
                                   </Btn>
                                   <Btn
                                     type="button"
@@ -378,7 +378,7 @@ export default function CurriculumStructure({
                                     title={t('common.moveDown', 'نقل لأسفل')}
                                     style={ITEM_ICON_BTN_STYLE}
                                   >
-                                    <ArrowDown className="w-3 h-3" />
+                                    <ArrowDown className="w-3.5 h-3.5" />
                                   </Btn>
                                 </>
                               )}
@@ -393,7 +393,7 @@ export default function CurriculumStructure({
                                   title={t('common.edit', 'تعديل')}
                                   style={ITEM_ICON_BTN_STYLE}
                                 >
-                                  <Pencil className="w-3 h-3" />
+                                  <Pencil className="w-3.5 h-3.5" />
                                 </Btn>
                               )}
 
@@ -414,7 +414,7 @@ export default function CurriculumStructure({
                                   title={t('common.delete', 'حذف')}
                                   style={ITEM_ICON_BTN_STYLE}
                                 >
-                                  <Trash2 className="w-3 h-3" />
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </Btn>
                               )}
                             </div>
