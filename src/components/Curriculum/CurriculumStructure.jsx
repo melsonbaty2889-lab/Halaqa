@@ -87,7 +87,9 @@ export default function CurriculumStructure({
         item.from_ayah || item.to_ayah
           ? ` (${item.from_ayah || '—'} - ${item.to_ayah || '—'})`
           : '';
-      parts.push(`${t('curriculum.items.surahNumber', 'السورة')} ${item.surah_number}${ayahPart}`);
+      parts.push(
+        `${t('curriculum.items.surahNumber', 'السورة')} ${item.surah_number}${ayahPart}`
+      );
     }
 
     if (item.book_name) {
