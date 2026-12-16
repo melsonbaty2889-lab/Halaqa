@@ -215,8 +215,14 @@ export default function useCurriculumQuestions({
       passingScore = 70,
       targetAcademyId = academyId,
     }) => {
-      if (!studentId || !curriculumItemId || !targetAcademyId || saving) {
+      if (!studentId || !curriculumItemId || saving) {
         return { success: false };
+      }
+
+      if (!targetAcademyId) {
+        const msg = 'missing_academy_id';
+        setError(msg);
+        return { success: false, error: msg };
       }
 
       setSaving(true);
@@ -319,7 +325,8 @@ export default function useCurriculumQuestions({
           details,
         };
       } catch (err) {
-        setError(err?.message || '');
+        const msg = err?.message || '';
+        setError(msg);
         return { success: false, error: err };
       } finally {
         setSaving(false);
