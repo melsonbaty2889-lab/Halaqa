@@ -46,8 +46,11 @@ export const Select = forwardRef(({
   const t = customT || i18nT;
   const currentLang = String(i18n?.language || 'ar').toLowerCase();
 
-  const isRtl = RTL_LANGUAGES.some((lang) => currentLang.startsWith(lang));
-  const dir = customDir || (isRtl ? 'rtl' : 'ltr');
+  const resolvedRtl =
+    typeof i18n?.dir === 'function'
+      ? i18n.dir(currentLang) === 'rtl'
+      : RTL_LANGUAGES.some((lang) => currentLang.startsWith(lang));
+  const dir = customDir || (resolvedRtl ? 'rtl' : 'ltr');
 
   const resolvedPlaceholder = placeholder ?? t('common.select', 'اختر...');
   const resolvedSearchPlaceholder = searchPlaceholder ?? t('common.search', 'بحث...');
@@ -254,16 +257,16 @@ export const Select = forwardRef(({
       {isOpen && typeof window !== 'undefined' && createPortal(
         isMobile ? (
           <div
-            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm touch-none overscroll-none animate-in fade-in duration-150"
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overscroll-none animate-in fade-in duration-150"
             onClick={() => setIsOpen(false)}
             dir={dir}
           >
             <div
-              className="w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh] border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary touch-pan-y"
+              className="w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh] border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary"
               onClick={(e) => e.stopPropagation()}
               dir={dir}
             >
-              <div className="flex items-center justify-between p-3.5 border-b border-semantic-borderInput bg-semantic-surfaceInput/40 shrink-0">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-semantic-borderInput bg-semantic-surfaceInput/40 shrink-0">
                 <h3 className="text-sm font-bold m-0 text-semantic-textPrimary text-start">
                   {resolvedSheetTitle}
                 </h3>
@@ -277,7 +280,7 @@ export const Select = forwardRef(({
               </div>
 
               {shouldShowSearch && (
-                <div className="p-3 border-b border-semantic-borderInput shrink-0">
+                <div className="px-3 py-2.5 border-b border-semantic-borderInput shrink-0">
                   <div className="relative">
                     <input
                       type="text"
@@ -292,7 +295,7 @@ export const Select = forwardRef(({
                 </div>
               )}
 
-              <div className="overflow-y-auto p-2 space-y-1 flex-1 min-h-0 overscroll-contain touch-pan-y">
+              <div className="overflow-y-auto px-3 py-2.5 space-y-1.5 flex-1 min-h-0 overscroll-contain touch-pan-y">
                 {filteredOptions.length === 0 ? (
                   <div className="p-6 text-center text-xs text-semantic-textSecondary">
                     {resolvedNoOptionsMessage}
@@ -305,15 +308,15 @@ export const Select = forwardRef(({
                         key={option.value}
                         type="button"
                         onClick={() => handleOptionSelect(option.value)}
-                        className={`w-full flex items-center justify-between p-3 min-h-[44px] rounded-xl text-xs transition text-start cursor-pointer border ${
+                        className={`w-full flex items-center justify-between gap-2 px-3.5 py-3 min-h-[44px] rounded-xl text-xs transition text-start cursor-pointer border ${
                           isSelected
                             ? 'bg-semantic-actionPrimary/15 text-semantic-actionPrimary font-bold border-semantic-actionPrimary/30'
                             : 'border-transparent text-semantic-textPrimary font-medium hover:bg-semantic-surfaceInput'
                         }`}
                         dir={dir}
                       >
-                        <span className="text-start flex-1 truncate">{option.label}</span>
-                        {isSelected && <Check size={16} className={`shrink-0 ${dir === 'rtl' ? 'ms-2' : 'me-2'} text-semantic-actionPrimary`} />}
+                        <span className="text-start flex-1 break-words leading-snug">{option.label}</span>
+                        {isSelected && <Check size={16} className="shrink-0 text-semantic-actionPrimary" />}
                       </button>
                     );
                   })
