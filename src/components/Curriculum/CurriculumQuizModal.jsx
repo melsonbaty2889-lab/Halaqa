@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, XCircle, RotateCcw, Award } from 'lucide-react';
+import { CheckCircle2, XCircle, RotateCcw, Award, AlertCircle } from 'lucide-react';
 import { UI } from '@/theme/styles';
 import Modal from '@/components/UI/Modal';
 import useCurriculumQuestions from '@/hooks/useCurriculumQuestions';
@@ -33,12 +33,14 @@ export default function CurriculumQuizModal({
 
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
+  const [localError, setLocalError] = useState('');
 
   useEffect(() => {
     if (isOpen && item?.id) {
       fetchQuestions(item.id);
       setAnswers({});
       setResult(null);
+      setLocalError('');
     }
   }, [isOpen, item?.id, fetchQuestions]);
 
@@ -54,6 +56,7 @@ export default function CurriculumQuizModal({
 
   const handleSelectOption = (questionId, optionId) => {
     if (result || saving) return;
+    setLocalError('');
     setAnswers((prev) => ({
       ...prev,
       [questionId]: String(optionId),
@@ -63,12 +66,24 @@ export default function CurriculumQuizModal({
   const handleRetry = () => {
     setAnswers({});
     setResult(null);
+    setLocalError('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!studentId || !item?.id || saving) return;
+    if (saving) return;
 
+    if (!studentId) {
+      setLocalError(
+        t(
+          'curriculum.quiz.missingStudent',
+          'يلزم تسجيل الدخول بحساب طالب مرتبط بالأكاديمية لحفظ نتيجة الاختبار.'
+        )
+      );
+      return;
+    }
+
+    setLocalError('');
     const submission = await submitStudentAnswers({
       studentId,
       curriculumItemId: item.id,
@@ -80,10 +95,18 @@ export default function CurriculumQuizModal({
     if (submission?.success) {
       setResult(submission);
       onCompleted?.(submission);
+    } else if (!error) {
+      setLocalError(
+        t(
+          'curriculum.quiz.submitFailed',
+          'تعذر حفظ الإجابات حالياً، يرجى المحاولة مرة أخرى.'
+        )
+      );
     }
   };
 
   const answeredCount = questions.filter((q) => Boolean(answers[q.id])).length;
+  const visibleError = localError || error;
 
   return (
     <Modal
@@ -202,10 +225,11 @@ export default function CurriculumQuizModal({
               })}
             </div>
 
-            {error && (
-              <p className="text-xs font-semibold text-semantic-danger m-0">
-                {t(`curriculum.questions.errors.${error}`, error)}
-              </p>
+            {visibleError && (
+              <div className="p-2.5 rounded-xl bg-semantic-dangerBg border border-semantic-danger/30 text-xs font-semibold text-semantic-danger flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{t(`curriculum.questions.errors.${visibleError}`, visibleError)}</span>
+              </div>
             )}
 
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-semantic-borderCard">
