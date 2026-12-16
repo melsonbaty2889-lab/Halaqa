@@ -3,7 +3,6 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 
-// استيراد ملفات اللغات
 import arTranslation from '@/locales/ar.json';
 import enTranslation from '@/locales/en.json';
 import frTranslation from '@/locales/fr.json';
@@ -16,7 +15,7 @@ const RTL_LANGUAGES = ['ar', 'ur', 'fa', 'he', 'arc'];
 
 export const getLanguageDirection = (lng) => {
   if (!lng) return 'rtl';
-  const langCode = lng.split('-')[0];
+  const langCode = lng.split('-')[0].toLowerCase();
   return RTL_LANGUAGES.includes(langCode) ? 'rtl' : 'ltr';
 };
 
@@ -42,7 +41,6 @@ i18n
     react: { useSuspense: false },
     interpolation: { escapeValue: false },
     detection: {
-      // إضافة querystring لقياس اللغة القادمة مباشرة في الرابط ?lang=en
       order: ['querystring', 'localStorage', 'navigator', 'htmlTag'],
       lookupQuerystring: 'lang',
       lookupLocalStorage: 'i18nextLng',
@@ -63,13 +61,11 @@ if (typeof document !== 'undefined') {
   document.documentElement.setAttribute('lang', initialLng);
 }
 
-// حماية حدث تغيير اللغة لمنع الاهتزاز المفاجئ للـ HTML أثناء الكتابة
 let lastAppliedLang = initialLng;
 
 if (i18n && typeof i18n.on === 'function') {
   i18n.on('languageChanged', (lng) => {
     const validLanguage = getCleanLang(lng);
-    // تنفيذ التغيير فقط إذا اختلفت اللغة فعلياً عن اللغة الحالية
     if (validLanguage !== lastAppliedLang && typeof document !== 'undefined') {
       lastAppliedLang = validLanguage;
       document.documentElement.setAttribute('dir', getLanguageDirection(validLanguage));
