@@ -73,6 +73,8 @@ export default function CurriculumProgress({
             category: curriculumObj?.category || '',
             totalItems: 0,
             completedItems: 0,
+            scoreSum: 0,
+            scoredCount: 0,
           });
         }
 
@@ -80,6 +82,10 @@ export default function CurriculumProgress({
         entry.totalItems += 1;
         if (row.status === 'completed') {
           entry.completedItems += 1;
+        }
+        if (typeof row.score === 'number' && !Number.isNaN(row.score)) {
+          entry.scoreSum += row.score;
+          entry.scoredCount += 1;
         }
       });
 
@@ -89,9 +95,13 @@ export default function CurriculumProgress({
             ? Math.round((entry.completedItems / entry.totalItems) * 100)
             : 0;
         const safePercent = Math.max(0, Math.min(100, rawPercent));
+        const avgScore =
+          entry.scoredCount > 0 ? Math.round(entry.scoreSum / entry.scoredCount) : null;
+
         return {
           ...entry,
           completionPercentage: safePercent,
+          avgScore,
         };
       });
 
@@ -153,9 +163,16 @@ export default function CurriculumProgress({
                 <span className="font-bold text-semantic-textPrimary truncate">
                   {item.curriculumName}
                 </span>
-                <span className="text-semantic-actionPrimary font-bold shrink-0">
-                  {item.completionPercentage}% ({item.completedItems}/{item.totalItems})
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  {item.avgScore !== null && (
+                    <span className="text-semantic-textSecondary font-semibold">
+                      {t('curriculum.progress.avgScore', 'متوسط الدرجات')}: {item.avgScore}%
+                    </span>
+                  )}
+                  <span className="text-semantic-actionPrimary font-bold">
+                    {item.completionPercentage}% ({item.completedItems}/{item.totalItems})
+                  </span>
+                </div>
               </div>
               <div className="w-full h-2 bg-semantic-surfaceSecondary rounded-full overflow-hidden">
                 <div
