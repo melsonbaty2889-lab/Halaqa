@@ -1,5 +1,6 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { supabase } from '@/lib/supabase';
 import { UI } from '@/theme/styles';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
@@ -24,7 +25,7 @@ import {
 
 export default function CurriculumManagement({
   academyId,
-  studentId = null,
+  studentId: studentIdProp = null,
   isRtl: isRtlProp,
 }) {
   const { t, i18n } = useTranslation();
@@ -36,6 +37,60 @@ export default function CurriculumManagement({
       : i18n?.dir
       ? i18n.dir() === 'rtl'
       : rtlLanguages.some((lng) => currentLang.startsWith(lng));
+
+  const [resolvedStudentId, setResolvedStudentId] = useState(studentIdProp || null);
+
+  useEffect(() => {
+    if (studentIdProp) {
+      setResolvedStudentId(studentIdProp);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function resolveCurrentStudent() {
+      if (!academyId) {
+        if (!cancelled) setResolvedStudentId(null);
+        return;
+      }
+
+      try {
+        const { data: authData } = await supabase.auth.getUser();
+        const userId = authData?.user?.id;
+        if (!userId || cancelled) return;
+
+        const { data: studentByUser } = await supabase
+          .from('students')
+          .select('id')
+          .eq('academy_id', academyId)
+          .eq('user_id', userId)
+          .maybeSingle();
+
+        if (!cancelled && studentByUser?.id) {
+          setResolvedStudentId(studentByUser.id);
+          return;
+        }
+
+        const { data: studentById } = await supabase
+          .from('students')
+          .select('id')
+          .eq('academy_id', academyId)
+          .eq('id', userId)
+          .maybeSingle();
+
+        if (!cancelled) {
+          setResolvedStudentId(studentById?.id || null);
+        }
+      } catch {
+        if (!cancelled) setResolvedStudentId(null);
+      }
+    }
+
+    resolveCurrentStudent();
+    return () => {
+      cancelled = true;
+    };
+  }, [academyId, studentIdProp]);
 
   const {
     curricula,
@@ -485,7 +540,7 @@ export default function CurriculumManagement({
         onClose={() => setQuizTarget(null)}
         item={quizTarget?.item || null}
         passingScore={quizTarget?.level?.passing_score ?? 70}
-        studentId={studentId}
+        studentId={resolvedStudentId}
         academyId={academyId}
         isRtl={isRtl}
       />
