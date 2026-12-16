@@ -51,6 +51,22 @@ export default function CurriculumStructure({
   const DirectionIcon = isRtl ? ChevronLeft : ChevronRight;
 
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [expandedItems, setExpandedItems] = useState({});
+  const [expandedLevels, setExpandedLevels] = useState({});
+
+  const toggleItemDetails = (itemId) => {
+    setExpandedItems((prev) => ({
+      ...prev,
+      [itemId]: !prev[itemId],
+    }));
+  };
+
+  const toggleLevelItems = (levelId) => {
+    setExpandedLevels((prev) => ({
+      ...prev,
+      [levelId]: prev[levelId] === undefined ? true : !prev[levelId],
+    }));
+  };
 
   const contentTypeMap = useMemo(() => {
     const map = {};
@@ -76,40 +92,6 @@ export default function CurriculumStructure({
       await onDeleteItem(pendingDelete.item, pendingDelete.level);
     }
     setPendingDelete(null);
-  };
-
-  const formatItemSummary = (item) => {
-    const parts = [];
-    const contentLabel =
-      contentTypeMap[item.content_type || 'quran'] || item.content_type || '';
-    const itemTypeLabel = itemTypeMap[item.item_type] || '';
-
-    if (contentLabel) parts.push(contentLabel);
-    if (itemTypeLabel) parts.push(itemTypeLabel);
-
-    if (item.surah_number) {
-      const ayahPart =
-        item.from_ayah || item.to_ayah
-          ? ` (${item.from_ayah || '—'} - ${item.to_ayah || '—'})`
-          : '';
-      parts.push(
-        `${t('curriculum.items.surahNumber', 'السورة')} ${item.surah_number}${ayahPart}`
-      );
-    }
-
-    if (item.book_name) {
-      parts.push(item.book_name);
-    }
-
-    if (item.from_page || item.to_page) {
-      parts.push(
-        `${t('curriculum.items.pages', 'الصفحات')}: ${item.from_page || '—'} - ${
-          item.to_page || '—'
-        }`
-      );
-    }
-
-    return parts.join(' • ');
   };
 
   return (
@@ -167,6 +149,11 @@ export default function CurriculumStructure({
               const itemsCount =
                 level.items_count ?? (Array.isArray(level.items) ? level.items.length : 0);
 
+              const isLevelExpanded =
+                expandedLevels[level.id] !== undefined
+                  ? Boolean(expandedLevels[level.id])
+                  : Array.isArray(level.items) && level.items.length > 0;
+
               return (
                 <Card
                   key={level.id}
@@ -186,22 +173,38 @@ export default function CurriculumStructure({
                           <span className="block text-sm font-bold text-semantic-textPrimary truncate">
                             {levelTitle}
                           </span>
-                          {level.passing_score !== undefined &&
-                            level.passing_score !== null && (
-                              <span className="block text-xs text-semantic-textSecondary mt-0.5">
-                                {t('curriculum.levels.passingScoreLabel', 'درجة النجاح')}:{' '}
-                                {level.passing_score}%
-                              </span>
-                            )}
+                          {level.passing_score !== undefined && level.passing_score !== null && (
+                            <span className="block text-xs text-semantic-textSecondary mt-0.5">
+                              {t('curriculum.levels.passingScoreLabel', 'درجة النجاح')}:{' '}
+                              {level.passing_score}%
+                            </span>
+                          )}
                         </div>
                       </div>
 
-                      <Badge
-                        color="var(--color-text-secondary)"
-                        className="whitespace-nowrap shrink-0"
-                      >
-                        {itemsCount} {t('curriculum.structure.itemsCount', 'عناصر')}
-                      </Badge>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Badge
+                          color="var(--color-text-secondary)"
+                          className="whitespace-nowrap shrink-0"
+                        >
+                          {itemsCount} {t('curriculum.structure.itemsCount', 'عناصر')}
+                        </Badge>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleLevelItems(level.id)}
+                          aria-expanded={isLevelExpanded}
+                          aria-label={t('curriculum.levels.toggleItems', 'عرض عناصر المستوى')}
+                          title={t('curriculum.levels.toggleItems', 'عرض عناصر المستوى')}
+                          className="p-1.5 rounded-lg bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-actionPrimary transition-colors shrink-0 cursor-pointer"
+                        >
+                          <DirectionIcon
+                            className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                              isLevelExpanded ? (isRtl ? 'rotate-90' : '-rotate-90') : ''
+                            }`}
+                          />
+                        </button>
+                      </div>
                     </div>
 
                     <div className="flex items-center justify-between gap-1.5 flex-wrap pt-2 border-t border-semantic-borderCard">
@@ -286,49 +289,134 @@ export default function CurriculumStructure({
                     </div>
                   </div>
 
-                  {Array.isArray(level.items) && level.items.length > 0 && (
+                  {isLevelExpanded && Array.isArray(level.items) && level.items.length > 0 && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-3">
                       {level.items.map((item, itemIdx) => {
                         const itemTitle =
                           item.displayTitle ||
                           toSafeText(item.title, currentLang) ||
                           t('curriculum.items.untitled', 'عنصر بدون عنوان');
-                        const summary = formatItemSummary(item);
                         const itemProg = progressByItemId?.[item.id];
                         const hasScore =
                           itemProg &&
                           itemProg.score !== null &&
                           itemProg.score !== undefined;
+                        const isExpanded = Boolean(expandedItems[item.id]);
+
+                        const detailRows = [];
+                        const contentLabel =
+                          contentTypeMap[item.content_type || 'quran'] || item.content_type;
+                        const itemTypeLabel = itemTypeMap[item.item_type];
+
+                        if (contentLabel) {
+                          detailRows.push({
+                            label: t('curriculum.items.contentType', 'نوع المحتوى'),
+                            value: contentLabel,
+                          });
+                        }
+                        if (itemTypeLabel) {
+                          detailRows.push({
+                            label: t('curriculum.items.type', 'التصنيف'),
+                            value: itemTypeLabel,
+                          });
+                        }
+                        if (item.surah_number) {
+                          detailRows.push({
+                            label: t('curriculum.items.surahNumber', 'السورة'),
+                            value: String(item.surah_number),
+                          });
+                        }
+                        if (item.from_ayah || item.to_ayah) {
+                          detailRows.push({
+                            label: t('curriculum.items.ayahs', 'الآيات'),
+                            value: `${item.from_ayah || '—'} - ${item.to_ayah || '—'}`,
+                          });
+                        }
+                        if (item.book_name) {
+                          detailRows.push({
+                            label: t('curriculum.items.bookName', 'الكتاب'),
+                            value: item.book_name,
+                          });
+                        }
+                        if (item.chapter_number) {
+                          detailRows.push({
+                            label: t('curriculum.items.chapterNumber', 'الباب'),
+                            value: String(item.chapter_number),
+                          });
+                        }
+                        if (item.from_page || item.to_page) {
+                          detailRows.push({
+                            label: t('curriculum.items.pages', 'الصفحات'),
+                            value: `${item.from_page || '—'} - ${item.to_page || '—'}`,
+                          });
+                        }
+                        if (item.estimated_duration) {
+                          detailRows.push({
+                            label: t('curriculum.items.duration', 'المدة المقدرة'),
+                            value: `${item.estimated_duration} ${t('common.minutesShort', 'د')}`,
+                          });
+                        }
 
                         return (
                           <div
                             key={item.id}
-                            className="p-3 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard hover:border-semantic-borderHover flex flex-col justify-between gap-2.5 transition-all group"
+                            className="p-3 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard hover:border-semantic-borderHover flex flex-col gap-2.5 transition-all"
                           >
-                            <button
-                              type="button"
-                              onClick={() => onSelectItem && onSelectItem(item, level)}
-                              className="w-full min-w-0 flex items-center justify-between gap-2 text-start cursor-pointer bg-transparent border-0 p-0"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-xs sm:text-sm font-bold text-semantic-textPrimary group-hover:text-semantic-actionPrimary transition-colors truncate">
-                                    {itemTitle}
+                            <div className="flex items-center justify-between gap-2 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => onSelectItem && onSelectItem(item, level)}
+                                className="flex items-center gap-2 min-w-0 flex-1 text-start bg-transparent border-0 p-0 cursor-pointer group"
+                              >
+                                <span className="text-xs sm:text-sm font-bold text-semantic-textPrimary group-hover:text-semantic-actionPrimary transition-colors truncate">
+                                  {itemTitle}
+                                </span>
+                                {hasScore && (
+                                  <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary shrink-0">
+                                    {itemProg.score}%
                                   </span>
-                                  {hasScore && (
-                                    <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary shrink-0">
-                                      {itemProg.score}%
-                                    </span>
-                                  )}
-                                </div>
-                                {summary && (
-                                  <span className="block text-[11px] text-semantic-textMuted truncate mt-1">
-                                    {summary}
+                                )}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => toggleItemDetails(item.id)}
+                                aria-expanded={isExpanded}
+                                aria-label={t('curriculum.items.toggleDetails', 'تفاصيل العنصر')}
+                                title={t('curriculum.items.toggleDetails', 'تفاصيل العنصر')}
+                                className="p-1.5 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-actionPrimary transition-colors shrink-0 cursor-pointer"
+                              >
+                                <DirectionIcon
+                                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                                    isExpanded ? (isRtl ? 'rotate-90' : '-rotate-90') : ''
+                                  }`}
+                                />
+                              </button>
+                            </div>
+
+                            {isExpanded && (
+                              <div className="p-2.5 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput grid grid-cols-2 gap-2 text-[11px]">
+                                {detailRows.length > 0 ? (
+                                  detailRows.map((row) => (
+                                    <div key={row.label} className="min-w-0">
+                                      <span className="block text-semantic-textMuted">
+                                        {row.label}
+                                      </span>
+                                      <span className="block font-semibold text-semantic-textPrimary truncate">
+                                        {row.value}
+                                      </span>
+                                    </div>
+                                  ))
+                                ) : (
+                                  <span className="col-span-2 text-semantic-textMuted">
+                                    {t(
+                                      'curriculum.items.noExtraDetails',
+                                      'لا توجد تفاصيل إضافية لهذا العنصر.'
+                                    )}
                                   </span>
                                 )}
                               </div>
-                              <DirectionIcon className="w-4 h-4 text-semantic-textMuted group-hover:text-semantic-actionPrimary transition-colors shrink-0" />
-                            </button>
+                            )}
 
                             <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-semantic-borderCard flex-wrap">
                               <div className="flex items-center gap-1.5 flex-wrap">
@@ -352,9 +440,7 @@ export default function CurriculumStructure({
                                     variant="outline"
                                     size="sm"
                                     onClick={() => onTakeQuiz(item, level)}
-                                    startIcon={
-                                      <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />
-                                    }
+                                    startIcon={<ClipboardCheck className="w-3.5 h-3.5 shrink-0" />}
                                     className="whitespace-nowrap"
                                     style={ITEM_ICON_BTN_STYLE}
                                   >
