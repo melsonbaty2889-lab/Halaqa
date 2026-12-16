@@ -2,6 +2,9 @@
 import React, { useMemo, useCallback } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 
+const tr = (t, key, fallback) =>
+  typeof t === 'function' ? t(key, fallback) : fallback;
+
 export default function SidebarMenu({
   filteredMenuSections = [],
   openSectionId,
@@ -15,7 +18,6 @@ export default function SidebarMenu({
   getText: propGetText,
   isRtl = true
 }) {
-  // 🟢 دالة استخراج النص مع تعيين العربية دائماً كلغة افتراضية أساسية
   const getText = useCallback((val) => {
     if (typeof propGetText === 'function') {
       const res = propGetText(val);
@@ -26,38 +28,13 @@ export default function SidebarMenu({
     if (typeof val === 'object') {
       const extracted = val.ar || val.en || val.fr || val.tr || val.ur || val.id;
       if (extracted && typeof extracted !== 'object') return String(extracted);
-      
-      const firstVal = Object.values(val).find(v => v && typeof v !== 'object');
+
+      const firstVal = Object.values(val).find((v) => v && typeof v !== 'object');
       if (firstVal) return String(firstVal);
     }
     return '';
   }, [propGetText]);
 
-  // 🟢 دالة ترجمة تعتمد العربية دائماً كـ Fallback
-  const safeT = useCallback((key, fallback) => {
-    const defaultArText = typeof fallback === 'object' ? getText(fallback) : (fallback || key);
-
-    if (typeof t === 'function' && typeof key === 'string' && key.trim() !== '') {
-      try {
-        const res = t(key, { returnObjects: true, defaultValue: defaultArText });
-        
-        if (res && typeof res === 'object') {
-          const valFromObj = getText(res);
-          if (valFromObj) return valFromObj;
-        }
-        
-        if (typeof res === 'string' && res !== key && !res.includes('returned an object')) {
-          return res;
-        }
-      } catch (e) {
-        console.warn(`Translation error for key: ${key}`, e);
-      }
-    }
-    
-    return defaultArText;
-  }, [t, getText]);
-
-  // 🟢 استخراج المفتاح الأساسي للتبويب النشط لمعالجة المسارات الفرعية
   const currentActiveKey = useMemo(() => {
     if (!activeTab || typeof activeTab !== 'string') return '';
     return activeTab.split('/')[0].trim();
@@ -68,13 +45,10 @@ export default function SidebarMenu({
       {filteredMenuSections && filteredMenuSections.length > 0 ? (
         filteredMenuSections.map((section) => {
           const isExpanded = searchQuery.trim().length > 0 || openSectionId === section.id;
-          
-          const rawTitle = typeof section.title === 'string' ? section.title : getText(section.title);
-          const sectionTitle = safeT(rawTitle, rawTitle);
+          const sectionTitle = getText(section.title);
 
           return (
             <div key={section.id} className="mb-1 w-full">
-              {/* زر عنوان القسم الرئيسي - متناسق مع ألوان الهوية المحايدة */}
               <button
                 type="button"
                 onClick={() => toggleSection && toggleSection(section.id)}
@@ -94,9 +68,8 @@ export default function SidebarMenu({
                 )}
               </button>
 
-              {/* عناصر القائمة الجانبية التابعة للقسم */}
               {isExpanded && (
-                <div 
+                <div
                   className="flex flex-col gap-1 mt-1.5"
                   style={{
                     paddingRight: isRtl ? '8px' : '0px',
@@ -106,9 +79,7 @@ export default function SidebarMenu({
                   {section.items && section.items.map((item) => {
                     const Icon = item.icon;
                     const isActive = currentActiveKey === item.id;
-                    
-                    const rawLabel = typeof item.label === 'string' ? item.label : getText(item.label);
-                    const itemLabel = safeT(rawLabel, rawLabel);
+                    const itemLabel = getText(item.label);
 
                     return (
                       <button
@@ -146,10 +117,9 @@ export default function SidebarMenu({
           );
         })
       ) : (
-        /* واجهة عدم وجود نتائج عند البحث */
         <div className="text-center py-4 px-3 text-semantic-textSecondary text-xs bg-semantic-surfaceInput/60 rounded-xl border border-semantic-borderCard">
           <span className="leading-relaxed py-0.5 inline-block">
-            {safeT('common.no_search_results', 'لا توجد نتائج تطابق بحثك')}
+            {tr(t, 'common.no_search_results', 'لا توجد نتائج تطابق بحثك')}
           </span>
         </div>
       )}
