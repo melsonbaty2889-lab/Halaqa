@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, XCircle, RotateCcw, Award, AlertCircle } from 'lucide-react';
 import { UI } from '@/theme/styles';
@@ -34,6 +34,7 @@ export default function CurriculumQuizModal({
   const [answers, setAnswers] = useState({});
   const [result, setResult] = useState(null);
   const [localError, setLocalError] = useState('');
+  const scrollContainerRef = useRef(null);
 
   useEffect(() => {
     if (isOpen && item?.id) {
@@ -43,6 +44,12 @@ export default function CurriculumQuizModal({
       setLocalError('');
     }
   }, [isOpen, item?.id, fetchQuestions]);
+
+  useEffect(() => {
+    if (result && scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [result]);
 
   const detailsByQuestionId = useMemo(() => {
     const map = {};
@@ -67,6 +74,9 @@ export default function CurriculumQuizModal({
     setAnswers({});
     setResult(null);
     setLocalError('');
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -106,6 +116,8 @@ export default function CurriculumQuizModal({
   };
 
   const answeredCount = questions.filter((q) => Boolean(answers[q.id])).length;
+  const completionPercent =
+    questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0;
   const visibleError = localError || error;
 
   return (
@@ -117,7 +129,11 @@ export default function CurriculumQuizModal({
       }`}
       style={{ maxWidth: 680 }}
     >
-      <div className="space-y-4" dir={dir}>
+      <div
+        ref={scrollContainerRef}
+        className="space-y-4 max-h-[75vh] overflow-y-auto pe-1"
+        dir={dir}
+      >
         {result && (
           <div className="p-4 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -138,8 +154,28 @@ export default function CurriculumQuizModal({
               <strong className="text-semantic-textPrimary">
                 {result.correctCount} / {result.totalQuestions}
               </strong>{' '}
-              • {t('curriculum.levels.passingScore', 'درجة النجاح (%)')}: {passingScore}%
+              • {t('curriculum.levels.passingScoreLabel', 'درجة النجاح')}: {passingScore}%
             </p>
+          </div>
+        )}
+
+        {!loading && questions.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-semantic-textSecondary">
+              <span>
+                {t('curriculum.quiz.answeredCount', 'المجاب عنها')}: {answeredCount} /{' '}
+                {questions.length}
+              </span>
+              <span className="font-mono font-bold text-semantic-actionPrimary">
+                {completionPercent}%
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-semantic-surfaceInput overflow-hidden">
+              <div
+                className="h-full bg-semantic-actionPrimary transition-all duration-300"
+                style={{ width: `${completionPercent}%` }}
+              />
+            </div>
           </div>
         )}
 
@@ -153,7 +189,7 @@ export default function CurriculumQuizModal({
           </p>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-3 max-h-[55vh] overflow-y-auto pe-1">
+            <div className="space-y-3">
               {questions.map((q, qIdx) => {
                 const selectedVal = String(answers[q.id] ?? '');
                 const qDetail = detailsByQuestionId[q.id];
