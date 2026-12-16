@@ -1,22 +1,24 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Pencil, Trash2, HelpCircle, CheckCircle2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, HelpCircle, CheckCircle2, X } from 'lucide-react';
 import { UI } from '@/theme/styles';
 import Modal from '@/components/UI/Modal';
 import Select from '@/components/UI/Select';
 import useCurriculumQuestions from '@/hooks/useCurriculumQuestions';
 
+const createDefaultOptions = () => [
+  { id: 'opt_1', label: '' },
+  { id: 'opt_2', label: '' },
+  { id: 'opt_3', label: '' },
+  { id: 'opt_4', label: '' },
+];
+
 const EMPTY_QUESTION_FORM = {
   id: null,
   questionType: 'multiple_choice',
   questionText: '',
-  options: [
-    { id: '1', label: '' },
-    { id: '2', label: '' },
-    { id: '3', label: '' },
-    { id: '4', label: '' },
-  ],
-  correctAnswer: '1',
+  options: createDefaultOptions(),
+  correctAnswer: 'opt_1',
   points: 1,
 };
 
@@ -45,11 +47,21 @@ export default function CurriculumQuestionsModal({
   });
 
   const [form, setForm] = useState(EMPTY_QUESTION_FORM);
+  const [localQuestions, setLocalQuestions] = useState([]);
+  const [statusNotice, setStatusNotice] = useState('');
+
+  useEffect(() => {
+    setLocalQuestions(questions);
+  }, [questions]);
 
   useEffect(() => {
     if (isOpen && item?.id) {
       fetchQuestions(item.id);
-      setForm(EMPTY_QUESTION_FORM);
+      setForm({
+        ...EMPTY_QUESTION_FORM,
+        options: createDefaultOptions(),
+      });
+      setStatusNotice('');
     }
   }, [isOpen, item?.id, fetchQuestions]);
 
@@ -94,19 +106,37 @@ export default function CurriculumQuestionsModal({
 
   if (!isOpen || !item?.id) return null;
 
+  const handleCloseModal = () => {
+    if (saving) return;
+    setForm({
+      ...EMPTY_QUESTION_FORM,
+      options: createDefaultOptions(),
+    });
+    setStatusNotice('');
+    onClose?.();
+  };
+
   const handleTypeChange = (nextType) => {
     const resolved = nextType === 'true_false' ? 'true_false' : 'multiple_choice';
-    setForm((prev) => ({
-      ...prev,
-      questionType: resolved,
-      correctAnswer: resolved === 'true_false' ? 'true' : prev.options?.[0]?.id || '1',
-    }));
+    setStatusNotice('');
+    setForm((prev) => {
+      const validOpt = (prev.options || []).find((o) => (o.label || '').trim());
+      return {
+        ...prev,
+        questionType: resolved,
+        correctAnswer:
+          resolved === 'true_false'
+            ? 'true'
+            : String(validOpt?.id || prev.options?.[0]?.id || 'opt_1'),
+      };
+    });
   };
 
   const handleOptionLabelChange = (index, value) => {
+    setStatusNotice('');
     setForm((prev) => {
       const nextOpts = [...(prev.options || [])];
-      const current = nextOpts[index] || { id: String(index + 1), label: '' };
+      const current = nextOpts[index] || { id: `opt_${index + 1}`, label: '' };
       nextOpts[index] = { ...current, label: value };
       const firstValid = nextOpts.find((o) => (o.label || '').trim());
       const stillValid = nextOpts.some(
@@ -117,16 +147,17 @@ export default function CurriculumQuestionsModal({
         options: nextOpts,
         correctAnswer: stillValid
           ? prev.correctAnswer
-          : String(firstValid?.id || '1'),
+          : String(firstValid?.id || nextOpts[0]?.id || 'opt_1'),
       };
     });
   };
 
   const handleAddOption = () => {
+    setStatusNotice('');
     setForm((prev) => {
       const current = prev.options || [];
       if (current.length >= 6) return prev;
-      const nextId = String(Date.now());
+      const nextId = `opt_${Date.now()}_${current.length + 1}`;
       return {
         ...prev,
         options: [...current, { id: nextId, label: '' }],
@@ -134,13 +165,38 @@ export default function CurriculumQuestionsModal({
     });
   };
 
+  const handleRemoveOption = (index) => {
+    setStatusNotice('');
+    setForm((prev) => {
+      const current = prev.options || [];
+      if (current.length <= 2) return prev;
+      const removed = current[index];
+      const nextOpts = current.filter((_, idx) => idx !== index);
+      const stillValid =
+        removed &&
+        String(prev.correctAnswer) !== String(removed.id) &&
+        nextOpts.some(
+          (o) => String(o.id) === String(prev.correctAnswer) && (o.label || '').trim()
+        );
+      const firstValid = nextOpts.find((o) => (o.label || '').trim());
+      return {
+        ...prev,
+        options: nextOpts,
+        correctAnswer: stillValid
+          ? prev.correctAnswer
+          : String(firstValid?.id || nextOpts[0]?.id || 'opt_1'),
+      };
+    });
+  };
+
   const handleEditQuestion = (q) => {
+    setStatusNotice('');
     if (q.question_type === 'true_false') {
       setForm({
         id: q.id,
         questionType: 'true_false',
         questionText: q.displayText || '',
-        options: EMPTY_QUESTION_FORM.options,
+        options: createDefaultOptions(),
         correctAnswer: String(q.correct_answer || 'true'),
         points: q.points || 1,
       });
@@ -148,14 +204,12 @@ export default function CurriculumQuestionsModal({
     }
 
     const existingOpts = Array.isArray(q.formattedOptions) ? q.formattedOptions : [];
-    const padded = [
-      ...existingOpts.map((o, idx) => ({
-        id: String(o.id ?? idx + 1),
-        label: o.label || '',
-      })),
-    ];
+    const padded = existingOpts.map((o, idx) => ({
+      id: String(o.id ?? `opt_${idx + 1}`),
+      label: o.label || '',
+    }));
     while (padded.length < 2) {
-      padded.push({ id: String(padded.length + 1), label: '' });
+      padded.push({ id: `opt_${padded.length + 1}`, label: '' });
     }
 
     setForm({
@@ -163,13 +217,36 @@ export default function CurriculumQuestionsModal({
       questionType: 'multiple_choice',
       questionText: q.displayText || '',
       options: padded,
-      correctAnswer: String(q.correct_answer || padded[0]?.id || '1'),
+      correctAnswer: String(q.correct_answer || padded[0]?.id || 'opt_1'),
       points: q.points || 1,
     });
   };
 
+  const handleDeleteQuestion = async (questionId) => {
+    if (!questionId || saving) return;
+    setStatusNotice('');
+    const prevList = localQuestions;
+    setLocalQuestions((curr) => curr.filter((q) => q.id !== questionId));
+    if (form.id === questionId) {
+      setForm({
+        ...EMPTY_QUESTION_FORM,
+        options: createDefaultOptions(),
+      });
+    }
+
+    const ok = await deleteQuestion(questionId, item.id);
+    if (!ok) {
+      setLocalQuestions(prevList);
+      return;
+    }
+    setStatusNotice(t('common.deleted', 'تم الحذف بنجاح'));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setStatusNotice('');
+    const isEditing = Boolean(form.id);
+
     const payloadOptions =
       form.questionType === 'true_false'
         ? [
@@ -189,20 +266,28 @@ export default function CurriculumQuestionsModal({
     });
 
     if (ok) {
-      setForm(EMPTY_QUESTION_FORM);
+      setForm({
+        ...EMPTY_QUESTION_FORM,
+        options: createDefaultOptions(),
+      });
+      setStatusNotice(
+        isEditing
+          ? t('common.updated', 'تم التحديث بنجاح')
+          : t('common.saved', 'تم الحفظ بنجاح')
+      );
     }
   };
 
   return (
     <Modal
       open={Boolean(isOpen)}
-      onClose={() => !saving && onClose?.()}
+      onClose={handleCloseModal}
       title={`${t('curriculum.questions.manageTitle', 'إدارة أسئلة العنصر')}: ${
         item.displayTitle || ''
       }`}
       style={{ maxWidth: 680 }}
     >
-      <div className="space-y-5" dir={dir}>
+      <div className="space-y-4" dir={dir}>
         <form
           onSubmit={handleSubmit}
           className="p-3.5 rounded-xl bg-semantic-surfaceInput border border-semantic-borderInput space-y-3"
@@ -214,9 +299,10 @@ export default function CurriculumQuestionsModal({
             <input
               type="text"
               value={form.questionText}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, questionText: e.target.value }))
-              }
+              onChange={(e) => {
+                setStatusNotice('');
+                setForm((prev) => ({ ...prev, questionText: e.target.value }));
+              }}
               className={UI.input}
               required
             />
@@ -238,9 +324,10 @@ export default function CurriculumQuestionsModal({
               <Select
                 label={t('curriculum.questions.correctAnswerLabel', 'الإجابة الصحيحة')}
                 value={form.correctAnswer}
-                onChange={(val) =>
-                  setForm((prev) => ({ ...prev, correctAnswer: val || 'true' }))
-                }
+                onChange={(val) => {
+                  setStatusNotice('');
+                  setForm((prev) => ({ ...prev, correctAnswer: val || 'true' }));
+                }}
                 options={trueFalseOptions}
                 searchable={false}
                 disabled={saving}
@@ -251,9 +338,13 @@ export default function CurriculumQuestionsModal({
               <Select
                 label={t('curriculum.questions.correctAnswerLabel', 'الإجابة الصحيحة')}
                 value={form.correctAnswer}
-                onChange={(val) =>
-                  setForm((prev) => ({ ...prev, correctAnswer: String(val || '1') }))
-                }
+                onChange={(val) => {
+                  setStatusNotice('');
+                  setForm((prev) => ({
+                    ...prev,
+                    correctAnswer: String(val || mcCorrectOptions[0]?.value || 'opt_1'),
+                  }));
+                }}
                 options={mcCorrectOptions}
                 searchable={false}
                 disabled={saving || mcCorrectOptions.length === 0}
@@ -270,9 +361,10 @@ export default function CurriculumQuestionsModal({
                 type="number"
                 min={1}
                 value={form.points}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, points: e.target.value }))
-                }
+                onChange={(e) => {
+                  setStatusNotice('');
+                  setForm((prev) => ({ ...prev, points: e.target.value }));
+                }}
                 className={UI.input}
                 required
               />
@@ -297,16 +389,34 @@ export default function CurriculumQuestionsModal({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {(form.options || []).map((opt, idx) => (
-                  <input
-                    key={opt.id || idx}
-                    type="text"
-                    value={opt.label}
-                    onChange={(e) => handleOptionLabelChange(idx, e.target.value)}
-                    placeholder={`${t('curriculum.questions.optionLabel', 'خيار')} ${idx + 1}`}
-                    className={UI.input}
-                  />
-                ))}
+                {(form.options || []).map((opt, idx) => {
+                  const canRemove = (form.options || []).length > 2;
+                  return (
+                    <div key={opt.id || idx} className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={opt.label}
+                        onChange={(e) => handleOptionLabelChange(idx, e.target.value)}
+                        placeholder={`${t('curriculum.questions.optionLabel', 'خيار')} ${
+                          idx + 1
+                        }`}
+                        className={UI.input}
+                      />
+                      {canRemove && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveOption(idx)}
+                          disabled={saving}
+                          className={`${UI.btnSecondary} w-auto p-2 text-xs text-semantic-danger shrink-0`}
+                          aria-label={t('common.delete', 'حذف')}
+                          title={t('common.delete', 'حذف')}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -317,11 +427,23 @@ export default function CurriculumQuestionsModal({
             </p>
           )}
 
+          {statusNotice && !error && (
+            <p className="text-xs font-semibold text-semantic-success m-0">
+              {statusNotice}
+            </p>
+          )}
+
           <div className="flex items-center justify-end gap-2 pt-1">
             {form.id && (
               <button
                 type="button"
-                onClick={() => setForm(EMPTY_QUESTION_FORM)}
+                onClick={() => {
+                  setStatusNotice('');
+                  setForm({
+                    ...EMPTY_QUESTION_FORM,
+                    options: createDefaultOptions(),
+                  });
+                }}
                 disabled={saving}
                 className={`${UI.btnSecondary} w-auto px-3 py-1.5 text-xs`}
               >
@@ -350,12 +472,12 @@ export default function CurriculumQuestionsModal({
             <p className="text-xs text-semantic-textSecondary text-center py-4 m-0">
               {t('common.loading', 'جاري التحميل...')}
             </p>
-          ) : questions.length === 0 ? (
+          ) : localQuestions.length === 0 ? (
             <p className="text-xs text-semantic-textMuted text-center py-4 m-0">
               {t('curriculum.questions.empty', 'لا توجد أسئلة مضافة لهذا العنصر بعد.')}
             </p>
           ) : (
-            questions.map((q, idx) => (
+            localQuestions.map((q, idx) => (
               <div
                 key={q.id}
                 className="p-3 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard flex items-center justify-between gap-2"
@@ -387,7 +509,7 @@ export default function CurriculumQuestionsModal({
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteQuestion(q.id, item.id)}
+                    onClick={() => handleDeleteQuestion(q.id)}
                     disabled={saving}
                     className={`${UI.btnSecondary} w-auto p-1.5 text-xs text-semantic-danger`}
                     title={t('common.delete', 'حذف')}
