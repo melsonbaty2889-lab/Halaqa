@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Upload } from 'lucide-react';
 import { UI } from '@/theme/styles';
@@ -50,31 +50,64 @@ export default function CurriculumModals({
   const sourceType = curriculumModal?.sourceType || 'structured';
   const curriculumScope = curriculumModal?.curriculumScope || 'academy_private';
 
-  const categoryOptions = mapOptionsWithTranslation(CURRICULUM_CATEGORY_OPTIONS, t);
-  const itemTypeOptions = mapOptionsWithTranslation(CURRICULUM_ITEM_TYPE_OPTIONS, t);
-  const contentTypeOptions = mapOptionsWithTranslation(CURRICULUM_CONTENT_TYPE_OPTIONS, t);
+  const categoryOptions = useMemo(
+    () => mapOptionsWithTranslation(CURRICULUM_CATEGORY_OPTIONS, t),
+    [t]
+  );
 
-  const sourceTypeOptions = [
-    {
-      value: 'structured',
-      label: t('curriculum.sourceTypes.structured', 'مستويات ودروس'),
-    },
-    {
-      value: 'file',
-      label: t('curriculum.sourceTypes.file', 'ملف جاهز (كتاب، صوت، مستند، صورة)'),
-    },
-  ];
+  const itemTypeOptions = useMemo(
+    () => mapOptionsWithTranslation(CURRICULUM_ITEM_TYPE_OPTIONS, t),
+    [t]
+  );
 
-  const scopeOptions = [
-    {
-      value: 'academy_private',
-      label: t('curriculum.scopes.private', 'خاص بالأكاديمية'),
-    },
-    {
-      value: 'academy_general',
-      label: t('curriculum.scopes.general', 'كتاب أو مرجع عام للأكاديمية'),
-    },
-  ];
+  const contentTypeOptions = useMemo(
+    () => mapOptionsWithTranslation(CURRICULUM_CONTENT_TYPE_OPTIONS, t),
+    [t]
+  );
+
+  const contentTypeLabelMap = useMemo(() => {
+    const map = {};
+    contentTypeOptions.forEach((opt) => {
+      map[opt.value] = opt.label;
+    });
+    return map;
+  }, [contentTypeOptions]);
+
+  const itemTypeLabelMap = useMemo(() => {
+    const map = {};
+    itemTypeOptions.forEach((opt) => {
+      map[opt.value] = opt.label;
+    });
+    return map;
+  }, [itemTypeOptions]);
+
+  const sourceTypeOptions = useMemo(
+    () => [
+      {
+        value: 'structured',
+        label: t('curriculum.sourceTypes.structured', 'مستويات ودروس'),
+      },
+      {
+        value: 'file',
+        label: t('curriculum.sourceTypes.file', 'ملف جاهز'),
+      },
+    ],
+    [t]
+  );
+
+  const scopeOptions = useMemo(
+    () => [
+      {
+        value: 'academy_private',
+        label: t('curriculum.scopes.private', 'خاص بالأكاديمية'),
+      },
+      {
+        value: 'academy_general',
+        label: t('curriculum.scopes.general', 'مرجع عام للأكاديمية'),
+      },
+    ],
+    [t]
+  );
 
   const handleContentTypeChange = (val) => {
     const nextType = val || 'quran';
@@ -99,21 +132,37 @@ export default function CurriculumModals({
     }));
   };
 
+  const closeCurriculumModal = () => {
+    if (!saving) {
+      setCurriculumModal((prev) => ({ ...prev, open: false }));
+    }
+  };
+
+  const closeLevelModal = () => {
+    if (!saving) {
+      setLevelModal((prev) => ({ ...prev, open: false }));
+    }
+  };
+
+  const closeItemModal = () => {
+    if (!saving) {
+      setItemModal({ open: false, form: { ...EMPTY_ITEM_FORM } });
+    }
+  };
+
   return (
     <>
       <Modal
         open={Boolean(curriculumModal?.open)}
-        onClose={() => {
-          if (!saving) setCurriculumModal((prev) => ({ ...prev, open: false }));
-        }}
+        onClose={closeCurriculumModal}
         title={
           isCreateMode
             ? t('curriculum.modal.createTitle', 'إضافة منهج جديد')
             : t('curriculum.modal.renameTitle', 'تعديل بيانات المنهج')
         }
-        style={{ maxWidth: 480 }}
+        style={{ maxWidth: 460 }}
       >
-        <form onSubmit={onSaveCurriculum} className="space-y-4" dir={dir}>
+        <form onSubmit={onSaveCurriculum} className="space-y-3.5" dir={dir}>
           <div>
             <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
               {t('curriculum.modal.nameLabel', 'اسم المنهج أو الكتاب')}
@@ -133,38 +182,40 @@ export default function CurriculumModals({
             />
           </div>
 
-          <Select
-            label={t('curriculum.modal.categoryLabel', 'تصنيف المنهج')}
-            value={curriculumModal?.category || 'quran'}
-            onChange={(val) =>
-              setCurriculumModal((prev) => ({ ...prev, category: val || 'quran' }))
-            }
-            options={categoryOptions}
-            searchable={true}
-            disabled={saving}
-            dir={dir}
-            t={t}
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Select
+              label={t('curriculum.modal.categoryLabel', 'التصنيف')}
+              value={curriculumModal?.category || 'quran'}
+              onChange={(val) =>
+                setCurriculumModal((prev) => ({ ...prev, category: val || 'quran' }))
+              }
+              options={categoryOptions}
+              searchable={true}
+              disabled={saving}
+              dir={dir}
+              t={t}
+            />
 
-          <Select
-            label={t('curriculum.modal.scopeLabel', 'نوع المنهج داخل الأكاديمية')}
-            value={curriculumScope}
-            onChange={(val) =>
-              setCurriculumModal((prev) => ({
-                ...prev,
-                curriculumScope: val || 'academy_private',
-              }))
-            }
-            options={scopeOptions}
-            searchable={false}
-            disabled={saving}
-            dir={dir}
-            t={t}
-          />
+            <Select
+              label={t('curriculum.modal.scopeLabel', 'الاستخدام')}
+              value={curriculumScope}
+              onChange={(val) =>
+                setCurriculumModal((prev) => ({
+                  ...prev,
+                  curriculumScope: val || 'academy_private',
+                }))
+              }
+              options={scopeOptions}
+              searchable={false}
+              disabled={saving}
+              dir={dir}
+              t={t}
+            />
+          </div>
 
           {isCreateMode && (
             <Select
-              label={t('curriculum.modal.sourceTypeLabel', 'طريقة إضافة المنهج')}
+              label={t('curriculum.modal.sourceTypeLabel', 'نوع المحتوى')}
               value={sourceType}
               onChange={(val) =>
                 setCurriculumModal((prev) => ({
@@ -184,17 +235,17 @@ export default function CurriculumModals({
           {isCreateMode && sourceType === 'file' && (
             <div>
               <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-                {t('curriculum.modal.fileLabel', 'اختر الملف (كتاب، صوت، مستند، صورة)')}
+                {t('curriculum.modal.fileLabel', 'الملف المرفق')}
               </label>
               <label className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-semantic-borderInput bg-semantic-surfaceInput hover:border-semantic-actionPrimary text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer">
                 <span className="truncate font-medium text-semantic-textPrimary min-w-0">
                   {curriculumModal?.file
                     ? curriculumModal.file.name
-                    : t('curriculum.modal.chooseFile', 'اختيار ملف من الجهاز')}
+                    : t('curriculum.modal.chooseFile', 'اختر ملفاً من جهازك')}
                 </span>
                 <span className="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg bg-semantic-actionPrimary/15 text-semantic-actionPrimary font-bold flex items-center gap-1">
                   <Upload className="w-3.5 h-3.5" />
-                  <span>{t('curriculum.modal.browse', 'استعراض')}</span>
+                  <span>{t('curriculum.modal.browse', 'اختيار')}</span>
                 </span>
                 <input
                   type="file"
@@ -212,12 +263,10 @@ export default function CurriculumModals({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+          <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={() =>
-                setCurriculumModal((prev) => ({ ...prev, open: false }))
-              }
+              onClick={closeCurriculumModal}
               disabled={saving}
               className={`${UI.btnSecondary} w-auto px-4 py-2 text-xs whitespace-nowrap`}
             >
@@ -238,20 +287,18 @@ export default function CurriculumModals({
 
       <Modal
         open={Boolean(levelModal?.open)}
-        onClose={() => {
-          if (!saving) setLevelModal((prev) => ({ ...prev, open: false }));
-        }}
+        onClose={closeLevelModal}
         title={
           levelModal?.mode === 'create'
             ? t('curriculum.addModal.title', 'إضافة مستوى جديد')
-            : t('curriculum.levels.editTitle', 'تعديل بيانات المستوى')
+            : t('curriculum.levels.editTitle', 'تعديل المستوى')
         }
-        style={{ maxWidth: 460 }}
+        style={{ maxWidth: 420 }}
       >
-        <form onSubmit={onSaveLevel} className="space-y-4" dir={dir}>
+        <form onSubmit={onSaveLevel} className="space-y-3.5" dir={dir}>
           <div>
             <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-              {t('curriculum.addModal.label', 'اسم المستوى أو المرحلة')}
+              {t('curriculum.addModal.label', 'اسم المستوى')}
             </label>
             <input
               type="text"
@@ -261,7 +308,7 @@ export default function CurriculumModals({
               }
               placeholder={t(
                 'curriculum.addModal.placeholder',
-                'مثال: المستوى الأول أو الوحدة الأولى'
+                'مثال: المستوى الأول'
               )}
               className={UI.input}
               required
@@ -270,7 +317,7 @@ export default function CurriculumModals({
 
           <div>
             <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-              {t('curriculum.levels.passingScore', 'نسبة النجاح المطلوبة (%)')}
+              {t('curriculum.levels.passingScore', 'درجة النجاح (%)')}
             </label>
             <input
               type="number"
@@ -287,10 +334,10 @@ export default function CurriculumModals({
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+          <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={() => setLevelModal((prev) => ({ ...prev, open: false }))}
+              onClick={closeLevelModal}
               disabled={saving}
               className={`${UI.btnSecondary} w-auto px-4 py-2 text-xs whitespace-nowrap`}
             >
@@ -303,7 +350,7 @@ export default function CurriculumModals({
             >
               {saving
                 ? t('common.saving', 'جاري الحفظ...')
-                : t('curriculum.addModal.save', 'حفظ المستوى')}
+                : t('curriculum.addModal.save', 'حفظ')}
             </button>
           </div>
         </form>
@@ -311,17 +358,15 @@ export default function CurriculumModals({
 
       <Modal
         open={Boolean(itemModal?.open)}
-        onClose={() => {
-          if (!saving) setItemModal({ open: false, form: { ...EMPTY_ITEM_FORM } });
-        }}
+        onClose={closeItemModal}
         title={
           itemModal?.form?.id
             ? t('curriculum.items.editTitle', 'تعديل الدرس أو العنصر')
-            : t('curriculum.items.addTitle', 'إضافة درس أو عنصر جديد')
+            : t('curriculum.items.addTitle', 'إضافة درس أو عنصر')
         }
-        style={{ maxWidth: 640 }}
+        style={{ maxWidth: 580 }}
       >
-        <form onSubmit={onSaveItem} className="space-y-4" dir={dir}>
+        <form onSubmit={onSaveItem} className="space-y-3.5" dir={dir}>
           <div>
             <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
               {t('curriculum.items.titleLabel', 'عنوان الدرس أو العنصر')}
@@ -337,7 +382,7 @@ export default function CurriculumModals({
               }
               placeholder={t(
                 'curriculum.items.titlePlaceholder',
-                'مثال: أحكام النون الساكنة أو الدرس الأول'
+                'مثال: أحكام النون الساكنة'
               )}
               className={UI.input}
               required
@@ -374,7 +419,7 @@ export default function CurriculumModals({
 
             <div>
               <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-                {t('curriculum.items.durationOptional', 'المدة المتوقعة بالدقائق (اختياري)')}
+                {t('curriculum.items.durationOptional', 'المدة بالدقائق (اختياري)')}
               </label>
               <input
                 type="number"
@@ -391,7 +436,7 @@ export default function CurriculumModals({
             </div>
           </div>
 
-          {contentType === 'quran' && (
+          {contentType === 'quran' ? (
             <div className="p-3 rounded-xl bg-semantic-surfaceInput/60 border border-semantic-borderInput grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
@@ -448,13 +493,11 @@ export default function CurriculumModals({
                 />
               </div>
             </div>
-          )}
-
-          {contentType !== 'quran' && (
+          ) : (
             <div className="p-3 rounded-xl bg-semantic-surfaceInput/60 border border-semantic-borderInput grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div className="sm:col-span-2">
                 <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
-                  {t('curriculum.items.bookNameOptional', 'اسم الكتاب أو المرجع (اختياري)')}
+                  {t('curriculum.items.bookNameOptional', 'اسم الكتاب (اختياري)')}
                 </label>
                 <input
                   type="text"
@@ -471,7 +514,7 @@ export default function CurriculumModals({
 
               <div>
                 <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
-                  {t('curriculum.items.chapterNumberOptional', 'رقم الباب أو الجزء (اختياري)')}
+                  {t('curriculum.items.chapterNumberOptional', 'رقم الباب (اختياري)')}
                 </label>
                 <input
                   type="number"
@@ -490,7 +533,7 @@ export default function CurriculumModals({
               <div className="grid grid-cols-2 gap-1.5">
                 <div>
                   <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
-                    {t('curriculum.items.fromPageOptional', 'من صفحة (اختياري)')}
+                    {t('curriculum.items.fromPageOptional', 'من ص (اختياري)')}
                   </label>
                   <input
                     type="number"
@@ -507,7 +550,7 @@ export default function CurriculumModals({
                 </div>
                 <div>
                   <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
-                    {t('curriculum.items.toPageOptional', 'إلى صفحة (اختياري)')}
+                    {t('curriculum.items.toPageOptional', 'إلى ص (اختياري)')}
                   </label>
                   <input
                     type="number"
@@ -526,12 +569,10 @@ export default function CurriculumModals({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+          <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={() =>
-                setItemModal({ open: false, form: { ...EMPTY_ITEM_FORM } })
-              }
+              onClick={closeItemModal}
               disabled={saving}
               className={`${UI.btnSecondary} w-auto px-4 py-2 text-xs whitespace-nowrap`}
             >
@@ -544,7 +585,7 @@ export default function CurriculumModals({
             >
               {saving
                 ? t('common.saving', 'جاري الحفظ...')
-                : t('common.save', 'حفظ العنصر')}
+                : t('common.save', 'حفظ')}
             </button>
           </div>
         </form>
@@ -554,10 +595,10 @@ export default function CurriculumModals({
         open={Boolean(selectedItemInfo)}
         onClose={onCloseSelectedItem}
         title={selectedItemInfo?.item?.displayTitle || ''}
-        style={{ maxWidth: 460 }}
+        style={{ maxWidth: 420 }}
       >
         {selectedItemInfo && (
-          <div className="space-y-3 text-xs" dir={dir}>
+          <div className="space-y-2.5 text-xs" dir={dir}>
             <p className="text-semantic-textSecondary m-0">
               {t('curriculum.items.levelLabel', 'المستوى')}:{' '}
               <strong className="text-semantic-textPrimary">
@@ -567,20 +608,23 @@ export default function CurriculumModals({
             <p className="text-semantic-textSecondary m-0">
               {t('curriculum.items.contentType', 'نوع المادة')}:{' '}
               <span className="text-semantic-textPrimary">
-                {selectedItemInfo.item.content_type || 'quran'}
+                {contentTypeLabelMap[selectedItemInfo.item.content_type || 'quran'] ||
+                  selectedItemInfo.item.content_type ||
+                  'quran'}
               </span>
             </p>
             {selectedItemInfo.item.item_type && (
               <p className="text-semantic-textSecondary m-0">
                 {t('curriculum.items.itemType', 'نوع العنصر')}:{' '}
                 <span className="text-semantic-textPrimary">
-                  {selectedItemInfo.item.item_type}
+                  {itemTypeLabelMap[selectedItemInfo.item.item_type] ||
+                    selectedItemInfo.item.item_type}
                 </span>
               </p>
             )}
             {selectedItemInfo.item.surah_number && (
               <p className="text-semantic-textSecondary m-0">
-                {t('curriculum.items.surahNumber', 'رقم السورة')}:{' '}
+                {t('curriculum.items.surahNumber', 'السورة')}:{' '}
                 <span className="text-semantic-textPrimary">
                   {selectedItemInfo.item.surah_number} (
                   {selectedItemInfo.item.from_ayah || '—'} -{' '}
@@ -590,7 +634,7 @@ export default function CurriculumModals({
             )}
             {selectedItemInfo.item.book_name && (
               <p className="text-semantic-textSecondary m-0">
-                {t('curriculum.items.bookName', 'اسم الكتاب أو المرجع')}:{' '}
+                {t('curriculum.items.bookName', 'الكتاب')}:{' '}
                 <span className="text-semantic-textPrimary">
                   {selectedItemInfo.item.book_name}
                 </span>
@@ -607,7 +651,7 @@ export default function CurriculumModals({
             )}
             {selectedItemInfo.item.estimated_duration && (
               <p className="text-semantic-textSecondary m-0">
-                {t('curriculum.items.duration', 'المدة المتوقعة بالدقائق')}:{' '}
+                {t('curriculum.items.duration', 'المدة بالدقائق')}:{' '}
                 <span className="text-semantic-textPrimary">
                   {selectedItemInfo.item.estimated_duration}
                 </span>
