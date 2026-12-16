@@ -176,32 +176,35 @@ export default function CurriculumStructure({
                     boxShadow: 'none',
                   }}
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="p-2 rounded-lg bg-semantic-successBg text-semantic-success border border-semantic-successBorder shrink-0">
-                        <Layers className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <span className="block text-sm font-bold text-semantic-textPrimary truncate">
-                          {levelTitle}
-                        </span>
-                        {level.passing_score !== undefined && level.passing_score !== null && (
-                          <span className="block text-xs text-semantic-textSecondary">
-                            {t('curriculum.levels.passingScore', 'درجة النجاح (%)')}:{' '}
-                            {level.passing_score}%
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="p-2 rounded-lg bg-semantic-successBg text-semantic-success border border-semantic-successBorder shrink-0">
+                          <Layers className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="block text-sm font-bold text-semantic-textPrimary truncate">
+                            {levelTitle}
                           </span>
-                        )}
+                          {level.passing_score !== undefined &&
+                            level.passing_score !== null && (
+                              <span className="block text-xs text-semantic-textSecondary mt-0.5">
+                                {t('curriculum.levels.passingScoreLabel', 'درجة النجاح')}:{' '}
+                                {level.passing_score}%
+                              </span>
+                            )}
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center gap-1.5 flex-wrap">
                       <Badge
                         color="var(--color-text-secondary)"
-                        className="whitespace-nowrap"
+                        className="whitespace-nowrap shrink-0"
                       >
                         {itemsCount} {t('curriculum.structure.itemsCount', 'عناصر')}
                       </Badge>
+                    </div>
 
+                    <div className="flex items-center justify-between gap-1.5 flex-wrap pt-2 border-t border-semantic-borderCard">
                       {onAddItem && (
                         <Btn
                           type="button"
@@ -216,68 +219,70 @@ export default function CurriculumStructure({
                         </Btn>
                       )}
 
-                      {onReorderLevel && (
-                        <>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {onReorderLevel && (
+                          <>
+                            <Btn
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={levelIdx === 0}
+                              onClick={() => onReorderLevel(levelIdx, 'up')}
+                              aria-label={t('common.moveUp', 'نقل لأعلى')}
+                              title={t('common.moveUp', 'نقل لأعلى')}
+                              style={ICON_BTN_STYLE}
+                            >
+                              <ArrowUp className="w-3.5 h-3.5" />
+                            </Btn>
+                            <Btn
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={levelIdx === levels.length - 1}
+                              onClick={() => onReorderLevel(levelIdx, 'down')}
+                              aria-label={t('common.moveDown', 'نقل لأسفل')}
+                              title={t('common.moveDown', 'نقل لأسفل')}
+                              style={ICON_BTN_STYLE}
+                            >
+                              <ArrowDown className="w-3.5 h-3.5" />
+                            </Btn>
+                          </>
+                        )}
+
+                        {onRenameLevel && (
                           <Btn
                             type="button"
-                            variant="outline"
+                            variant="ghost"
                             size="sm"
-                            disabled={levelIdx === 0}
-                            onClick={() => onReorderLevel(levelIdx, 'up')}
-                            aria-label={t('common.moveUp', 'نقل لأعلى')}
-                            title={t('common.moveUp', 'نقل لأعلى')}
+                            onClick={() => onRenameLevel(level)}
+                            aria-label={t('common.rename', 'إعادة تسمية')}
+                            title={t('common.rename', 'إعادة تسمية')}
                             style={ICON_BTN_STYLE}
                           >
-                            <ArrowUp className="w-3.5 h-3.5" />
+                            <Pencil className="w-3.5 h-3.5" />
                           </Btn>
+                        )}
+
+                        {onDeleteLevel && (
                           <Btn
                             type="button"
-                            variant="outline"
+                            variant="danger"
                             size="sm"
-                            disabled={levelIdx === levels.length - 1}
-                            onClick={() => onReorderLevel(levelIdx, 'down')}
-                            aria-label={t('common.moveDown', 'نقل لأسفل')}
-                            title={t('common.moveDown', 'نقل لأسفل')}
+                            onClick={() =>
+                              setPendingDelete({
+                                kind: 'level',
+                                level,
+                                title: levelTitle,
+                              })
+                            }
+                            aria-label={t('common.delete', 'حذف')}
+                            title={t('common.delete', 'حذف')}
                             style={ICON_BTN_STYLE}
                           >
-                            <ArrowDown className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </Btn>
-                        </>
-                      )}
-
-                      {onRenameLevel && (
-                        <Btn
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onRenameLevel(level)}
-                          aria-label={t('common.rename', 'إعادة تسمية')}
-                          title={t('common.rename', 'إعادة تسمية')}
-                          style={ICON_BTN_STYLE}
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </Btn>
-                      )}
-
-                      {onDeleteLevel && (
-                        <Btn
-                          type="button"
-                          variant="danger"
-                          size="sm"
-                          onClick={() =>
-                            setPendingDelete({
-                              kind: 'level',
-                              level,
-                              title: levelTitle,
-                            })
-                          }
-                          aria-label={t('common.delete', 'حذف')}
-                          title={t('common.delete', 'حذف')}
-                          style={ICON_BTN_STYLE}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Btn>
-                      )}
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -298,7 +303,7 @@ export default function CurriculumStructure({
                         return (
                           <div
                             key={item.id}
-                            className="p-3 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard hover:border-semantic-borderHover flex flex-col gap-2 transition-all group"
+                            className="p-3 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard hover:border-semantic-borderHover flex flex-col justify-between gap-2.5 transition-all group"
                           >
                             <button
                               type="button"
@@ -311,13 +316,13 @@ export default function CurriculumStructure({
                                     {itemTitle}
                                   </span>
                                   {hasScore && (
-                                    <span className="text-[10px] font-bold font-mono px-1.5 py-0.5 rounded bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary shrink-0">
+                                    <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary shrink-0">
                                       {itemProg.score}%
                                     </span>
                                   )}
                                 </div>
                                 {summary && (
-                                  <span className="block text-[11px] text-semantic-textMuted truncate mt-0.5">
+                                  <span className="block text-[11px] text-semantic-textMuted truncate mt-1">
                                     {summary}
                                   </span>
                                 )}
@@ -325,98 +330,104 @@ export default function CurriculumStructure({
                               <DirectionIcon className="w-4 h-4 text-semantic-textMuted group-hover:text-semantic-actionPrimary transition-colors shrink-0" />
                             </button>
 
-                            <div className="flex items-center justify-end gap-1 pt-1.5 border-t border-semantic-borderCard flex-wrap">
-                              {onManageQuestions && (
-                                <Btn
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => onManageQuestions(item, level)}
-                                  aria-label={t('curriculum.questions.manageBtn', 'الأسئلة')}
-                                  title={t('curriculum.questions.manageBtn', 'الأسئلة')}
-                                  style={ITEM_ICON_BTN_STYLE}
-                                >
-                                  <HelpCircle className="w-3.5 h-3.5" />
-                                </Btn>
-                              )}
-
-                              {onTakeQuiz && (
-                                <Btn
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => onTakeQuiz(item, level)}
-                                  aria-label={t('curriculum.quiz.startBtn', 'حل الأسئلة')}
-                                  title={t('curriculum.quiz.startBtn', 'حل الأسئلة')}
-                                  style={ITEM_ICON_BTN_STYLE}
-                                >
-                                  <ClipboardCheck className="w-3.5 h-3.5" />
-                                </Btn>
-                              )}
-
-                              {onReorderItem && (
-                                <>
+                            <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-semantic-borderCard flex-wrap">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {onManageQuestions && (
                                   <Btn
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    disabled={itemIdx === 0}
-                                    onClick={() => onReorderItem(level, itemIdx, 'up')}
-                                    aria-label={t('common.moveUp', 'نقل لأعلى')}
-                                    title={t('common.moveUp', 'نقل لأعلى')}
+                                    onClick={() => onManageQuestions(item, level)}
+                                    startIcon={<HelpCircle className="w-3.5 h-3.5 shrink-0" />}
+                                    className="whitespace-nowrap"
                                     style={ITEM_ICON_BTN_STYLE}
                                   >
-                                    <ArrowUp className="w-3.5 h-3.5" />
+                                    {t('curriculum.questions.manageBtn', 'الأسئلة')}
                                   </Btn>
+                                )}
+
+                                {onTakeQuiz && (
                                   <Btn
                                     type="button"
-                                    variant="ghost"
+                                    variant="outline"
                                     size="sm"
-                                    disabled={itemIdx === level.items.length - 1}
-                                    onClick={() => onReorderItem(level, itemIdx, 'down')}
-                                    aria-label={t('common.moveDown', 'نقل لأسفل')}
-                                    title={t('common.moveDown', 'نقل لأسفل')}
+                                    onClick={() => onTakeQuiz(item, level)}
+                                    startIcon={
+                                      <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />
+                                    }
+                                    className="whitespace-nowrap"
                                     style={ITEM_ICON_BTN_STYLE}
                                   >
-                                    <ArrowDown className="w-3.5 h-3.5" />
+                                    {t('curriculum.quiz.startBtn', 'حل الأسئلة')}
                                   </Btn>
-                                </>
-                              )}
+                                )}
+                              </div>
 
-                              {onEditItem && (
-                                <Btn
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => onEditItem(item, level)}
-                                  aria-label={t('common.edit', 'تعديل')}
-                                  title={t('common.edit', 'تعديل')}
-                                  style={ITEM_ICON_BTN_STYLE}
-                                >
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </Btn>
-                              )}
+                              <div className="flex items-center gap-1 flex-wrap">
+                                {onReorderItem && (
+                                  <>
+                                    <Btn
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      disabled={itemIdx === 0}
+                                      onClick={() => onReorderItem(level, itemIdx, 'up')}
+                                      aria-label={t('common.moveUp', 'نقل لأعلى')}
+                                      title={t('common.moveUp', 'نقل لأعلى')}
+                                      style={ITEM_ICON_BTN_STYLE}
+                                    >
+                                      <ArrowUp className="w-3.5 h-3.5" />
+                                    </Btn>
+                                    <Btn
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      disabled={itemIdx === level.items.length - 1}
+                                      onClick={() => onReorderItem(level, itemIdx, 'down')}
+                                      aria-label={t('common.moveDown', 'نقل لأسفل')}
+                                      title={t('common.moveDown', 'نقل لأسفل')}
+                                      style={ITEM_ICON_BTN_STYLE}
+                                    >
+                                      <ArrowDown className="w-3.5 h-3.5" />
+                                    </Btn>
+                                  </>
+                                )}
 
-                              {onDeleteItem && (
-                                <Btn
-                                  type="button"
-                                  variant="danger"
-                                  size="sm"
-                                  onClick={() =>
-                                    setPendingDelete({
-                                      kind: 'item',
-                                      item,
-                                      level,
-                                      title: itemTitle,
-                                    })
-                                  }
-                                  aria-label={t('common.delete', 'حذف')}
-                                  title={t('common.delete', 'حذف')}
-                                  style={ITEM_ICON_BTN_STYLE}
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </Btn>
-                              )}
+                                {onEditItem && (
+                                  <Btn
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => onEditItem(item, level)}
+                                    aria-label={t('common.edit', 'تعديل')}
+                                    title={t('common.edit', 'تعديل')}
+                                    style={ITEM_ICON_BTN_STYLE}
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </Btn>
+                                )}
+
+                                {onDeleteItem && (
+                                  <Btn
+                                    type="button"
+                                    variant="danger"
+                                    size="sm"
+                                    onClick={() =>
+                                      setPendingDelete({
+                                        kind: 'item',
+                                        item,
+                                        level,
+                                        title: itemTitle,
+                                      })
+                                    }
+                                    aria-label={t('common.delete', 'حذف')}
+                                    title={t('common.delete', 'حذف')}
+                                    style={ITEM_ICON_BTN_STYLE}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </Btn>
+                                )}
+                              </div>
                             </div>
                           </div>
                         );
