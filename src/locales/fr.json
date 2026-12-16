@@ -564,6 +564,7 @@
       "deleteTitle": "حذف المستوى",
       "editTitle": "تعديل المستوى",
       "passingScore": "درجة النجاح (%)",
+      "passingScoreLabel": "درجة النجاح",
       "untitled": "مستوى بدون عنوان"
     },
     "modal": {
