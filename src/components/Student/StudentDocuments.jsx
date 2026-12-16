@@ -6,7 +6,7 @@ import {
   ArrowRight, ArrowLeft, Upload, FileText, Search, Trash2, Eye, HardDrive, Calendar, 
   Loader2, AlertTriangle, CheckCircle2, AlertCircle 
 } from 'lucide-react';
-import DocumentUploadModal from './DocumentUploadModal';
+import DocumentUploadModal from '@/components/UI/DocumentUploadModal';
 import DocumentPreviewModal from '@/components/UI/DocumentPreviewModal';
 import Select from '@/components/UI/Select';
 import { useStudentDocuments } from '@/hooks/useStudentDocuments';
