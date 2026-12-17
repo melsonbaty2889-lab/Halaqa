@@ -5,6 +5,17 @@ import Card from '@/components/UI/Card';
 import Btn from '@/components/UI/Btn';
 import Badge from '@/components/UI/Badge';
 
+const formatFileSize = (bytes) => {
+  const num = Number(bytes);
+  if (!Number.isFinite(num) || num <= 0) return '';
+  const sizeInMb = num / (1024 * 1024);
+  if (sizeInMb >= 1) {
+    return `${sizeInMb.toFixed(1)} MB`;
+  }
+  const sizeInKb = Math.max(1, Math.round(num / 1024));
+  return `${sizeInKb} KB`;
+};
+
 export default function CurriculumFileCard({
   curriculum,
   openingFile = false,
@@ -23,16 +34,6 @@ export default function CurriculumFileCard({
     (curriculum.curriculum_scope || 'academy_private') === 'academy_general'
       ? t('curriculum.scopes.general', 'مرجع عام للأكاديمية')
       : t('curriculum.scopes.private', 'خاص بالأكاديمية');
-
-  const formatFileSize = (bytes) => {
-    if (!bytes || Number.isNaN(Number(bytes))) return '';
-    const sizeInMb = Number(bytes) / (1024 * 1024);
-    if (sizeInMb >= 1) {
-      return `${sizeInMb.toFixed(1)} MB`;
-    }
-    const sizeInKb = Math.max(1, Math.round(Number(bytes) / 1024));
-    return `${sizeInKb} KB`;
-  };
 
   const sizeLabel = formatFileSize(fileObj?.file_size);
 
