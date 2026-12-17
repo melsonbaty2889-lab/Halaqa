@@ -26,6 +26,7 @@ import {
 export default function CurriculumManagement({
   academyId,
   studentId: studentIdProp = null,
+  students = [],
   isRtl: isRtlProp,
 }) {
   const { t, i18n } = useTranslation();
@@ -38,12 +39,19 @@ export default function CurriculumManagement({
       ? i18n.dir() === 'rtl'
       : rtlLanguages.some((lng) => currentLang.startsWith(lng));
 
+  const [selectedStudentId, setSelectedStudentId] = useState(studentIdProp || '');
   const [resolvedStudentId, setResolvedStudentId] = useState(studentIdProp || null);
   const [progressByItemId, setProgressByItemId] = useState({});
 
   useEffect(() => {
     if (studentIdProp) {
+      setSelectedStudentId(studentIdProp);
       setResolvedStudentId(studentIdProp);
+      return;
+    }
+
+    if (selectedStudentId) {
+      setResolvedStudentId(selectedStudentId);
       return;
     }
 
@@ -84,7 +92,7 @@ export default function CurriculumManagement({
     return () => {
       cancelled = true;
     };
-  }, [academyId, studentIdProp]);
+  }, [academyId, studentIdProp, selectedStudentId]);
 
   const fetchStudentItemProgress = useCallback(async () => {
     if (!resolvedStudentId) {
@@ -210,6 +218,19 @@ export default function CurriculumManagement({
         label: c.displayTitle,
       })),
     [filteredCurricula]
+  );
+
+  const studentOptions = useMemo(
+    () =>
+      (Array.isArray(students) ? students : []).map((st) => ({
+        value: st.id,
+        label:
+          st.full_name ||
+          st.name ||
+          toSafeText(st.title, currentLang) ||
+          st.id,
+      })),
+    [students, currentLang]
   );
 
   const categoryOptions = useMemo(
@@ -423,7 +444,7 @@ export default function CurriculumManagement({
             <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
               <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-warning" />
               <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
-                {t('curriculum.stats.levels', 'المستويات')}
+                {t('curriculum.stats.levelsSelected', 'مستويات المنهج الحالي')}
               </p>
               <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">
                 {stats.totalLevels}
@@ -433,7 +454,7 @@ export default function CurriculumManagement({
             <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
               <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-actionPrimary" />
               <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
-                {t('curriculum.stats.items', 'الدروس والعناصر')}
+                {t('curriculum.stats.itemsSelected', 'دروس المنهج الحالي')}
               </p>
               <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
                 {stats.totalItems}
@@ -493,8 +514,8 @@ export default function CurriculumManagement({
           )}
 
           <div className={`${UI.card} p-4`}>
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-              <div className="flex-1 min-w-0">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div className={studentOptions.length > 0 ? 'md:col-span-6 min-w-0' : 'md:col-span-9 min-w-0'}>
                 <Select
                   label={t('curriculum.picker.label', 'اختر المنهج')}
                   value={selectedCurriculumId}
@@ -508,16 +529,34 @@ export default function CurriculumManagement({
                 />
               </div>
 
+              {studentOptions.length > 0 && (
+                <div className="md:col-span-3 min-w-0">
+                  <Select
+                    label={t('curriculum.quiz.selectStudent', 'الطالب للاختبار')}
+                    value={selectedStudentId}
+                    onChange={(val) => setSelectedStudentId(val || '')}
+                    options={studentOptions}
+                    placeholder={t('curriculum.quiz.selectStudentPlaceholder', 'اختر طالباً')}
+                    searchable={true}
+                    disabled={loading || saving}
+                    dir={isRtl ? 'rtl' : 'ltr'}
+                    t={t}
+                  />
+                </div>
+              )}
+
               {activeCurriculum && (
-                <button
-                  type="button"
-                  onClick={openRenameCurriculumModal}
-                  disabled={saving}
-                  className={`${UI.btnSecondary} w-auto px-3.5 py-2 text-xs whitespace-nowrap shrink-0`}
-                >
-                  <Pencil className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t('curriculum.picker.rename', 'تعديل المنهج')}</span>
-                </button>
+                <div className="md:col-span-3 flex md:justify-end">
+                  <button
+                    type="button"
+                    onClick={openRenameCurriculumModal}
+                    disabled={saving}
+                    className={`${UI.btnSecondary} w-full md:w-auto px-3.5 py-2 text-xs whitespace-nowrap shrink-0`}
+                  >
+                    <Pencil className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('curriculum.picker.rename', 'تعديل المنهج')}</span>
+                  </button>
+                </div>
               )}
             </div>
           </div>
