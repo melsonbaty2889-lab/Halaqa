@@ -578,12 +578,12 @@ export default function CurriculumStructure({
         message={
           pendingDelete?.kind === 'level'
             ? t(
-                'curriculum.levels.confirmDelete',
-                'هل أنت متأكد من حذف هذا المستوى وجميع العناصر التابعة له؟'
+                'curriculum.levels.confirmDeleteCascade',
+                'هل أنت متأكد من حذف هذا المستوى؟ سيؤدي ذلك إلى حذف جميع العناصر والأسئلة وسجلات التقدم المرتبطة به.'
               )
             : t(
-                'curriculum.items.confirmDelete',
-                'هل أنت متأكد من حذف هذا العنصر من المنهج؟'
+                'curriculum.items.confirmDeleteCascade',
+                'هل أنت متأكد من حذف هذا العنصر؟ سيؤدي ذلك إلى حذف الأسئلة وسجلات التقدم المرتبطة به.'
               )
         }
         confirmText={t('common.delete', 'حذف')}
