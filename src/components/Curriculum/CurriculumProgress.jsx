@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, AlertCircle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { UI } from '@/theme/styles';
 import { toSafeText } from '@/hooks/useCurriculumManagement';
@@ -15,19 +15,23 @@ export default function CurriculumProgress({
   const currentLang = i18n?.language || 'ar';
   const [progress, setProgress] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const studentName = toSafeText(student?.full_name || student?.name, currentLang);
 
   const fetchProgress = useCallback(async () => {
     if (!studentId) {
       setProgress([]);
+      setError('');
       setLoading(false);
       return;
     }
 
     setLoading(true);
+    setError('');
+
     try {
-      const { data, error } = await supabase
+      const { data, error: fetchErr } = await supabase
         .from('student_progress')
         .select(`
           id,
@@ -54,12 +58,13 @@ export default function CurriculumProgress({
         .eq('student_id', studentId)
         .eq('is_archived', false);
 
-      if (error) throw error;
+      if (fetchErr) throw fetchErr;
 
       const groupedByCurriculum = new Map();
 
       (data || []).forEach((row) => {
-        const levelObj = row.curriculum_items?.curriculum_levels || null;
+        const itemObj = row.curriculum_items || null;
+        const levelObj = itemObj?.curriculum_levels || null;
         const curriculumObj = levelObj?.curricula || null;
         const curriculumId = curriculumObj?.id || levelObj?.curriculum_id || row.id;
         const curriculumName =
@@ -71,6 +76,8 @@ export default function CurriculumProgress({
             id: curriculumId,
             curriculumName,
             category: curriculumObj?.category || '',
+            levelIds: new Set(),
+            trackedItemsCount: 0,
             totalItems: 0,
             completedItems: 0,
             scoreSum: 0,
@@ -79,7 +86,10 @@ export default function CurriculumProgress({
         }
 
         const entry = groupedByCurriculum.get(curriculumId);
-        entry.totalItems += 1;
+        if (levelObj?.id) {
+          entry.levelIds.add(levelObj.id);
+        }
+        entry.trackedItemsCount += 1;
         if (row.status === 'completed') {
           entry.completedItems += 1;
         }
@@ -89,10 +99,56 @@ export default function CurriculumProgress({
         }
       });
 
+      const realCurriculumIds = Array.from(groupedByCurriculum.keys()).filter((id) =>
+        groupedByCurriculum.get(id)?.levelIds?.size > 0
+      );
+
+      if (realCurriculumIds.length > 0) {
+        const { data: levelsData, error: levelsErr } = await supabase
+          .from('curriculum_levels')
+          .select('id, curriculum_id')
+          .in('curriculum_id', realCurriculumIds);
+
+        if (levelsErr) throw levelsErr;
+
+        const levelToCurriculum = new Map();
+        (levelsData || []).forEach((lvl) => {
+          if (lvl.id && lvl.curriculum_id) {
+            levelToCurriculum.set(lvl.id, lvl.curriculum_id);
+          }
+        });
+
+        const allLevelIds = Array.from(levelToCurriculum.keys());
+        if (allLevelIds.length > 0) {
+          const { data: itemsData, error: itemsErr } = await supabase
+            .from('curriculum_items')
+            .select('id, level_id')
+            .in('level_id', allLevelIds);
+
+          if (itemsErr) throw itemsErr;
+
+          const countsByCurriculum = new Map();
+          (itemsData || []).forEach((itm) => {
+            const currId = levelToCurriculum.get(itm.level_id);
+            if (currId) {
+              countsByCurriculum.set(currId, (countsByCurriculum.get(currId) || 0) + 1);
+            }
+          });
+
+          groupedByCurriculum.forEach((entry, currId) => {
+            if (countsByCurriculum.has(currId)) {
+              entry.totalItems = countsByCurriculum.get(currId);
+            }
+          });
+        }
+      }
+
       const computedList = Array.from(groupedByCurriculum.values()).map((entry) => {
+        const denominator =
+          entry.totalItems > 0 ? entry.totalItems : entry.trackedItemsCount;
         const rawPercent =
-          entry.totalItems > 0
-            ? Math.round((entry.completedItems / entry.totalItems) * 100)
+          denominator > 0
+            ? Math.round((entry.completedItems / denominator) * 100)
             : 0;
         const safePercent = Math.max(0, Math.min(100, rawPercent));
         const avgScore =
@@ -100,6 +156,7 @@ export default function CurriculumProgress({
 
         return {
           ...entry,
+          totalItems: denominator,
           completionPercentage: safePercent,
           avgScore,
         };
@@ -108,6 +165,11 @@ export default function CurriculumProgress({
       setProgress(computedList);
     } catch (err) {
       console.error('Error fetching curriculum progress:', err?.message || err);
+      setError(
+        err?.message ||
+          t('curriculum.progress.error', 'تعذر تحميل بيانات التقدم في المنهج.')
+      );
+      setProgress([]);
     } finally {
       setLoading(false);
     }
@@ -147,6 +209,11 @@ export default function CurriculumProgress({
       {loading ? (
         <div className="text-center py-6 text-xs text-semantic-textSecondary">
           {t('curriculum.progress.loading', 'جاري تحميل البيانات...')}
+        </div>
+      ) : error ? (
+        <div className="p-3 rounded-xl bg-semantic-dangerBg border border-semantic-danger/30 text-xs font-semibold text-semantic-danger flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
         </div>
       ) : progress.length === 0 ? (
         <div className="text-center py-6 text-xs text-semantic-textSecondary">
