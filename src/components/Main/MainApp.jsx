@@ -467,6 +467,14 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
     }
   }, []);
 
+  const isStudentRole = normalizedRole === ROLES.STUDENT;
+
+  const currentStudentId = useMemo(() => {
+    if (!isStudentRole || !session?.user?.id || !Array.isArray(students)) return null;
+    const matched = students.find((s) => s?.user_id === session.user.id);
+    return matched?.id || null;
+  }, [isStudentRole, session?.user?.id, students]);
+
   if (!loadingData && !isPlatformAdmin && academyId && isAcademyActive === false) {
     return (
       <BlockedView
@@ -775,9 +783,11 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       case 'curricula':
       case 'curricula-islamic-studies':
       case 'curricula_islamic_studies':
-        return isTeacher ? (
+        return isTeacher || isStudentRole ? (
           <Curriculum
             academyId={academyId}
+            studentId={currentStudentId}
+            isStudentView={isStudentRole}
             students={students}
             halaqas={halaqas}
             isRtl={isRtl}
