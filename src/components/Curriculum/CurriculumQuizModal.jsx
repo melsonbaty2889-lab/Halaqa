@@ -154,18 +154,15 @@ export default function CurriculumQuizModal({
               <strong className="text-semantic-textPrimary">
                 {result.correctCount} / {result.totalQuestions}
               </strong>{' '}
-              • {t('curriculum.levels.passingScoreLabel', 'درجة النجاح')}: {passingScore}%
+              • {t('curriculum.levels.passingScoreLabel', 'درجة النجاح')}:{' '}
+              {result.passingScore ?? passingScore}%
             </p>
           </div>
         )}
 
         {!loading && questions.length > 0 && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-semantic-textSecondary">
-              <span>
-                {t('curriculum.quiz.answeredCount', 'المجاب عنها')}: {answeredCount} /{' '}
-                {questions.length}
-              </span>
+            <div className="flex items-center justify-end text-xs">
               <span className="font-mono font-bold text-semantic-actionPrimary">
                 {completionPercent}%
               </span>
