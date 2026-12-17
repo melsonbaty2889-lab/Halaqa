@@ -26,6 +26,7 @@ import {
 export default function CurriculumManagement({
   academyId,
   studentId: studentIdProp = null,
+  isStudentView = false,
   students = [],
   isRtl: isRtlProp,
 }) {
@@ -50,7 +51,7 @@ export default function CurriculumManagement({
       return;
     }
 
-    if (selectedStudentId) {
+    if (!isStudentView && selectedStudentId) {
       setResolvedStudentId(selectedStudentId);
       return;
     }
@@ -92,7 +93,7 @@ export default function CurriculumManagement({
     return () => {
       cancelled = true;
     };
-  }, [academyId, studentIdProp, selectedStudentId]);
+  }, [academyId, studentIdProp, selectedStudentId, isStudentView]);
 
   const fetchStudentItemProgress = useCallback(async () => {
     if (!resolvedStudentId) {
@@ -260,6 +261,7 @@ export default function CurriculumManagement({
   );
 
   const openCreateCurriculumModal = useCallback(() => {
+    if (isStudentView) return;
     setCurriculumModal({
       open: true,
       mode: 'create',
@@ -269,10 +271,10 @@ export default function CurriculumManagement({
       curriculumScope: 'academy_private',
       file: null,
     });
-  }, [categoryFilter]);
+  }, [isStudentView, categoryFilter]);
 
   const openRenameCurriculumModal = useCallback(() => {
-    if (!activeCurriculum) return;
+    if (isStudentView || !activeCurriculum) return;
     setCurriculumModal({
       open: true,
       mode: 'rename',
@@ -284,11 +286,12 @@ export default function CurriculumManagement({
       curriculumScope: activeCurriculum.curriculum_scope || 'academy_private',
       file: null,
     });
-  }, [activeCurriculum, currentLang]);
+  }, [isStudentView, activeCurriculum, currentLang]);
 
   const handleSaveCurriculum = useCallback(
     async (e) => {
       e.preventDefault();
+      if (isStudentView) return;
       const ok = await saveCurriculum({
         mode: curriculumModal.mode,
         title: curriculumModal.title,
@@ -301,10 +304,11 @@ export default function CurriculumManagement({
         setCurriculumModal((prev) => ({ ...prev, open: false, file: null }));
       }
     },
-    [saveCurriculum, curriculumModal]
+    [isStudentView, saveCurriculum, curriculumModal]
   );
 
   const openAddLevelModal = useCallback(() => {
+    if (isStudentView) return;
     if (!selectedCurriculumId) {
       showError(
         t(
@@ -321,10 +325,11 @@ export default function CurriculumManagement({
       title: '',
       passingScore: 70,
     });
-  }, [selectedCurriculumId, showError, t]);
+  }, [isStudentView, selectedCurriculumId, showError, t]);
 
   const openRenameLevelModal = useCallback(
     (level) => {
+      if (isStudentView) return;
       setLevelModal({
         open: true,
         mode: 'rename',
@@ -333,12 +338,13 @@ export default function CurriculumManagement({
         passingScore: level.passing_score ?? 70,
       });
     },
-    [currentLang]
+    [isStudentView, currentLang]
   );
 
   const handleSaveLevel = useCallback(
     async (e) => {
       e.preventDefault();
+      if (isStudentView) return;
       const ok = await saveLevel({
         mode: levelModal.mode,
         levelId: levelModal.levelId,
@@ -349,11 +355,12 @@ export default function CurriculumManagement({
         setLevelModal((prev) => ({ ...prev, open: false }));
       }
     },
-    [saveLevel, levelModal]
+    [isStudentView, saveLevel, levelModal]
   );
 
   const openAddItemModal = useCallback(
     (level) => {
+      if (isStudentView) return;
       setItemModal({
         open: true,
         form: {
@@ -363,11 +370,12 @@ export default function CurriculumManagement({
         },
       });
     },
-    [activeCurriculum?.category]
+    [isStudentView, activeCurriculum?.category]
   );
 
   const openEditItemModal = useCallback(
     (item, level) => {
+      if (isStudentView) return;
       setItemModal({
         open: true,
         form: {
@@ -388,21 +396,25 @@ export default function CurriculumManagement({
         },
       });
     },
-    [currentLang]
+    [isStudentView, currentLang]
   );
 
   const handleSaveItem = useCallback(
     async (e) => {
       e.preventDefault();
+      if (isStudentView) return;
       const ok = await saveItem(itemModal.form);
       if (ok) {
         setItemModal({ open: false, form: { ...EMPTY_ITEM_FORM } });
       }
     },
-    [saveItem, itemModal.form]
+    [isStudentView, saveItem, itemModal.form]
   );
 
   const isFileCurriculum = activeCurriculum?.source_type === 'file';
+  const showStudentPicker = !isStudentView && !studentIdProp && studentOptions.length > 0;
+  const showRenameBtn = !isStudentView && Boolean(activeCurriculum);
+
   const pickerPlaceholder =
     curricula.length === 0
       ? t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')
@@ -412,13 +424,22 @@ export default function CurriculumManagement({
     <>
       <PageLayout
         title={t('curriculum.pageTitle', 'المناهج والمستويات')}
-        subtitle={t(
-          'curriculum.pageSubtitle',
-          'إدارة المناهج والكتب والمستويات بوضوح وسهولة'
-        )}
+        subtitle={
+          isStudentView
+            ? t(
+                'curriculum.studentSubtitle',
+                'استعراض المناهج والدروس وحل الاختبارات ومتابعة تقدمك'
+              )
+            : t(
+                'curriculum.pageSubtitle',
+                'إدارة المناهج والكتب والمستويات بوضوح وسهولة'
+              )
+        }
         icon={BookOpen}
-        actionButtonText={t('curriculum.picker.create', 'منهج جديد')}
-        onActionButtonClick={openCreateCurriculumModal}
+        actionButtonText={
+          isStudentView ? undefined : t('curriculum.picker.create', 'منهج جديد')
+        }
+        onActionButtonClick={isStudentView ? undefined : openCreateCurriculumModal}
         statsGrid={
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
             <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
@@ -515,7 +536,15 @@ export default function CurriculumManagement({
 
           <div className={`${UI.card} p-4`}>
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-              <div className={studentOptions.length > 0 ? 'md:col-span-6 min-w-0' : 'md:col-span-9 min-w-0'}>
+              <div
+                className={
+                  showStudentPicker && showRenameBtn
+                    ? 'md:col-span-6 min-w-0'
+                    : showStudentPicker || showRenameBtn
+                    ? 'md:col-span-9 min-w-0'
+                    : 'md:col-span-12 min-w-0'
+                }
+              >
                 <Select
                   label={t('curriculum.picker.label', 'اختر المنهج')}
                   value={selectedCurriculumId}
@@ -529,7 +558,7 @@ export default function CurriculumManagement({
                 />
               </div>
 
-              {studentOptions.length > 0 && (
+              {showStudentPicker && (
                 <div className="md:col-span-3 min-w-0">
                   <Select
                     label={t('curriculum.quiz.selectStudent', 'الطالب للاختبار')}
@@ -545,7 +574,7 @@ export default function CurriculumManagement({
                 </div>
               )}
 
-              {activeCurriculum && (
+              {showRenameBtn && (
                 <div className="md:col-span-3 flex md:justify-end">
                   <button
                     type="button"
@@ -572,16 +601,19 @@ export default function CurriculumManagement({
             <CurriculumStructure
               levels={levels}
               progressByItemId={progressByItemId}
-              onAddLevel={openAddLevelModal}
-              onRenameLevel={openRenameLevelModal}
-              onDeleteLevel={deleteLevel}
-              onReorderLevel={reorderLevel}
-              onAddItem={openAddItemModal}
-              onEditItem={openEditItemModal}
-              onDeleteItem={deleteItem}
-              onReorderItem={reorderItem}
+              isStudentView={isStudentView}
+              onAddLevel={isStudentView ? undefined : openAddLevelModal}
+              onRenameLevel={isStudentView ? undefined : openRenameLevelModal}
+              onDeleteLevel={isStudentView ? undefined : deleteLevel}
+              onReorderLevel={isStudentView ? undefined : reorderLevel}
+              onAddItem={isStudentView ? undefined : openAddItemModal}
+              onEditItem={isStudentView ? undefined : openEditItemModal}
+              onDeleteItem={isStudentView ? undefined : deleteItem}
+              onReorderItem={isStudentView ? undefined : reorderItem}
               onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
-              onManageQuestions={(item, level) => setQuestionsTarget({ item, level })}
+              onManageQuestions={
+                isStudentView ? undefined : (item, level) => setQuestionsTarget({ item, level })
+              }
               onTakeQuiz={(item, level) => setQuizTarget({ item, level })}
               dir={isRtl ? 'rtl' : 'ltr'}
             />
@@ -596,13 +628,15 @@ export default function CurriculumManagement({
         dir={isRtl ? 'rtl' : 'ltr'}
       />
 
-      <CurriculumQuestionsModal
-        isOpen={Boolean(questionsTarget?.item?.id)}
-        onClose={() => setQuestionsTarget(null)}
-        item={questionsTarget?.item || null}
-        academyId={academyId}
-        isRtl={isRtl}
-      />
+      {!isStudentView && (
+        <CurriculumQuestionsModal
+          isOpen={Boolean(questionsTarget?.item?.id)}
+          onClose={() => setQuestionsTarget(null)}
+          item={questionsTarget?.item || null}
+          academyId={academyId}
+          isRtl={isRtl}
+        />
+      )}
 
       <CurriculumQuizModal
         isOpen={Boolean(quizTarget?.item?.id)}
@@ -615,21 +649,23 @@ export default function CurriculumManagement({
         onCompleted={fetchStudentItemProgress}
       />
 
-      <CurriculumModals
-        isRtl={isRtl}
-        saving={saving}
-        curriculumModal={curriculumModal}
-        setCurriculumModal={setCurriculumModal}
-        onSaveCurriculum={handleSaveCurriculum}
-        levelModal={levelModal}
-        setLevelModal={setLevelModal}
-        onSaveLevel={handleSaveLevel}
-        itemModal={itemModal}
-        setItemModal={setItemModal}
-        onSaveItem={handleSaveItem}
-        selectedItemInfo={selectedItemInfo}
-        onCloseSelectedItem={() => setSelectedItemInfo(null)}
-      />
+      {!isStudentView && (
+        <CurriculumModals
+          isRtl={isRtl}
+          saving={saving}
+          curriculumModal={curriculumModal}
+          setCurriculumModal={setCurriculumModal}
+          onSaveCurriculum={handleSaveCurriculum}
+          levelModal={levelModal}
+          setLevelModal={setLevelModal}
+          onSaveLevel={handleSaveLevel}
+          itemModal={itemModal}
+          setItemModal={setItemModal}
+          onSaveItem={handleSaveItem}
+          selectedItemInfo={selectedItemInfo}
+          onCloseSelectedItem={() => setSelectedItemInfo(null)}
+        />
+      )}
     </>
   );
 }
