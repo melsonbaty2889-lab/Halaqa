@@ -89,8 +89,7 @@ export default function useCurriculumQuestions({
         setQuestions(formatted);
         return formatted;
       } catch (err) {
-        const msg = err?.message || '';
-        setError(msg);
+        setError(err?.message || 'fetch_questions_failed');
         setQuestions([]);
         return [];
       } finally {
@@ -99,6 +98,22 @@ export default function useCurriculumQuestions({
     },
     [normalizedLang]
   );
+
+  const fetchQuestionCorrectAnswer = useCallback(async (questionId) => {
+    if (!questionId) return '';
+    try {
+      const { data, error: ansErr } = await supabase
+        .from('curriculum_questions')
+        .select('correct_answer')
+        .eq('id', questionId)
+        .maybeSingle();
+
+      if (ansErr) throw ansErr;
+      return data?.correct_answer ? String(data.correct_answer) : '';
+    } catch {
+      return '';
+    }
+  }, []);
 
   const saveQuestion = useCallback(
     async ({
@@ -163,22 +178,28 @@ export default function useCurriculumQuestions({
           const nextOrder =
             questions.reduce((maxVal, q) => Math.max(maxVal, Number(q.order_index) || 0), 0) +
             1;
+          const insertRow = {
+            ...payload,
+            ...(academyId ? { academy_id: academyId } : {}),
+            order_index: nextOrder,
+            is_active: true,
+          };
           const { error: insErr } = await supabase
             .from('curriculum_questions')
-            .insert([{ ...payload, order_index: nextOrder, is_active: true }]);
+            .insert([insertRow]);
           if (insErr) throw insErr;
         }
 
         await fetchQuestions(curriculumItemId);
         return true;
       } catch (err) {
-        setError(err?.message || '');
+        setError(err?.message || 'save_question_failed');
         return false;
       } finally {
         setSaving(false);
       }
     },
-    [saving, questions, normalizedLang, fetchQuestions]
+    [saving, questions, normalizedLang, fetchQuestions, academyId]
   );
 
   const deleteQuestion = useCallback(
@@ -200,7 +221,7 @@ export default function useCurriculumQuestions({
         }
         return true;
       } catch (err) {
-        setError(err?.message || '');
+        setError(err?.message || 'delete_question_failed');
         return false;
       } finally {
         setSaving(false);
@@ -255,7 +276,7 @@ export default function useCurriculumQuestions({
           details: Array.isArray(data.details) ? data.details : [],
         };
       } catch (err) {
-        const msg = err?.message || '';
+        const msg = err?.message || 'submit_quiz_failed';
         setError(msg);
         return { success: false, error: err };
       } finally {
@@ -271,6 +292,7 @@ export default function useCurriculumQuestions({
     saving,
     error,
     fetchQuestions,
+    fetchQuestionCorrectAnswer,
     saveQuestion,
     deleteQuestion,
     submitStudentAnswers,
