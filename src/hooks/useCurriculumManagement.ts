@@ -96,6 +96,13 @@ const parseNullableInt = (val: unknown): number | null => {
   return Number.isNaN(num) ? null : Math.trunc(num);
 };
 
+const parsePassingScore = (val: unknown): number => {
+  if (val === '' || val === null || val === undefined) return 70;
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 70;
+  return Math.max(0, Math.min(100, Math.trunc(num)));
+};
+
 const sanitizeStorageFileName = (fileName: string): string => {
   const cleaned = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
   return cleaned || 'curriculum-file';
@@ -327,8 +334,7 @@ export default function useCurriculumManagement({
       } catch (err: any) {
         console.error('Error loading curricula:', err);
         showError(
-          err?.message ||
-            translate('curriculum.errors.loadFailed', 'تعذر تحميل بيانات المناهج والمستويات.')
+          translate('curriculum.errors.loadFailed', 'تعذر تحميل بيانات المناهج والمستويات.')
         );
       } finally {
         setLoading(false);
@@ -349,9 +355,9 @@ export default function useCurriculumManagement({
       try {
         await fetchCurriculumDetails(nextId);
       } catch (err: any) {
+        console.error('Error selecting curriculum:', err);
         showError(
-          err?.message ||
-            translate('curriculum.errors.loadFailed', 'تعذر تحميل مستويات المنهج المختار.')
+          translate('curriculum.errors.loadFailed', 'تعذر تحميل مستويات المنهج المختار.')
         );
       } finally {
         setLoading(false);
@@ -401,9 +407,7 @@ export default function useCurriculumManagement({
 
         if (error) throw error;
         if (!data?.signedUrl) {
-          throw new Error(
-            translate('curriculum.errors.openFileFailed', 'لم يتم إنشاء رابط العرض المؤقت.')
-          );
+          throw new Error('missing_signed_url');
         }
 
         return {
@@ -412,9 +416,9 @@ export default function useCurriculumManagement({
           mime_type: mimeType,
         };
       } catch (err: any) {
+        console.error('Error opening curriculum file:', err);
         showError(
-          err?.message ||
-            translate('curriculum.errors.openFileFailed', 'حدث خطأ أثناء فتح الملف.')
+          translate('curriculum.errors.openFileFailed', 'حدث خطأ أثناء فتح الملف.')
         );
         return null;
       } finally {
@@ -555,6 +559,7 @@ export default function useCurriculumManagement({
 
         return false;
       } catch (err: any) {
+        console.error('Error saving curriculum:', err);
         if (createdFileId) {
           await supabase.from('files').delete().eq('id', createdFileId);
         }
@@ -563,8 +568,7 @@ export default function useCurriculumManagement({
         }
 
         showError(
-          err?.message ||
-            translate('curriculum.errors.saveCurriculumFailed', 'تعذر حفظ بيانات المنهج.')
+          translate('curriculum.errors.saveCurriculumFailed', 'تعذر حفظ بيانات المنهج.')
         );
         return false;
       } finally {
@@ -603,7 +607,7 @@ export default function useCurriculumManagement({
       setSaving(true);
       clearFeedback();
       try {
-        const parsedPassing = Math.max(0, Math.min(100, Number(passingScore) || 70));
+        const parsedPassing = parsePassingScore(passingScore);
 
         if (mode === 'create') {
           const nextOrder =
@@ -657,9 +661,9 @@ export default function useCurriculumManagement({
 
         return false;
       } catch (err: any) {
+        console.error('Error saving level:', err);
         showError(
-          err?.message ||
-            translate('curriculum.errors.saveLevelFailed', 'تعذر حفظ بيانات المستوى.')
+          translate('curriculum.errors.saveLevelFailed', 'تعذر حفظ بيانات المستوى.')
         );
         return false;
       } finally {
@@ -697,9 +701,9 @@ export default function useCurriculumManagement({
           translate('curriculum.messages.levelDeleted', 'تم حذف المستوى بنجاح.')
         );
       } catch (err: any) {
+        console.error('Error deleting level:', err);
         showError(
-          err?.message ||
-            translate('curriculum.errors.deleteLevelFailed', 'تعذر حذف المستوى.')
+          translate('curriculum.errors.deleteLevelFailed', 'تعذر حذف المستوى.')
         );
       } finally {
         setSaving(false);
@@ -728,22 +732,16 @@ export default function useCurriculumManagement({
         const [moved] = reordered.splice(levelIdx, 1);
         reordered.splice(swapIdx, 0, moved);
 
-        const offsetBase = 10000;
-        for (let i = 0; i < reordered.length; i += 1) {
-          const { error: tempErr } = await supabase
+        const updates = reordered.map((lvl, idx) =>
+          supabase
             .from('curriculum_levels')
-            .update({ order_index: offsetBase + i + 1 })
-            .eq('id', reordered[i].id);
-          if (tempErr) throw tempErr;
-        }
+            .update({ order_index: idx + 1 })
+            .eq('id', lvl.id)
+        );
 
-        for (let i = 0; i < reordered.length; i += 1) {
-          const { error: finalErr } = await supabase
-            .from('curriculum_levels')
-            .update({ order_index: i + 1 })
-            .eq('id', reordered[i].id);
-          if (finalErr) throw finalErr;
-        }
+        const results = await Promise.all(updates);
+        const failed = results.find((res) => res.error);
+        if (failed?.error) throw failed.error;
 
         await fetchCurriculumDetails(selectedCurriculumId);
         setDataVersion((v) => v + 1);
@@ -751,9 +749,9 @@ export default function useCurriculumManagement({
           translate('curriculum.messages.levelsReordered', 'تم تحديث ترتيب المستويات.')
         );
       } catch (err: any) {
+        console.error('Error reordering levels:', err);
         showError(
-          err?.message ||
-            translate('curriculum.errors.reorderFailed', 'تعذر إعادة ترتيب المستويات.')
+          translate('curriculum.errors.reorderFailed', 'تعذر إعادة ترتيب المستويات.')
         );
       } finally {
         setSaving(false);
@@ -854,9 +852,9 @@ export default function useCurriculumManagement({
         setDataVersion((v) => v + 1);
         return true;
       } catch (err: any) {
+        console.error('Error saving item:', err);
         showError(
-          err?.message ||
-            translate('curriculum.errors.saveItemFailed', 'تعذر حفظ عنصر المنهج.')
+          translate('curriculum.errors.saveItemFailed', 'تعذر حفظ عنصر المنهج.')
         );
         return false;
       } finally {
@@ -894,9 +892,9 @@ export default function useCurriculumManagement({
           translate('curriculum.messages.itemDeleted', 'تم حذف عنصر المنهج بنجاح.')
         );
       } catch (err: any) {
+        console.error('Error deleting item:', err);
         showError(
-          err?.message ||
-            translate('curriculum.errors.deleteItemFailed', 'تعذر حذف عنصر المنهج.')
+          translate('curriculum.errors.deleteItemFailed', 'تعذر حذف عنصر المنهج.')
         );
       } finally {
         setSaving(false);
@@ -925,22 +923,16 @@ export default function useCurriculumManagement({
         const [moved] = items.splice(itemIdx, 1);
         items.splice(swapIdx, 0, moved);
 
-        const offsetBase = 10000;
-        for (let i = 0; i < items.length; i += 1) {
-          const { error: tempErr } = await supabase
+        const updates = items.map((itm, idx) =>
+          supabase
             .from('curriculum_items')
-            .update({ order_index: offsetBase + i + 1 })
-            .eq('id', items[i].id);
-          if (tempErr) throw tempErr;
-        }
+            .update({ order_index: idx + 1 })
+            .eq('id', itm.id)
+        );
 
-        for (let i = 0; i < items.length; i += 1) {
-          const { error: finalErr } = await supabase
-            .from('curriculum_items')
-            .update({ order_index: i + 1 })
-            .eq('id', items[i].id);
-          if (finalErr) throw finalErr;
-        }
+        const results = await Promise.all(updates);
+        const failed = results.find((res) => res.error);
+        if (failed?.error) throw failed.error;
 
         await fetchCurriculumDetails(selectedCurriculumId);
         setDataVersion((v) => v + 1);
@@ -948,9 +940,9 @@ export default function useCurriculumManagement({
           translate('curriculum.messages.itemsReordered', 'تم تحديث ترتيب العناصر.')
         );
       } catch (err: any) {
+        console.error('Error reordering items:', err);
         showError(
-          err?.message ||
-            translate('curriculum.errors.reorderFailed', 'تعذر إعادة ترتيب العناصر.')
+          translate('curriculum.errors.reorderFailed', 'تعذر إعادة ترتيب العناصر.')
         );
       } finally {
         setSaving(false);
