@@ -32,6 +32,7 @@ const ITEM_ICON_BTN_STYLE = { padding: '4px 6px', minHeight: 28 };
 export default function CurriculumStructure({
   levels = [],
   progressByItemId = {},
+  isStudentView = false,
   onAddLevel,
   onRenameLevel,
   onDeleteLevel,
@@ -54,6 +55,17 @@ export default function CurriculumStructure({
   const [deleting, setDeleting] = useState(false);
   const [expandedItems, setExpandedItems] = useState({});
   const [expandedLevels, setExpandedLevels] = useState({});
+
+  const canManage = !isStudentView;
+  const allowAddLevel = canManage && Boolean(onAddLevel);
+  const allowRenameLevel = canManage && Boolean(onRenameLevel);
+  const allowDeleteLevel = canManage && Boolean(onDeleteLevel);
+  const allowReorderLevel = canManage && Boolean(onReorderLevel);
+  const allowAddItem = canManage && Boolean(onAddItem);
+  const allowEditItem = canManage && Boolean(onEditItem);
+  const allowDeleteItem = canManage && Boolean(onDeleteItem);
+  const allowReorderItem = canManage && Boolean(onReorderItem);
+  const allowManageQuestions = canManage && Boolean(onManageQuestions);
 
   const toggleItemDetails = (itemId) => {
     setExpandedItems((prev) => ({
@@ -86,7 +98,7 @@ export default function CurriculumStructure({
   }, [t]);
 
   const handleConfirmDelete = async () => {
-    if (!pendingDelete || deleting) return;
+    if (!pendingDelete || deleting || !canManage) return;
     setDeleting(true);
     try {
       if (pendingDelete.kind === 'level' && onDeleteLevel) {
@@ -120,7 +132,7 @@ export default function CurriculumStructure({
             </h3>
           </div>
 
-          {onAddLevel && (
+          {allowAddLevel && (
             <Btn
               type="button"
               variant="secondary"
@@ -138,15 +150,22 @@ export default function CurriculumStructure({
           {levels.length === 0 ? (
             <EmptyState
               title={t('curriculum.structure.emptyTitle', 'لا توجد مستويات بعد')}
-              description={t(
-                'curriculum.structure.empty',
-                'ابدأ بإضافة أول مستوى لتنظيم دروس هذا المنهج'
-              )}
+              description={
+                isStudentView
+                  ? t(
+                      'curriculum.structure.studentEmpty',
+                      'لا توجد مستويات مضافة لهذا المنهج بعد.'
+                    )
+                  : t(
+                      'curriculum.structure.empty',
+                      'ابدأ بإضافة أول مستوى لتنظيم دروس هذا المنهج'
+                    )
+              }
               icon={Layers}
               actionText={
-                onAddLevel ? t('curriculum.structure.addLevel', 'إضافة مستوى') : undefined
+                allowAddLevel ? t('curriculum.structure.addLevel', 'إضافة مستوى') : undefined
               }
-              onAction={onAddLevel}
+              onAction={allowAddLevel ? onAddLevel : undefined}
               isRtl={isRtl}
             />
           ) : (
@@ -164,6 +183,9 @@ export default function CurriculumStructure({
                 expandedLevels[level.id] !== undefined
                   ? Boolean(expandedLevels[level.id])
                   : hasItems;
+
+              const hasLevelActions =
+                allowAddItem || allowReorderLevel || allowRenameLevel || allowDeleteLevel;
 
               return (
                 <Card
@@ -218,86 +240,90 @@ export default function CurriculumStructure({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-1.5 flex-wrap pt-2 border-t border-semantic-borderCard">
-                      {onAddItem && (
-                        <Btn
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => onAddItem(level)}
-                          startIcon={<FilePlus2 className="w-3.5 h-3.5 shrink-0" />}
-                          className="whitespace-nowrap"
-                          style={ICON_BTN_STYLE}
-                        >
-                          {t('curriculum.items.add', 'إضافة عنصر')}
-                        </Btn>
-                      )}
-
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {onReorderLevel && (
-                          <>
-                            <Btn
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={levelIdx === 0}
-                              onClick={() => onReorderLevel(levelIdx, 'up')}
-                              aria-label={t('common.moveUp', 'نقل لأعلى')}
-                              title={t('common.moveUp', 'نقل لأعلى')}
-                              style={ICON_BTN_STYLE}
-                            >
-                              <ArrowUp className="w-3.5 h-3.5" />
-                            </Btn>
-                            <Btn
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={levelIdx === levels.length - 1}
-                              onClick={() => onReorderLevel(levelIdx, 'down')}
-                              aria-label={t('common.moveDown', 'نقل لأسفل')}
-                              title={t('common.moveDown', 'نقل لأسفل')}
-                              style={ICON_BTN_STYLE}
-                            >
-                              <ArrowDown className="w-3.5 h-3.5" />
-                            </Btn>
-                          </>
-                        )}
-
-                        {onRenameLevel && (
+                    {hasLevelActions && (
+                      <div className="flex items-center justify-between gap-1.5 flex-wrap pt-2 border-t border-semantic-borderCard">
+                        {allowAddItem ? (
                           <Btn
                             type="button"
-                            variant="ghost"
+                            variant="secondary"
                             size="sm"
-                            onClick={() => onRenameLevel(level)}
-                            aria-label={t('common.rename', 'إعادة تسمية')}
-                            title={t('common.rename', 'إعادة تسمية')}
+                            onClick={() => onAddItem(level)}
+                            startIcon={<FilePlus2 className="w-3.5 h-3.5 shrink-0" />}
+                            className="whitespace-nowrap"
                             style={ICON_BTN_STYLE}
                           >
-                            <Pencil className="w-3.5 h-3.5" />
+                            {t('curriculum.items.add', 'إضافة عنصر')}
                           </Btn>
+                        ) : (
+                          <span />
                         )}
 
-                        {onDeleteLevel && (
-                          <Btn
-                            type="button"
-                            variant="danger"
-                            size="sm"
-                            onClick={() =>
-                              setPendingDelete({
-                                kind: 'level',
-                                level,
-                                title: levelTitle,
-                              })
-                            }
-                            aria-label={t('common.delete', 'حذف')}
-                            title={t('common.delete', 'حذف')}
-                            style={ICON_BTN_STYLE}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Btn>
-                        )}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {allowReorderLevel && (
+                            <>
+                              <Btn
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={levelIdx === 0}
+                                onClick={() => onReorderLevel(levelIdx, 'up')}
+                                aria-label={t('common.moveUp', 'نقل لأعلى')}
+                                title={t('common.moveUp', 'نقل لأعلى')}
+                                style={ICON_BTN_STYLE}
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </Btn>
+                              <Btn
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={levelIdx === levels.length - 1}
+                                onClick={() => onReorderLevel(levelIdx, 'down')}
+                                aria-label={t('common.moveDown', 'نقل لأسفل')}
+                                title={t('common.moveDown', 'نقل لأسفل')}
+                                style={ICON_BTN_STYLE}
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </Btn>
+                            </>
+                          )}
+
+                          {allowRenameLevel && (
+                            <Btn
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => onRenameLevel(level)}
+                              aria-label={t('common.rename', 'إعادة تسمية')}
+                              title={t('common.rename', 'إعادة تسمية')}
+                              style={ICON_BTN_STYLE}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </Btn>
+                          )}
+
+                          {allowDeleteLevel && (
+                            <Btn
+                              type="button"
+                              variant="danger"
+                              size="sm"
+                              onClick={() =>
+                                setPendingDelete({
+                                  kind: 'level',
+                                  level,
+                                  title: levelTitle,
+                                })
+                              }
+                              aria-label={t('common.delete', 'حذف')}
+                              title={t('common.delete', 'حذف')}
+                              style={ICON_BTN_STYLE}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Btn>
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
 
                   {isLevelExpanded && (
@@ -443,7 +469,7 @@ export default function CurriculumStructure({
 
                                 <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-semantic-borderCard flex-wrap">
                                   <div className="flex items-center gap-1.5 flex-wrap">
-                                    {onManageQuestions && (
+                                    {allowManageQuestions && (
                                       <Btn
                                         type="button"
                                         variant="ghost"
@@ -477,7 +503,7 @@ export default function CurriculumStructure({
                                   </div>
 
                                   <div className="flex items-center gap-1 flex-wrap">
-                                    {onReorderItem && (
+                                    {allowReorderItem && (
                                       <>
                                         <Btn
                                           type="button"
@@ -508,7 +534,7 @@ export default function CurriculumStructure({
                                       </>
                                     )}
 
-                                    {onEditItem && (
+                                    {allowEditItem && (
                                       <Btn
                                         type="button"
                                         variant="outline"
@@ -522,7 +548,7 @@ export default function CurriculumStructure({
                                       </Btn>
                                     )}
 
-                                    {onDeleteItem && (
+                                    {allowDeleteItem && (
                                       <Btn
                                         type="button"
                                         variant="danger"
@@ -550,10 +576,15 @@ export default function CurriculumStructure({
                         </div>
                       ) : (
                         <div className="mt-3 p-3 rounded-xl bg-semantic-surfaceCard border border-dashed border-semantic-borderCard text-center text-xs text-semantic-textMuted">
-                          {t(
-                            'curriculum.levels.emptyItemsHint',
-                            'لا توجد عناصر في هذا المستوى بعد؛ استخدم زر «إضافة عنصر» لإضافة أول درس.'
-                          )}
+                          {isStudentView
+                            ? t(
+                                'curriculum.levels.studentEmptyItems',
+                                'لا توجد عناصر مضافة في هذا المستوى بعد.'
+                              )
+                            : t(
+                                'curriculum.levels.emptyItemsHint',
+                                'لا توجد عناصر في هذا المستوى بعد؛ استخدم زر «إضافة عنصر» لإضافة أول درس.'
+                              )}
                         </div>
                       )}
                     </>
@@ -565,33 +596,35 @@ export default function CurriculumStructure({
         </div>
       </Card>
 
-      <ConfirmModal
-        isOpen={Boolean(pendingDelete)}
-        onClose={() => !deleting && setPendingDelete(null)}
-        onConfirm={handleConfirmDelete}
-        variant="danger"
-        title={
-          pendingDelete?.kind === 'level'
-            ? t('curriculum.levels.deleteTitle', 'حذف المستوى')
-            : t('curriculum.items.deleteTitle', 'حذف العنصر')
-        }
-        message={
-          pendingDelete?.kind === 'level'
-            ? t(
-                'curriculum.levels.confirmDeleteCascade',
-                'هل أنت متأكد من حذف هذا المستوى؟ سيؤدي ذلك إلى حذف جميع العناصر والأسئلة وسجلات التقدم المرتبطة به.'
-              )
-            : t(
-                'curriculum.items.confirmDeleteCascade',
-                'هل أنت متأكد من حذف هذا العنصر؟ سيؤدي ذلك إلى حذف الأسئلة وسجلات التقدم المرتبطة به.'
-              )
-        }
-        confirmText={t('common.delete', 'حذف')}
-        cancelText={t('common.cancel', 'إلغاء')}
-        t={t}
-        lang={currentLang}
-        isArabic={isRtl}
-      />
+      {canManage && (
+        <ConfirmModal
+          isOpen={Boolean(pendingDelete)}
+          onClose={() => !deleting && setPendingDelete(null)}
+          onConfirm={handleConfirmDelete}
+          variant="danger"
+          title={
+            pendingDelete?.kind === 'level'
+              ? t('curriculum.levels.deleteTitle', 'حذف المستوى')
+              : t('curriculum.items.deleteTitle', 'حذف العنصر')
+          }
+          message={
+            pendingDelete?.kind === 'level'
+              ? t(
+                  'curriculum.levels.confirmDeleteCascade',
+                  'هل أنت متأكد من حذف هذا المستوى؟ سيؤدي ذلك إلى حذف جميع العناصر والأسئلة وسجلات التقدم المرتبطة به.'
+                )
+              : t(
+                  'curriculum.items.confirmDeleteCascade',
+                  'هل أنت متأكد من حذف هذا العنصر؟ سيؤدي ذلك إلى حذف الأسئلة وسجلات التقدم المرتبطة به.'
+                )
+          }
+          confirmText={t('common.delete', 'حذف')}
+          cancelText={t('common.cancel', 'إلغاء')}
+          t={t}
+          lang={currentLang}
+          isArabic={isRtl}
+        />
+      )}
     </>
   );
 }
