@@ -45,6 +45,7 @@ export interface SaveCurriculumParams {
 
 const SUPPORTED_LANGS = ['ar', 'en', 'fr', 'tr', 'ur', 'id'] as const;
 const STORAGE_BUCKET = 'documents';
+const REORDER_OFFSET = 10000;
 
 export const toSafeText = (val: unknown, lang = 'ar'): string => {
   if (val === null || val === undefined) return '';
@@ -732,16 +733,21 @@ export default function useCurriculumManagement({
         const [moved] = reordered.splice(levelIdx, 1);
         reordered.splice(swapIdx, 0, moved);
 
-        const updates = reordered.map((lvl, idx) =>
-          supabase
+        for (let i = 0; i < reordered.length; i += 1) {
+          const { error: offsetErr } = await supabase
             .from('curriculum_levels')
-            .update({ order_index: idx + 1 })
-            .eq('id', lvl.id)
-        );
+            .update({ order_index: REORDER_OFFSET + i + 1 })
+            .eq('id', reordered[i].id);
+          if (offsetErr) throw offsetErr;
+        }
 
-        const results = await Promise.all(updates);
-        const failed = results.find((res) => res.error);
-        if (failed?.error) throw failed.error;
+        for (let i = 0; i < reordered.length; i += 1) {
+          const { error: finalErr } = await supabase
+            .from('curriculum_levels')
+            .update({ order_index: i + 1 })
+            .eq('id', reordered[i].id);
+          if (finalErr) throw finalErr;
+        }
 
         await fetchCurriculumDetails(selectedCurriculumId);
         setDataVersion((v) => v + 1);
@@ -923,16 +929,21 @@ export default function useCurriculumManagement({
         const [moved] = items.splice(itemIdx, 1);
         items.splice(swapIdx, 0, moved);
 
-        const updates = items.map((itm, idx) =>
-          supabase
+        for (let i = 0; i < items.length; i += 1) {
+          const { error: offsetErr } = await supabase
             .from('curriculum_items')
-            .update({ order_index: idx + 1 })
-            .eq('id', itm.id)
-        );
+            .update({ order_index: REORDER_OFFSET + i + 1 })
+            .eq('id', items[i].id);
+          if (offsetErr) throw offsetErr;
+        }
 
-        const results = await Promise.all(updates);
-        const failed = results.find((res) => res.error);
-        if (failed?.error) throw failed.error;
+        for (let i = 0; i < items.length; i += 1) {
+          const { error: finalErr } = await supabase
+            .from('curriculum_items')
+            .update({ order_index: i + 1 })
+            .eq('id', items[i].id);
+          if (finalErr) throw finalErr;
+        }
 
         await fetchCurriculumDetails(selectedCurriculumId);
         setDataVersion((v) => v + 1);
