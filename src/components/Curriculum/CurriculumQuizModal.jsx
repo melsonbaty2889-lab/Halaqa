@@ -219,14 +219,14 @@ export default function CurriculumQuizModal({
                       {optionsList.map((opt) => {
                         const optId = String(opt.id);
                         const isSelected = selectedVal === optId;
-                        const isCorrectOpt =
-                          result && String(q.correct_answer) === optId;
+                        const isCorrectSelected =
+                          Boolean(result) && isSelected && Boolean(qDetail?.is_correct);
                         const isWrongSelected =
-                          result && isSelected && !qDetail?.is_correct;
+                          Boolean(result) && isSelected && !qDetail?.is_correct;
 
                         let stateClasses =
                           'bg-semantic-surfaceCard border-semantic-borderCard text-semantic-textSecondary hover:border-semantic-borderHover';
-                        if (isCorrectOpt) {
+                        if (isCorrectSelected) {
                           stateClasses =
                             'bg-semantic-successBg border-semantic-successBorder text-semantic-success font-bold';
                         } else if (isWrongSelected) {
@@ -246,7 +246,7 @@ export default function CurriculumQuizModal({
                             className={`p-2.5 rounded-xl border text-xs text-start flex items-center justify-between gap-2 transition-all cursor-pointer disabled:cursor-default ${stateClasses}`}
                           >
                             <span className="truncate">{opt.label}</span>
-                            {isCorrectOpt && (
+                            {isCorrectSelected && (
                               <CheckCircle2 className="w-4 h-4 text-semantic-success shrink-0" />
                             )}
                             {isWrongSelected && (
