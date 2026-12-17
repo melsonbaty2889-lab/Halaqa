@@ -47,6 +47,7 @@ export default function CurriculumQuestionsModal({
     saving,
     error,
     fetchQuestions,
+    fetchQuestionCorrectAnswer,
     saveQuestion,
     deleteQuestion,
   } = useCurriculumQuestions({
@@ -57,6 +58,8 @@ export default function CurriculumQuestionsModal({
   const [form, setForm] = useState(EMPTY_QUESTION_FORM);
   const [localQuestions, setLocalQuestions] = useState([]);
   const [statusNotice, setStatusNotice] = useState('');
+  const [pendingDeleteId, setPendingDeleteId] = useState(null);
+  const [hydratingQuestionId, setHydratingQuestionId] = useState(null);
 
   useEffect(() => {
     setLocalQuestions(questions);
@@ -70,6 +73,7 @@ export default function CurriculumQuestionsModal({
         options: createDefaultOptions(),
       });
       setStatusNotice('');
+      setPendingDeleteId(null);
     }
   }, [isOpen, item?.id, fetchQuestions]);
 
@@ -121,6 +125,7 @@ export default function CurriculumQuestionsModal({
       options: createDefaultOptions(),
     });
     setStatusNotice('');
+    setPendingDeleteId(null);
     onClose?.();
   };
 
@@ -197,58 +202,69 @@ export default function CurriculumQuestionsModal({
     });
   };
 
-  const hydrateFormFromQuestion = (q, asDuplicate = false) => {
+  const hydrateFormFromQuestion = async (q, asDuplicate = false) => {
+    if (!q?.id || saving || hydratingQuestionId) return;
     setStatusNotice('');
-    const targetId = asDuplicate ? null : q.id;
-    const baseText = q.displayText || '';
+    setPendingDeleteId(null);
+    setHydratingQuestionId(q.id);
 
-    if (q.question_type === 'true_false') {
+    try {
+      const fetchedAnswer = await fetchQuestionCorrectAnswer(q.id);
+      const rawCorrect = fetchedAnswer || String(q.correct_answer || '');
+      const targetId = asDuplicate ? null : q.id;
+      const baseText = q.displayText || '';
+
+      if (q.question_type === 'true_false') {
+        const normalizedTf = rawCorrect.toLowerCase() === 'false' ? 'false' : 'true';
+        setForm({
+          id: targetId,
+          questionType: 'true_false',
+          questionText: baseText,
+          options: createDefaultOptions(),
+          correctAnswer: normalizedTf,
+          points: q.points || 1,
+        });
+        return;
+      }
+
+      const existingOpts = Array.isArray(q.formattedOptions) ? q.formattedOptions : [];
+      const padded = existingOpts.map((o, idx) => ({
+        id: asDuplicate ? `opt_${idx + 1}` : String(o.id ?? `opt_${idx + 1}`),
+        label: o.label || '',
+      }));
+      while (padded.length < 2) {
+        padded.push({ id: `opt_${padded.length + 1}`, label: '' });
+      }
+
+      const matchedIdx = existingOpts.findIndex(
+        (o, idx) => String(o.id ?? `opt_${idx + 1}`) === rawCorrect
+      );
+      const resolvedCorrect =
+        matchedIdx >= 0
+          ? padded[matchedIdx].id
+          : rawCorrect || padded[0]?.id || 'opt_1';
+
       setForm({
         id: targetId,
-        questionType: 'true_false',
+        questionType: 'multiple_choice',
         questionText: baseText,
-        options: createDefaultOptions(),
-        correctAnswer: String(q.correct_answer || 'true'),
+        options: padded,
+        correctAnswer: resolvedCorrect,
         points: q.points || 1,
       });
-      return;
+    } finally {
+      setHydratingQuestionId(null);
     }
-
-    const existingOpts = Array.isArray(q.formattedOptions) ? q.formattedOptions : [];
-    const padded = existingOpts.map((o, idx) => ({
-      id: asDuplicate ? `opt_${idx + 1}` : String(o.id ?? `opt_${idx + 1}`),
-      label: o.label || '',
-    }));
-    while (padded.length < 2) {
-      padded.push({ id: `opt_${padded.length + 1}`, label: '' });
-    }
-
-    const matchedIdx = existingOpts.findIndex(
-      (o, idx) => String(o.id ?? `opt_${idx + 1}`) === String(q.correct_answer)
-    );
-    const resolvedCorrect = asDuplicate
-      ? matchedIdx >= 0
-        ? padded[matchedIdx].id
-        : padded[0]?.id || 'opt_1'
-      : String(q.correct_answer || padded[0]?.id || 'opt_1');
-
-    setForm({
-      id: targetId,
-      questionType: 'multiple_choice',
-      questionText: baseText,
-      options: padded,
-      correctAnswer: resolvedCorrect,
-      points: q.points || 1,
-    });
   };
 
   const handleEditQuestion = (q) => hydrateFormFromQuestion(q, false);
 
   const handleDuplicateQuestion = (q) => hydrateFormFromQuestion(q, true);
 
-  const handleDeleteQuestion = async (questionId) => {
+  const handleConfirmDeleteQuestion = async (questionId) => {
     if (!questionId || saving) return;
     setStatusNotice('');
+    setPendingDeleteId(null);
     const prevList = localQuestions;
     setLocalQuestions((curr) => curr.filter((q) => q.id !== questionId));
     if (form.id === questionId) {
@@ -300,6 +316,25 @@ export default function CurriculumQuestionsModal({
           : t('common.saved', 'تم الحفظ بنجاح')
       );
     }
+  };
+
+  const formatErrorMessage = (errKey) => {
+    if (errKey === 'min_two_options') {
+      return t(
+        'curriculum.questions.errors.min_two_options',
+        'يجب إدخال خيارين على الأقل لسؤال الاختيار من متعدد.'
+      );
+    }
+    if (errKey === 'correct_answer_required') {
+      return t(
+        'curriculum.questions.errors.correct_answer_required',
+        'يرجى تحديد الإجابة الصحيحة للسؤال.'
+      );
+    }
+    return t(
+      'curriculum.questions.errors.generic',
+      'تعذر إتمام العملية، يرجى مراجعة البيانات والمحاولة مرة أخرى.'
+    );
   };
 
   return (
@@ -447,7 +482,7 @@ export default function CurriculumQuestionsModal({
 
           {error && (
             <p className="text-xs font-semibold text-semantic-danger m-0">
-              {t(`curriculum.questions.errors.${error}`, error)}
+              {formatErrorMessage(error)}
             </p>
           )}
 
@@ -476,7 +511,7 @@ export default function CurriculumQuestionsModal({
             )}
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || Boolean(hydratingQuestionId)}
               className={`${UI.btnPrimary} w-auto px-4 py-1.5 text-xs inline-flex items-center gap-1.5`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
@@ -501,57 +536,86 @@ export default function CurriculumQuestionsModal({
               {t('curriculum.questions.empty', 'لا توجد أسئلة مضافة لهذا العنصر بعد.')}
             </p>
           ) : (
-            localQuestions.map((q, idx) => (
-              <div
-                key={q.id}
-                className="p-3 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard flex items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <HelpCircle className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-semantic-textPrimary truncate m-0">
-                      {idx + 1}. {q.displayText}
-                    </p>
-                    <span className="text-[11px] text-semantic-textSecondary">
-                      {q.question_type === 'true_false'
-                        ? t('curriculum.questions.types.trueFalse', 'صح أو خطأ')
-                        : t('curriculum.questions.types.multipleChoice', 'اختيار من متعدد')}{' '}
-                      • {q.points} {t('curriculum.questions.pts', 'درجة')}
-                    </span>
-                  </div>
-                </div>
+            localQuestions.map((q, idx) => {
+              const isConfirmingDelete = pendingDeleteId === q.id;
+              const isBusyRow = saving || hydratingQuestionId === q.id;
 
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleDuplicateQuestion(q)}
-                    disabled={saving}
-                    className={`${UI.btnSecondary} w-auto p-1.5 text-xs`}
-                    title={t('curriculum.questions.duplicate', 'تكرار السؤال')}
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleEditQuestion(q)}
-                    disabled={saving}
-                    className={`${UI.btnSecondary} w-auto p-1.5 text-xs`}
-                    title={t('common.edit', 'تعديل')}
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteQuestion(q.id)}
-                    disabled={saving}
-                    className={`${UI.btnSecondary} w-auto p-1.5 text-xs text-semantic-danger`}
-                    title={t('common.delete', 'حذف')}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+              return (
+                <div
+                  key={q.id}
+                  className="p-3 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <HelpCircle className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-semantic-textPrimary truncate m-0">
+                        {idx + 1}. {q.displayText}
+                      </p>
+                      <span className="text-[11px] text-semantic-textSecondary">
+                        {q.question_type === 'true_false'
+                          ? t('curriculum.questions.types.trueFalse', 'صح أو خطأ')
+                          : t('curriculum.questions.types.multipleChoice', 'اختيار من متعدد')}{' '}
+                        • {q.points} {t('curriculum.questions.pts', 'درجة')}
+                      </span>
+                    </div>
+                  </div>
+
+                  {isConfirmingDelete ? (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[11px] font-semibold text-semantic-danger">
+                        {t('curriculum.questions.confirmDelete', 'تأكيد حذف السؤال؟')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmDeleteQuestion(q.id)}
+                        disabled={saving}
+                        className={`${UI.btnPrimary} w-auto px-2.5 py-1 text-xs`}
+                      >
+                        {t('common.confirm', 'تأكيد')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingDeleteId(null)}
+                        disabled={saving}
+                        className={`${UI.btnSecondary} w-auto px-2.5 py-1 text-xs`}
+                      >
+                        {t('common.cancel', 'إلغاء')}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleDuplicateQuestion(q)}
+                        disabled={isBusyRow}
+                        className={`${UI.btnSecondary} w-auto p-1.5 text-xs`}
+                        title={t('curriculum.questions.duplicate', 'تكرار السؤال')}
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleEditQuestion(q)}
+                        disabled={isBusyRow}
+                        className={`${UI.btnSecondary} w-auto p-1.5 text-xs`}
+                        title={t('common.edit', 'تعديل')}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingDeleteId(q.id)}
+                        disabled={isBusyRow}
+                        className={`${UI.btnSecondary} w-auto p-1.5 text-xs text-semantic-danger`}
+                        title={t('common.delete', 'حذف')}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>
