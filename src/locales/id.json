@@ -605,9 +605,15 @@
     "questions": {
       "addOption": "إضافة خيار",
       "addQuestion": "إضافة سؤال",
+      "confirmDelete": "تأكيد حذف السؤال؟",
       "correctAnswerLabel": "الإجابة الصحيحة",
       "duplicate": "تكرار السؤال",
       "empty": "لا توجد أسئلة مضافة لهذا العنصر بعد.",
+      "errors": {
+        "correct_answer_required": "يرجى تحديد الإجابة الصحيحة للسؤال.",
+        "generic": "تعذر إتمام العملية، يرجى مراجعة البيانات والمحاولة مرة أخرى.",
+        "min_two_options": "يجب إدخال خيارين على الأقل لسؤال الاختيار من متعدد."
+      },
       "falseLabel": "خطأ",
       "manageBtn": "الأسئلة",
       "manageTitle": "إدارة أسئلة العنصر",
