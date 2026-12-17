@@ -51,6 +51,7 @@ export default function CurriculumStructure({
   const DirectionIcon = isRtl ? ChevronLeft : ChevronRight;
 
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [expandedItems, setExpandedItems] = useState({});
   const [expandedLevels, setExpandedLevels] = useState({});
 
@@ -85,13 +86,18 @@ export default function CurriculumStructure({
   }, [t]);
 
   const handleConfirmDelete = async () => {
-    if (!pendingDelete) return;
-    if (pendingDelete.kind === 'level' && onDeleteLevel) {
-      await onDeleteLevel(pendingDelete.level);
-    } else if (pendingDelete.kind === 'item' && onDeleteItem) {
-      await onDeleteItem(pendingDelete.item, pendingDelete.level);
+    if (!pendingDelete || deleting) return;
+    setDeleting(true);
+    try {
+      if (pendingDelete.kind === 'level' && onDeleteLevel) {
+        await onDeleteLevel(pendingDelete.level);
+      } else if (pendingDelete.kind === 'item' && onDeleteItem) {
+        await onDeleteItem(pendingDelete.item, pendingDelete.level);
+      }
+      setPendingDelete(null);
+    } finally {
+      setDeleting(false);
     }
-    setPendingDelete(null);
   };
 
   const getExpandArrowClass = (isOpen) => {
@@ -561,7 +567,7 @@ export default function CurriculumStructure({
 
       <ConfirmModal
         isOpen={Boolean(pendingDelete)}
-        onClose={() => setPendingDelete(null)}
+        onClose={() => !deleting && setPendingDelete(null)}
         onConfirm={handleConfirmDelete}
         variant="danger"
         title={
