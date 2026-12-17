@@ -643,6 +643,8 @@
       "notPassed": "لم تبلغ درجة النجاح بعد",
       "passed": "تم الاجتياز بنجاح",
       "retry": "إعادة المحاولة",
+      "selectStudent": "الطالب للاختبار",
+      "selectStudentPlaceholder": "اختر طالباً",
       "startBtn": "حل الأسئلة",
       "submit": "تسليم الإجابات",
       "submitFailed": "تعذر حفظ الإجابات حالياً، يرجى المحاولة مرة أخرى.",
@@ -660,7 +662,9 @@
     "stats": {
       "fileBooks": "ملفات وكتب",
       "items": "الدروس والعناصر",
+      "itemsSelected": "دروس المنهج الحالي",
       "levels": "المستويات",
+      "levelsSelected": "مستويات المنهج الحالي",
       "totalCurricula": "إجمالي المناهج"
     },
     "structure": {
