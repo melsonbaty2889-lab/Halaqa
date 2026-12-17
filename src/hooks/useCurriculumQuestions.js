@@ -61,7 +61,9 @@ export default function useCurriculumQuestions({
       try {
         const { data, error: fetchErr } = await supabase
           .from('curriculum_questions')
-          .select('*')
+          .select(
+            'id, curriculum_item_id, question_type, question_text, options, points, order_index, is_active'
+          )
           .eq('curriculum_item_id', curriculumItemId)
           .eq('is_active', true)
           .order('order_index', { ascending: true });
@@ -228,101 +230,29 @@ export default function useCurriculumQuestions({
       setSaving(true);
       setError('');
       try {
-        const list =
-          questions.length > 0 ? questions : await fetchQuestions(curriculumItemId);
-
-        let earnedPoints = 0;
-        let totalPoints = 0;
-        let correctCount = 0;
-
-        const details = list.map((q) => {
-          const qPoints = Math.max(1, Number(q.points) || 1);
-          totalPoints += qPoints;
-          const selected = String(answersByQuestionId[q.id] ?? '');
-          const isCorrect = selected !== '' && selected === String(q.correct_answer);
-          if (isCorrect) {
-            earnedPoints += qPoints;
-            correctCount += 1;
-          }
-          return {
-            question_id: q.id,
-            selected_answer: selected,
-            correct_answer: String(q.correct_answer),
-            is_correct: isCorrect,
-            points: isCorrect ? qPoints : 0,
-          };
+        const { data, error: rpcErr } = await supabase.rpc('submit_curriculum_quiz', {
+          p_curriculum_item_id: curriculumItemId,
+          p_student_id: studentId,
+          p_answers: answersByQuestionId || {},
+          p_passing_score: Number.isFinite(Number(passingScore)) ? Number(passingScore) : 70,
         });
 
-        const percentageScore =
-          totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0;
-        const passed = percentageScore >= Number(passingScore || 70);
-        const nowIso = new Date().toISOString();
-
-        const { data: existingRow, error: selErr } = await supabase
-          .from('student_progress')
-          .select('id, metadata')
-          .eq('student_id', studentId)
-          .eq('item_id', curriculumItemId)
-          .maybeSingle();
-
-        if (selErr) throw selErr;
-
-        const nextMetadata = {
-          ...(existingRow?.metadata && typeof existingRow.metadata === 'object'
-            ? existingRow.metadata
-            : {}),
-          last_quiz: {
-            score_percent: percentageScore,
-            earned_points: earnedPoints,
-            total_points: totalPoints,
-            correct_count: correctCount,
-            total_questions: list.length,
-            passed,
-            submitted_at: nowIso,
-            answers: details,
-          },
-        };
-
-        if (existingRow?.id) {
-          const { error: updErr } = await supabase
-            .from('student_progress')
-            .update({
-              score: percentageScore,
-              status: passed ? 'completed' : 'in_progress',
-              completed_at: passed ? nowIso : null,
-              updated_at: nowIso,
-              metadata: nextMetadata,
-            })
-            .eq('id', existingRow.id);
-          if (updErr) throw updErr;
-        } else {
-          const { error: insErr } = await supabase
-            .from('student_progress')
-            .insert([
-              {
-                academy_id: targetAcademyId,
-                student_id: studentId,
-                item_id: curriculumItemId,
-                score: percentageScore,
-                status: passed ? 'completed' : 'in_progress',
-                started_at: nowIso,
-                completed_at: passed ? nowIso : null,
-                updated_at: nowIso,
-                metadata: nextMetadata,
-              },
-            ]);
-          if (insErr) throw insErr;
+        if (rpcErr) throw rpcErr;
+        if (!data?.success) {
+          return { success: false };
         }
 
         return {
           success: true,
-          scorePercent: percentageScore,
-          earnedPoints,
-          totalPoints,
-          correctCount,
-          totalQuestions: list.length,
-          passed,
-          details,
+          progressId: data.progress_id,
+          scorePercent: Number(data.scorePercent ?? 0),
+          bestScorePercent: Number(data.bestScorePercent ?? data.scorePercent ?? 0),
+          correctCount: Number(data.correctCount ?? 0),
+          totalQuestions: Number(data.totalQuestions ?? 0),
+          passingScore: Number(data.passingScore ?? passingScore ?? 70),
+          passed: Boolean(data.passed),
+          status: data.status,
+          details: Array.isArray(data.details) ? data.details : [],
         };
       } catch (err) {
         const msg = err?.message || '';
@@ -332,7 +262,7 @@ export default function useCurriculumQuestions({
         setSaving(false);
       }
     },
-    [academyId, saving, questions, fetchQuestions]
+    [academyId, saving]
   );
 
   return {
