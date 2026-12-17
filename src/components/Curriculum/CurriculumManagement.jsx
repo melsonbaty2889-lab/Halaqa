@@ -58,29 +58,22 @@ export default function CurriculumManagement({
       try {
         const { data: authData } = await supabase.auth.getUser();
         const userId = authData?.user?.id;
-        if (!userId || cancelled) return;
+        if (!userId || cancelled) {
+          if (!cancelled) setResolvedStudentId(null);
+          return;
+        }
 
-        const { data: studentByUser } = await supabase
+        const { data: studentByUser, error: studentErr } = await supabase
           .from('students')
           .select('id')
           .eq('academy_id', academyId)
           .eq('user_id', userId)
           .maybeSingle();
 
-        if (!cancelled && studentByUser?.id) {
-          setResolvedStudentId(studentByUser.id);
-          return;
-        }
-
-        const { data: studentById } = await supabase
-          .from('students')
-          .select('id')
-          .eq('academy_id', academyId)
-          .eq('id', userId)
-          .maybeSingle();
+        if (studentErr) throw studentErr;
 
         if (!cancelled) {
-          setResolvedStudentId(studentById?.id || null);
+          setResolvedStudentId(studentByUser?.id || null);
         }
       } catch {
         if (!cancelled) setResolvedStudentId(null);
