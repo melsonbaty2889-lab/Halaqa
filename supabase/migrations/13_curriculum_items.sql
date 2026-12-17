@@ -5,7 +5,7 @@ create table if not exists public.curriculum_items (
   id uuid not null default gen_random_uuid (),
   level_id uuid not null,
   title jsonb not null default '{}'::jsonb,
-  item_type text not null default 'general'::text,
+  item_type text not null default 'lesson'::text,
   reference_id uuid null,
   order_index integer not null default 1,
   metadata jsonb not null default '{}'::jsonb,
@@ -28,13 +28,10 @@ create table if not exists public.curriculum_items (
     (content_type)::text = any (
       array[
         ('quran'::character varying)::text,
-        ('tajweed'::character varying)::text,
-        ('aqeedah'::character varying)::text,
-        ('fiqh'::character varying)::text,
-        ('hadith'::character varying)::text,
-        ('seerah'::character varying)::text,
-        ('arabic'::character varying)::text,
-        ('other'::character varying)::text
+        ('book'::character varying)::text,
+        ('audio'::character varying)::text,
+        ('video'::character varying)::text,
+        ('text'::character varying)::text
       ]
     )
   ),
