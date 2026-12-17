@@ -221,15 +221,11 @@ export default function CurriculumManagement({
     [filteredCurricula]
   );
 
-  const studentOptions = useMemo(
+    const studentOptions = useMemo(
     () =>
       (Array.isArray(students) ? students : []).map((st) => ({
         value: st.id,
-        label:
-          st.full_name ||
-          st.name ||
-          toSafeText(st.title, currentLang) ||
-          st.id,
+        label: toSafeText(st.name, currentLang) || st.student_code || st.id,
       })),
     [students, currentLang]
   );
