@@ -70,10 +70,10 @@ export const fetchAttendance = async (academyId, date) => {
 
   const { data, error } = await supabase
     .from('attendance')
-    .select('*') 
+    .select('*')
     .eq('academy_id', academyId)
     .eq('date', date);
-  
+
   if (error) {
     console.error("🚨 Error fetching attendance:", error.message);
     throw error;
@@ -86,7 +86,7 @@ export const upsertAttendance = async (records) => {
 
   const { data, error } = await supabase
     .from('attendance')
-    .upsert(records, { onConflict: 'student_id,date' })
+    .upsert(records, { onConflict: 'student_id,halaqa_id,date' })
     .select();
 
   if (error) {
@@ -120,7 +120,7 @@ export const saveDailySession = async ({
     const sessionId = session?.id || null;
 
     // 2️⃣ ثانياً: حفظ الحضور والغياب مع ربطه بـ session_id
-    const { error: attendanceError } = await supabase
+    const { data: attendanceRow, error: attendanceError } = await supabase
       .from('attendance')
       .upsert(
         {
@@ -131,11 +131,16 @@ export const saveDailySession = async ({
           date: today,
           status: attendanceStatus,
           notes: attendanceNotes || null,
+          curriculum_item_id: hifzData?.curriculumItemId || null,
         },
-        { onConflict: 'student_id,date' }
-      );
+        { onConflict: 'student_id,halaqa_id,date' }
+      )
+      .select('id')
+      .maybeSingle();
 
     if (attendanceError) throw attendanceError;
+
+    const attendanceId = attendanceRow?.id || null;
 
     if ((attendanceStatus === 'present' || attendanceStatus === 'late') && hifzData) {
       const { error: progressError } = await supabase
@@ -146,6 +151,8 @@ export const saveDailySession = async ({
             academy_id: academyId,
             teacher_id: teacherId || null,
             halaqa_id: halaqaId || null,
+            attendance_id: attendanceId,
+            curriculum_item_id: hifzData.curriculumItemId || null,
             date: today,
             hifz_surah_id: hifzData.hifzSurahId || null,
             hifz_from_ayah: hifzData.hifzFromAyah || null,
@@ -210,7 +217,9 @@ export const saveStudentExam = async ({
   academyId,
   teacherId,
   halaqaId,
+  curriculumItemId,
   examType,
+  examScope,
   fromSurahId,
   toSurahId,
   fromAyah,
@@ -232,7 +241,9 @@ export const saveStudentExam = async ({
           academy_id: academyId,
           teacher_id: teacherId || null,
           halaqa_id: halaqaId || null,
-          exam_type: examType || null,
+          curriculum_item_id: curriculumItemId || null,
+          exam_type: examType || 'monthly',
+          exam_scope: examScope || null,
           from_surah_id: fromSurahId || null,
           to_surah_id: toSurahId || null,
           from_ayah: fromAyah || null,
@@ -267,7 +278,8 @@ export const saveStudentExam = async ({
       messageKey: 'notifications.exam.message',
       metadata: {
         score: finalScore !== undefined && finalScore !== null ? finalScore : null,
-        examType: examType || null
+        examType: examType || null,
+        examScope: examScope || null
       },
       entityType: 'exam',
       entityId: data?.[0]?.id || null,
