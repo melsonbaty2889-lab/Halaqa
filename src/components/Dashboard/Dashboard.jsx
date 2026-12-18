@@ -35,12 +35,13 @@ export default function Dashboard({
   const [stats, setStats] = useState({
     studentsCount: 0,
     academiesCount: 0,
-    attendanceRate: '0%',
+    attendanceRate: null,
     totalSessions: 0,
     overdueCount: 0,
     activeHalaqasData: [],
     avgStreak: 0,
     atRiskStudents: [],
+    lastSessionDate: null,
     topPerformers: []
   });
 
@@ -112,12 +113,13 @@ export default function Dashboard({
       setStats({
         studentsCount: 0,
         academiesCount: 0,
-        attendanceRate: '0%',
+        attendanceRate: null,
         totalSessions: 0,
         overdueCount: 0,
         activeHalaqasData: [],
         avgStreak: 0,
         atRiskStudents: [],
+        lastSessionDate: null,
         topPerformers: []
       });
       setLoading(false);
@@ -247,7 +249,13 @@ export default function Dashboard({
 
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
       <TopPerformersCard topPerformers={stats.topPerformers} setActiveTab={setActiveTab} t={t} safeText={safeText} />
-      <AtRiskStudentsCard atRiskStudents={stats.atRiskStudents} setActiveTab={setActiveTab} t={t} safeText={safeText} />
+      <AtRiskStudentsCard
+        atRiskStudents={stats.atRiskStudents}
+        lastSessionDate={stats.lastSessionDate}
+        setActiveTab={setActiveTab}
+        t={t}
+        safeText={safeText}
+      />
       </section>
 
       <ActiveHalaqasSection
