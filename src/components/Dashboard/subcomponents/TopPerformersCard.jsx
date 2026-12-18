@@ -2,7 +2,8 @@ import React from 'react';
 import { Trophy, Plus } from 'lucide-react';
 import { UI } from '@/theme/styles';
 
-export const TopPerformersCard = ({ topPerformers, setActiveTab, t }) => {
+export const TopPerformersCard = ({ topPerformers, setActiveTab, t, safeText }) => {
+
   const hasPerformers = topPerformers && topPerformers.length > 0;
 
   return (
@@ -51,7 +52,7 @@ export const TopPerformersCard = ({ topPerformers, setActiveTab, t }) => {
                 </span>
                 
                 <span className="font-bold text-semantic-textPrimary truncate">
-                  {student.name}
+                      {safeText ? safeText(student.name) : ''}
                 </span>
               </div>
 
