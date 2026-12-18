@@ -87,6 +87,7 @@ export interface AttendanceEntry {
   new_memorization: string;
   retention_assignment: string;
   lesson_activity: string;
+  curriculum_item_id: string | null;
   session_grade: number;
 }
 
@@ -101,6 +102,7 @@ export interface AttendanceRecordPayload {
   new_memorization: string | null;
   retention_assignment: string | null;
   lesson_activity: string | null;
+  curriculum_item_id: string | null;
   session_grade: number | null;
   updated_at?: string;
 }
@@ -144,6 +146,18 @@ const resolveLocalizedLabel = (
   }
   return String(value);
 };
+
+const createEmptyAttendanceEntry = (
+  status: AttendanceStatus = 'present'
+): AttendanceEntry => ({
+  status,
+  notes: '',
+  new_memorization: '',
+  retention_assignment: '',
+  lesson_activity: '',
+  curriculum_item_id: null,
+  session_grade: 10,
+});
 
 // ── Main Hook ───────────────────────────────────────────────────
 
@@ -409,6 +423,7 @@ export function useAttendance({
               new_memorization: record.new_memorization || '',
               retention_assignment: record.retention_assignment || '',
               lesson_activity: record.lesson_activity || '',
+              curriculum_item_id: record.curriculum_item_id || null,
               session_grade: record.session_grade ?? 10,
             };
           }
@@ -437,14 +452,8 @@ export function useAttendance({
       setAttendanceData((prev) => ({
         ...prev,
         [studentId]: {
-          ...(prev[studentId] || {
-            status: 'present',
-            notes: '',
-            new_memorization: '',
-            retention_assignment: '',
-            lesson_activity: '',
-            session_grade: 10,
-          }),
+          ...createEmptyAttendanceEntry(),
+          ...(prev[studentId] || {}),
           [field]: value,
         },
       }));
@@ -460,13 +469,8 @@ export function useAttendance({
       filteredStudents.forEach((st) => {
         if (st?.id) {
           updated[st.id] = {
-            ...(updated[st.id] || {
-              notes: '',
-              new_memorization: '',
-              retention_assignment: '',
-              lesson_activity: '',
-              session_grade: 10,
-            }),
+            ...createEmptyAttendanceEntry('present'),
+            ...(prev[st.id] || {}),
             status: 'present',
           };
         }
@@ -479,7 +483,7 @@ export function useAttendance({
     });
   }, [filteredStudents, translateText]);
 
-  // 🔥 الحفظ المجمع مع ربط session_id تلقائياً
+  // 🔥 الحفظ المجمع مع ربط session_id و curriculum_item_id تلقائياً
   const handleSaveAttendance = async () => {
     if (!academyId) {
       setMessage({
@@ -559,6 +563,9 @@ export function useAttendance({
           lesson_activity: isPresent
             ? (currentRecord?.lesson_activity || '').trim() || null
             : null,
+          curriculum_item_id: isPresent
+            ? currentRecord?.curriculum_item_id || null
+            : null,
           session_grade: isPresent ? Number(currentRecord?.session_grade ?? 10) : null,
           updated_at: new Date().toISOString(),
         });
@@ -572,7 +579,7 @@ export function useAttendance({
         return;
       }
 
-      // 2️⃣ الحفظ المجمع في Supabase مع الـ session_id
+      // 2️⃣ الحفظ المجمع في Supabase مع الـ session_id و curriculum_item_id
       const { error } = await supabase
         .from('attendance')
         .upsert(attendanceRecords, { onConflict: 'student_id,halaqa_id,date' });
