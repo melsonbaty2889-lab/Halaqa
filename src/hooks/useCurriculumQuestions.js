@@ -102,14 +102,12 @@ export default function useCurriculumQuestions({
   const fetchQuestionCorrectAnswer = useCallback(async (questionId) => {
     if (!questionId) return '';
     try {
-      const { data, error: ansErr } = await supabase
-        .from('curriculum_questions')
-        .select('correct_answer')
-        .eq('id', questionId)
-        .maybeSingle();
+      const { data, error: ansErr } = await supabase.rpc('get_question_correct_answer', {
+        p_question_id: questionId,
+      });
 
-      if (ansErr) throw ansErr;
-      return data?.correct_answer ? String(data.correct_answer) : '';
+      if (ansErr) return '';
+      return data ? String(data) : '';
     } catch {
       return '';
     }
@@ -180,7 +178,6 @@ export default function useCurriculumQuestions({
             1;
           const insertRow = {
             ...payload,
-            ...(academyId ? { academy_id: academyId } : {}),
             order_index: nextOrder,
             is_active: true,
           };
@@ -199,7 +196,7 @@ export default function useCurriculumQuestions({
         setSaving(false);
       }
     },
-    [saving, questions, normalizedLang, fetchQuestions, academyId]
+    [saving, questions, normalizedLang, fetchQuestions]
   );
 
   const deleteQuestion = useCallback(
