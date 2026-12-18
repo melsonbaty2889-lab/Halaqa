@@ -128,6 +128,7 @@ export default function HalaqasManager({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [audienceFilter, setAudienceFilter] = useState('all');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingHalaqa, setEditingHalaqa] = useState(null);
   const [resolvedAcademyTz, setResolvedAcademyTz] = useState(
@@ -212,6 +213,20 @@ export default function HalaqasManager({
     [safeHalaqas]
   );
 
+  const audienceOptions = useMemo(() => {
+    const uniqueAudiences = Array.from(
+      new Set(
+        safeHalaqas
+          .map((h) => (h?.target_audience || '').trim())
+          .filter(Boolean)
+      )
+    );
+    return [
+      { label: t('halaqas.all_audiences', 'جميع الفئات'), value: 'all' },
+      ...uniqueAudiences.map((val) => ({ label: val, value: val })),
+    ];
+  }, [safeHalaqas, t]);
+
   const filteredHalaqas = useMemo(
     () =>
       safeHalaqas.filter((item) => {
@@ -233,17 +248,25 @@ export default function HalaqasManager({
           matchesStatus = !item.teacher_id && !item.is_archived;
         if (statusFilter === 'archived') matchesStatus = item.is_archived === true;
 
-        return matchesSearch && matchesStatus;
+        const matchesAudience =
+          audienceFilter === 'all' ||
+          (item.target_audience || '') === audienceFilter;
+
+        return matchesSearch && matchesStatus && matchesAudience;
       }),
-    [safeHalaqas, searchQuery, statusFilter, currentLang]
+    [safeHalaqas, searchQuery, statusFilter, audienceFilter, currentLang]
   );
 
   const resetFilters = () => {
     setSearchQuery('');
     setStatusFilter('all');
+    setAudienceFilter('all');
   };
 
-  const hasActiveFilters = Boolean((searchQuery || '').trim()) || statusFilter !== 'all';
+  const hasActiveFilters =
+    Boolean((searchQuery || '').trim()) ||
+    statusFilter !== 'all' ||
+    audienceFilter !== 'all';
 
   const statusOptions = [
     { label: t('halaqas.all_status', 'جميع الحلقات'), value: 'all' },
@@ -270,9 +293,10 @@ export default function HalaqasManager({
       name_text: nameText,
       name: item.name,
       days_of_week: normalizedDays,
-      educational_track: item.educational_track || 'hifz',
+      curriculum_id: item.curriculum_id || '',
+      educational_track: item.educational_track || '',
       teaching_type: item.teaching_type || 'online',
-      target_audience: item.target_audience || 'kids',
+      target_audience: item.target_audience || '',
       teacher_id: item.teacher_id || '',
       start_time: item.start_time || '',
       end_time: item.end_time || '',
@@ -314,9 +338,10 @@ export default function HalaqasManager({
           start_time: payload.start_time || null,
           end_time: payload.end_time || null,
           max_students: Number(payload.max_students) || 15,
-          educational_track: payload.educational_track || 'hifz',
+          curriculum_id: payload.curriculum_id || null,
+          educational_track: payload.educational_track || null,
           teaching_type: payload.teaching_type || 'online',
-          target_audience: payload.target_audience || 'kids'
+          target_audience: payload.target_audience || null
         };
 
         await handleUpdateAction(updatePayload);
@@ -471,13 +496,21 @@ export default function HalaqasManager({
         onSearchChange={setSearchQuery}
         searchPlaceholder={t('halaqas.search_placeholder', 'ابحث باسم الحلقة...')}
         filtersChildren={
-          <div className="relative z-30 col-span-2 md:col-span-1">
+          <div className="relative z-30 col-span-2 md:col-span-1 flex flex-wrap gap-2">
             <Select
               title={t('halaqas.filter_status_title', 'حالة الحلقة')}
               value={statusFilter}
               onChange={setStatusFilter}
               options={statusOptions}
               placeholder={t('halaqas.select_status', 'اختر الحالة...')}
+            />
+            <Select
+              title={t('halaqas.filter_audience_title', 'الفئة المستهدفة')}
+              value={audienceFilter}
+              onChange={setAudienceFilter}
+              options={audienceOptions}
+              placeholder={t('halaqas.all_audiences', 'جميع الفئات')}
+              searchable={false}
             />
           </div>
         }
