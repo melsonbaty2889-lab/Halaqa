@@ -11,8 +11,10 @@ import PhoneInput from '@/components/UI/PhoneInput';
 import { useStudentForm } from '@/hooks/useStudentForm';
 
 const parseLocalDate = (dateStr) => {
-  if (!dateStr) return null;
-  const [year, month, day] = dateStr.split('-').map(Number);
+  if (!dateStr || typeof dateStr !== 'string') return null;
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const [year, month, day] = parts;
   return new Date(year, month - 1, day);
 };
 
@@ -49,6 +51,7 @@ const AddStudentModal = ({
   const [academyCountry, setAcademyCountry] = useState('');
   const [paymentPlans, setPaymentPlans] = useState([]);
   const [curriculumLevels, setCurriculumLevels] = useState([]);
+  const [loadingLevels, setLoadingLevels] = useState(false);
   const [contactMode, setContactMode] = useState('student');
 
   useEffect(() => {
@@ -190,6 +193,7 @@ const AddStudentModal = ({
         return;
       }
 
+      setLoadingLevels(true);
       try {
         const { data: curriculaRows, error: currErr } = await supabase
           .from('curricula')
@@ -237,6 +241,8 @@ const AddStudentModal = ({
         }
       } catch (err) {
         console.error('Error fetching curriculum levels for student form:', err);
+      } finally {
+        if (active) setLoadingLevels(false);
       }
     };
 
@@ -454,12 +460,17 @@ const AddStudentModal = ({
               <div>
                 <Select
                   label={t('students.curriculum_level', 'المستوى المنهجي')}
-                  placeholder={t('students.ph_select_curriculum_level', 'اختر المستوى...')}
+                  placeholder={
+                    loadingLevels
+                      ? t('loading', 'جاري التحميل...')
+                      : t('students.ph_select_curriculum_level', 'اختر المستوى...')
+                  }
                   value={formData.curriculum_level_id || ''}
                   onChange={(val) =>
                     setFormData({ ...formData, curriculum_level_id: val || null })
                   }
                   options={curriculumLevels}
+                  disabled={loadingLevels}
                 />
               </div>
             </div>
