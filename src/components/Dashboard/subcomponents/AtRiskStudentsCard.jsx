@@ -2,7 +2,22 @@ import React from 'react';
 import { UserX, CheckCircle2 } from 'lucide-react';
 import { UI } from '@/theme/styles';
 
-export const AtRiskStudentsCard = ({ atRiskStudents, setActiveTab, t, safeText }) => {
+const formatSessionDateAr = (dateStr) => {
+  if (!dateStr) return '';
+  const parsed = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return String(dateStr);
+  return parsed.toLocaleDateString('ar-EG', {
+    day: 'numeric',
+    month: 'long',
+  });
+};
+
+export const AtRiskStudentsCard = ({ atRiskStudents, lastSessionDate, setActiveTab, t, safeText }) => {
+  if (!lastSessionDate) return null;
+
+  const formattedDate = formatSessionDateAr(lastSessionDate);
+  const titleTemplate = t('dashboard.atRiskStudents.titleWithDate', 'غائبون في جلسة {{date}}');
+  const cardTitle = titleTemplate.replace('{{date}}', formattedDate);
 
   return (
     <div className={`${UI.card} p-4 w-full flex flex-col justify-between space-y-3`}>
@@ -12,7 +27,7 @@ export const AtRiskStudentsCard = ({ atRiskStudents, setActiveTab, t, safeText }
             <UserX size={18} />
           </div>
           <h3 className={`${UI.title} text-xs sm:text-sm font-bold m-0 whitespace-nowrap`}>
-            {t('dashboard.atRiskStudents.title', 'طلاب غائبون (يحتاجون متابعة)')}
+            {cardTitle}
           </h3>
         </div>
 
@@ -36,9 +51,11 @@ export const AtRiskStudentsCard = ({ atRiskStudents, setActiveTab, t, safeText }
                 <span className="font-bold text-semantic-textPrimary truncate">
                       {safeText ? safeText(student.name) : ''}
                 </span>
-                <span className="text-[10px] text-semantic-danger font-medium truncate">
-                  {student.reason}
-                </span>
+                {student.reason && (
+                  <span className="text-[10px] text-semantic-danger font-medium truncate">
+                    {student.reason}
+                  </span>
+                )}
               </div>
 
               <button
@@ -55,7 +72,7 @@ export const AtRiskStudentsCard = ({ atRiskStudents, setActiveTab, t, safeText }
         <div className="py-3 px-3 text-center flex items-center justify-center gap-2 text-semantic-success bg-semantic-success/10 rounded-xl border border-semantic-success/20">
           <CheckCircle2 size={16} className="shrink-0" />
           <span className="text-xs font-bold">
-            {t('dashboard.atRiskStudents.allGood', 'جميع الطلاب مستمرون بنجاح هذا اليوم!')}
+            {t('dashboard.atRiskStudents.allPresentInSession', 'حضر جميع الطلاب في هذه الجلسة')}
           </span>
         </div>
       )}
