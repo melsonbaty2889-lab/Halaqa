@@ -240,6 +240,7 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
     onSuccess: () => {
       if (hasAcademy) {
         queryClient.invalidateQueries({ queryKey: ['halaqas', academyId] });
+        queryClient.invalidateQueries({ queryKey: ['teacher-availability'] });
       }
     },
   });
@@ -268,6 +269,7 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
     onSuccess: () => {
       if (hasAcademy) {
         queryClient.invalidateQueries({ queryKey: ['halaqas', academyId] });
+        queryClient.invalidateQueries({ queryKey: ['teacher-availability'] });
       }
     },
   });
@@ -312,6 +314,7 @@ export const useHalaqas = (optionsOrAcademyId?: UseHalaqasOptions | string | nul
     onSettled: () => {
       if (hasAcademy) {
         queryClient.invalidateQueries({ queryKey: ['halaqas', academyId] });
+        queryClient.invalidateQueries({ queryKey: ['teacher-availability'] });
       }
     },
   });
