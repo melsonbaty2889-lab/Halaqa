@@ -649,8 +649,11 @@
       "title": "اختبار وأسئلة العنصر"
     },
     "scopes": {
+      "academy_private": "خاص بالأكاديمية",
+      "all": "جميع النطاقات",
       "general": "مرجع عام للأكاديمية",
-      "private": "خاص بالأكاديمية"
+      "private": "خاص بالأكاديمية",
+      "public_template": "قالب عام"
     },
     "searchPlaceholder": "ابحث باسم المنهج...",
     "sourceTypes": {
