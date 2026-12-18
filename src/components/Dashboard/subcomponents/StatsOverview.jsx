@@ -3,6 +3,8 @@ import { GraduationCap, Flame, TrendingUp, BookOpen, AlertTriangle } from 'lucid
 import { UI } from '@/theme/styles';
 
 export const StatsOverview = ({ stats, userRole, t }) => {
+  const hasAttendanceRate = stats.attendanceRate !== null && stats.attendanceRate !== undefined;
+
   return (
     <section className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
       {/* أ) إجمالي الطلاب */}
@@ -58,10 +60,12 @@ export const StatsOverview = ({ stats, userRole, t }) => {
         </div>
         <div className="mt-2">
           <div className="text-lg sm:text-xl font-black text-semantic-textPrimary">
-            {stats.attendanceRate ?? '0%'}
+            {hasAttendanceRate ? stats.attendanceRate : '—'}
           </div>
           <span className="text-[10px] text-semantic-info flex items-center gap-1 font-semibold mt-0.5">
-            {t('dashboard.stats.ofTotal', 'من إجمالي الطلاب')}
+            {hasAttendanceRate
+              ? t('dashboard.stats.ofTotal', 'من إجمالي الطلاب')
+              : t('dashboard.stats.noAttendanceToday', 'لم يُسجَّل حضور اليوم')}
           </span>
         </div>
       </div>
