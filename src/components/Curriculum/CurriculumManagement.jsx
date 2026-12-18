@@ -28,6 +28,7 @@ export default function CurriculumManagement({
   studentId: studentIdProp = null,
   isStudentView = false,
   students = [],
+  halaqas = [],
   isRtl: isRtlProp,
 }) {
   const { t, i18n } = useTranslation();
@@ -155,6 +156,7 @@ export default function CurriculumManagement({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [scopeFilter, setScopeFilter] = useState('all');
   const [previewDoc, setPreviewDoc] = useState(null);
   const [questionsTarget, setQuestionsTarget] = useState(null);
   const [quizTarget, setQuizTarget] = useState(null);
@@ -207,9 +209,12 @@ export default function CurriculumManagement({
         const matchesSearch = !q || titleStr.includes(q);
         const matchesCategory =
           categoryFilter === 'all' || (c.category || 'quran') === categoryFilter;
-        return matchesSearch && matchesCategory;
+        const matchesScope =
+          scopeFilter === 'all' ||
+          (c.curriculum_scope || 'academy_private') === scopeFilter;
+        return matchesSearch && matchesCategory && matchesScope;
       }),
-    [curricula, searchQuery, categoryFilter]
+    [curricula, searchQuery, categoryFilter, scopeFilter]
   );
 
   const curriculumOptions = useMemo(
@@ -221,7 +226,7 @@ export default function CurriculumManagement({
     [filteredCurricula]
   );
 
-    const studentOptions = useMemo(
+  const studentOptions = useMemo(
     () =>
       (Array.isArray(students) ? students : []).map((st) => ({
         value: st.id,
@@ -238,12 +243,24 @@ export default function CurriculumManagement({
     [t]
   );
 
+  const scopeOptions = useMemo(
+    () => [
+      { value: 'all', label: t('curriculum.scopes.all', 'جميع النطاقات') },
+      { value: 'academy_private', label: t('curriculum.scopes.academy_private', 'خاص بالأكاديمية') },
+      { value: 'public_template', label: t('curriculum.scopes.public_template', 'قالب عام') },
+    ],
+    [t]
+  );
+
   const hasActiveFilters =
-    Boolean((searchQuery || '').trim()) || categoryFilter !== 'all';
+    Boolean((searchQuery || '').trim()) ||
+    categoryFilter !== 'all' ||
+    scopeFilter !== 'all';
 
   const resetFilters = useCallback(() => {
     setSearchQuery('');
     setCategoryFilter('all');
+    setScopeFilter('all');
   }, []);
 
   const handleOpenCurriculumFile = useCallback(
@@ -483,12 +500,19 @@ export default function CurriculumManagement({
         onSearchChange={setSearchQuery}
         searchPlaceholder={t('curriculum.searchPlaceholder', 'ابحث باسم المنهج...')}
         filtersChildren={
-          <div className="relative z-30">
+          <div className="relative z-30 flex flex-wrap gap-2">
             <Select
               value={categoryFilter}
               onChange={(val) => setCategoryFilter(val || 'all')}
               options={categoryOptions}
               placeholder={t('curriculum.categories.all', 'جميع التصنيفات')}
+              searchable={false}
+            />
+            <Select
+              value={scopeFilter}
+              onChange={(val) => setScopeFilter(val || 'all')}
+              options={scopeOptions}
+              placeholder={t('curriculum.scopes.all', 'جميع النطاقات')}
               searchable={false}
             />
           </div>
