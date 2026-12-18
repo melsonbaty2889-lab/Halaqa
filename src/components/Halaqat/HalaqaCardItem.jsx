@@ -3,7 +3,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BookOpen, ChevronLeft, ChevronRight, User, Clock,
-  Edit3, Users
+  Edit3, Users, Layers
 } from 'lucide-react';
 import { getLocalizedContent } from './HalaqaConstants';
 import { formatTimeRange } from '@/utils/formatters';
@@ -35,6 +35,17 @@ export default function HalaqaCardItem({
   const halaqaName =
     getLocalizedContent(halaqa?.name, currentLang, getLocalizedText) || halaqa?.name_text;
 
+  const rawCurriculumTitle =
+    halaqa?.curricula?.title ?? halaqa?.curriculum?.title ?? halaqa?.curriculum_title ?? '';
+  const curriculumName =
+    getLocalizedContent(rawCurriculumTitle, currentLang, getLocalizedText) ||
+    (typeof rawCurriculumTitle === 'string' ? rawCurriculumTitle : '');
+
+  const audienceLabel =
+    typeof halaqa?.target_audience === 'string' ? halaqa.target_audience.trim() : '';
+  const trackLabel =
+    typeof halaqa?.educational_track === 'string' ? halaqa.educational_track.trim() : '';
+
   // جلب اسم المعلم
   const rawTeacher = halaqa?.teacher || halaqa?.teacher_name || halaqa?.teacher_id;
   let teacherName = '';
@@ -57,6 +68,9 @@ export default function HalaqaCardItem({
           getLocalizedText
         ) || foundTeacher.email;
     }
+  }
+  if (typeof teacherName !== 'string') {
+    teacherName = getLocalizedContent(teacherName, currentLang, getLocalizedText) || '';
   }
 
   const effectiveFromTz =
@@ -200,7 +214,6 @@ export default function HalaqaCardItem({
 
         {/* الحاوية الجانبية لأزرار التحكم */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* المكون الموحد للتحكم بالحالة */}
           {onToggleArchive && (
             <StatusToggle
               checked={!isArchived}
@@ -210,7 +223,6 @@ export default function HalaqaCardItem({
             />
           )}
 
-          {/* زر التعديل */}
           {onEdit && (
             <button
               type="button"
@@ -248,6 +260,28 @@ export default function HalaqaCardItem({
           </span>
         </div>
       </div>
+
+      {/* شارات المنهج والفئة والمسار (تظهر فقط لو متوفرة) */}
+      {(curriculumName || audienceLabel || trackLabel) && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          {curriculumName && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/20 font-semibold truncate max-w-full">
+              <Layers className="w-3 h-3 shrink-0" />
+              <span className="truncate">{curriculumName}</span>
+            </span>
+          )}
+          {audienceLabel && (
+            <span className="px-2 py-0.5 rounded-lg bg-semantic-surfaceInput/70 text-semantic-textSecondary border border-semantic-borderInput/50 font-medium">
+              {audienceLabel}
+            </span>
+          )}
+          {trackLabel && (
+            <span className="px-2 py-0.5 rounded-lg bg-semantic-surfaceInput/70 text-semantic-textSecondary border border-semantic-borderInput/50 font-medium">
+              {trackLabel}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* 3. السطر السفلي: الأيام والأوقات */}
       {hasTimeData && (
