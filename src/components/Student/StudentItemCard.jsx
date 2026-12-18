@@ -1,15 +1,23 @@
 // src/components/Student/StudentItemCard.jsx
-
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { User, ChevronLeft, ChevronRight, Phone, Calendar, BookOpen } from 'lucide-react';
+import { User, ChevronLeft, ChevronRight, Phone, Calendar, BookOpen, Layers } from 'lucide-react';
 import { formatName } from '@/utils/formatters';
 import { useAcademy } from '@/context/AcademyContext';
 
-const StudentItemCard = ({ student, onClick, getStatusBadge, calendarType }) => {
+const StudentItemCard = ({
+  student,
+  halaqaName: halaqaNameProp = '',
+  onClick,
+  getStatusBadge,
+  calendarType
+}) => {
   const { t, i18n } = useTranslation();
   const { academy } = useAcademy?.() || {};
-  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : true;
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
+  const isRtl = i18n?.dir
+    ? i18n.dir() === 'rtl'
+    : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
 
   // اعتماد التقويم الممرر كـ prop أو المأخوذ من Context
   const activeCalendarType = calendarType || academy?.calendar_type || 'gregorian';
@@ -21,11 +29,24 @@ const StudentItemCard = ({ student, onClick, getStatusBadge, calendarType }) => 
   const phone = student?.parent_phone || student?.parent_whatsapp || student?.phone || '';
   const joinDate = student?.created_at || student?.join_date || null;
 
-  // معالجة اسم الحلقة
+  // معالجة اسم الحلقة (مع دعم القيمة الممررة من StudentsList)
   const rawHalaqa = student?.halaqa_name || student?.halaqas?.name;
-  const halaqaName = typeof rawHalaqa === 'object' && rawHalaqa !== null
-    ? (isRtl ? rawHalaqa.ar || rawHalaqa.en : rawHalaqa.en || rawHalaqa.ar)
-    : rawHalaqa || '';
+  const localizedHalaqa =
+    typeof rawHalaqa === 'object' && rawHalaqa !== null
+      ? rawHalaqa[currentLang] ||
+        (isRtl ? rawHalaqa.ar || rawHalaqa.en : rawHalaqa.en || rawHalaqa.ar) ||
+        rawHalaqa.tr ||
+        rawHalaqa.fr ||
+        rawHalaqa.ur ||
+        rawHalaqa.id ||
+        Object.values(rawHalaqa).find((v) => typeof v === 'string' && v.trim() !== '') ||
+        ''
+      : rawHalaqa || '';
+  const halaqaName = halaqaNameProp || localizedHalaqa;
+
+  const levelBadge =
+    student?.curriculum_level_label ||
+    (student?.current_juz ? `${t('students.juz_label', 'جزء')} ${student.current_juz}` : '');
 
   // دالة تنسيق التاريخ
   const formatDate = (dateString) => {
@@ -70,6 +91,12 @@ const StudentItemCard = ({ student, onClick, getStatusBadge, calendarType }) => 
               {student?.student_code && (
                 <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-semantic-surfaceInput text-semantic-textSecondary border border-semantic-borderInput font-mono">
                   #{student.student_code}
+                </span>
+              )}
+              {levelBadge && (
+                <span className="inline-flex items-center gap-1 shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/20 font-semibold">
+                  <Layers className="w-2.5 h-2.5 shrink-0" />
+                  <span>{levelBadge}</span>
                 </span>
               )}
             </div>
