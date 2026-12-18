@@ -69,6 +69,7 @@ const AttendanceCard = ({
 
   const track = student.track || student.halaqa_track || 'hifz';
   const datalistId = `curriculum-items-${student.id}`;
+  const displayName = formatName(student.name);
 
   const itemOptions = useMemo(() => {
     if (!Array.isArray(curriculumItems) || curriculumItems.length === 0) return [];
@@ -136,7 +137,7 @@ const AttendanceCard = ({
 
     const message = `*${t('attendance.reportTitle', 'تقرير الأداء اليومي')}*
 ----------------------------------
-*${t('attendance.studentName', 'الطالب')}:* ${formatName(student.name)}
+*${t('attendance.studentName', 'الطالب')}:* ${displayName}
 *${t('attendance.attendanceStatus', 'حالة الحضور')}:* ${statusText}
 ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم')}:* ${notesText}`;
 
@@ -303,14 +304,14 @@ ${presentDetails}*${t('attendance.instructorNotes', 'ملاحظات المعلم
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-full bg-semantic-surfaceInput border border-semantic-borderInput flex items-center justify-center text-semantic-textSecondary font-medium overflow-hidden shrink-0">
               {student.avatar_url ? (
-                <img src={student.avatar_url} alt={student.name} className="w-full h-full object-cover" />
+                <img src={student.avatar_url} alt={displayName} className="w-full h-full object-cover" />
               ) : (
                 <User className="w-5 h-5 text-semantic-textPrimary" />
               )}
             </div>
             <div className="min-w-0">
               <h3 className="font-bold text-semantic-textPrimary text-sm sm:text-base truncate">
-                {formatName(student.name)}
+                {displayName}
               </h3>
               {student.halaqa_name && (
                 <p className="text-xs text-semantic-textSecondary truncate">{student.halaqa_name}</p>
