@@ -16,19 +16,20 @@ export async function getDashboardStats(supabase, profile) {
         supabase.from('academies').select('*', { count: 'exact', head: true })
       ]);
 
-      return { 
-        studentsCount: studentsCount || 0, 
+      return {
+        studentsCount: studentsCount || 0,
         academiesCount: academiesCount || 0,
-        attendanceRate: '0%',
+        attendanceRate: null,
         totalSessions: 0,
         overdueCount: 0,
         activeHalaqasData: [],
         avgStreak: 0,
         atRiskStudents: [],
+        lastSessionDate: null,
         topPerformers: []
       };
-    } 
-    
+    }
+
     // 🟢 صلاحية مدير الأكاديمية أو المعلم
     else if (profile?.academy_id) {
       const academyId = profile.academy_id;
@@ -38,26 +39,30 @@ export async function getDashboardStats(supabase, profile) {
         { count: studentsCount },
         { data: streakData },
         { data: attendanceData, error: attError },
+        { data: lastSessionRows, error: lastSessionError },
         { data: progressData, count: progressCount },
         { count: overdueCount },
         { data: halaqasData, error: halaqasError }
       ] = await Promise.all([
         // أ) إجمالي عدد طلاب الأكاديمية
         supabase.from('students').select('*', { count: 'exact', head: true }).eq('academy_id', academyId),
-        
-        // ب) متوسط سلاسل الحفظ الاستمرارية (Streaks) والطلاب العالقين
+
+        // ب) متوسط سلاسل الحفظ الاستمرارية (Streaks)
         supabase.from('student_streaks').select('student_id, current_streak, last_activity_date, students(name)').eq('academy_id', academyId),
-        
+
         // ج) حساب نسبة الحضور اليومي
         supabase.from('attendance').select('status, halaqa_id').eq('academy_id', academyId).eq('date', today),
-        
-        // د) إجمالي ورد التسميع اليومي والمتصدرين
+
+        // د) آخر جلسة اتسجل فيها حضور للأكاديمية
+        supabase.from('attendance').select('date').eq('academy_id', academyId).order('date', { ascending: false }).limit(1),
+
+        // هـ) إجمالي ورد التسميع اليومي والمتصدرين
         supabase.from('daily_progress').select('student_id, grade, students(name)', { count: 'exact' }).eq('academy_id', academyId).eq('date', today),
-        
-        // هـ) الاشتراكات المتأخرة
+
+        // و) الاشتراكات المتأخرة
         supabase.from('payments').select('*', { count: 'exact', head: true }).eq('academy_id', academyId).eq('status', 'overdue'),
-        
-        // و) جلب حلقات اليوم النشطة
+
+        // ز) جلب حلقات اليوم النشطة
         supabase.from('halaqas').select(`
           id,
           name,
@@ -71,33 +76,46 @@ export async function getDashboardStats(supabase, profile) {
         `).eq('academy_id', academyId).eq('is_archived', false)
       ]);
 
-      // ب) معالجة سلاسل الحفظ الاستمرارية والطلاب المحتاجين للمتابعة
+      // ب) معالجة متوسط سلاسل الحفظ الاستمرارية
       let avgStreak = 0;
-      let atRiskStudents = [];
-
       if (streakData && streakData.length > 0) {
         const totalStreak = streakData.reduce((acc, curr) => acc + (curr.current_streak || 0), 0);
         avgStreak = Math.round(totalStreak / streakData.length);
+      }
 
-        atRiskStudents = streakData
-          .filter(s => (s.current_streak === 0 || !s.last_activity_date || s.last_activity_date < today))
-          .slice(0, 5)
-          .map(s => ({
+      // د) آخر جلسة حضور والطلاب الغائبون فيها فقط
+      let lastSessionDate = null;
+      let atRiskStudents = [];
+
+      if (!lastSessionError && Array.isArray(lastSessionRows) && lastSessionRows.length > 0) {
+        lastSessionDate = lastSessionRows[0].date || null;
+      }
+
+      if (lastSessionDate) {
+        const { data: absentRows, error: absentError } = await supabase
+          .from('attendance')
+          .select('student_id, status, students(name)')
+          .eq('academy_id', academyId)
+          .eq('date', lastSessionDate)
+          .eq('status', 'absent');
+
+        if (!absentError && Array.isArray(absentRows)) {
+          atRiskStudents = absentRows.slice(0, 5).map(s => ({
             id: s.student_id,
-            name: s.students?.name || null,
-            streak: s.current_streak || 0,
-            lastActivity: s.last_activity_date
+            name: s.students?.name || null
           }));
+        }
       }
 
-      // ج) معالجة نسبة الحضور
-      let attendanceRate = '0%';
-      if (!attError && attendanceData && attendanceData.length > 0) {
+      // ج) معالجة نسبة الحضور اليومي من إجمالي طلاب الأكاديمية
+      const totalStudents = studentsCount || 0;
+      let attendanceRate = null;
+      if (!attError && attendanceData && attendanceData.length > 0 && totalStudents > 0) {
         const presentCount = attendanceData.filter(a => a.status === 'present' || a.status === 'late').length;
-        attendanceRate = `${((presentCount / attendanceData.length) * 100).toFixed(1)}%`;
+        attendanceRate = `${((presentCount / totalStudents) * 100).toFixed(1)}%`;
       }
 
-      // د) معالجة أبطال التسميع اليومي
+      // هـ) معالجة أبطال التسميع اليومي
       let topPerformers = [];
       if (progressData && progressData.length > 0) {
         const studentMap = {};
@@ -118,12 +136,12 @@ export async function getDashboardStats(supabase, profile) {
           .slice(0, 5);
       }
 
-      // و) معالجة الحلقات النشطة
+      // ز) معالجة الحلقات النشطة
       let activeHalaqasData = [];
 
       if (!halaqasError && halaqasData) {
-        const currentCairoTime = new Date().toLocaleTimeString('en-US', { 
-          timeZone: 'Africa/Cairo', 
+        const currentCairoTime = new Date().toLocaleTimeString('en-US', {
+          timeZone: 'Africa/Cairo',
           hour12: false,
           hour: '2-digit',
           minute: '2-digit',
@@ -183,8 +201,8 @@ export async function getDashboardStats(supabase, profile) {
         });
       }
 
-      return { 
-        studentsCount: studentsCount || 0, 
+      return {
+        studentsCount: totalStudents,
         academiesCount: null,
         attendanceRate,
         totalSessions: progressCount || 0,
@@ -192,33 +210,35 @@ export async function getDashboardStats(supabase, profile) {
         activeHalaqasData,
         avgStreak,
         atRiskStudents,
+        lastSessionDate,
         topPerformers
-      }; 
+      };
     }
 
-    return { 
-      studentsCount: 0, 
-      academiesCount: 0, 
-      attendanceRate: '0%', 
-      totalSessions: 0, 
-      overdueCount: 0, 
-      activeHalaqasData: [], 
+    return {
+      studentsCount: 0,
+      academiesCount: 0,
+      attendanceRate: null,
+      totalSessions: 0,
+      overdueCount: 0,
+      activeHalaqasData: [],
       avgStreak: 0,
       atRiskStudents: [],
+      lastSessionDate: null,
       topPerformers: []
     };
-
   } catch (error) {
     console.error('Error fetching dashboard stats:', error);
-    return { 
-      studentsCount: 0, 
-      academiesCount: 0, 
-      attendanceRate: '0%', 
-      totalSessions: 0, 
-      overdueCount: 0, 
-      activeHalaqasData: [], 
+    return {
+      studentsCount: 0,
+      academiesCount: 0,
+      attendanceRate: null,
+      totalSessions: 0,
+      overdueCount: 0,
+      activeHalaqasData: [],
       avgStreak: 0,
       atRiskStudents: [],
+      lastSessionDate: null,
       topPerformers: []
     };
   }
