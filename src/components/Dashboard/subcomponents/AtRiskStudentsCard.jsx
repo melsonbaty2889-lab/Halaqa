@@ -2,7 +2,8 @@ import React from 'react';
 import { UserX, CheckCircle2 } from 'lucide-react';
 import { UI } from '@/theme/styles';
 
-export const AtRiskStudentsCard = ({ atRiskStudents, setActiveTab, t }) => {
+export const AtRiskStudentsCard = ({ atRiskStudents, setActiveTab, t, safeText }) => {
+
   return (
     <div className={`${UI.card} p-4 w-full flex flex-col justify-between space-y-3`}>
       <div className="flex flex-wrap items-center justify-between border-b border-semantic-borderInput pb-2.5 gap-2">
@@ -33,7 +34,7 @@ export const AtRiskStudentsCard = ({ atRiskStudents, setActiveTab, t }) => {
             >
               <div className="flex flex-col gap-0.5 min-w-0">
                 <span className="font-bold text-semantic-textPrimary truncate">
-                  {student.name}
+                      {safeText ? safeText(student.name) : ''}
                 </span>
                 <span className="text-[10px] text-semantic-danger font-medium truncate">
                   {student.reason}
