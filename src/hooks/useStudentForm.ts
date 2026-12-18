@@ -291,6 +291,17 @@ export const useStudentForm = ({
         'يرجى إدخال اسم الطالب'
       );
     }
+
+    if (formData.current_juz !== null && formData.current_juz !== '') {
+      const juzNum = Number(formData.current_juz);
+      if (!Number.isInteger(juzNum) || juzNum < 1 || juzNum > 30) {
+        newErrors.current_juz = translate(
+          'students.val_juz_range',
+          'الجزء يجب أن يكون بين 1 و30'
+        );
+      }
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -378,6 +389,11 @@ export const useStudentForm = ({
         delete notesPayload.subscription_fee;
       }
 
+      const juzNum =
+        formData.current_juz !== null && formData.current_juz !== ''
+          ? Number(formData.current_juz)
+          : null;
+
       const payload: Record<string, any> = {
         academy_id: targetAcademyId,
         name: cleanedName,
@@ -388,11 +404,13 @@ export const useStudentForm = ({
         halaqa_id: formData.halaqa_id || null,
         curriculum_level_id: formData.curriculum_level_id || null,
         preferred_riwayah: formData.preferred_riwayah || null,
-        current_juz: formData.current_juz ? Number(formData.current_juz) : null,
+        current_juz: juzNum && juzNum >= 1 && juzNum <= 30 ? juzNum : null,
         memorization_system: formData.memorization_system || null,
         plan_id: formData.plan_id || null,
         subscription_system: formData.subscription_system || 'monthly',
         parent_id: resolvedParentId,
+        parent_phone: fullPhone,
+        parent_whatsapp: fullWhatsapp,
         notes: notesPayload,
         updated_at: new Date().toISOString(),
       };
