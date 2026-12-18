@@ -1,5 +1,5 @@
 /* src/components/Student/StudentsList.jsx */
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Users } from 'lucide-react';
 import StudentItemCard from './StudentItemCard';
@@ -56,6 +56,8 @@ export default function StudentsList({
   const calendarType =
     academySettings?.calendar_type || academy?.calendar_type || 'gregorian';
 
+  const [levelFilter, setLevelFilter] = useState('all');
+
   const manager = useStudentsManager({
     students,
     setStudents,
@@ -76,7 +78,7 @@ export default function StudentsList({
     setHalaqaFilter,
     sortBy,
     setSortBy,
-    hasActiveFilters,
+    hasActiveFilters: baseHasActiveFilters,
     selectedStudent,
     setSelectedStudent,
     isAddModalOpen,
@@ -86,8 +88,8 @@ export default function StudentsList({
     confirmModalState,
     setConfirmModalState,
     stats,
-    filteredStudents,
-    resetFilters,
+    filteredStudents: baseFilteredStudents,
+    resetFilters: baseResetFilters,
     handleOpenAddModal,
     handleOpenEditModal,
     handleRequestArchive,
@@ -95,6 +97,46 @@ export default function StudentsList({
     handleConfirmAction,
     handleModalSuccess,
   } = manager;
+
+  const levelOptions = useMemo(() => {
+    const uniqueLevels = Array.from(
+      new Set(
+        (Array.isArray(students) ? students : [])
+          .map((s) => (s?.curriculum_level_id ? String(s.curriculum_level_id) : ''))
+          .filter(Boolean)
+      )
+    );
+    return [
+      { label: t('students.filter_all_levels', 'جميع المستويات'), value: 'all' },
+      ...uniqueLevels.map((lvlId, idx) => ({
+        value: lvlId,
+        label: `${t('students.level_prefix', 'مستوى')} ${idx + 1}`,
+      })),
+    ];
+  }, [students, t]);
+
+  const filteredStudents = useMemo(() => {
+    const list = Array.isArray(baseFilteredStudents) ? baseFilteredStudents : [];
+    if (levelFilter === 'all') return list;
+    return list.filter((st) => String(st?.curriculum_level_id || '') === String(levelFilter));
+  }, [baseFilteredStudents, levelFilter]);
+
+  const hasActiveFilters = Boolean(baseHasActiveFilters) || levelFilter !== 'all';
+
+  const resetFilters = useCallback(() => {
+    setLevelFilter('all');
+    baseResetFilters?.();
+  }, [baseResetFilters]);
+
+  const halaqaMap = useMemo(() => {
+    const map = new Map();
+    (Array.isArray(halaqas) ? halaqas : []).forEach((h) => {
+      if (h?.id) {
+        map.set(String(h.id), getLocalizedHalaqaName(h, currentLang, isRtl));
+      }
+    });
+    return map;
+  }, [halaqas, currentLang, isRtl]);
 
   const statusOptions = useMemo(
     () => [
@@ -310,6 +352,15 @@ export default function StudentsList({
               />
             </div>
 
+            <div className="relative z-25 col-span-1">
+              <Select
+                value={levelFilter}
+                onChange={(val) => setLevelFilter(val || 'all')}
+                options={levelOptions}
+                placeholder={t('students.filter_all_levels', 'جميع المستويات')}
+              />
+            </div>
+
             <div className="relative z-20 col-span-2 md:col-span-1">
               <Select
                 value={sortBy}
@@ -346,6 +397,7 @@ export default function StudentsList({
               <StudentItemCard
                 key={student.id}
                 student={student}
+                halaqaName={halaqaMap.get(String(student?.halaqa_id || '')) || ''}
                 onClick={() => setSelectedStudent(student)}
                 getStatusBadge={() => renderStatusBadge(student, t, isRtl)}
                 calendarType={calendarType}
