@@ -7,6 +7,8 @@ export interface DailyProgressPayload {
   student_id: string;
   teacher_id?: string;
   halaqa_id?: string;
+  curriculum_item_id?: string | null;
+  attendance_id?: string | null;
   date?: string;
   hifz_surah_id?: number;
   hifz_from_ayah?: number;
@@ -79,6 +81,9 @@ export const useQuranProgress = (studentId?: string | null, academyId?: string |
             {
               ...payload,
               academy_id: targetAcademyId,
+              halaqa_id: payload.halaqa_id || null,
+              curriculum_item_id: payload.curriculum_item_id || null,
+              attendance_id: payload.attendance_id || null,
               date: recordDate,
               riwayah: payload.riwayah || 'hafs_an_asem',
               system_type: payload.system_type || 'ayah',
@@ -86,7 +91,7 @@ export const useQuranProgress = (studentId?: string | null, academyId?: string |
               updated_at: new Date().toISOString(),
             },
           ],
-          { onConflict: 'student_id,date' }
+          { onConflict: 'student_id,halaqa_id,date' }
         )
         .select()
         .single();
