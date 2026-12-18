@@ -409,8 +409,6 @@ export const useStudentForm = ({
         plan_id: formData.plan_id || null,
         subscription_system: formData.subscription_system || 'monthly',
         parent_id: resolvedParentId,
-        parent_phone: fullPhone,
-        parent_whatsapp: fullWhatsapp,
         notes: notesPayload,
         updated_at: new Date().toISOString(),
       };
