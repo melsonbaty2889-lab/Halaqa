@@ -5,6 +5,10 @@ import { Loader2 } from 'lucide-react';
 import GlobalErrorBoundary from '@/components/AppLayout/GlobalErrorBoundary';
 import OfflineAndUpdateBanner from '@/components/AppLayout/OfflineAndUpdateBanner';
 
+const isDevEnv =
+  import.meta.env?.DEV ||
+  (typeof process !== 'undefined' && process.env?.NODE_ENV === 'development');
+
 // 🛡️ Safe Lazy Loading لضمان عدم تعليق الشاشة الخضراء عند فشل أو تأخر جلب الملفات
 const safeLazy = (importFn) => {
   return lazy(() =>
@@ -30,18 +34,11 @@ const safeLazy = (importFn) => {
 };
 
 const MainContent = safeLazy(() => import('@/components/AppLayout/MainContent'));
-const TestHooks = safeLazy(() => import('@/components/TestHooks'));
 const SplashScreen = safeLazy(() => import('@/components/UI/SplashScreen'));
 const CertificateVerify = safeLazy(() => import('@/components/Certificates/CertificateVerify'));
 const UpdatePassword = safeLazy(() => import('@/components/Auth/UpdatePassword'));
 const DevPlayground = safeLazy(() => {
-  const isDev =
-    import.meta.env?.DEV ||
-    (typeof process !== 'undefined' && process.env?.NODE_ENV === 'development');
-  const hasTestParam =
-    typeof window !== 'undefined' && window.location.search.includes('view=test');
-
-  if (isDev || hasTestParam) {
+  if (isDevEnv) {
     return import('@/components/Dev/DevPlayground');
   }
   return Promise.resolve({ default: () => null });
@@ -165,13 +162,12 @@ export default function App() {
           <OfflineAndUpdateBanner />
 
           <Suspense fallback={<FallbackLoader />}>
-            {view === 'test' ? (
+            {isDevEnv && view === 'test' ? (
               <DevPlayground />
             ) : showSplash && !isDirectLinkRoute ? (
               <SplashScreen lang="ar" onFinish={handleSplashFinish} />
             ) : (
               <Routes>
-                <Route path="/test" element={<TestHooks />} />
                 <Route path="/verify/:certId" element={<CertificateVerify />} />
                 <Route path="/update-password" element={<UpdatePassword />} />
                 <Route path="/*" element={<MainContent />} />
