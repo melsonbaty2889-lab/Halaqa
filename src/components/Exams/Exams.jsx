@@ -53,6 +53,7 @@ export default function Exams({ students = [], academyId }) {
   const [academyDisplayName, setAcademyDisplayName] = useState('');
   const [defaultCurriculumId, setDefaultCurriculumId] = useState(null);
   const [halaqaCurriculumMap, setHalaqaCurriculumMap] = useState({});
+  const [halaqaTeacherMap, setHalaqaTeacherMap] = useState({});
 
   const [selectedStudent, setSelectedStudent] = useState('');
   const [examType, setExamType] = useState('surah');
@@ -114,15 +115,18 @@ export default function Exams({ students = [], academyId }) {
 
         const { data: halaqasRows } = await supabase
           .from('halaqas')
-          .select('id, curriculum_id')
+          .select('id, curriculum_id, teacher_id')
           .eq('academy_id', academyId);
 
         if (Array.isArray(halaqasRows)) {
-          const map = {};
+          const currMap = {};
+          const teacherMap = {};
           halaqasRows.forEach((h) => {
-            if (h.id && h.curriculum_id) map[h.id] = h.curriculum_id;
+            if (h.id && h.curriculum_id) currMap[h.id] = h.curriculum_id;
+            if (h.id && h.teacher_id) teacherMap[h.id] = h.teacher_id;
           });
-          setHalaqaCurriculumMap(map);
+          setHalaqaCurriculumMap(currMap);
+          setHalaqaTeacherMap(teacherMap);
         }
 
         const { data: curriculaRows } = await supabase
@@ -185,6 +189,12 @@ export default function Exams({ students = [], academyId }) {
     setFeedbackMsg({ type: '', text: '' });
 
     try {
+      const studentObj = students.find((s) => String(s.id) === String(selectedStudent));
+      const resolvedHalaqaId = studentObj?.halaqa_id || null;
+      const resolvedTeacherId = resolvedHalaqaId
+        ? halaqaTeacherMap[resolvedHalaqaId] || null
+        : null;
+
       const combinedNotes = notes.trim()
         ? `${examContent.trim()} - ${notes.trim()}`
         : examContent.trim();
@@ -192,7 +202,11 @@ export default function Exams({ students = [], academyId }) {
       const result = await sessionService.saveStudentExam({
         studentId: selectedStudent,
         academyId,
-        examType,
+        teacherId: resolvedTeacherId,
+        halaqaId: resolvedHalaqaId,
+        curriculumItemId: null,
+        examType: 'monthly',
+        examScope: examType,
         mistakes: fullErrors,
         prompts: warnings,
         tajweedGrade: tajweedRating,
@@ -729,6 +743,7 @@ export default function Exams({ students = [], academyId }) {
                     formatStudentName(log.students?.name) ||
                     t('exams.studentUnavailable', 'طالب غير متوفر');
                   const examTarget = log.exam_target || log.notes || '—';
+                  const scopeLabel = log.exam_scope || log.exam_type;
                   const canIssueCert = Number(log.final_score) >= 75;
                   const isThisIssuing = issuingCertId === log.id;
 
@@ -740,13 +755,13 @@ export default function Exams({ students = [], academyId }) {
                       <td className="py-3.5 px-3 font-bold">{studentName}</td>
                       <td className="py-3.5 px-3">
                         <span className="bg-semantic-surfaceInput border border-semantic-borderInput text-[10px] px-1.5 py-0.5 rounded text-semantic-textSecondary mx-1">
-                          {log.exam_type === 'surah'
+                          {scopeLabel === 'surah'
                             ? t('exams.types.surahShort', 'سورة')
-                            : log.exam_type === 'juz'
+                            : scopeLabel === 'juz'
                             ? t('exams.types.juzShort', 'جزء')
-                            : log.exam_type === 'verses'
+                            : scopeLabel === 'verses'
                             ? t('exams.types.versesShort', 'آيات')
-                            : log.exam_type || t('exams.types.generalShort', 'اختبار')}
+                            : scopeLabel || t('exams.types.generalShort', 'اختبار')}
                         </span>
                         <span className="text-semantic-textSecondary">{examTarget}</span>
                       </td>
@@ -782,7 +797,7 @@ export default function Exams({ students = [], academyId }) {
                           disabled={!canIssueCert || isThisIssuing}
                           className={`p-1.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                             canIssueCert
-                              ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary border-semantic-actionPrimary/30 hover:bg-semantic-actionPrimary hover:text-semantic-textInverse'
+                              ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary border-semantic-actionPrimary/30 hover:bg-semantic-actionPrimary hover:text-semantic-textPrimary'
                               : 'bg-semantic-surfaceInput text-semantic-textMuted border-semantic-borderInput opacity-40 cursor-not-allowed'
                           }`}
                           title={t('exams.viewCertTitle', 'عرض وطباعة شهادة التقدير')}
