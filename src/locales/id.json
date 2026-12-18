@@ -708,6 +708,7 @@
       "avgStreak": "متوسط الاستمرار",
       "completedSessions": "تم تسميعها بنجاح",
       "consecutiveDays": "أيام متتالية بدون انقطاع",
+      "noAttendanceToday": "لم يُسجَّل حضور اليوم",
       "noOverdue": "جميع الاشتراكات مسددة",
       "ofTotal": "من إجمالي الطلاب",
       "overduePaymentsTitle": "اشتراكات متأخرة",
