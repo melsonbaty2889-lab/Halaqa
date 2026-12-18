@@ -384,7 +384,11 @@ export default function HalaqaFormModal({
 
   const teacherSelectOptions = (Array.isArray(teachers) ? teachers : []).map((tch) => ({
     value: tch?.id || tch?.teacher_id,
-    label: tch?.name || tch?.full_name || tch?.email || t('unnamedTeacher', 'معلم بدون اسم')
+    label:
+      toSafeLocalizedText(tch?.name, currentLang, isRtl) ||
+      toSafeLocalizedText(tch?.full_name, currentLang, isRtl) ||
+      tch?.email ||
+      t('unnamedTeacher', 'معلم بدون اسم')
   }));
 
   const onSubmitForm = async (e) => {
@@ -465,9 +469,9 @@ export default function HalaqaFormModal({
       academy_id: resolvedAcademyId,
       name: formattedName,
       days_of_week: cleanDays,
-      educational_track: formData?.educational_track || 'hifz',
+      educational_track: formData?.educational_track || null,
       teaching_type: formData?.teaching_type || 'online',
-      target_audience: formData?.target_audience || 'kids',
+      target_audience: formData?.target_audience || null,
       teacher_id: formData?.teacher_id || null,
       curriculum_id: formData?.curriculum_id || null,
       start_time: startTime,
