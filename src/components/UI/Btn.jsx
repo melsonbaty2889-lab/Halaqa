@@ -1,103 +1,85 @@
-import React, { useState, forwardRef } from 'react';
+import React, { forwardRef } from 'react';
 
-// مؤشر التحميل الداخلي للزر
 const Spinner = ({ size = 18 }) => (
-  <svg 
-    style={{ animation: "ui-spin 0.8s linear infinite", display: "inline-block" }} 
-    width={size} 
-    height={size} 
-    viewBox="0 0 24 24" 
-    fill="none" 
+  <svg
+    className="animate-spin inline-block"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
     xmlns="http://www.w3.org/2000/svg"
     aria-hidden="true"
   >
-    <style>{`@keyframes ui-spin { 100% { transform: rotate(360deg); } }`}</style>
-    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeDasharray="31.4 31.4" opacity="0.25" />
-    <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeDasharray="15.7 31.4" strokeLinecap="round" />
+    <circle
+      cx="12"
+      cy="12"
+      r="10"
+      stroke="currentColor"
+      strokeWidth="3"
+      strokeDasharray="31.4 31.4"
+      className="opacity-25"
+    />
+    <circle
+      cx="12"
+      cy="12"
+      r="10"
+      stroke="currentColor"
+      strokeWidth="3"
+      strokeDasharray="15.7 31.4"
+      strokeLinecap="round"
+    />
   </svg>
 );
 
-export const Btn = forwardRef(({ 
-  children, 
-  onClick, 
-  variant = "primary", 
-  size = "md",
+const SIZE_CLASSES = {
+  sm: 'px-3 py-1.5 min-h-[36px] text-xs',
+  md: 'px-[18px] py-2.5 min-h-[44px] text-sm',
+  lg: 'px-6 py-3 min-h-[52px] text-base',
+};
+
+const VARIANT_CLASSES = {
+  primary:
+    'bg-semantic-actionPrimary text-semantic-textPrimary font-bold shadow-main hover:brightness-110 hover:-translate-y-px',
+  emerald:
+    'bg-semantic-success text-semantic-textPrimary font-bold shadow-main hover:brightness-110 hover:-translate-y-px',
+  secondary:
+    'bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/25 hover:brightness-110 hover:-translate-y-px',
+  outline:
+    'bg-transparent text-semantic-textPrimary border border-semantic-borderInput hover:brightness-110 hover:-translate-y-px',
+  ghost:
+    'bg-semantic-surfaceInput text-semantic-textPrimary border border-semantic-borderInput hover:brightness-110 hover:-translate-y-px',
+  danger:
+    'bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/25 hover:brightness-110 hover:-translate-y-px',
+  success:
+    'bg-semantic-successBg text-semantic-success border border-semantic-successBorder font-bold hover:brightness-110 hover:-translate-y-px',
+  failed:
+    'bg-semantic-danger text-semantic-textPrimary font-bold hover:brightness-110 hover:-translate-y-px',
+  google:
+    'bg-semantic-surfaceSecondary text-semantic-textPrimary border border-semantic-borderInput hover:brightness-110 hover:-translate-y-px',
+};
+
+export const Btn = forwardRef(({
+  children,
+  onClick,
+  variant = 'primary',
+  size = 'md',
   fullWidth = false,
-  style = {}, 
-  disabled = false, 
+  style = {},
+  disabled = false,
   loading = false,
   isLoading = false,
   startIcon = null,
   endIcon = null,
-  type = "button", 
-  className = "", 
-  "aria-label": ariaLabel,
-  ...props 
+  type = 'button',
+  className = '',
+  'aria-label': ariaLabel,
+  ...props
 }, ref) => {
-  const [isHovered, setIsHovered] = useState(false);
-
   const isBtnLoading = loading || isLoading;
   const isDisabled = disabled || isBtnLoading;
 
-  const sizeStyles = {
-    sm: { padding: "6px 12px", minHeight: "36px", fontSize: "0.75rem" },
-    md: { padding: "10px 18px", minHeight: "44px", fontSize: "0.875rem" },
-    lg: { padding: "12px 24px", minHeight: "52px", fontSize: "1rem" }
-  };
-
-  const styles = {
-    primary: { 
-      background: "var(--color-action-primary)", 
-      color: "var(--color-text-primary)", 
-      fontWeight: "bold", 
-      boxShadow: "0 4px 14px var(--color-action-primary-glow)" 
-    },
-    emerald: { 
-      background: "var(--color-success)", 
-      color: "var(--color-text-primary)", 
-      fontWeight: "bold",
-      boxShadow: "0 4px 14px color-mix(in srgb, var(--color-success) 25%, transparent)"
-    },
-    secondary: { 
-      background: "color-mix(in srgb, var(--color-action-primary) 12%, transparent)", 
-      color: "var(--color-action-primary)", 
-      border: "1px solid color-mix(in srgb, var(--color-action-primary) 25%, transparent)" 
-    },
-    outline: { 
-      background: "transparent", 
-      color: "var(--color-text-primary)", 
-      border: "1px solid var(--color-border-input)" 
-    },
-    ghost: { 
-      background: "var(--color-surface-input)", 
-      color: "var(--color-text-primary)", 
-      border: "1px solid var(--color-border-input)" 
-    },
-    danger: { 
-      background: "var(--color-danger-bg)", 
-      color: "var(--color-danger)", 
-      border: "1px solid color-mix(in srgb, var(--color-danger) 25%, transparent)" 
-    },
-    success: { 
-      background: "var(--color-success-bg)", 
-      color: "var(--color-success)", 
-      border: "1px solid var(--color-success-border)",
-      fontWeight: "bold" 
-    },
-    failed: { 
-      background: "var(--color-danger)", 
-      color: "var(--color-text-primary)", 
-      fontWeight: "bold" 
-    },
-    google: {
-      background: "var(--color-surface-secondary)",
-      color: "var(--color-text-primary)",
-      border: "1px solid var(--color-border-input)"
-    }
-  };
-
-  const currentSize = sizeStyles[size] || sizeStyles.md;
-  const hoverStyle = isHovered && !isDisabled ? { filter: "brightness(1.12)", transform: "translateY(-1px)" } : {};
+  const sizeClass = SIZE_CLASSES[size] || SIZE_CLASSES.md;
+  const variantClass = VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary;
 
   return (
     <button
@@ -108,28 +90,12 @@ export const Btn = forwardRef(({
       aria-busy={isBtnLoading}
       aria-disabled={isDisabled}
       aria-label={ariaLabel || (typeof children === 'string' ? children : undefined)}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      className={`ui-button ${className}`}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 8,
-        width: fullWidth ? "100%" : "auto",
-        borderRadius: 12,
-        border: "none",
-        cursor: isDisabled ? "not-allowed" : "pointer",
-        fontFamily: "inherit",
-        fontWeight: 600,
-        opacity: isDisabled ? 0.65 : 1,
-        transition: "all 0.2s ease-in-out",
-        boxSizing: "border-box",
-        ...currentSize,
-        ...(styles[variant] || styles.primary),
-        ...hoverStyle,
-        ...style
-      }}
+      style={style}
+      className={`ui-button inline-flex items-center justify-center gap-2 rounded-xl font-cairo font-semibold box-border transition-all duration-200 ${
+        fullWidth ? 'w-full' : 'w-auto'
+      } ${
+        isDisabled ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer'
+      } ${sizeClass} ${variantClass} ${className}`}
       {...props}
     >
       {isBtnLoading ? <Spinner size={18} /> : startIcon}
