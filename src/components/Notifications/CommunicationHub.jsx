@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Send, Radio, FileText, Sparkles, Bell,
   Plus, Save, Loader2, History, RefreshCw,
-  MessageSquare, Mail, Sparkle, AlertCircle
+  MessageSquare, Mail, Sparkle, AlertCircle, Eye, X
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Btn, Input } from '@/components/UI/UI';
@@ -22,6 +22,7 @@ export default function CommunicationHub({ academyId, academyName }) {
   const isRtl = currentLang.startsWith('ar') || currentLang.startsWith('ur');
 
   const [activeTab, setActiveTab] = useState('broadcast');
+  const [showMobilePreview, setShowMobilePreview] = useState(false);
 
   // حالات الإرسال الجماعي
   const [selectedChannels, setSelectedChannels] = useState(['whatsapp']);
@@ -49,21 +50,20 @@ export default function CommunicationHub({ academyId, academyName }) {
   const [loadingLogs, setLoadingLogs] = useState(false);
 
   const targetAudienceOptions = useMemo(() => [
-    { value: 'all', label: t('comm.aud_all', 'جميع أولياء أمور وطلاب الحلقات') },
-    { value: 'present_today', label: t('comm.aud_present', 'أولياء أمور الحاضرين في الحلقة اليوم') },
-    { value: 'absent_today', label: t('comm.aud_absent', 'أولياء أمور الغائبين عن الحلقة اليوم') },
-    { value: 'huffaz', label: t('comm.aud_huffaz', 'خاتمو الأجزاء والقرآن الكريم') },
+    { value: 'all', label: t('comm.aud_all', 'جميع المستفيدين') },
+    { value: 'present_today', label: t('comm.aud_present', 'الحاضرون اليوم') },
+    { value: 'absent_today', label: t('comm.aud_absent', 'الغائبون اليوم') },
+    { value: 'huffaz', label: t('comm.aud_huffaz', 'المتمون للمقرر') },
   ], [t]);
 
   const triggerEventOptions = useMemo(() => [
-    { value: 'daily_report', label: t('comm.evt_daily', 'تقرير إنجاز الحلقة (حفظ ومراجعة)') },
-    { value: 'exam_reminder', label: t('comm.evt_exam', 'تذكير بموعد اختبار الجزء / السورة') },
-    { value: 'absence_alert', label: t('comm.evt_absence', 'تنبيه غياب عن الحلقة القرآنية') },
-    { value: 'khatm_congrat', label: t('comm.evt_khatm', 'تهنئة ختم جزء / السلسلة القرآنية') },
-    { value: 'fee_notice', label: t('comm.evt_fee', 'إشعار كفالة / رسوم الحلقة') },
+    { value: 'daily_report', label: t('comm.evt_daily', 'تقرير الإنجاز اليومي') },
+    { value: 'exam_reminder', label: t('comm.evt_exam', 'تذكير بموعد اختبار') },
+    { value: 'absence_alert', label: t('comm.evt_absence', 'تنبيه غياب') },
+    { value: 'khatm_congrat', label: t('comm.evt_khatm', 'تهنئة إتمام مرحلة') },
+    { value: 'fee_notice', label: t('comm.evt_fee', 'إشعار اشتراك أو رسوم') },
   ], [t]);
 
-  // ربط اللغات بالملف المركزي languages.js
   const languageOptions = useMemo(() => {
     const langs = getSupportedLanguages(t) || [];
     return langs.map((lang) => ({
@@ -181,10 +181,9 @@ export default function CommunicationHub({ academyId, academyName }) {
     }
   };
 
-  const toggleChannel = (chId) => {
-    setSelectedChannels(prev =>
-      prev.includes(chId) ? prev.filter(c => c !== chId) : [...prev, chId]
-    );
+  const toggleChannel = (chId, target = 'broadcast') => {
+    const setter = target === 'template' ? setTemplateChannels : setSelectedChannels;
+    setter(prev => prev.includes(chId) ? prev.filter(c => c !== chId) : [...prev, chId]);
   };
 
   const previewText = useMemo(() => {
@@ -211,14 +210,37 @@ export default function CommunicationHub({ academyId, academyName }) {
   ];
 
   const channelOptions = [
-    { id: 'whatsapp', label: 'WhatsApp', icon: <MessageSquare size={16} className="text-semantic-success" /> },
-    { id: 'email', label: 'Email', icon: <Mail size={16} className="text-semantic-actionPrimary" /> },
-    { id: 'app', label: t('comm.app_notice', 'إشعار التطبيق'), icon: <Bell size={16} className="text-semantic-textSecondary" /> },
+    { id: 'whatsapp', label: 'WhatsApp', icon: <MessageSquare size={15} className="text-semantic-success" /> },
+    { id: 'email', label: 'Email', icon: <Mail size={15} className="text-semantic-actionPrimary" /> },
+    { id: 'app', label: t('comm.app_notice', 'إشعار التطبيق'), icon: <Bell size={15} className="text-semantic-textSecondary" /> },
   ];
 
   const labelClass = 'block mb-1.5 text-xs font-semibold text-semantic-textSecondary';
   const textareaClass = 'w-full p-3 rounded-xl text-xs leading-relaxed resize-none bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textPrimary placeholder-semantic-textSecondary focus:outline-none focus:border-semantic-actionPrimary focus:ring-2 focus:ring-semantic-actionPrimary/20 transition-colors';
   const sectionTitleClass = 'text-xs font-bold text-semantic-actionPrimary uppercase tracking-wider flex items-center gap-2';
+
+  const renderChannelSelector = (activeList, target) => (
+    <div className="grid grid-cols-3 gap-2">
+      {channelOptions.map(ch => {
+        const active = activeList.includes(ch.id);
+        return (
+          <button
+            key={ch.id}
+            type="button"
+            onClick={() => toggleChannel(ch.id, target)}
+            className={`p-2.5 rounded-xl border text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              active
+                ? 'bg-semantic-success/10 border-semantic-success text-semantic-success font-bold'
+                : 'bg-semantic-surfaceInput border-semantic-borderInput text-semantic-textSecondary hover:border-semantic-borderHover hover:text-semantic-textPrimary'
+            }`}
+          >
+            {ch.icon}
+            <span className="truncate">{ch.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
 
   return (
     <PageLayout
@@ -229,75 +251,70 @@ export default function CommunicationHub({ academyId, academyName }) {
       isRtl={isRtl}
       t={t}
     >
-      <div className="flex flex-wrap gap-1.5 p-1 rounded-xl border border-semantic-borderCard w-fit backdrop-blur-md bg-semantic-surfaceCard/60">
-        {hubTabs.map(({ id, label, Icon }) => (
+      {/* شريط التبويبات + زر المعاينة على الموبايل */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-1 sm:flex-initial gap-1.5 p-1 rounded-xl border border-semantic-borderCard backdrop-blur-md bg-semantic-surfaceCard/60">
+          {hubTabs.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                activeTab === id
+                  ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
+                  : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
+              }`}
+            >
+              <Icon size={14} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+
+        {activeTab !== 'logs' && (
           <button
-            key={id}
             type="button"
-            onClick={() => setActiveTab(id)}
-            className={`px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              activeTab === id
-                ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
-                : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-            }`}
+            onClick={() => setShowMobilePreview(prev => !prev)}
+            className="lg:hidden px-3 py-2 rounded-xl text-xs font-bold border border-semantic-borderCard bg-semantic-surfaceCard/70 text-semantic-textPrimary flex items-center gap-1.5 cursor-pointer"
           >
-            <Icon size={14} />
-            <span>{label}</span>
+            {showMobilePreview ? <X size={14} /> : <Eye size={14} />}
+            <span>{showMobilePreview ? t('common.close', 'إغلاق') : t('comm.preview', 'معاينة')}</span>
           </button>
-        ))}
+        )}
       </div>
 
       {activeTab !== 'logs' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4 min-w-0">
             {activeTab === 'broadcast' && (
-              <div className={`${UI.card} p-4 sm:p-5`}>
-                <h2 className={`${sectionTitleClass} mb-4`}>
+              <div className={`${UI.card} p-4 sm:p-5 space-y-4`}>
+                <h2 className={sectionTitleClass}>
                   <Sparkles size={15} />
                   <span>{t('comm.bcast_title', 'إرسال تعميم جديد')}</span>
                 </h2>
-                <div className="mb-4">
+
+                <div>
                   <label className={labelClass}>{t('comm.channels', 'قنوات التوصيل المتاحة:')}</label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {channelOptions.map(ch => {
-                      const active = selectedChannels.includes(ch.id);
-                      return (
-                        <button
-                          key={ch.id}
-                          type="button"
-                          onClick={() => toggleChannel(ch.id)}
-                          className={`p-2.5 rounded-xl border text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                            active
-                              ? 'bg-semantic-success/10 border-semantic-success text-semantic-success font-bold'
-                              : 'bg-semantic-surfaceInput border-semantic-borderInput text-semantic-textSecondary hover:border-semantic-borderHover hover:text-semantic-textPrimary'
-                          }`}
-                        >
-                          {ch.icon}
-                          <span className="truncate">{ch.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  {renderChannelSelector(selectedChannels, 'broadcast')}
                 </div>
-                <div className="mb-4">
-                  <Select
-                    label={t('comm.target', 'الفئة المستهدفة:')}
-                    options={targetAudienceOptions}
-                    value={targetAudience}
-                    onChange={setTargetAudience}
-                    placeholder={t('comm.select_target', 'اختر الفئة')}
-                    dir={isRtl ? 'rtl' : 'ltr'}
-                  />
-                </div>
-                <div className="mb-3">
-                  <Input
-                    type="text"
-                    placeholder={t('comm.subject_ph', 'عنوان الرسالة / الموضوع...')}
-                    value={broadcastTitle}
-                    onChange={(e) => setBroadcastTitle(e.target.value)}
-                  />
-                </div>
-                <div className="mb-3">
+
+                <Select
+                  label={t('comm.target', 'الفئة المستهدفة:')}
+                  options={targetAudienceOptions}
+                  value={targetAudience}
+                  onChange={setTargetAudience}
+                  placeholder={t('comm.select_target', 'اختر الفئة')}
+                  dir={isRtl ? 'rtl' : 'ltr'}
+                />
+
+                <Input
+                  type="text"
+                  placeholder={t('comm.subject_ph', 'عنوان الرسالة / الموضوع...')}
+                  value={broadcastTitle}
+                  onChange={(e) => setBroadcastTitle(e.target.value)}
+                />
+
+                <div>
                   <div className="flex items-center gap-1.5 mb-1.5 text-[11px] font-semibold text-semantic-textSecondary">
                     <Sparkle size={12} className="text-semantic-actionPrimary" />
                     <span>{t('comm.presets', 'قوالب سريعة:')}</span>
@@ -322,15 +339,15 @@ export default function CommunicationHub({ academyId, academyName }) {
                     })}
                   </div>
                 </div>
-                <div className="mb-4">
-                  <textarea
-                    rows={5}
-                    placeholder={t('comm.body_ph', 'اكتب نص الرسالة مع إمكانية استخدام المتغيرات...')}
-                    value={broadcastBody}
-                    onChange={(e) => setBroadcastBody(e.target.value)}
-                    className={textareaClass}
-                  />
-                </div>
+
+                <textarea
+                  rows={5}
+                  placeholder={t('comm.body_ph', 'اكتب نص الرسالة مع إمكانية استخدام المتغيرات...')}
+                  value={broadcastBody}
+                  onChange={(e) => setBroadcastBody(e.target.value)}
+                  className={textareaClass}
+                />
+
                 <Btn
                   variant="primary"
                   size="md"
@@ -344,7 +361,7 @@ export default function CommunicationHub({ academyId, academyName }) {
             )}
 
             {activeTab === 'templates' && (
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
                 <div className={`${UI.card} p-3 md:col-span-4`}>
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span className="text-xs font-bold text-semantic-textPrimary">{t('comm.tmpl_list', 'قوالب الرسائل')}</span>
@@ -357,40 +374,43 @@ export default function CommunicationHub({ academyId, academyName }) {
                       <span>{t('comm.new', 'جديد')}</span>
                     </button>
                   </div>
+
                   {loadingTemplates ? (
-                    <div className="py-8 text-center text-semantic-actionPrimary">
+                    <div className="py-6 text-center text-semantic-actionPrimary">
                       <Loader2 size={16} className="animate-spin mx-auto mb-1" />
                     </div>
                   ) : templates.length === 0 && !isCreatingNew ? (
-                    <div className="text-center py-6 text-[11px] text-semantic-textSecondary">{t('comm.no_tmpl', 'لا توجد قوالب محفوظة')}</div>
+                    <div className="text-center py-4 text-[11px] text-semantic-textSecondary">
+                      {t('comm.no_tmpl', 'لا توجد قوالب محفوظة')}
+                    </div>
                   ) : (
-                    <div className="flex flex-col gap-1.5">
+                    <div className="flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible pb-1 md:pb-0">
                       {templates.map(tmpl => (
                         <button
                           key={tmpl.id}
                           type="button"
                           onClick={() => loadTemplateIntoForm(tmpl)}
-                          className={`w-full p-2.5 text-start rounded-xl border text-xs transition-all cursor-pointer ${
+                          className={`shrink-0 md:shrink w-44 md:w-full p-2.5 text-start rounded-xl border text-xs transition-all cursor-pointer ${
                             selectedTemplate?.id === tmpl.id && !isCreatingNew
                               ? 'bg-semantic-actionPrimary/10 border-semantic-actionPrimary text-semantic-actionPrimary font-bold'
                               : 'bg-semantic-surfaceInput border-semantic-borderInput text-semantic-textSecondary hover:border-semantic-actionPrimary/50'
                           }`}
                         >
                           <div className="truncate">{tmpl.template_name}</div>
-                          <div className="text-[10px] opacity-70 mt-0.5">{tmpl.trigger_event}</div>
+                          <div className="text-[10px] opacity-70 mt-0.5 truncate">{tmpl.trigger_event}</div>
                         </button>
                       ))}
                     </div>
                   )}
                 </div>
 
-                <div className={`${UI.card} p-4 md:col-span-8`}>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                <div className={`${UI.card} p-4 md:col-span-8 space-y-3`}>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className={labelClass}>{t('comm.tmpl_name', 'اسم القالب الداخلي:')}</label>
                       <Input
                         type="text"
-                        placeholder={t('comm.tmpl_name_ph', 'مثال: تقرير التسميع اليومي')}
+                        placeholder={t('comm.tmpl_name_ph', 'مثال: تقرير الإنجاز اليومي')}
                         value={templateName}
                         onChange={(e) => setTemplateName(e.target.value)}
                       />
@@ -399,13 +419,14 @@ export default function CommunicationHub({ academyId, academyName }) {
                       <label className={labelClass}>{t('comm.tmpl_title', 'عنوان الرسالة الظاهر:')}</label>
                       <Input
                         type="text"
-                        placeholder={t('comm.tmpl_title_ph', 'مثال: إنجاز الطالب اليومي')}
+                        placeholder={t('comm.tmpl_title_ph', 'مثال: ملخص المتابعة اليومية')}
                         value={templateTitle}
                         onChange={(e) => setTemplateTitle(e.target.value)}
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <Select
                       label={t('comm.event_trigger', 'حدث التفعيل الآلي:')}
                       options={triggerEventOptions}
@@ -423,7 +444,13 @@ export default function CommunicationHub({ academyId, academyName }) {
                       dir={isRtl ? 'rtl' : 'ltr'}
                     />
                   </div>
-                  <div className="mb-3">
+
+                  <div>
+                    <label className={labelClass}>{t('comm.channels', 'قنوات التوصيل المتاحة:')}</label>
+                    {renderChannelSelector(templateChannels, 'template')}
+                  </div>
+
+                  <div>
                     <label className={labelClass}>{t('comm.vars', 'إدراج متغيرات آلية:')}</label>
                     <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                       {(AVAILABLE_VARIABLES || []).map((v, i) => {
@@ -441,24 +468,25 @@ export default function CommunicationHub({ academyId, academyName }) {
                       })}
                     </div>
                   </div>
-                  <div className="mb-4">
-                    <textarea
-                      rows={5}
-                      placeholder={t('comm.tmpl_body_ph', 'نص القالب مع المتغيرات مثل {{student_name}}...')}
-                      value={templateBody}
-                      onChange={(e) => setTemplateBody(e.target.value)}
-                      className={textareaClass}
-                    />
-                  </div>
+
+                  <textarea
+                    rows={5}
+                    placeholder={t('comm.tmpl_body_ph', 'نص القالب مع المتغيرات مثل {{student_name}}...')}
+                    value={templateBody}
+                    onChange={(e) => setTemplateBody(e.target.value)}
+                    className={textareaClass}
+                  />
+
                   {templateError && (
                     <div
                       role="alert"
-                      className="mb-3 p-2.5 rounded-xl border border-semantic-danger/30 bg-semantic-danger/10 text-semantic-danger text-xs font-semibold flex items-center gap-2"
+                      className="p-2.5 rounded-xl border border-semantic-danger/30 bg-semantic-danger/10 text-semantic-danger text-xs font-semibold flex items-center gap-2"
                     >
                       <AlertCircle size={15} className="shrink-0" />
                       <span>{templateError}</span>
                     </div>
                   )}
+
                   <Btn
                     variant="primary"
                     size="md"
@@ -474,7 +502,7 @@ export default function CommunicationHub({ academyId, academyName }) {
             )}
           </div>
 
-          <div className="lg:col-span-5 xl:col-span-4 flex justify-center lg:justify-start">
+          <div className={`lg:col-span-5 xl:col-span-4 lg:sticky lg:top-4 flex justify-center ${showMobilePreview ? 'block' : 'hidden lg:flex'}`}>
             <LivePreview
               isRtl={isRtl}
               title={broadcastTitle}
