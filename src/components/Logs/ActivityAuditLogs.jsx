@@ -4,14 +4,12 @@ import { useTranslation } from 'react-i18next';
 import {
   Activity,
   Clock,
-  RefreshCw,
   ChevronDown,
   ChevronUp,
   Loader2,
-  Search,
-  Layers,
-  X
+  Layers
 } from 'lucide-react';
+import { PageLayout } from '@/components/UI';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
 import { toHumanValue } from './logs.config';
@@ -515,62 +513,16 @@ export default function ActivityAuditLogs({
     [currentLang]
   );
 
+  const hasActiveFilters = Boolean(searchQuery.trim()) || selectedEntity !== 'ALL';
+
   return (
-    <div
-      dir={isRtl ? 'rtl' : 'ltr'}
-      className="w-full bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 shadow-main flex flex-col gap-3 text-start"
-    >
-      {/* العنوان المختصر */}
-      <div className="flex items-center justify-between border-b border-semantic-borderCard pb-3 gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Activity className="w-5 h-5 text-semantic-success shrink-0" />
-          <h3 className="text-semantic-textPrimary font-bold text-sm sm:text-base truncate">
-            {safeT('logs.simpleActivityTitle', 'سجل الأنشطة العامة')}
-          </h3>
-        </div>
-
-        {!Array.isArray(externalLogs) && (
-          <button
-            type="button"
-            onClick={fetchActivityLogs}
-            aria-label={safeT('common.refresh', 'تحديث')}
-            title={safeT('common.refresh', 'تحديث')}
-            className="p-2 rounded-xl bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary transition-colors cursor-pointer shrink-0"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-        )}
-      </div>
-
-      {/* بحث واختيار القسم فقط */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        <div className="relative flex items-center">
-          <Search
-            className={`w-3.5 h-3.5 absolute ${
-              isRtl ? 'end-3' : 'start-3'
-            } text-semantic-textSecondary pointer-events-none`}
-          />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={safeT('logs.activitySearchPlaceholder', 'ابحث بالاسم أو النشاط...')}
-            className="app-input text-xs"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              aria-label={safeT('common.clear', 'مسح')}
-              className={`absolute ${
-                isRtl ? 'start-2.5' : 'end-2.5'
-              } text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer`}
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
+    <PageLayout
+      title={safeT('logs.simpleActivityTitle', 'سجل الأنشطة العامة')}
+      icon={Activity}
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      searchPlaceholder={safeT('logs.activitySearchPlaceholder', 'ابحث بالاسم أو النشاط...')}
+      filtersChildren={
         <div className="relative flex items-center">
           <Layers
             className={`w-3.5 h-3.5 absolute ${
@@ -592,16 +544,22 @@ export default function ActivityAuditLogs({
             ))}
           </select>
         </div>
-      </div>
-
-      {/* قائمة الأنشطة */}
-      <div className="flex flex-col gap-2 max-h-[460px] overflow-y-auto">
-        {loading ? (
-          <div className="text-center py-8 text-semantic-textSecondary text-xs sm:text-sm flex flex-col items-center gap-2">
-            <Loader2 className="w-5 h-5 animate-spin text-semantic-actionPrimary" />
-            <span>{safeT('logs.loading', 'جاري التحميل...')}</span>
-          </div>
-        ) : filteredLogs.length === 0 ? (
+      }
+      totalCount={activeLogs.length}
+      filteredCount={filteredLogs.length}
+      hasActiveFilters={hasActiveFilters}
+      onResetFilters={() => {
+        setSearchQuery('');
+        setSelectedEntity('ALL');
+      }}
+      onRefresh={!Array.isArray(externalLogs) ? fetchActivityLogs : undefined}
+      countUnitText={safeT('logs.unit', 'نشاط')}
+      isLoading={loading}
+      isRtl={isRtl}
+      t={safeT}
+    >
+      <div className="w-full bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 shadow-main flex flex-col gap-2 max-h-[460px] overflow-y-auto text-start">
+        {filteredLogs.length === 0 ? (
           <div className="text-center py-8 text-semantic-textSecondary text-xs sm:text-sm">
             {safeT('logs.noActivityLogs', 'لا توجد أنشطة مسجلة حالياً')}
           </div>
@@ -684,6 +642,6 @@ export default function ActivityAuditLogs({
           })
         )}
       </div>
-    </div>
+    </PageLayout>
   );
 }
