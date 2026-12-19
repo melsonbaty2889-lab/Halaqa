@@ -1,5 +1,6 @@
 // src/components/Logs/OperationBadge.jsx
 import React from 'react';
+import { Badge } from '@/components/UI/Badge';
 
 export default function OperationBadge({ operation, t }) {
   const getLabel = (key, fallback) => {
@@ -14,24 +15,20 @@ export default function OperationBadge({ operation, t }) {
   };
 
   let opStr = getLabel('logs.operation', 'عملية');
-  let badgeStyle =
-    'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput';
+  let variant = 'default';
 
   switch (operation) {
     case 'INSERT':
       opStr = getLabel('logs.insertOp', 'إضافة');
-      badgeStyle =
-        'bg-semantic-actionPrimary/10 text-semantic-actionPrimary border-semantic-actionPrimary/25 shadow-[0_0_8px_var(--color-action-primary-glow)]';
+      variant = 'primary';
       break;
     case 'UPDATE':
       opStr = getLabel('logs.updateOp', 'تعديل');
-      badgeStyle =
-        'bg-semantic-actionPrimary/10 text-semantic-actionPrimary border-semantic-actionPrimary/25 shadow-[0_0_8px_var(--color-action-primary-glow)]';
+      variant = 'info';
       break;
     case 'DELETE':
       opStr = getLabel('logs.deleteOp', 'حذف');
-      badgeStyle =
-        'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30 shadow-[0_0_8px_var(--color-danger-bg)]';
+      variant = 'danger';
       break;
     default:
       if (operation) {
@@ -41,10 +38,11 @@ export default function OperationBadge({ operation, t }) {
   }
 
   return (
-    <span
-      className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border shrink-0 inline-block text-center ${badgeStyle}`}
+    <Badge
+      variant={variant}
+      className="px-2 py-0.5 min-h-0 rounded-lg text-xs font-bold shrink-0"
     >
       {opStr}
-    </span>
+    </Badge>
   );
 }
