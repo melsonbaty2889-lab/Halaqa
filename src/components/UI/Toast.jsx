@@ -42,8 +42,8 @@ export default function Toast({
     warning: {
       icon: AlertTriangle,
       style:
-        'bg-semantic-surfaceCard border-semantic-actionPrimary/30 text-semantic-textPrimary',
-      iconColor: 'text-semantic-actionPrimary',
+        'bg-semantic-surfaceCard border-semantic-warning/30 text-semantic-textPrimary',
+      iconColor: 'text-semantic-warning',
     },
     info: {
       icon: Info,
