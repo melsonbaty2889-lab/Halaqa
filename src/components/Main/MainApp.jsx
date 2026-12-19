@@ -93,7 +93,7 @@ const BlockedView = ({ academy, onLogout, isRtl = true }) => {
 const safeLazy = (importFn) => {
   return lazy(() =>
     importFn().catch((error) => {
-      console.error("🚨 Lazy Load Error:", error);
+      console.error("Lazy Load Error:", error);
       return {
         default: () => (
           <div className="p-4 text-semantic-danger text-center font-semibold font-cairo">
@@ -204,7 +204,7 @@ const LogsAndAuditHub = ({ session, userRole, isRtl, initialSubTab = 'audit' }) 
   );
 };
 
-export default function MainApp({ session, userRole, trialDaysLeft, isTrial = true, isActivated, onLogout }) {
+export default function MainApp({ session, userRole, routeTab = null, trialDaysLeft, isTrial = true, isActivated, onLogout }) {
   const { t, i18n } = useTranslation();
   const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : true;
   const currentLang = i18n?.language || 'ar';
@@ -276,18 +276,28 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
     return getDefaultTabForRole(role);
   }, [getDefaultTabForRole]);
 
-  const [activeTab, setActiveTab] = useState(() => readTabForContext(tabStorageKey, normalizedRole));
+  const [activeTab, setActiveTab] = useState(() => routeTab || readTabForContext(tabStorageKey, normalizedRole));
 
   const [selectedHalaqaId, setSelectedHalaqaId] = useState(null);
   const prevContextKeyRef = useRef(tabStorageKey);
+  const prevRouteTabRef = useRef(routeTab);
 
   useEffect(() => {
     if (prevContextKeyRef.current !== tabStorageKey) {
       prevContextKeyRef.current = tabStorageKey;
       setSelectedHalaqaId(null);
-      setActiveTab(readTabForContext(tabStorageKey, normalizedRole));
+      setActiveTab(routeTab || readTabForContext(tabStorageKey, normalizedRole));
     }
-  }, [tabStorageKey, normalizedRole, readTabForContext]);
+  }, [tabStorageKey, normalizedRole, routeTab, readTabForContext]);
+
+  useEffect(() => {
+    if (routeTab && routeTab !== prevRouteTabRef.current) {
+      prevRouteTabRef.current = routeTab;
+      setActiveTab(routeTab);
+    } else if (!routeTab) {
+      prevRouteTabRef.current = null;
+    }
+  }, [routeTab]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -462,7 +472,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
       setStudents(prev => prev.filter(s => s.id !== studentId));
       return { success: true };
     } catch (error) {
-      console.error("🚨 Error deleting student:", error);
+      console.error("Error deleting student:", error);
       return { success: false, error: error.message };
     }
   }, []);
@@ -704,7 +714,7 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
               const resolvedAcademyId = data?.academy_id || data?.academyId || academyId || session?.user?.user_metadata?.academy_id;
 
               if (!resolvedAcademyId) {
-                console.error("🚨 Missing Academy ID in Create Halaqa:", { data, academyId, metadata: session?.user?.user_metadata });
+                console.error("Missing Academy ID in Create Halaqa:", { data, academyId, metadata: session?.user?.user_metadata });
                 alert(t('halaqa.missing_academy_error', 'خطأ: لم يتم التعرف على معرف الأكاديمية النشطة. يرجى إعادة اختيار الأكاديمية أو تنشيط الصفحة.'));
                 return { success: false, error: t('halaqa.invalid_academy_id', 'معرف الأكاديمية غير صالح أو مفقود') };
               }
