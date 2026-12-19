@@ -4,13 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { sessionService } from '@/lib/sessionService';
 import { UI } from '@/theme/styles';
+import { PageLayout } from '@/components/UI';
 import CertificateModal from '@/components/Certificates/CertificateModal';
 import {
   Award,
   Minus,
   Plus,
   CheckCircle2,
-  Search,
   GraduationCap,
   Loader2,
   Printer,
@@ -384,440 +384,430 @@ export default function Exams({ students = [], academyId }) {
     }
   };
 
+  const normalizedQuery = searchQuery.toLowerCase().trim();
   const filteredLogs = examLogs.filter((log) => {
     const studentName = formatStudentName(log.students?.name).toLowerCase();
     const content = (log.exam_target || log.notes || '').toLowerCase();
-    const query = searchQuery.toLowerCase().trim();
-    return studentName.includes(query) || content.includes(query);
+    return studentName.includes(normalizedQuery) || content.includes(normalizedQuery);
   });
 
   return (
-    <div
-      dir={isRtl ? 'rtl' : 'ltr'}
-      className="text-semantic-textPrimary p-1 font-cairo"
-    >
-      {/* هيدر اللوحة */}
-      <div className={`${UI.card} p-5 mb-6`}>
-        <h2 className="text-xl md:text-2xl font-extrabold text-semantic-actionPrimary flex items-center gap-3 m-0">
-          <Award className="text-semantic-actionPrimary w-6 h-6 shrink-0" />
-          <span>
-            {isQuranTrack
-              ? t('exams.titleQuran', 'لوحة رصد الاختبارات والترقيات القرآنية الرسمية')
-              : t('exams.titleGeneral', 'لوحة رصد الاختبارات والتقييمات الأكاديمية')}
-          </span>
-        </h2>
-        <p className="text-xs text-semantic-textSecondary mt-2 font-medium m-0">
-          {t('exams.subtitle', {
-            mistakeWeight,
-            promptWeight,
-            defaultValue: `نظام التقييم والاختبارات المعتمدة (خصم الخطأ: ${mistakeWeight} درجات | خصم التنبيه: ${promptWeight} درجات).`
-          })}
-        </p>
-      </div>
-
-      {/* نموذج إجراء الاختبار */}
-      <div className={`${UI.card} p-6`}>
-        <h3 className="text-base font-bold text-semantic-textPrimary mb-5 flex items-center gap-2 m-0">
-          <GraduationCap className="text-semantic-actionPrimary w-5 h-5 shrink-0" />
-          <span>{t('exams.conductExam', 'عقد لجنة اختبار وإصدار تقييم موثق')}</span>
-        </h3>
-
-        {feedbackMsg.text && (
-          <div
-            className={`p-4 rounded-xl mb-5 text-xs font-bold border flex items-center gap-2 ${
-              feedbackMsg.type === 'success'
-                ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
-                : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
-            }`}
-          >
-            {feedbackMsg.type === 'error' && <AlertCircle className="w-4 h-4 shrink-0" />}
-            <span>{feedbackMsg.text}</span>
-          </div>
+    <div className="p-1 font-cairo">
+      <PageLayout
+        title={
+          isQuranTrack
+            ? t('exams.titleQuran', 'لوحة رصد الاختبارات والترقيات القرآنية الرسمية')
+            : t('exams.titleGeneral', 'لوحة رصد الاختبارات والتقييمات الأكاديمية')
+        }
+        subtitle={t('exams.subtitle', {
+          mistakeWeight,
+          promptWeight,
+          defaultValue: `نظام التقييم والاختبارات المعتمدة (خصم الخطأ: ${mistakeWeight} درجات | خصم التنبيه: ${promptWeight} درجات).`
+        })}
+        icon={Award}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder={t(
+          'exams.searchPlaceholder',
+          'ابحث باسم الطالب أو مادة الاختبار لاستعراض الشهادات المعتمدة...'
         )}
+        totalCount={examLogs.length}
+        filteredCount={filteredLogs.length}
+        hasActiveFilters={Boolean(normalizedQuery)}
+        onResetFilters={() => setSearchQuery('')}
+        onRefresh={fetchExamLogs}
+        countUnitText={t('exams.unit', 'اختبار')}
+        isRtl={isRtl}
+        t={t}
+      >
+        <div className="space-y-6">
+          {/* نموذج إجراء الاختبار */}
+          <div className={`${UI.card} p-6`}>
+            <h2 className="text-base font-bold text-semantic-textPrimary mb-5 flex items-center gap-2 m-0">
+              <GraduationCap className="text-semantic-actionPrimary w-5 h-5 shrink-0" />
+              <span>{t('exams.conductExam', 'عقد لجنة اختبار وإصدار تقييم موثق')}</span>
+            </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
-          <div>
-            <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
-              {t('exams.selectStudent', 'اختر الطالب الخاضع للاختبار')}
-            </label>
-            <select
-              value={selectedStudent}
-              onChange={(e) => setSelectedStudent(e.target.value)}
-              className={UI.input}
-            >
-              <option value="">
-                {t('exams.selectStudentPlaceholder', '-- ابحث واختر الطالب --')}
-              </option>
-              {students.map((std) => (
-                <option key={std.id} value={std.id}>
-                  {formatStudentName(std.name)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
-              {t('exams.assessmentScope', 'مستوى ونوع الاختبار الرسمي')}
-            </label>
-            <select
-              value={examType}
-              onChange={(e) => setExamType(e.target.value)}
-              className={UI.input}
-            >
-              {isQuranTrack ? (
-                <>
-                  <option value="surah">
-                    {t('exams.types.surah', 'سورة قصيرة / كاملة')}
-                  </option>
-                  <option value="juz">
-                    {t('exams.types.juz', 'اختبار جزء قرآن كامل (مثال: جزء عم)')}
-                  </option>
-                  <option value="verses">
-                    {t('exams.types.verses', 'مجموعة آيات محددة ومقاطع')}
-                  </option>
-                </>
-              ) : (
-                <>
-                  <option value="unit">
-                    {t('exams.types.unit', 'وحدة أو باب دراسي')}
-                  </option>
-                  <option value="module">
-                    {t('exams.types.module', 'اختبار منهج أو مقرر كامل')}
-                  </option>
-                  <option value="lesson">
-                    {t('exams.types.lesson', 'دروس أو فقرات محددة')}
-                  </option>
-                </>
-              )}
-            </select>
-          </div>
-        </div>
-
-        <div className="mb-5">
-          <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
-            {t('exams.examTarget', 'المحتوى الدقيق للجنة الاختبار')}
-          </label>
-          <input
-            type="text"
-            value={examContent}
-            onChange={(e) => setExamContent(e.target.value)}
-            placeholder={
-              isQuranTrack
-                ? t('exams.examTargetPlaceholderQuran', 'مثال: سورة البقرة كاملة، أو ربع يس')
-                : t('exams.examTargetPlaceholderGeneral', 'مثال: الوحدة الأولى - أحكام التجويد أو النحو')
-            }
-            className={UI.input}
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
-          <div className="p-4 rounded-xl border border-semantic-danger/20 bg-semantic-surfaceInput text-center">
-            <span className="block text-xs font-bold text-semantic-danger mb-3">
-              {isQuranTrack
-                ? t('exams.fullErrorsQuran', 'الخطأ الكامل (نسيان/تبديل كلمة)')
-                : t('exams.fullErrorsGeneral', 'الأخطاء الجوهرية في الإجابة')}
-            </span>
-            <div className="flex items-center justify-center gap-4">
-              <button
-                type="button"
-                onClick={() => setFullErrors((prev) => Math.max(0, prev - 1))}
-                className="w-9 h-9 rounded-full bg-semantic-surfaceSecondary hover:bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textPrimary flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="text-xl font-extrabold text-semantic-textPrimary min-w-[24px] font-mono">
-                {fullErrors}
-              </span>
-              <button
-                type="button"
-                onClick={() => setFullErrors((prev) => prev + 1)}
-                className="w-9 h-9 rounded-full bg-semantic-danger text-semantic-textPrimary flex items-center justify-center transition-opacity hover:opacity-90 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <span className="block text-[10px] text-semantic-textMuted mt-2">
-              (-{mistakeWeight} {t('exams.ptsEach', 'درجات للخطأ')})
-            </span>
-          </div>
-
-          <div className="p-4 rounded-xl border border-semantic-actionPrimary/25 bg-semantic-surfaceInput text-center">
-            <span className="block text-xs font-bold text-semantic-actionPrimary mb-3">
-              {isQuranTrack
-                ? t('exams.warningsQuran', 'الردة / التنبيه (مساعدة الفتح للشيخ)')
-                : t('exams.warningsGeneral', 'التنبيهات والتصويبات الإرشادية')}
-            </span>
-            <div className="flex items-center justify-center gap-4">
-              <button
-                type="button"
-                onClick={() => setWarnings((prev) => Math.max(0, prev - 1))}
-                className="w-9 h-9 rounded-full bg-semantic-surfaceSecondary hover:bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textPrimary flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
-              <span className="text-xl font-extrabold text-semantic-textPrimary min-w-[24px] font-mono">
-                {warnings}
-              </span>
-              <button
-                type="button"
-                onClick={() => setWarnings((prev) => prev + 1)}
-                className={`${UI.btnPrimary} w-9 h-9 p-0 rounded-full flex items-center justify-center`}
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <span className="block text-[10px] text-semantic-textMuted mt-2">
-              (-{promptWeight} {t('exams.ptsEachWarning', 'درجات للتنبيه')})
-            </span>
-          </div>
-        </div>
-
-        <div className="mb-5">
-          <label className="block text-xs font-bold text-semantic-textSecondary mb-3">
-            {isQuranTrack
-              ? t('exams.tajweedQualityQuran', 'جودة الأداء النغمي والتجويد الفطري')
-              : t('exams.tajweedQualityGeneral', 'جودة الإلقاء والإتقان العام')}
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {[
-              {
-                id: 'excellent',
-                label: isQuranTrack
-                  ? t('exams.tajweed.excellentQuran', 'ممتاز ومجود')
-                  : t('exams.tajweed.excellentGeneral', 'ممتاز وإتقان عالٍ')
-              },
-              {
-                id: 'good',
-                label: isQuranTrack
-                  ? t('exams.tajweed.goodQuran', 'حسن التلاوة والأداء')
-                  : t('exams.tajweed.goodGeneral', 'جيد ومستقر')
-              },
-              {
-                id: 'needs_work',
-                label: isQuranTrack
-                  ? t('exams.tajweed.needsWorkQuran', 'بحاجة لضبط المخارج والمدود')
-                  : t('exams.tajweed.needsWorkGeneral', 'بحاجة إلى متابعة إضافية')
-              }
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTajweedRating(item.id)}
-                className={`p-3 text-xs font-bold rounded-xl border transition-all cursor-pointer ${
-                  tajweedRating === item.id
-                    ? `${UI.btnPrimary} border-semantic-actionPrimary`
-                    : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
+            {feedbackMsg.text && (
+              <div
+                className={`p-4 rounded-xl mb-5 text-xs font-bold border flex items-center gap-2 ${
+                  feedbackMsg.type === 'success'
+                    ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
+                    : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
                 }`}
               >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mb-5">
-          <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
-            {t('exams.notes', 'عبارة ثناء ورسالة تقديرية تظهر بالشهادة')}
-          </label>
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder={
-              isQuranTrack
-                ? t(
-                    'exams.notesPlaceholderQuran',
-                    'مثال: أداء راسخ وتلاوة يملؤها الخشوع، بارك الله في حفظك.'
-                  )
-                : t(
-                    'exams.notesPlaceholderGeneral',
-                    'مثال: اجتياز متميز وفهم واضح لموضوعات المنهج، مع أطيب التمنيات بالتوفيق.'
-                  )
-            }
-            rows={2}
-            className={`${UI.input} resize-none`}
-          />
-        </div>
-
-        <div
-          className={`p-4 rounded-xl text-center mb-6 border border-dashed ${
-            calculatedScore >= 90
-              ? 'border-semantic-successBorder bg-semantic-successBg'
-              : calculatedScore >= 75
-              ? 'border-semantic-actionPrimary/40 bg-semantic-surfaceInput'
-              : 'border-semantic-danger/30 bg-semantic-dangerBg'
-          }`}
-        >
-          <span className="text-xs text-semantic-textSecondary font-bold">
-            {t('exams.scoreLabel', 'الدرجة المستحقة الإجمالية للاختبار:')}
-          </span>
-          <div
-            className={`text-3xl font-extrabold mt-1.5 font-mono ${
-              calculatedScore >= 90
-                ? 'text-semantic-success'
-                : calculatedScore >= 75
-                ? 'text-semantic-actionPrimary'
-                : 'text-semantic-danger'
-            }`}
-          >
-            {calculatedScore} / 100
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleSaveExam}
-          disabled={isSubmitting}
-          className={`${UI.btnPrimary} w-full p-4 text-sm flex items-center justify-center gap-2`}
-        >
-          <CheckCircle2 className="w-5 h-5 shrink-0" />
-          <span>
-            {isSubmitting
-              ? t('exams.submitting', 'جاري توثيق الدرجة...')
-              : t(
-                  'exams.submit',
-                  'اعتماد نتيجة الاختبار الحالية وإدراجها بلوحة الشرف'
-                )}
-          </span>
-        </button>
-      </div>
-
-      {/* سجل التقييمات والشهادات */}
-      <div className={`${UI.card} p-5 mt-6`}>
-        <div className="relative mb-4 flex items-center">
-          <Search
-            className={`absolute ${
-              isRtl ? 'right-4' : 'left-4'
-            } text-semantic-textMuted w-4 h-4 pointer-events-none`}
-          />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t(
-              'exams.searchPlaceholder',
-              'ابحث باسم الطالب أو مادة الاختبار لاستعراض الشهادات المعتمدة...'
+                {feedbackMsg.type === 'error' && <AlertCircle className="w-4 h-4 shrink-0" />}
+                <span>{feedbackMsg.text}</span>
+              </div>
             )}
-            className={`${UI.input} ${isRtl ? 'pr-10 pl-4' : 'pl-10 pr-4'}`}
-          />
-        </div>
 
-        {loadingLogs ? (
-          <div className="text-center text-semantic-actionPrimary py-6 text-xs font-bold flex items-center justify-center gap-2">
-            <Loader2 className="animate-spin w-4 h-4" />
-            <span>{t('exams.loadingLogs', 'جاري تحميل سجل اللجان والشهادات...')}</span>
-          </div>
-        ) : filteredLogs.length === 0 ? (
-          <div className="text-center text-semantic-textMuted py-8 text-xs">
-            {t('exams.noLogs', 'لا توجد اختبارات مسجلة تطابق مدخلاتك حالياً.')}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table
-              className="w-full text-xs"
-              style={{ textAlign: isRtl ? 'right' : 'left' }}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
+              <div>
+                <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
+                  {t('exams.selectStudent', 'اختر الطالب الخاضع للاختبار')}
+                </label>
+                <select
+                  value={selectedStudent}
+                  onChange={(e) => setSelectedStudent(e.target.value)}
+                  className={UI.input}
+                >
+                  <option value="">
+                    {t('exams.selectStudentPlaceholder', '-- ابحث واختر الطالب --')}
+                  </option>
+                  {students.map((std) => (
+                    <option key={std.id} value={std.id}>
+                      {formatStudentName(std.name)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
+                  {t('exams.assessmentScope', 'مستوى ونوع الاختبار الرسمي')}
+                </label>
+                <select
+                  value={examType}
+                  onChange={(e) => setExamType(e.target.value)}
+                  className={UI.input}
+                >
+                  {isQuranTrack ? (
+                    <>
+                      <option value="surah">
+                        {t('exams.types.surah', 'سورة قصيرة / كاملة')}
+                      </option>
+                      <option value="juz">
+                        {t('exams.types.juz', 'اختبار جزء قرآن كامل (مثال: جزء عم)')}
+                      </option>
+                      <option value="verses">
+                        {t('exams.types.verses', 'مجموعة آيات محددة ومقاطع')}
+                      </option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="unit">
+                        {t('exams.types.unit', 'وحدة أو باب دراسي')}
+                      </option>
+                      <option value="module">
+                        {t('exams.types.module', 'اختبار منهج أو مقرر كامل')}
+                      </option>
+                      <option value="lesson">
+                        {t('exams.types.lesson', 'دروس أو فقرات محددة')}
+                      </option>
+                    </>
+                  )}
+                </select>
+              </div>
+            </div>
+
+            <div className="mb-5">
+              <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
+                {t('exams.examTarget', 'المحتوى الدقيق للجنة الاختبار')}
+              </label>
+              <input
+                type="text"
+                value={examContent}
+                onChange={(e) => setExamContent(e.target.value)}
+                placeholder={
+                  isQuranTrack
+                    ? t('exams.examTargetPlaceholderQuran', 'مثال: سورة البقرة كاملة، أو ربع يس')
+                    : t('exams.examTargetPlaceholderGeneral', 'مثال: الوحدة الأولى - أحكام التجويد أو النحو')
+                }
+                className={UI.input}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
+              <div className="p-4 rounded-xl border border-semantic-danger/20 bg-semantic-surfaceInput text-center">
+                <span className="block text-xs font-bold text-semantic-danger mb-3">
+                  {isQuranTrack
+                    ? t('exams.fullErrorsQuran', 'الخطأ الكامل (نسيان/تبديل كلمة)')
+                    : t('exams.fullErrorsGeneral', 'الأخطاء الجوهرية في الإجابة')}
+                </span>
+                <div className="flex items-center justify-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setFullErrors((prev) => Math.max(0, prev - 1))}
+                    className="w-9 h-9 rounded-full bg-semantic-surfaceSecondary hover:bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textPrimary flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="text-xl font-extrabold text-semantic-textPrimary min-w-[24px] font-mono">
+                    {fullErrors}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setFullErrors((prev) => prev + 1)}
+                    className="w-9 h-9 rounded-full bg-semantic-danger text-semantic-textPrimary flex items-center justify-center transition-opacity hover:opacity-90 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <span className="block text-[10px] text-semantic-textMuted mt-2">
+                  (-{mistakeWeight} {t('exams.ptsEach', 'درجات للخطأ')})
+                </span>
+              </div>
+
+              <div className="p-4 rounded-xl border border-semantic-actionPrimary/25 bg-semantic-surfaceInput text-center">
+                <span className="block text-xs font-bold text-semantic-actionPrimary mb-3">
+                  {isQuranTrack
+                    ? t('exams.warningsQuran', 'الردة / التنبيه (مساعدة الفتح للشيخ)')
+                    : t('exams.warningsGeneral', 'التنبيهات والتصويبات الإرشادية')}
+                </span>
+                <div className="flex items-center justify-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setWarnings((prev) => Math.max(0, prev - 1))}
+                    className="w-9 h-9 rounded-full bg-semantic-surfaceSecondary hover:bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textPrimary flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="text-xl font-extrabold text-semantic-textPrimary min-w-[24px] font-mono">
+                    {warnings}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setWarnings((prev) => prev + 1)}
+                    className={`${UI.btnPrimary} w-9 h-9 p-0 rounded-full flex items-center justify-center`}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <span className="block text-[10px] text-semantic-textMuted mt-2">
+                  (-{promptWeight} {t('exams.ptsEachWarning', 'درجات للتنبيه')})
+                </span>
+              </div>
+            </div>
+
+            <div className="mb-5">
+              <label className="block text-xs font-bold text-semantic-textSecondary mb-3">
+                {isQuranTrack
+                  ? t('exams.tajweedQualityQuran', 'جودة الأداء النغمي والتجويد الفطري')
+                  : t('exams.tajweedQualityGeneral', 'جودة الإلقاء والإتقان العام')}
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  {
+                    id: 'excellent',
+                    label: isQuranTrack
+                      ? t('exams.tajweed.excellentQuran', 'ممتاز ومجود')
+                      : t('exams.tajweed.excellentGeneral', 'ممتاز وإتقان عالٍ')
+                  },
+                  {
+                    id: 'good',
+                    label: isQuranTrack
+                      ? t('exams.tajweed.goodQuran', 'حسن التلاوة والأداء')
+                      : t('exams.tajweed.goodGeneral', 'جيد ومستقر')
+                  },
+                  {
+                    id: 'needs_work',
+                    label: isQuranTrack
+                      ? t('exams.tajweed.needsWorkQuran', 'بحاجة لضبط المخارج والمدود')
+                      : t('exams.tajweed.needsWorkGeneral', 'بحاجة إلى متابعة إضافية')
+                  }
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTajweedRating(item.id)}
+                    className={`p-3 text-xs font-bold rounded-xl border transition-all cursor-pointer ${
+                      tajweedRating === item.id
+                        ? `${UI.btnPrimary} border-semantic-actionPrimary`
+                        : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:border-semantic-borderHover'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mb-5">
+              <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
+                {t('exams.notes', 'عبارة ثناء ورسالة تقديرية تظهر بالشهادة')}
+              </label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={
+                  isQuranTrack
+                    ? t(
+                        'exams.notesPlaceholderQuran',
+                        'مثال: أداء راسخ وتلاوة يملؤها الخشوع، بارك الله في حفظك.'
+                      )
+                    : t(
+                        'exams.notesPlaceholderGeneral',
+                        'مثال: اجتياز متميز وفهم واضح لموضوعات المنهج، مع أطيب التمنيات بالتوفيق.'
+                      )
+                }
+                rows={2}
+                className={`${UI.input} resize-none`}
+              />
+            </div>
+
+            <div
+              className={`p-4 rounded-xl text-center mb-6 border border-dashed ${
+                calculatedScore >= 90
+                  ? 'border-semantic-successBorder bg-semantic-successBg'
+                  : calculatedScore >= 75
+                  ? 'border-semantic-actionPrimary/40 bg-semantic-surfaceInput'
+                  : 'border-semantic-danger/30 bg-semantic-dangerBg'
+              }`}
             >
-              <thead>
-                <tr className="border-b border-semantic-borderCard text-semantic-textSecondary font-bold">
-                  <th className="pb-3 px-3">{t('exams.table.student', 'الطالب')}</th>
-                  <th className="pb-3 px-3">
-                    {t('exams.table.scope', 'المستوى ونطاق التميز')}
-                  </th>
-                  <th className="pb-3 px-3 text-center">
-                    {t('exams.table.score', 'الدرجة الموثقة')}
-                  </th>
-                  <th className="pb-3 px-3 text-center">
-                    {t('exams.table.tajweed', 'التقييم والأداء')}
-                  </th>
-                  <th className="pb-3 px-3 text-center">
-                    {t('exams.table.date', 'تاريخ اللجنة')}
-                  </th>
-                  <th className="pb-3 px-3 text-center">
-                    {t('exams.table.certificate', 'الشهادة')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-semantic-borderCard font-medium">
-                {filteredLogs.map((log) => {
-                  const studentName =
-                    formatStudentName(log.students?.name) ||
-                    t('exams.studentUnavailable', 'طالب غير متوفر');
-                  const examTarget = log.exam_target || log.notes || '—';
-                  const scopeLabel = log.exam_scope || log.exam_type;
-                  const canIssueCert = Number(log.final_score) >= 75;
-                  const isThisIssuing = issuingCertId === log.id;
+              <span className="text-xs text-semantic-textSecondary font-bold">
+                {t('exams.scoreLabel', 'الدرجة المستحقة الإجمالية للاختبار:')}
+              </span>
+              <div
+                className={`text-3xl font-extrabold mt-1.5 font-mono ${
+                  calculatedScore >= 90
+                    ? 'text-semantic-success'
+                    : calculatedScore >= 75
+                    ? 'text-semantic-actionPrimary'
+                    : 'text-semantic-danger'
+                }`}
+              >
+                {calculatedScore} / 100
+              </div>
+            </div>
 
-                  return (
-                    <tr
-                      key={log.id}
-                      className="hover:bg-semantic-surfaceInput transition-colors text-semantic-textPrimary"
-                    >
-                      <td className="py-3.5 px-3 font-bold">{studentName}</td>
-                      <td className="py-3.5 px-3">
-                        <span className="bg-semantic-surfaceInput border border-semantic-borderInput text-[10px] px-1.5 py-0.5 rounded text-semantic-textSecondary mx-1">
-                          {scopeLabel === 'surah'
-                            ? t('exams.types.surahShort', 'سورة')
-                            : scopeLabel === 'juz'
-                            ? t('exams.types.juzShort', 'جزء')
-                            : scopeLabel === 'verses'
-                            ? t('exams.types.versesShort', 'آيات')
-                            : scopeLabel || t('exams.types.generalShort', 'اختبار')}
-                        </span>
-                        <span className="text-semantic-textSecondary">{examTarget}</span>
-                      </td>
-                      <td
-                        className={`py-3.5 px-3 text-center font-extrabold font-mono ${
-                          log.final_score >= 90
-                            ? 'text-semantic-success'
-                            : log.final_score >= 75
-                            ? 'text-semantic-actionPrimary'
-                            : 'text-semantic-danger'
-                        }`}
-                      >
-                        {log.final_score}%
-                      </td>
-                      <td className="py-3.5 px-3 text-center text-[11px] text-semantic-textSecondary">
-                        {log.tajweed_grade === 'excellent'
-                          ? t('exams.tajweed.excellentShort', 'امتياز')
-                          : log.tajweed_grade === 'good'
-                          ? t('exams.tajweed.goodShort', 'جيد')
-                          : t('exams.tajweed.needsWorkShort', 'متابعة')}
-                      </td>
-                      <td className="py-3.5 px-3 text-center text-semantic-textMuted font-mono text-[11px]">
-                        {log.date
-                          ? new Date(log.date.replace(/-/g, '/')).toLocaleDateString(
-                              currentLang
-                            )
-                          : '—'}
-                      </td>
-                      <td className="py-3.5 px-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handlePrintCertificate(log)}
-                          disabled={!canIssueCert || isThisIssuing}
-                          className={`p-1.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                            canIssueCert
-                              ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary border-semantic-actionPrimary/30 hover:bg-semantic-actionPrimary hover:text-semantic-textPrimary'
-                              : 'bg-semantic-surfaceInput text-semantic-textMuted border-semantic-borderInput opacity-40 cursor-not-allowed'
-                          }`}
-                          title={t('exams.viewCertTitle', 'عرض وطباعة شهادة التقدير')}
-                        >
-                          {isThisIssuing ? (
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                          ) : (
-                            <Printer className="w-3 h-3" />
-                          )}
-                          <span>{t('exams.viewCert', 'عرض الشهادة')}</span>
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <button
+              type="button"
+              onClick={handleSaveExam}
+              disabled={isSubmitting}
+              className={`${UI.btnPrimary} w-full p-4 text-sm flex items-center justify-center gap-2`}
+            >
+              <CheckCircle2 className="w-5 h-5 shrink-0" />
+              <span>
+                {isSubmitting
+                  ? t('exams.submitting', 'جاري توثيق الدرجة...')
+                  : t(
+                      'exams.submit',
+                      'اعتماد نتيجة الاختبار الحالية وإدراجها بلوحة الشرف'
+                    )}
+              </span>
+            </button>
           </div>
-        )}
-      </div>
+
+          {/* سجل التقييمات والشهادات */}
+          <div className={`${UI.card} p-5`}>
+            {loadingLogs ? (
+              <div className="text-center text-semantic-actionPrimary py-6 text-xs font-bold flex items-center justify-center gap-2">
+                <Loader2 className="animate-spin w-4 h-4" />
+                <span>{t('exams.loadingLogs', 'جاري تحميل سجل اللجان والشهادات...')}</span>
+              </div>
+            ) : filteredLogs.length === 0 ? (
+              <div className="text-center text-semantic-textMuted py-8 text-xs">
+                {t('exams.noLogs', 'لا توجد اختبارات مسجلة تطابق مدخلاتك حالياً.')}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table
+                  className="w-full text-xs"
+                  style={{ textAlign: isRtl ? 'right' : 'left' }}
+                >
+                  <thead>
+                    <tr className="border-b border-semantic-borderCard text-semantic-textSecondary font-bold">
+                      <th className="pb-3 px-3">{t('exams.table.student', 'الطالب')}</th>
+                      <th className="pb-3 px-3">
+                        {t('exams.table.scope', 'المستوى ونطاق التميز')}
+                      </th>
+                      <th className="pb-3 px-3 text-center">
+                        {t('exams.table.score', 'الدرجة الموثقة')}
+                      </th>
+                      <th className="pb-3 px-3 text-center">
+                        {t('exams.table.tajweed', 'التقييم والأداء')}
+                      </th>
+                      <th className="pb-3 px-3 text-center">
+                        {t('exams.table.date', 'تاريخ اللجنة')}
+                      </th>
+                      <th className="pb-3 px-3 text-center">
+                        {t('exams.table.certificate', 'الشهادة')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-semantic-borderCard font-medium">
+                    {filteredLogs.map((log) => {
+                      const studentName =
+                        formatStudentName(log.students?.name) ||
+                        t('exams.studentUnavailable', 'طالب غير متوفر');
+                      const examTarget = log.exam_target || log.notes || '—';
+                      const scopeLabel = log.exam_scope || log.exam_type;
+                      const canIssueCert = Number(log.final_score) >= 75;
+                      const isThisIssuing = issuingCertId === log.id;
+
+                      return (
+                        <tr
+                          key={log.id}
+                          className="hover:bg-semantic-surfaceInput transition-colors text-semantic-textPrimary"
+                        >
+                          <td className="py-3.5 px-3 font-bold">{studentName}</td>
+                          <td className="py-3.5 px-3">
+                            <span className="bg-semantic-surfaceInput border border-semantic-borderInput text-[10px] px-1.5 py-0.5 rounded text-semantic-textSecondary mx-1">
+                              {scopeLabel === 'surah'
+                                ? t('exams.types.surahShort', 'سورة')
+                                : scopeLabel === 'juz'
+                                ? t('exams.types.juzShort', 'جزء')
+                                : scopeLabel === 'verses'
+                                ? t('exams.types.versesShort', 'آيات')
+                                : scopeLabel || t('exams.types.generalShort', 'اختبار')}
+                            </span>
+                            <span className="text-semantic-textSecondary">{examTarget}</span>
+                          </td>
+                          <td
+                            className={`py-3.5 px-3 text-center font-extrabold font-mono ${
+                              log.final_score >= 90
+                                ? 'text-semantic-success'
+                                : log.final_score >= 75
+                                ? 'text-semantic-actionPrimary'
+                                : 'text-semantic-danger'
+                            }`}
+                          >
+                            {log.final_score}%
+                          </td>
+                          <td className="py-3.5 px-3 text-center text-[11px] text-semantic-textSecondary">
+                            {log.tajweed_grade === 'excellent'
+                              ? t('exams.tajweed.excellentShort', 'امتياز')
+                              : log.tajweed_grade === 'good'
+                              ? t('exams.tajweed.goodShort', 'جيد')
+                              : t('exams.tajweed.needsWorkShort', 'متابعة')}
+                          </td>
+                          <td className="py-3.5 px-3 text-center text-semantic-textMuted font-mono text-[11px]">
+                            {log.date
+                              ? new Date(log.date.replace(/-/g, '/')).toLocaleDateString(
+                                  currentLang
+                                )
+                              : '—'}
+                          </td>
+                          <td className="py-3.5 px-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handlePrintCertificate(log)}
+                              disabled={!canIssueCert || isThisIssuing}
+                              className={`p-1.5 rounded-lg border text-[10px] font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                                canIssueCert
+                                  ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary border-semantic-actionPrimary/30 hover:bg-semantic-actionPrimary hover:text-semantic-textPrimary'
+                                  : 'bg-semantic-surfaceInput text-semantic-textMuted border-semantic-borderInput opacity-40 cursor-not-allowed'
+                              }`}
+                              title={t('exams.viewCertTitle', 'عرض وطباعة شهادة التقدير')}
+                            >
+                              {isThisIssuing ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Printer className="w-3 h-3" />
+                              )}
+                              <span>{t('exams.viewCert', 'عرض الشهادة')}</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      </PageLayout>
 
       {/* نافذة الشهادة الموثقة */}
       <CertificateModal
