@@ -1321,7 +1321,8 @@
       "unsent": "لم يُرسل"
     },
     "template_preview": "معاينة القالب",
-    "title": "التقارير اليومية"
+    "title": "التقارير اليومية",
+    "unit": "unit"
   },
   "resetFilters": "إعادة ضبط الفلاتر",
   "roles": {
