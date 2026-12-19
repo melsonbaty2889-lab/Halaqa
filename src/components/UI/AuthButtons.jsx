@@ -1,15 +1,13 @@
 /* src/components/UI/AuthButtons.jsx */
-
 import React from 'react';
 import Btn from './Btn';
 
-// Google Brand Asset - الرسم الصحيح والمعتمد 100%
 const GoogleIcon = () => (
   <svg
     className="w-5 h-5 shrink-0"
     viewBox="0 0 24 24"
     aria-hidden="true"
-    style={{ transform: 'none', direction: 'ltr' }}
+    dir="ltr"
   >
     <path
       fill="#4285F4"
@@ -30,7 +28,6 @@ const GoogleIcon = () => (
   </svg>
 );
 
-// الزر الرئيسي
 export function PrimaryButton({
   children,
   onClick,
@@ -56,7 +53,6 @@ export function PrimaryButton({
   );
 }
 
-// زر Google الموحد
 export function GoogleButton({
   onClick,
   text,
@@ -66,8 +62,7 @@ export function GoogleButton({
   t = (key, fallback) => fallback,
   ...restProps
 }) {
-  const buttonText =
-    text || t('auth.googleContinue', 'متابعة باستخدام Google');
+  const buttonText = text || t('auth.googleContinue', 'متابعة باستخدام Google');
 
   return (
     <Btn
@@ -86,10 +81,9 @@ export function GoogleButton({
   );
 }
 
-// تصدير افتراضي يجمع الأزرار لمنع أخطاء الاستيراد
 export default function AuthButtons() {
   return (
-    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+    <div className="flex gap-2.5 flex-wrap">
       <PrimaryButton>تسجيل الدخول</PrimaryButton>
       <GoogleButton />
     </div>
