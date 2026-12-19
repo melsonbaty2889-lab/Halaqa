@@ -85,6 +85,18 @@ export const Select = forwardRef(({
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+        setSearchTerm('');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
+
   const updatePosition = useCallback(() => {
     if (triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
@@ -181,12 +193,13 @@ export const Select = forwardRef(({
         <label
           htmlFor={selectId}
           style={{
-            fontSize: "0.8rem",
-            color: displayError ? getDanger() : getPrimary(),
+            fontSize: "0.75rem",
+            color: displayError ? getDanger() : (isOpen ? getPrimary() : getTextSub()),
             marginBottom: 6,
             display: "block",
             fontWeight: 600,
-            textAlign: "start"
+            textAlign: "start",
+            transition: "color 0.15s ease"
           }}
         >
           {label}
@@ -288,7 +301,6 @@ export const Select = forwardRef(({
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       className="w-full py-2 px-9 border border-semantic-borderInput bg-semantic-surfaceInput text-semantic-textPrimary rounded-xl text-xs outline-none transition focus:border-semantic-actionPrimary text-start"
-                      autoFocus
                     />
                     <Search size={14} className={`absolute top-3 ${dir === 'rtl' ? 'right-3' : 'left-3'} text-semantic-textSecondary`} />
                   </div>
@@ -301,11 +313,11 @@ export const Select = forwardRef(({
                     {resolvedNoOptionsMessage}
                   </div>
                 ) : (
-                  filteredOptions.map((option) => {
+                  filteredOptions.map((option, idx) => {
                     const isSelected = String(option.value) === safeValue;
                     return (
                       <button
-                        key={option.value}
+                        key={`${String(option.value)}-${idx}`}
                         type="button"
                         onClick={() => handleOptionSelect(option.value)}
                         className={`w-full flex items-center justify-between gap-2 px-3.5 py-3 min-h-[44px] rounded-xl text-xs transition text-start cursor-pointer border ${
@@ -390,11 +402,11 @@ export const Select = forwardRef(({
                     {resolvedNoOptionsMessage}
                   </li>
                 ) : (
-                  filteredOptions.map((o) => {
+                  filteredOptions.map((o, idx) => {
                     const isSelected = String(o.value) === safeValue;
                     return (
                       <li
-                        key={o.value}
+                        key={`${String(o.value)}-${idx}`}
                         role="option"
                         aria-selected={isSelected}
                         onClick={() => handleOptionSelect(o.value)}
