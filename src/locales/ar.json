@@ -1268,59 +1268,59 @@
     "selectRiwaya": "اختر الرواية...",
     "title": "الإعدادات القرآنية والتعليمية"
   },
-  "reports": {
-    "assessment_test": "assessment_test",
+    "reports": {
+    "assessment_test": "اختبار تقييم",
     "card": {
-      "add_phone": "add_phone",
-      "copy": "copy",
-      "grade": "grade",
-      "memorization": "memorization",
-      "no_phone": "no_phone",
-      "resend": "resend",
-      "reset_sent": "reset_sent",
-      "review": "review",
-      "send_whatsapp": "send_whatsapp",
-      "sent": "sent"
+      "add_phone": "إضافة رقم",
+      "copy": "نسخ",
+      "grade": "التقدير",
+      "memorization": "التسميع",
+      "no_phone": "لا يوجد رقم",
+      "resend": "إعادة إرسال",
+      "reset_sent": "إعادة تعيين الحالة",
+      "review": "المراجعة",
+      "send_whatsapp": "إرسال واتساب",
+      "sent": "تم الإرسال"
     },
-    "copied_success": "copied_success",
-    "edit_template": "edit_template",
+    "copied_success": "تم النسخ",
+    "edit_template": "تعديل القالب",
     "grades": {
-      "excellent": "excellent",
-      "needs_focus": "needs_focus",
-      "needs_improvement": "needs_improvement",
-      "very_good": "very_good"
+      "excellent": "ممتاز",
+      "needs_focus": "يحتاج تركيز",
+      "needs_improvement": "يحتاج تحسين",
+      "very_good": "جيد جداً"
     },
-    "loading": "loading",
+    "loading": "جارٍ التحميل...",
     "metrics": {
-      "completion": "completion",
-      "remaining": "remaining",
-      "send_next": "send_next",
-      "total": "total",
-      "unsent": "unsent"
+      "completion": "نسبة الإنجاز",
+      "remaining": "المتبقي",
+      "send_next": "إرسال التالي",
+      "total": "إجمالي الطلاب",
+      "unsent": "لم يُرسل"
     },
-    "no_data": "no_data",
-    "no_notes": "no_notes",
-    "no_recitation": "no_recitation",
-    "not_specified": "not_specified",
-    "phone_updated": "phone_updated",
+    "no_data": "لا توجد بيانات",
+    "no_notes": "لا توجد ملاحظات",
+    "no_recitation": "لا يوجد تسميع",
+    "not_specified": "غير محدد",
+    "phone_updated": "تم حفظ رقم ولي الأمر",
     "placeholders": {
-      "student_name": "student_name"
+      "student_name": "اسم الطالب"
     },
-    "search_placeholder": "search_placeholder",
+    "search_placeholder": "ابحث باسم الطالب...",
     "status": {
-      "absent": "absent",
-      "excused": "excused",
-      "late": "late",
-      "present": "present"
+      "absent": "غائب",
+      "excused": "مستأذن",
+      "late": "متأخر",
+      "present": "حاضر"
     },
     "tabs": {
-      "absent": "absent",
-      "all": "all",
-      "present": "present",
-      "unsent": "unsent"
+      "absent": "غائب",
+      "all": "الكل",
+      "present": "حاضر",
+      "unsent": "لم يُرسل"
     },
-    "template_preview": "template_preview",
-    "title": "title"
+    "template_preview": "معاينة القالب",
+    "title": "التقارير اليومية"
   },
   "resetFilters": "إعادة ضبط الفلاتر",
   "roles": {
