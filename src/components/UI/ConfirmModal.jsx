@@ -1,9 +1,72 @@
 import React, { useEffect, useState } from 'react';
 import ReactDom from 'react-dom';
-import { 
+import {
   Trash2, Archive, ArchiveRestore,
-  HelpCircle, X, Loader2 
+  HelpCircle, X, Loader2
 } from 'lucide-react';
+
+const VARIANT_CONFIG = {
+  danger: {
+    Icon: Trash2,
+    iconClass: 'text-semantic-danger',
+    iconWrapClass: 'bg-semantic-danger/15 border-semantic-danger/30',
+    btnClass: 'bg-semantic-danger text-semantic-textPrimary',
+    defaultTitleKey: 'confirmModal.dangerTitle',
+    defaultTitle: 'تأكيد الحذف',
+    defaultConfirmKey: 'common.delete',
+    defaultConfirmText: 'حذف',
+  },
+  'secure-delete': {
+    Icon: Trash2,
+    iconClass: 'text-semantic-danger',
+    iconWrapClass: 'bg-semantic-danger/15 border-semantic-danger/30',
+    btnClass: 'bg-semantic-danger text-semantic-textPrimary',
+    defaultTitleKey: 'confirmModal.dangerTitle',
+    defaultTitle: 'تأكيد الحذف',
+    defaultConfirmKey: 'common.delete',
+    defaultConfirmText: 'حذف',
+  },
+  info: {
+    Icon: ArchiveRestore,
+    iconClass: 'text-semantic-success',
+    iconWrapClass: 'bg-semantic-success/15 border-semantic-success/30',
+    btnClass: 'bg-semantic-success text-semantic-textPrimary',
+    defaultTitleKey: 'confirmModal.restoreTitle',
+    defaultTitle: 'تأكيد الاستعادة',
+    defaultConfirmKey: 'common.restore',
+    defaultConfirmText: 'استعادة',
+  },
+  alert: {
+    Icon: HelpCircle,
+    iconClass: 'text-semantic-actionPrimary',
+    iconWrapClass: 'bg-semantic-actionPrimary/15 border-semantic-actionPrimary/30',
+    btnClass: 'bg-semantic-actionPrimary text-semantic-textPrimary',
+    defaultTitleKey: 'confirmModal.alertTitle',
+    defaultTitle: 'تنبيه',
+    defaultConfirmKey: 'common.ok',
+    defaultConfirmText: 'حسناً',
+  },
+  prompt: {
+    Icon: HelpCircle,
+    iconClass: 'text-semantic-actionPrimary',
+    iconWrapClass: 'bg-semantic-actionPrimary/15 border-semantic-actionPrimary/30',
+    btnClass: 'bg-semantic-actionPrimary text-semantic-textPrimary',
+    defaultTitleKey: 'confirmModal.promptTitle',
+    defaultTitle: 'إدخال التفاصيل',
+    defaultConfirmKey: 'common.send',
+    defaultConfirmText: 'إرسال',
+  },
+  warning: {
+    Icon: Archive,
+    iconClass: 'text-semantic-actionPrimary',
+    iconWrapClass: 'bg-semantic-actionPrimary/15 border-semantic-actionPrimary/30',
+    btnClass: 'bg-semantic-actionPrimary text-semantic-textPrimary',
+    defaultTitleKey: 'confirmModal.warningTitle',
+    defaultTitle: 'تأكيد الإجراء',
+    defaultConfirmKey: 'common.confirm',
+    defaultConfirmText: 'تأكيد',
+  },
+};
 
 const ConfirmModal = ({
   isOpen,
@@ -13,29 +76,19 @@ const ConfirmModal = ({
   message,
   confirmText,
   cancelText,
-  variant = 'warning', // 'danger' | 'warning' | 'info' | 'alert' | 'prompt' | 'secure-delete'
+  variant = 'warning',
   isLoading = false,
   promptPlaceholder = '',
   requiredConfirmWord = '',
   t = (key, fallback) => fallback,
   lang = 'ar',
   isArabic = true,
-  children
+  children,
 }) => {
   const cleanLang = (lang || 'ar').toLowerCase().split('-')[0];
   const isRtl = isArabic !== undefined ? isArabic : ['ar', 'ur'].includes(cleanLang);
 
   const [inputValue, setInputValue] = useState('');
-
-  // المتغيرات البرمجية للتنسيقات
-  const cardBg = 'var(--color-surface-card)';
-  const inputBg = 'var(--color-surface-input)';
-  const borderCol = 'var(--color-border-input)';
-  const titleColor = 'var(--color-text-primary)';
-  const subColor = 'var(--color-text-secondary)';
-  const primaryColor = 'var(--color-action-primary)';
-  const dangerColor = 'var(--color-danger)';
-  const successColor = 'var(--color-success)';
 
   useEffect(() => {
     if (isOpen) {
@@ -55,73 +108,15 @@ const ConfirmModal = ({
 
   if (!isOpen || typeof window === 'undefined') return null;
 
-  const getVariantStyles = () => {
-    switch (variant) {
-      case 'danger':
-      case 'secure-delete':
-        return {
-          icon: <Trash2 size={22} style={{ color: dangerColor }} />,
-          borderIconBg: 'color-mix(in srgb, var(--color-danger) 15%, transparent)',
-          borderIconCol: 'color-mix(in srgb, var(--color-danger) 30%, transparent)',
-          btnBg: dangerColor,
-          btnColor: '#ffffff',
-          defaultTitle: t('confirmModal.dangerTitle', 'تأكيد الحذف'),
-          defaultConfirmText: t('common.delete', 'حذف')
-        };
-      case 'info':
-        return {
-          icon: <ArchiveRestore size={22} style={{ color: successColor }} />,
-          borderIconBg: 'color-mix(in srgb, var(--color-success) 15%, transparent)',
-          borderIconCol: 'color-mix(in srgb, var(--color-success) 30%, transparent)',
-          btnBg: successColor,
-          btnColor: '#ffffff',
-          defaultTitle: t('confirmModal.restoreTitle', 'تأكيد الاستعادة'),
-          defaultConfirmText: t('common.restore', 'استعادة')
-        };
-      case 'alert':
-        return {
-          icon: <HelpCircle size={22} style={{ color: primaryColor }} />,
-          borderIconBg: 'color-mix(in srgb, var(--color-action-primary) 15%, transparent)',
-          borderIconCol: 'color-mix(in srgb, var(--color-action-primary) 30%, transparent)',
-          btnBg: primaryColor,
-          btnColor: '#ffffff',
-          defaultTitle: t('confirmModal.alertTitle', 'تنبيه'),
-          defaultConfirmText: t('common.ok', 'حسناً')
-        };
-      case 'prompt':
-        return {
-          icon: <HelpCircle size={22} style={{ color: primaryColor }} />,
-          borderIconBg: 'color-mix(in srgb, var(--color-action-primary) 15%, transparent)',
-          borderIconCol: 'color-mix(in srgb, var(--color-action-primary) 30%, transparent)',
-          btnBg: primaryColor,
-          btnColor: '#ffffff',
-          defaultTitle: t('confirmModal.promptTitle', 'إدخال التفاصيل'),
-          defaultConfirmText: t('common.send', 'إرسال')
-        };
-      case 'warning':
-      default:
-        return {
-          icon: <Archive size={22} style={{ color: primaryColor }} />,
-          borderIconBg: 'color-mix(in srgb, var(--color-action-primary) 15%, transparent)',
-          borderIconCol: 'color-mix(in srgb, var(--color-action-primary) 30%, transparent)',
-          btnBg: primaryColor,
-          btnColor: '#ffffff',
-          defaultTitle: t('confirmModal.warningTitle', 'تأكيد الإجراء'),
-          defaultConfirmText: t('common.confirm', 'تأكيد')
-        };
-    }
-  };
+  const cfg = VARIANT_CONFIG[variant] || VARIANT_CONFIG.warning;
+  const IconComponent = cfg.Icon;
 
-  const variantStyle = getVariantStyles();
-
-  const isConfirmDisabled = isLoading || (
-    variant === 'secure-delete' && 
-    requiredConfirmWord && 
-    inputValue.trim() !== requiredConfirmWord.trim()
-  ) || (
-    variant === 'prompt' && 
-    !inputValue.trim()
-  );
+  const isConfirmDisabled =
+    isLoading ||
+    (variant === 'secure-delete' &&
+      requiredConfirmWord &&
+      inputValue.trim() !== requiredConfirmWord.trim()) ||
+    (variant === 'prompt' && !inputValue.trim());
 
   const handleConfirmClick = () => {
     if (isConfirmDisabled) return;
@@ -133,162 +128,77 @@ const ConfirmModal = ({
   };
 
   return ReactDom.createPortal(
-    <div 
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 99999,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16,
-        backgroundColor: 'rgba(7, 11, 17, 0.8)',
-        backdropFilter: 'blur(6px)'
-      }}
+    <div
       dir={isRtl ? 'rtl' : 'ltr'}
       role="dialog"
       aria-modal="true"
       onClick={(e) => e.target === e.currentTarget && !isLoading && onClose()}
+      className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-semantic-bgPage/80 backdrop-blur-sm"
     >
-      <div 
-        style={{
-          backgroundColor: cardBg,
-          border: `1px solid ${borderCol}`,
-          borderRadius: 20,
-          maxWidth: 440,
-          width: '100%',
-          padding: 24,
-          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)',
-          position: 'relative',
-          textAlign: 'start',
-          color: titleColor
-        }}
-      >
-        
-        {/* زر الإغلاق العلوي */}
+      <div className="relative w-full max-w-[440px] rounded-[20px] p-6 bg-semantic-surfaceCard border border-semantic-borderInput shadow-main text-start text-semantic-textPrimary">
         <button
           type="button"
           onClick={onClose}
           disabled={isLoading}
           aria-label={t('common.close', 'إغلاق')}
-          style={{
-            position: 'absolute',
-            top: 16,
-            left: isRtl ? 16 : 'auto',
-            right: isRtl ? 'auto' : 16,
-            background: 'none',
-            border: 'none',
-            color: subColor,
-            cursor: 'pointer',
-            minWidth: 44,
-            minHeight: 44,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: 12
-          }}
+          className={`absolute top-4 ${isRtl ? 'left-4' : 'right-4'} bg-transparent border-0 text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl`}
         >
           <X size={20} />
         </button>
 
-        {/* رأس التنبيه والأيقونة */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, marginBottom: 20 }}>
-          <div 
-            style={{ 
-              padding: 12, 
-              borderRadius: 16, 
-              border: `1px solid ${variantStyle.borderIconCol}`,
-              backgroundColor: variantStyle.borderIconBg,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}
+        <div className="flex items-start gap-4 mb-5">
+          <div
+            className={`p-3 rounded-2xl border flex items-center justify-center shrink-0 ${cfg.iconWrapClass}`}
           >
-            {variantStyle.icon}
+            <IconComponent size={22} className={cfg.iconClass} />
           </div>
-          <div style={{ flex: 1, paddingRight: isRtl ? 0 : 32, paddingLeft: isRtl ? 32 : 0 }}>
-            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: titleColor }}>
-              {title || variantStyle.defaultTitle}
+          <div className={`flex-1 ${isRtl ? 'pl-8' : 'pr-8'}`}>
+            <h3 className="m-0 text-base font-bold text-semantic-textPrimary">
+              {title || t(cfg.defaultTitleKey, cfg.defaultTitle)}
             </h3>
-            <p style={{ margin: '6px 0 0 0', fontSize: '0.8125rem', color: subColor, lineHeight: 1.5 }}>
+            <p className="mt-1.5 mb-0 text-xs text-semantic-textSecondary leading-relaxed">
               {message || t('confirmModal.defaultMessage', 'هل أنت متأكد من الاستمرار في هذا الإجراء؟')}
             </p>
           </div>
         </div>
 
-        {/* حقل مدخلات إضافي للنوافذ التي تطلب نصاً */}
         {variant === 'prompt' && (
-          <div style={{ marginBottom: 16 }}>
+          <div className="mb-4">
             <input
               type="text"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               placeholder={promptPlaceholder || t('common.typeHere', 'اكتب هنا...')}
-              style={{
-                width: '100%',
-                padding: '10px 14px',
-                borderRadius: 12,
-                fontSize: '0.8125rem',
-                border: `1px solid ${borderCol}`,
-                backgroundColor: inputBg,
-                color: titleColor,
-                outline: 'none',
-                boxSizing: 'border-box'
-              }}
+              className="w-full px-3.5 py-2.5 rounded-xl text-xs border border-semantic-borderInput bg-semantic-surfaceInput text-semantic-textPrimary outline-none focus:border-semantic-actionPrimary"
             />
           </div>
         )}
 
         {variant === 'secure-delete' && requiredConfirmWord && (
-          <div style={{ marginBottom: 16 }}>
-            <p style={{ fontSize: '0.75rem', color: subColor, marginBottom: 6 }}>
-              {t('confirmModal.typeWordToConfirm', 'اكتب كلمة')} <strong style={{ color: dangerColor }}>"{requiredConfirmWord}"</strong> {t('confirmModal.toConfirm', 'لتأكيد الإجراء:')}
+          <div className="mb-4">
+            <p className="text-xs text-semantic-textSecondary mb-1.5">
+              {t('confirmModal.typeWordToConfirm', 'اكتب كلمة')}{' '}
+              <strong className="text-semantic-danger">"{requiredConfirmWord}"</strong>{' '}
+              {t('confirmModal.toConfirm', 'لتأكيد الإجراء:')}
             </p>
             <input
               type="text"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '10px 14px',
-                borderRadius: 12,
-                fontSize: '0.8125rem',
-                border: `1px solid ${borderCol}`,
-                backgroundColor: inputBg,
-                color: titleColor,
-                outline: 'none',
-                boxSizing: 'border-box'
-              }}
+              className="w-full px-3.5 py-2.5 rounded-xl text-xs border border-semantic-borderInput bg-semantic-surfaceInput text-semantic-textPrimary outline-none focus:border-semantic-actionPrimary"
             />
           </div>
         )}
 
-        {/* محتوى إضافي مخصص */}
-        {children && <div style={{ marginBottom: 16 }}>{children}</div>}
+        {children && <div className="mb-4">{children}</div>}
 
-        {/* الأزرار */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 20 }}>
+        <div className="flex items-center gap-3 mt-5">
           {variant !== 'alert' && (
             <button
               type="button"
               onClick={onClose}
               disabled={isLoading}
-              style={{
-                flex: 1,
-                padding: '10px 16px',
-                borderRadius: 12,
-                fontSize: '0.8125rem',
-                fontWeight: 700,
-                border: `1px solid ${borderCol}`,
-                backgroundColor: 'transparent',
-                color: titleColor,
-                cursor: 'pointer',
-                minHeight: 44,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
+              className="flex-1 px-4 py-2.5 rounded-xl text-xs font-bold border border-semantic-borderInput bg-transparent text-semantic-textPrimary cursor-pointer min-h-[44px] flex items-center justify-center"
             >
               {cancelText || t('common.cancel', 'إلغاء')}
             </button>
@@ -298,32 +208,17 @@ const ConfirmModal = ({
             type="button"
             onClick={handleConfirmClick}
             disabled={isConfirmDisabled}
-            style={{
-              flex: 1,
-              padding: '10px 16px',
-              borderRadius: 12,
-              fontSize: '0.8125rem',
-              fontWeight: 700,
-              border: 'none',
-              backgroundColor: variantStyle.btnBg,
-              color: variantStyle.btnColor,
-              cursor: isConfirmDisabled ? 'not-allowed' : 'pointer',
-              opacity: isConfirmDisabled ? 0.5 : 1,
-              minHeight: 44,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8
-            }}
+            className={`flex-1 px-4 py-2.5 rounded-xl text-xs font-bold border-0 min-h-[44px] flex items-center justify-center gap-2 transition-opacity ${cfg.btnClass} ${
+              isConfirmDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+            }`}
           >
             {isLoading ? (
-              <Loader2 size={18} style={{ animation: 'ui-spin 0.8s linear infinite' }} />
+              <Loader2 size={18} className="animate-spin" />
             ) : (
-              confirmText || variantStyle.defaultConfirmText
+              confirmText || t(cfg.defaultConfirmKey, cfg.defaultConfirmText)
             )}
           </button>
         </div>
-
       </div>
     </div>,
     document.body
