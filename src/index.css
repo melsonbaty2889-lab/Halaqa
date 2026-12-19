@@ -30,28 +30,34 @@
     --text-main: #FFFFFF;
     --text-sub: #94A3B8;
     --text-muted: #475569;
-    
+
     --border-card: rgba(255, 255, 255, 0.08);
     --border-input: #1B2738;
     --border-hover: #2E3E56;
-    
+
     --shadow-main: 0 20px 50px rgba(0, 0, 0, 0.4);
     --error: #EF4444;
 
     /* Semantic Color Tokens Layer */
     --color-bg-page: var(--bg-dark);
+    --color-surface: var(--surface-card);
     --color-surface-card: var(--surface-card);
     --color-surface-dropdown: var(--surface-dropdown);
+    --color-surface-overlay: var(--surface-dropdown);
     --color-surface-input: var(--surface-input);
     --color-surface-secondary: var(--surface-google);
 
     --color-action-primary: var(--primary);
     --color-action-primary-hover: var(--primary-hover);
     --color-action-primary-glow: var(--primary-glow);
+    --color-shadow-glow: var(--color-action-primary-glow);
 
     --color-success: var(--emerald-text);
     --color-success-bg: var(--emerald-bg);
     --color-success-border: var(--emerald-border);
+    --color-warning: #F59E0B;
+    --color-warning-bg: rgba(245, 158, 11, 0.15);
+    --color-info: #60A5FA;
     --color-danger: var(--error);
     --color-danger-bg: rgba(239, 68, 68, 0.15);
 
@@ -71,7 +77,7 @@
     padding: 0;
     overflow-x: hidden !important;
     background-color: var(--bg-dark) !important;
-    background-image: 
+    background-image:
       radial-gradient(circle at 50% 38%, rgba(16, 185, 129, 0.18) 0%, transparent 60%),
       radial-gradient(rgba(255, 255, 255, 0.08) 1.2px, transparent 0) !important;
     background-size: 100% 100%, 28px 28px !important;
