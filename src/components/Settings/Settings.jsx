@@ -1,10 +1,11 @@
 // src/components/Settings/Settings.jsx
 import React, { useState, useEffect, useRef } from 'react';
-import { Building, ShieldCheck, FileText, Save, RotateCcw, Loader2, CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { Building, ShieldCheck, FileText, Save, RotateCcw, Loader2, CheckCircle2, AlertCircle, X, Settings as SettingsIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
 import { normalizeDayValue } from '@/constants/days';
+import { PageLayout } from '@/components/UI';
 import IdentityTab from './IdentityTab';
 import ContactRegionalTab from './ContactRegionalTab';
 import QuranicPoliciesTab from './QuranicPoliciesTab';
@@ -622,126 +623,124 @@ export default function Settings({
       : [])
   ];
 
-  if (loadingData && !formData.slug) {
-    return (
-      <div className="w-full min-h-[300px] flex flex-col items-center justify-center gap-3 text-semantic-textMuted">
-        <Loader2 className="animate-spin text-semantic-actionPrimary" size={32} />
-        <span className="text-xs font-semibold">{t('common.loading', 'جاري تحميل الإعدادات...')}</span>
-      </div>
-    );
-  }
-
   return (
-    <div
-      className="w-full max-w-5xl mx-auto space-y-6 text-start px-2 sm:px-4 text-semantic-textPrimary"
-      dir={isRtl ? 'rtl' : 'ltr'}
+    <PageLayout
+      title={t('settings.title', 'إعدادات الأكاديمية')}
+      subtitle={t('settings.subtitle', 'إدارة الهوية والسياسات والبيانات')}
+      icon={SettingsIcon}
+      hideToolbar
+      isLoading={loadingData && !formData.slug}
+      isRtl={isRtl}
+      t={t}
     >
-      <div className="flex border-b border-semantic-borderCard gap-2 overflow-x-auto custom-scrollbar scroll-smooth">
-        {steps.map((step) => {
-          const Icon = step.icon;
-          const isActive = activeStep === step.id;
-          return (
-            <button
-              key={step.id}
-              type="button"
-              onClick={() => setActiveStep(step.id)}
-              className={`flex items-center gap-2 px-4 py-3 text-xs font-bold transition-all border-b-2 -mb-[1px] whitespace-nowrap cursor-pointer ${
-                isActive
-                  ? 'border-semantic-actionPrimary text-semantic-actionPrimary font-extrabold bg-semantic-surfaceInput/20 rounded-t-lg'
-                  : 'border-transparent text-semantic-textSecondary hover:text-semantic-textPrimary'
+      <div className="w-full max-w-5xl mx-auto space-y-6 text-start">
+        <div className="flex border-b border-semantic-borderCard gap-2 overflow-x-auto custom-scrollbar scroll-smooth">
+          {steps.map((step) => {
+            const Icon = step.icon;
+            const isActive = activeStep === step.id;
+            return (
+              <button
+                key={step.id}
+                type="button"
+                onClick={() => setActiveStep(step.id)}
+                className={`flex items-center gap-2 px-4 py-3 text-xs font-bold transition-all border-b-2 -mb-[1px] whitespace-nowrap cursor-pointer ${
+                  isActive
+                    ? 'border-semantic-actionPrimary text-semantic-actionPrimary font-extrabold bg-semantic-surfaceInput/20 rounded-t-lg'
+                    : 'border-transparent text-semantic-textSecondary hover:text-semantic-textPrimary'
+                }`}
+              >
+                <Icon size={16} />
+                <span>{step.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6 !overflow-visible">
+          {toastMessage && (
+            <div
+              className={`p-4 rounded-xl text-xs font-bold flex items-center justify-between transition-all shadow-md animate-in fade-in slide-in-from-top-2 ${
+                toastMessage.type === 'success'
+                  ? 'bg-semantic-success/10 border border-semantic-success/30 text-semantic-success'
+                  : 'bg-semantic-error/10 border border-semantic-error/30 text-semantic-error'
               }`}
             >
-              <Icon size={16} />
-              <span>{step.label}</span>
-            </button>
-          );
-        })}
+              <div className="flex items-center gap-2">
+                {toastMessage.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+                <span>{toastMessage.text}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setToastMessage(null)}
+                className="opacity-70 hover:opacity-100 cursor-pointer p-1"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+
+          <div className={`space-y-6 !overflow-visible ${activeStep === 'general' ? 'block' : 'hidden'}`}>
+            <IdentityTab
+              formData={formData}
+              updateField={updateField}
+              handleNameChange={handleNameChange}
+              handleLogoUpload={handleLogoUpload}
+              handleRemoveLogo={handleRemoveLogo}
+              uploadingLogo={uploadingLogo}
+              fileInputRef={fileInputRef}
+            />
+            <ContactRegionalTab formData={formData} updateField={updateField} />
+          </div>
+
+          <div className={`space-y-6 !overflow-visible ${activeStep === 'system' ? 'block' : 'hidden'}`}>
+            <QuranicPoliciesTab formData={formData} updateField={updateField} />
+            <DataBackupTab
+              formData={formData}
+              setFormData={handleSetFormData}
+              importInputRef={importInputRef}
+              showToast={showToast}
+            />
+          </div>
+
+          {activeStep !== 'documents' && (
+            <div className="flex flex-row items-center justify-between gap-3 pt-5 border-t border-semantic-borderCard w-full">
+              <button
+                type="submit"
+                disabled={saving}
+                className={`bg-semantic-actionPrimary hover:bg-semantic-actionPrimary/90 text-white text-xs px-6 py-3 flex items-center justify-center gap-2 cursor-pointer shadow-md rounded-xl font-bold transition-all ${
+                  saving ? 'opacity-50 cursor-not-allowed' : 'hover:scale-[1.01]'
+                }`}
+              >
+                {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+                <span>{saving ? t('common.saving', 'جاري الحفظ...') : t('common.save', 'حفظ')}</span>
+              </button>
+
+              <div className="min-h-[38px] flex items-center">
+                {isDirty && (
+                  <button
+                    type="button"
+                    onClick={handleDiscardChanges}
+                    className="bg-semantic-surfaceInput hover:bg-semantic-surfaceInput/80 text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput text-xs px-4 py-2.5 flex items-center justify-center gap-1.5 cursor-pointer rounded-xl font-medium transition-all animate-in fade-in"
+                  >
+                    <RotateCcw size={14} />
+                    <span>{t('common.discard', 'إلغاء التغييرات')}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </form>
+
+        {canViewAcademyDocuments && activeStep === 'documents' && (
+          <div className="space-y-6 !overflow-visible">
+            <AcademyDocumentsManager
+              academyId={targetAcademyId}
+              userRole={currentUserRole}
+              onNotify={showToast}
+            />
+          </div>
+        )}
       </div>
-
-      <form onSubmit={handleSubmit} className="space-y-6 !overflow-visible">
-        {toastMessage && (
-          <div
-            className={`p-4 rounded-xl text-xs font-bold flex items-center justify-between transition-all shadow-md animate-in fade-in slide-in-from-top-2 ${
-              toastMessage.type === 'success'
-                ? 'bg-semantic-success/10 border border-semantic-success/30 text-semantic-success'
-                : 'bg-semantic-error/10 border border-semantic-error/30 text-semantic-error'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {toastMessage.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-              <span>{toastMessage.text}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setToastMessage(null)}
-              className="opacity-70 hover:opacity-100 cursor-pointer p-1"
-            >
-              <X size={14} />
-            </button>
-          </div>
-        )}
-
-        <div className={`space-y-6 !overflow-visible ${activeStep === 'general' ? 'block' : 'hidden'}`}>
-          <IdentityTab
-            formData={formData}
-            updateField={updateField}
-            handleNameChange={handleNameChange}
-            handleLogoUpload={handleLogoUpload}
-            handleRemoveLogo={handleRemoveLogo}
-            uploadingLogo={uploadingLogo}
-            fileInputRef={fileInputRef}
-          />
-          <ContactRegionalTab formData={formData} updateField={updateField} />
-        </div>
-
-        <div className={`space-y-6 !overflow-visible ${activeStep === 'system' ? 'block' : 'hidden'}`}>
-          <QuranicPoliciesTab formData={formData} updateField={updateField} />
-          <DataBackupTab
-            formData={formData}
-            setFormData={handleSetFormData}
-            importInputRef={importInputRef}
-            showToast={showToast}
-          />
-        </div>
-
-        {activeStep !== 'documents' && (
-          <div className="flex flex-row items-center justify-between gap-3 pt-5 border-t border-semantic-borderCard w-full">
-            <button
-              type="submit"
-              disabled={saving}
-              className={`bg-semantic-actionPrimary hover:bg-semantic-actionPrimary/90 text-white text-xs px-6 py-3 flex items-center justify-center gap-2 cursor-pointer shadow-md rounded-xl font-bold transition-all ${
-                saving ? 'opacity-50 cursor-not-allowed' : 'hover:scale-[1.01]'
-              }`}
-            >
-              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-              <span>{saving ? t('common.saving', 'جاري الحفظ...') : t('common.save', 'حفظ')}</span>
-            </button>
-
-            <div className="min-h-[38px] flex items-center">
-              {isDirty && (
-                <button
-                  type="button"
-                  onClick={handleDiscardChanges}
-                  className="bg-semantic-surfaceInput hover:bg-semantic-surfaceInput/80 text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput text-xs px-4 py-2.5 flex items-center justify-center gap-1.5 cursor-pointer rounded-xl font-medium transition-all animate-in fade-in"
-                >
-                  <RotateCcw size={14} />
-                  <span>{t('common.discard', 'إلغاء التغييرات')}</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </form>
-
-      {canViewAcademyDocuments && activeStep === 'documents' && (
-        <div className="space-y-6 !overflow-visible">
-          <AcademyDocumentsManager
-            academyId={targetAcademyId}
-            userRole={currentUserRole}
-            onNotify={showToast}
-          />
-        </div>
-      )}
-    </div>
+    </PageLayout>
   );
 }
