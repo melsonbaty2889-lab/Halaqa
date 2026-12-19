@@ -1,52 +1,57 @@
 import React, { forwardRef } from 'react';
 
-const getCardBg = () => 'var(--color-surface-card)';
-const getBorder = () => 'var(--color-border-input)';
-const getTextTitle = () => 'var(--color-text-primary)';
+const VARIANT_CLASSES = {
+  default: 'bg-semantic-surfaceCard border-semantic-borderCard shadow-main',
+  interactive:
+    'bg-semantic-surfaceCard border-semantic-actionPrimary ring-2 ring-semantic-actionPrimary/20 hover:border-semantic-actionPrimaryHover cursor-pointer shadow-main',
+  warning: 'bg-semantic-dangerBg border-semantic-danger/40 shadow-main',
+};
 
-const Card = forwardRef(({ children, style = {}, className = "", hoverable = false, ...props }, ref) => (
-  <div 
+const Card = forwardRef(
+  ({ children, variant = 'default', hoverable = false, className = '', ...props }, ref) => {
+    const variantClass = VARIANT_CLASSES[variant] || VARIANT_CLASSES.default;
+    const hoverClass =
+      hoverable && variant !== 'interactive'
+        ? 'hover:border-semantic-borderHover cursor-pointer'
+        : '';
+
+    return (
+      <div
+        ref={ref}
+        className={`w-full rounded-2xl border p-5 text-semantic-textPrimary text-start backdrop-blur-md transition-all duration-200 ${variantClass} ${hoverClass} ${className}`}
+        {...props}
+      >
+        {children}
+      </div>
+    );
+  }
+);
+Card.displayName = 'Card';
+
+const CardHeader = forwardRef(({ children, className = '', ...props }, ref) => (
+  <div
     ref={ref}
-    className={`ui-card ${className}`}
-    style={{ 
-      background: getCardBg(), 
-      border: `1px solid ${getBorder()}`, 
-      borderRadius: 16, 
-      padding: 20, 
-      width: "100%", 
-      boxSizing: "border-box", 
-      boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.3)",
-      color: getTextTitle(),
-      textAlign: "start",
-      backdropFilter: "blur(16px)",
-      WebkitBackdropFilter: "blur(16px)",
-      transition: hoverable ? "transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease" : "none",
-      cursor: hoverable ? "pointer" : "default",
-      ...style 
-    }}
+    className={`border-b border-semantic-borderCard pb-3 mb-4 text-start ${className}`}
     {...props}
   >
     {children}
   </div>
 ));
-Card.displayName = 'Card';
-
-const CardHeader = forwardRef(({ children, style = {}, className = "", ...props }, ref) => (
-  <div ref={ref} className={`ui-card-header ${className}`} style={{ borderBottom: `1px solid ${getBorder()}`, paddingBottom: 12, marginBottom: 16, textAlign: "start", ...style }} {...props}>
-    {children}
-  </div>
-));
 CardHeader.displayName = 'Card.Header';
 
-const CardBody = forwardRef(({ children, style = {}, className = "", ...props }, ref) => (
-  <div ref={ref} className={`ui-card-body ${className}`} style={{ textAlign: "start", ...style }} {...props}>
+const CardBody = forwardRef(({ children, className = '', ...props }, ref) => (
+  <div ref={ref} className={`text-start ${className}`} {...props}>
     {children}
   </div>
 ));
 CardBody.displayName = 'Card.Body';
 
-const CardFooter = forwardRef(({ children, style = {}, className = "", ...props }, ref) => (
-  <div ref={ref} className={`ui-card-footer ${className}`} style={{ borderTop: `1px solid ${getBorder()}`, paddingTop: 12, marginTop: 16, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 10, ...style }} {...props}>
+const CardFooter = forwardRef(({ children, className = '', ...props }, ref) => (
+  <div
+    ref={ref}
+    className={`border-t border-semantic-borderCard pt-3 mt-4 flex items-center justify-end gap-2.5 ${className}`}
+    {...props}
+  >
     {children}
   </div>
 ));
