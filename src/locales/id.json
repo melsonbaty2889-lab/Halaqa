@@ -783,6 +783,7 @@
       "passport": "جواز السفر",
       "payment_receipt": "إيصال دفع"
     },
+    "unit": "مستند",
     "unnamed_doc": "مستند بدون اسم",
     "upload_btn": "رفع مستند جديد",
     "upload_title": "رفع ملف جديد"
