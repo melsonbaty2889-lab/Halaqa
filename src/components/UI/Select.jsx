@@ -4,14 +4,6 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Search, X, Check, ChevronDown } from 'lucide-react';
 
-const getPrimary = () => 'var(--color-action-primary)';
-const getSurface = () => 'var(--color-surface-input)';
-const getBorder = () => 'var(--color-border-input)';
-const getTextTitle = () => 'var(--color-text-primary)';
-const getTextSub = () => 'var(--color-text-secondary)';
-const getDanger = () => 'var(--color-danger)';
-const getCardBg = () => 'var(--color-surface-card)';
-
 const RTL_LANGUAGES = ['ar', 'ur'];
 
 const selectRegistry = new Map();
@@ -30,11 +22,11 @@ export const Select = forwardRef(({
   placeholder,
   searchPlaceholder,
   noOptionsMessage,
-  errorText = "",
+  errorText = '',
   error = null,
   searchable = true,
   disabled = false,
-  className = "",
+  className = '',
   style = {},
   id: customId,
   title,
@@ -116,7 +108,7 @@ export const Select = forwardRef(({
         top: openUpward ? rect.top - 8 : rect.bottom + 4,
         left: leftPos,
         width: computedWidth,
-        openUpward
+        openUpward,
       });
     }
   }, []);
@@ -187,20 +179,24 @@ export const Select = forwardRef(({
     setSearchTerm('');
   };
 
+  const triggerBorderClass = displayError
+    ? 'border-semantic-danger'
+    : isOpen
+      ? 'border-semantic-actionPrimary ring-2 ring-semantic-actionPrimary/30'
+      : 'border-semantic-borderInput';
+
   return (
-    <div style={{ width: "100%", boxSizing: "border-box", position: "relative" }} dir={dir}>
+    <div className="w-full box-border relative" dir={dir}>
       {label && (
         <label
           htmlFor={selectId}
-          style={{
-            fontSize: "0.75rem",
-            color: displayError ? getDanger() : (isOpen ? getPrimary() : getTextSub()),
-            marginBottom: 6,
-            display: "block",
-            fontWeight: 600,
-            textAlign: "start",
-            transition: "color 0.15s ease"
-          }}
+          className={`text-xs mb-1.5 block font-semibold text-start transition-colors ${
+            displayError
+              ? 'text-semantic-danger'
+              : isOpen
+                ? 'text-semantic-actionPrimary'
+                : 'text-semantic-textSecondary'
+          }`}
         >
           {label}
         </label>
@@ -218,51 +214,25 @@ export const Select = forwardRef(({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         onClick={handleToggle}
-        className={`ui-select ${className}`}
-        style={{
-          width: "100%",
-          minHeight: "42px",
-          background: getSurface(),
-          border: displayError
-            ? `1px solid ${getDanger()}`
-            : (isOpen ? `1px solid ${getPrimary()}` : `1px solid ${getBorder()}`),
-          borderRadius: 10,
-          padding: "8px 12px",
-          color: selectedOption ? getTextTitle() : getTextSub(),
-          fontFamily: "inherit",
-          fontSize: "0.875rem",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          textAlign: "start",
-          cursor: disabled ? "not-allowed" : "pointer",
-          opacity: disabled ? 0.5 : 1,
-          boxSizing: "border-box",
-          boxShadow: isOpen
-            ? `0 0 0 3px ${displayError ? 'color-mix(in srgb, var(--color-danger) 20%, transparent)' : 'var(--color-action-primary-glow)'}`
-            : "none",
-          transition: "all 0.2s ease",
-          ...style
-        }}
+        style={style}
+        className={`ui-select w-full min-h-[42px] bg-semantic-surfaceInput border ${triggerBorderClass} rounded-[10px] px-3 py-2 font-cairo text-sm flex justify-between items-center text-start transition-all ${
+          selectedOption ? 'text-semantic-textPrimary' : 'text-semantic-textSecondary'
+        } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${className}`}
         {...props}
       >
-        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "start", flex: 1 }}>
+        <span className="overflow-hidden text-ellipsis whitespace-nowrap text-start flex-1">
           {selectedOption?.label || resolvedPlaceholder}
         </span>
         <ChevronDown
           size={16}
-          style={{
-            transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
-            transition: "transform 0.2s",
-            color: isOpen ? getPrimary() : getTextSub(),
-            flexShrink: 0,
-            [dir === 'rtl' ? 'marginRight' : 'marginLeft']: 8
-          }}
+          className={`shrink-0 ms-2 transition-transform duration-200 ${
+            isOpen ? 'rotate-180 text-semantic-actionPrimary' : 'text-semantic-textSecondary'
+          }`}
         />
       </button>
 
       {displayError && (
-        <span role="alert" style={{ fontSize: "0.75rem", marginTop: 4, display: "block", textAlign: "start", color: getDanger() }}>
+        <span role="alert" className="text-xs mt-1 block text-start text-semantic-danger">
           {displayError}
         </span>
       )}
@@ -270,12 +240,12 @@ export const Select = forwardRef(({
       {isOpen && typeof window !== 'undefined' && createPortal(
         isMobile ? (
           <div
-            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overscroll-none animate-in fade-in duration-150"
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-semantic-bgPage/80 backdrop-blur-sm overscroll-none"
             onClick={() => setIsOpen(false)}
             dir={dir}
           >
             <div
-              className="w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh] border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary"
+              className="w-full max-w-md rounded-2xl shadow-main overflow-hidden flex flex-col max-h-[75vh] border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary"
               onClick={(e) => e.stopPropagation()}
               dir={dir}
             >
@@ -302,7 +272,7 @@ export const Select = forwardRef(({
                       onChange={(e) => setSearchTerm(e.target.value)}
                       className="w-full py-2 px-9 border border-semantic-borderInput bg-semantic-surfaceInput text-semantic-textPrimary rounded-xl text-xs outline-none transition focus:border-semantic-actionPrimary text-start"
                     />
-                    <Search size={14} className={`absolute top-3 ${dir === 'rtl' ? 'right-3' : 'left-3'} text-semantic-textSecondary`} />
+                    <Search size={14} className="absolute top-3 start-3 text-semantic-textSecondary" />
                   </div>
                 </div>
               )}
@@ -339,66 +309,40 @@ export const Select = forwardRef(({
         ) : (
           <>
             <div
-              style={{ position: "fixed", inset: 0, zIndex: 9998 }}
+              className="fixed inset-0 z-[9998]"
               onClick={() => setIsOpen(false)}
             />
             <div
               dir={dir}
               style={{
-                position: "fixed",
-                ...(coords.openUpward ? { bottom: `${window.innerHeight - coords.top}px` } : { top: `${coords.top}px` }),
+                position: 'fixed',
+                ...(coords.openUpward
+                  ? { bottom: `${window.innerHeight - coords.top}px` }
+                  : { top: `${coords.top}px` }),
                 left: coords.left,
                 width: coords.width,
-                background: getCardBg(),
-                border: `1px solid ${getBorder()}`,
-                borderRadius: 12,
-                padding: "6px 0",
-                zIndex: 9999,
-                maxHeight: 240,
-                display: "flex",
-                flexDirection: "column",
-                boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.4)",
-                backdropFilter: "blur(12px)",
-                textAlign: "start"
               }}
+              className="z-[9999] rounded-xl py-1.5 max-h-[240px] flex flex-col bg-semantic-surfaceCard border border-semantic-borderInput shadow-main backdrop-blur-md text-start"
             >
               {shouldShowSearch && (
-                <div style={{ padding: "6px 10px", borderBottom: `1px solid ${getBorder()}` }}>
+                <div className="px-2.5 py-1.5 border-b border-semantic-borderInput">
                   <input
                     type="text"
                     placeholder={resolvedSearchPlaceholder}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     autoFocus
-                    style={{
-                      width: "100%",
-                      padding: "6px 10px",
-                      fontSize: "0.8rem",
-                      borderRadius: 6,
-                      border: `1px solid ${getBorder()}`,
-                      background: getSurface(),
-                      color: getTextTitle(),
-                      outline: "none",
-                      textAlign: "start"
-                    }}
+                    className="w-full px-2.5 py-1.5 text-xs rounded-md border border-semantic-borderInput bg-semantic-surfaceInput text-semantic-textPrimary outline-none text-start"
                   />
                 </div>
               )}
 
               <ul
                 role="listbox"
-                style={{
-                  margin: 0,
-                  padding: "4px 0",
-                  listStyle: "none",
-                  overflowY: "auto",
-                  maxHeight: 180,
-                  overscrollBehavior: 'contain',
-                  textAlign: "start"
-                }}
+                className="m-0 py-1 px-0 list-none overflow-y-auto max-h-[180px] overscroll-contain text-start"
               >
                 {filteredOptions.length === 0 ? (
-                  <li style={{ padding: "12px 14px", fontSize: "0.8rem", color: getTextSub(), textAlign: "center" }}>
+                  <li className="px-3.5 py-3 text-xs text-semantic-textSecondary text-center">
                     {resolvedNoOptionsMessage}
                   </li>
                 ) : (
@@ -410,23 +354,14 @@ export const Select = forwardRef(({
                         role="option"
                         aria-selected={isSelected}
                         onClick={() => handleOptionSelect(o.value)}
-                        style={{
-                          padding: "10px 14px",
-                          minHeight: "38px",
-                          fontSize: "0.85rem",
-                          color: isSelected ? getPrimary() : getTextTitle(),
-                          background: isSelected ? "color-mix(in srgb, var(--color-action-primary) 12%, transparent)" : "transparent",
-                          cursor: "pointer",
-                          textAlign: "start",
-                          fontWeight: isSelected ? 700 : 400,
-                          transition: "background 0.15s ease",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between"
-                        }}
+                        className={`px-3.5 py-2.5 min-h-[38px] text-sm cursor-pointer text-start transition-colors flex items-center justify-between ${
+                          isSelected
+                            ? 'text-semantic-actionPrimary bg-semantic-actionPrimary/15 font-bold'
+                            : 'text-semantic-textPrimary bg-transparent font-normal hover:bg-semantic-surfaceInput'
+                        }`}
                       >
-                        <span style={{ textAlign: "start", flex: 1, overflow: "hidden", textOverflow: "ellipsis" }}>{o.label}</span>
-                        {isSelected && <Check size={16} style={{ color: getPrimary(), flexShrink: 0, [dir === 'rtl' ? 'marginRight' : 'marginLeft']: 8 }} />}
+                        <span className="text-start flex-1 overflow-hidden text-ellipsis">{o.label}</span>
+                        {isSelected && <Check size={16} className="text-semantic-actionPrimary shrink-0 ms-2" />}
                       </li>
                     );
                   })
