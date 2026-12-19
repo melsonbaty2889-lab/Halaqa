@@ -131,6 +131,7 @@ export default function App() {
   const view = searchParams.get('view');
 
   const isDirectLinkRoute =
+    location.pathname === '/verify' ||
     location.pathname.startsWith('/verify/') ||
     location.pathname === '/update-password' ||
     location.pathname.startsWith('/select-role');
@@ -168,7 +169,8 @@ export default function App() {
               <SplashScreen lang="ar" onFinish={handleSplashFinish} />
             ) : (
               <Routes>
-                <Route path="/verify/:certId" element={<CertificateVerify />} />
+                <Route path="/verify/:code" element={<CertificateVerify />} />
+                <Route path="/verify" element={<CertificateVerify />} />
                 <Route path="/update-password" element={<UpdatePassword />} />
                 <Route path="/*" element={<MainContent />} />
               </Routes>
