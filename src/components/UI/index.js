@@ -28,4 +28,3 @@ export { default as StatusToggle } from './StatusToggle';
 export { default as Table, THead, TBody, TR, TH, TD } from './Table';
 export { default as TermsModal } from './TermsModal';
 export { default as Toast } from './Toast';
-export { default as UI } from './UI';
