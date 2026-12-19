@@ -1369,11 +1369,13 @@
     "phoneWhatsapp": "الهاتف / الواتساب",
     "saveError": "حدث خطأ أثناء الحفظ",
     "saveSuccess": "تم حفظ الإعدادات بنجاح",
+    "subtitle": "إدارة الهوية والسياسات والبيانات",
     "systemStep": "إعدادات النظام",
     "timeFormat": "صيغة الوقت",
     "timeFormat12h": "12 ساعة",
     "timeFormat24h": "24 ساعة",
     "timezone": "المنطقة الزمنية",
+    "title": "إعدادات الأكاديمية",
     "website": "الموقع الإلكتروني",
     "weekendDays": "أيام العطلة الأسبوعية",
     "weekendDaysShort": "أيام عطلة"
