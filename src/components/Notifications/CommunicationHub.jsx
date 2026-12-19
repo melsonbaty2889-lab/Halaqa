@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { 
-  Send, Radio, FileText, Sparkles, Bell, 
-  Plus, Save, Loader2, History, RefreshCw, 
+import {
+  Send, Radio, FileText, Sparkles, Bell,
+  Plus, Save, Loader2, History, RefreshCw,
   MessageSquare, Mail, Globe2, Sparkle, BookOpen
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { Card, Btn, Input } from '@/components/UI/UI';
+import { Btn, Input } from '@/components/UI/UI';
+import { Select } from '@/components/UI/Select';
 import { AVAILABLE_VARIABLES, PRESET_TEMPLATES } from '@/data/reportTemplates';
-import CustomSelect from './CustomSelect';
 import LivePreview from './LivePreview';
 
 export default function CommunicationHub({ academyId, academyName }) {
@@ -176,16 +176,16 @@ export default function CommunicationHub({ academyId, academyName }) {
   };
 
   const toggleChannel = (chId) => {
-    setSelectedChannels(prev => 
+    setSelectedChannels(prev =>
       prev.includes(chId) ? prev.filter(c => c !== chId) : [...prev, chId]
     );
   };
 
-  // معاينة نص الرسالة مع تعويض متحرّك مخصص للإنجاز القرآنـي
+  // معاينة نص الرسالة مع تعويض متحرّك مخصص للإنجاز القرآني
   const previewText = useMemo(() => {
     let body = activeTab === 'broadcast' ? broadcastBody : templateBody;
     if (!body) return t('comm.preview_empty', 'معاينة نص الرسالة القرآنية ستظهر هنا...');
-    
+
     return body
       .replace(/\{student_name\}|\{\{student_name\}\}/g, t('comm.var_student', '[اسم الطالب]'))
       .replace(/\{date\}|\{\{date\}\}/g, new Date().toLocaleDateString(currentLang))
@@ -198,8 +198,8 @@ export default function CommunicationHub({ academyId, academyName }) {
   const currentAcademyDisplayName = academyName || t('comm.academy_default', 'مجمع الحلقة الذكية');
 
   return (
-    <div 
-      dir={isRtl ? 'rtl' : 'ltr'} 
+    <div
+      dir={isRtl ? 'rtl' : 'ltr'}
       className="min-h-screen p-3 sm:p-6 bg-transparent text-[var(--text-main,#FFFFFF)] select-none relative overflow-hidden"
     >
       <div className="relative z-10">
@@ -226,10 +226,11 @@ export default function CommunicationHub({ academyId, academyName }) {
 
           <div className="flex p-1 bg-[var(--surface-card,rgba(15,23,42,0.85))] border border-[var(--border-card,rgba(255,255,255,0.08))] backdrop-blur-md rounded-xl self-start sm:self-auto w-full sm:w-auto">
             <button
+              type="button"
               onClick={() => setActiveTab('broadcast')}
               className={`flex-1 sm:flex-none px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-                activeTab === 'broadcast' 
-                  ? 'bg-[var(--primary,#E07A00)] text-[var(--text-main,#FFFFFF)] shadow-[0_0_12px_rgba(224,122,0,0.3)]' 
+                activeTab === 'broadcast'
+                  ? 'bg-[var(--primary,#E07A00)] text-[var(--text-main,#FFFFFF)] shadow-[0_0_12px_rgba(224,122,0,0.3)]'
                   : 'text-[var(--text-sub,#94A3B8)] hover:text-[var(--text-main,#FFFFFF)]'
               }`}
             >
@@ -237,10 +238,11 @@ export default function CommunicationHub({ academyId, academyName }) {
               <span>{t('comm.tab_broadcast', 'تعميم جماعي')}</span>
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('templates')}
               className={`flex-1 sm:flex-none px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-                activeTab === 'templates' 
-                  ? 'bg-[var(--primary,#E07A00)] text-[var(--text-main,#FFFFFF)] shadow-[0_0_12px_rgba(224,122,0,0.3)]' 
+                activeTab === 'templates'
+                  ? 'bg-[var(--primary,#E07A00)] text-[var(--text-main,#FFFFFF)] shadow-[0_0_12px_rgba(224,122,0,0.3)]'
                   : 'text-[var(--text-sub,#94A3B8)] hover:text-[var(--text-main,#FFFFFF)]'
               }`}
             >
@@ -248,10 +250,11 @@ export default function CommunicationHub({ academyId, academyName }) {
               <span>{t('comm.tab_templates', 'قوالب الرسائل')}</span>
             </button>
             <button
+              type="button"
               onClick={() => setActiveTab('logs')}
               className={`flex-1 sm:flex-none px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-                activeTab === 'logs' 
-                  ? 'bg-[var(--primary,#E07A00)] text-[var(--text-main,#FFFFFF)] shadow-[0_0_12px_rgba(224,122,0,0.3)]' 
+                activeTab === 'logs'
+                  ? 'bg-[var(--primary,#E07A00)] text-[var(--text-main,#FFFFFF)] shadow-[0_0_12px_rgba(224,122,0,0.3)]'
                   : 'text-[var(--text-sub,#94A3B8)] hover:text-[var(--text-main,#FFFFFF)]'
               }`}
             >
@@ -288,8 +291,8 @@ export default function CommunicationHub({ academyId, academyName }) {
                             type="button"
                             onClick={() => toggleChannel(ch.id)}
                             className={`p-2.5 rounded-xl border text-xs flex items-center justify-center gap-2 transition-all ${
-                              active 
-                                ? 'bg-[var(--emerald-text,#10B981)]/10 border-[var(--emerald-text,#10B981)] text-[var(--emerald-text,#10B981)] font-bold shadow-[0_0_10px_rgba(16,185,129,0.15)]' 
+                              active
+                                ? 'bg-[var(--emerald-text,#10B981)]/10 border-[var(--emerald-text,#10B981)] text-[var(--emerald-text,#10B981)] font-bold shadow-[0_0_10px_rgba(16,185,129,0.15)]'
                                 : 'bg-[var(--surface-input,#0A101D)] border-[var(--border-input,#1B2738)] text-[var(--text-sub,#94A3B8)] hover:text-[var(--text-main,#FFFFFF)]'
                             }`}
                           >
@@ -302,12 +305,13 @@ export default function CommunicationHub({ academyId, academyName }) {
                   </div>
 
                   <div className="mb-4">
-                    <label className="text-[11px] font-medium text-[var(--text-main,#FFFFFF)] block mb-1.5">{t('comm.target', 'الفئة المستهدفة:')}</label>
-                    <CustomSelect
+                    <Select
+                      label={t('comm.target', 'الفئة المستهدفة:')}
                       options={targetAudienceOptions}
                       value={targetAudience}
                       onChange={setTargetAudience}
                       placeholder={t('comm.select_target', 'اختر الفئة')}
+                      dir={isRtl ? 'rtl' : 'ltr'}
                     />
                   </div>
 
@@ -392,7 +396,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                             key={tmpl.id}
                             type="button"
                             onClick={() => loadTemplateIntoForm(tmpl)}
-                            className={`w-full p-2.5 text-right rounded-xl border text-xs transition-all ${
+                            className={`w-full p-2.5 text-start rounded-xl border text-xs transition-all ${
                               selectedTemplate?.id === tmpl.id && !isCreatingNew
                                 ? 'bg-[var(--primary,#E07A00)]/10 border-[var(--primary,#E07A00)] text-[var(--primary,#E07A00)] font-bold'
                                 : 'bg-[var(--surface-input,#0A101D)] border-[var(--border-input,#1B2738)] text-[var(--text-sub,#94A3B8)] hover:border-[var(--primary,#E07A00)]/50'
@@ -431,27 +435,22 @@ export default function CommunicationHub({ academyId, academyName }) {
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                      <div>
-                        <label className="text-[11px] text-[var(--text-main,#FFFFFF)] block mb-1">{t('comm.event_trigger', 'حدث التفعيل الآلي:')}</label>
-                        <CustomSelect
-                          options={triggerEventOptions}
-                          value={templateEvent}
-                          onChange={setTemplateEvent}
-                          placeholder={t('comm.select_event', 'اختر الحدث')}
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[11px] text-[var(--text-main,#FFFFFF)] block mb-1 flex items-center gap-1">
-                          <Globe2 size={12} className="text-[var(--primary,#E07A00)]" />
-                          <span>{t('comm.msg_lang', 'لغة الرسالة:')}</span>
-                        </label>
-                        <CustomSelect
-                          options={languageOptions}
-                          value={templateLang}
-                          onChange={setTemplateLang}
-                          placeholder={t('comm.select_lang', 'اختر اللغة')}
-                        />
-                      </div>
+                      <Select
+                        label={t('comm.event_trigger', 'حدث التفعيل الآلي:')}
+                        options={triggerEventOptions}
+                        value={templateEvent}
+                        onChange={setTemplateEvent}
+                        placeholder={t('comm.select_event', 'اختر الحدث')}
+                        dir={isRtl ? 'rtl' : 'ltr'}
+                      />
+                      <Select
+                        label={t('comm.msg_lang', 'لغة الرسالة:')}
+                        options={languageOptions}
+                        value={templateLang}
+                        onChange={setTemplateLang}
+                        placeholder={t('comm.select_lang', 'اختر اللغة')}
+                        dir={isRtl ? 'rtl' : 'ltr'}
+                      />
                     </div>
 
                     <div className="mb-3">
@@ -495,7 +494,7 @@ export default function CommunicationHub({ academyId, academyName }) {
             </div>
 
             <div className="lg:col-span-5 xl:col-span-4 flex justify-center">
-              <LivePreview 
+              <LivePreview
                 isRtl={isRtl}
                 title={broadcastTitle}
                 templateTitle={templateTitle}
@@ -514,6 +513,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                 <span>{t('comm.logs_title', 'سجل مراسلات وإشعار الحلقات')}</span>
               </h2>
               <button
+                type="button"
                 onClick={fetchLogs}
                 className="p-1.5 text-[var(--text-sub,#94A3B8)] hover:text-[var(--text-main,#FFFFFF)] hover:bg-[var(--surface-input,#0A101D)] rounded-lg text-xs flex items-center gap-1 transition-colors"
               >
@@ -531,13 +531,13 @@ export default function CommunicationHub({ academyId, academyName }) {
               <p className="text-xs text-[var(--text-sub,#94A3B8)] text-center py-8">{t('comm.no_logs', 'لا توجد سجلات إرسال في الوقت الحالي')}</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs text-[var(--text-main,#FFFFFF)]">
+                <table className="w-full text-start text-xs text-[var(--text-main,#FFFFFF)]">
                   <thead>
                     <tr className="border-b border-[var(--border-card,rgba(255,255,255,0.08))] text-[var(--text-sub,#94A3B8)] text-[11px]">
-                      <th className="p-2.5">{t('comm.col_channel', 'القناة')}</th>
-                      <th className="p-2.5">{t('comm.col_status', 'الحالة')}</th>
-                      <th className="p-2.5">{t('comm.col_text', 'نص الرسالة')}</th>
-                      <th className="p-2.5">{t('comm.col_date', 'تاريخ الإرسال')}</th>
+                      <th className="p-2.5 text-start">{t('comm.col_channel', 'القناة')}</th>
+                      <th className="p-2.5 text-start">{t('comm.col_status', 'الحالة')}</th>
+                      <th className="p-2.5 text-start">{t('comm.col_text', 'نص الرسالة')}</th>
+                      <th className="p-2.5 text-start">{t('comm.col_date', 'تاريخ الإرسال')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-card,rgba(255,255,255,0.08))]">
