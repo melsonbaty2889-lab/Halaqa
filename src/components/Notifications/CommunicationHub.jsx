@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Send, Radio, FileText, Sparkles, Bell,
   Plus, Save, Loader2, History, RefreshCw,
-  MessageSquare, Mail, Sparkle
+  MessageSquare, Mail, Sparkle, AlertCircle
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Btn, Input } from '@/components/UI/UI';
@@ -36,11 +36,12 @@ export default function CommunicationHub({ academyId, academyName }) {
   const [templateName, setTemplateName] = useState('');
   const [templateTitle, setTemplateTitle] = useState('');
   const [templateEvent, setTemplateEvent] = useState('daily_report');
-  const [templateLang, setTemplateLang] = useState(currentLang.slice(0, 2));
+  const [templateLocale, setTemplateLocale] = useState(currentLang.slice(0, 2));
   const [templateBody, setTemplateBody] = useState('');
   const [templateChannels, setTemplateChannels] = useState(['whatsapp']);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
+  const [templateError, setTemplateError] = useState('');
 
   // حالات السجلات
   const [logs, setLogs] = useState([]);
@@ -74,12 +75,13 @@ export default function CommunicationHub({ academyId, academyName }) {
   ], []);
 
   const loadTemplateIntoForm = useCallback((tmpl) => {
+    setTemplateError('');
     setSelectedTemplate(tmpl);
     setIsCreatingNew(false);
     setTemplateName(tmpl.template_name || '');
     setTemplateTitle(tmpl.title || '');
     setTemplateEvent(tmpl.trigger_event || 'daily_report');
-    setTemplateLang(tmpl.language_code || currentLang.slice(0, 2));
+    setTemplateLocale(tmpl.locale_code || currentLang.slice(0, 2));
     setTemplateBody(tmpl.template_body || '');
     setTemplateChannels(tmpl.channels || ['whatsapp']);
   }, [currentLang]);
@@ -100,10 +102,11 @@ export default function CommunicationHub({ academyId, academyName }) {
       }
     } catch (err) {
       console.error('Error loading templates:', err);
+      setTemplateError(t('comm.load_tmpl_error', 'تعذر تحميل قوالب الرسائل.'));
     } finally {
       setLoadingTemplates(false);
     }
-  }, [academyId, selectedTemplate, isCreatingNew, loadTemplateIntoForm]);
+  }, [academyId, selectedTemplate, isCreatingNew, loadTemplateIntoForm, t]);
 
   const fetchLogs = useCallback(async () => {
     if (!academyId) return;
@@ -130,12 +133,13 @@ export default function CommunicationHub({ academyId, academyName }) {
   }, [activeTab, fetchTemplates, fetchLogs]);
 
   const handleNewTemplate = () => {
+    setTemplateError('');
     setSelectedTemplate(null);
     setIsCreatingNew(true);
     setTemplateName('');
     setTemplateTitle('');
     setTemplateEvent('daily_report');
-    setTemplateLang(currentLang.slice(0, 2));
+    setTemplateLocale(currentLang.slice(0, 2));
     setTemplateBody('');
     setTemplateChannels(['whatsapp']);
   };
@@ -143,32 +147,38 @@ export default function CommunicationHub({ academyId, academyName }) {
   const handleSaveTemplate = async () => {
     if (!templateName.trim() || !templateBody.trim() || !academyId) return;
     setSavingTemplate(true);
+    setTemplateError('');
     try {
       const payload = {
         academy_id: academyId,
         template_name: templateName.trim(),
         title: templateTitle.trim(),
         trigger_event: templateEvent,
-        language_code: templateLang,
+        locale_code: templateLocale,
         template_body: templateBody,
         channels: templateChannels,
         is_active: true,
         updated_at: new Date().toISOString()
       };
       if (selectedTemplate?.id) {
-        await supabase
+        const { error } = await supabase
           .from('notification_templates')
           .update(payload)
           .eq('id', selectedTemplate.id);
+        if (error) throw error;
       } else {
-        await supabase
+        const { error } = await supabase
           .from('notification_templates')
           .insert([payload]);
+        if (error) throw error;
       }
       setIsCreatingNew(false);
       await fetchTemplates();
     } catch (err) {
       console.error('Error saving template:', err);
+      setTemplateError(
+        err?.message || t('comm.save_tmpl_error', 'تعذر حفظ قالب الرسالة. يرجى المحاولة مرة أخرى.')
+      );
     } finally {
       setSavingTemplate(false);
     }
@@ -411,8 +421,8 @@ export default function CommunicationHub({ academyId, academyName }) {
                     <Select
                       label={t('comm.msg_lang', 'لغة الرسالة:')}
                       options={languageOptions}
-                      value={templateLang}
-                      onChange={setTemplateLang}
+                      value={templateLocale}
+                      onChange={setTemplateLocale}
                       placeholder={t('comm.select_lang', 'اختر اللغة')}
                       dir={isRtl ? 'rtl' : 'ltr'}
                     />
@@ -441,6 +451,15 @@ export default function CommunicationHub({ academyId, academyName }) {
                       className={textareaClass}
                     />
                   </div>
+                  {templateError && (
+                    <div
+                      role="alert"
+                      className="mb-3 p-2.5 rounded-xl border border-semantic-danger/30 bg-semantic-danger/10 text-semantic-danger text-xs font-semibold flex items-center gap-2"
+                    >
+                      <AlertCircle size={15} className="shrink-0" />
+                      <span>{templateError}</span>
+                    </div>
+                  )}
                   <Btn
                     variant="primary"
                     size="md"
