@@ -4,13 +4,6 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 
-const getPrimary = () => 'var(--color-action-primary)';
-const getBorder = () => 'var(--color-border-input)';
-const getTextTitle = () => 'var(--color-text-primary)';
-const getTextSub = () => 'var(--color-text-secondary)';
-const getCardBg = () => 'var(--color-surface-card)';
-const getOverlayBg = () => 'var(--color-surface-overlay, rgba(7, 11, 17, 0.8))';
-
 let activeModalsCount = 0;
 let originalBodyOverflow = '';
 let originalBodyTouchAction = '';
@@ -23,7 +16,7 @@ export const Modal = ({
   children,
   className = '',
   style = {},
-  closeOnBackdropClick = true
+  closeOnBackdropClick = true,
 }) => {
   const { t, i18n } = useTranslation();
   const titleId = useId();
@@ -55,9 +48,7 @@ export const Modal = ({
     activeModalsCount++;
 
     const focusTimeout = setTimeout(() => {
-      if (modalRef.current) {
-        modalRef.current.focus();
-      }
+      modalRef.current?.focus();
     }, 50);
 
     const handleKeyDown = (e) => {
@@ -89,11 +80,9 @@ export const Modal = ({
             e.preventDefault();
             lastElement.focus();
           }
-        } else {
-          if (document.activeElement === lastElement) {
-            e.preventDefault();
-            firstElement.focus();
-          }
+        } else if (document.activeElement === lastElement) {
+          e.preventDefault();
+          firstElement.focus();
         }
       }
     };
@@ -134,7 +123,6 @@ export const Modal = ({
   };
 
   const isRtl = i18n.dir ? i18n.dir() === 'rtl' : true;
-  const isCompactViewport = typeof window !== 'undefined' && window.innerWidth < 640;
 
   return createPortal(
     <div
@@ -142,67 +130,20 @@ export const Modal = ({
       aria-modal="true"
       aria-labelledby={title ? titleId : undefined}
       dir={isRtl ? 'rtl' : 'ltr'}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: getOverlayBg(),
-        backdropFilter: 'blur(6px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 9999,
-        padding: isCompactViewport ? '10px 8px' : '16px 12px',
-        touchAction: 'none'
-      }}
       onClick={handleBackdropClick}
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-semantic-bgPage/80 backdrop-blur-sm px-2 py-2.5 sm:px-3 sm:py-4 touch-none"
     >
       <div
         ref={modalRef}
         tabIndex={-1}
-        className={`ui-modal outline-none ${className}`}
-        style={{
-          background: getCardBg(),
-          border: `1px solid ${getBorder()}`,
-          borderRadius: isCompactViewport ? 14 : 18,
-          padding: isCompactViewport ? '14px 12px' : '20px 22px',
-          width: isCompactViewport ? '96vw' : 'min(95vw, 680px)',
-          maxHeight: isCompactViewport ? '92vh' : '88vh',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          overscrollBehavior: 'contain',
-          touchAction: 'pan-y',
-          boxSizing: 'border-box',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.6)',
-          textAlign: 'start',
-          color: getTextTitle(),
-          ...style
-        }}
+        style={style}
+        className={`ui-modal outline-none w-[96vw] sm:w-[min(95vw,680px)] max-h-[92vh] sm:max-h-[88vh] flex flex-col overflow-hidden overscroll-contain touch-pan-y box-border rounded-[14px] sm:rounded-[18px] p-3.5 sm:px-[22px] sm:py-[20px] bg-semantic-surfaceCard border border-semantic-borderInput shadow-main text-start text-semantic-textPrimary ${className}`}
       >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 8,
-            marginBottom: isCompactViewport ? 10 : 14,
-            flexShrink: 0,
-            paddingBottom: 8,
-            borderBottom: `1px solid ${getBorder()}`
-          }}
-        >
+        <div className="flex justify-between items-center gap-2 mb-2.5 sm:mb-3.5 shrink-0 pb-2 border-b border-semantic-borderInput">
           {title && (
             <h3
               id={titleId}
-              style={{
-                fontWeight: 700,
-                color: getPrimary(),
-                fontSize: isCompactViewport ? '0.98rem' : '1.15rem',
-                margin: 0,
-                lineHeight: 1.35,
-                flex: 1,
-                minWidth: 0
-              }}
+              className="font-bold text-semantic-actionPrimary text-base sm:text-lg m-0 leading-snug flex-1 min-w-0"
             >
               {title}
             </h3>
@@ -211,35 +152,13 @@ export const Modal = ({
             type="button"
             onClick={() => onCloseRef.current?.()}
             aria-label={t('common.close', 'إغلاق')}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: getTextSub(),
-              cursor: 'pointer',
-              padding: 4,
-              lineHeight: 1,
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: '6px',
-              flexShrink: 0
-            }}
+            className="bg-transparent border-0 text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer p-1 leading-none inline-flex items-center justify-center rounded-md shrink-0"
           >
             <X size={20} />
           </button>
         </div>
 
-        <div
-          style={{
-            flex: 1,
-            minHeight: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            overflowY: 'auto',
-            overscrollBehavior: 'contain',
-            paddingInlineEnd: isCompactViewport ? 2 : 6
-          }}
-        >
+        <div className="flex-1 min-h-0 flex flex-col overflow-y-auto overscroll-contain pe-0.5 sm:pe-1.5">
           {children}
         </div>
       </div>
