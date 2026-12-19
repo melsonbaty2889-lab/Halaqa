@@ -490,12 +490,21 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
     const unassignedLabel = t('halaqa.unassigned', 'غير معين');
     return halaqas.map(h => {
       const teacher = Array.isArray(teachers) ? teachers.find(t => t.id === h.teacher_id) : null;
+      const studentCount = Array.isArray(students)
+        ? students.filter(
+            (s) =>
+              s &&
+              s.halaqa_id === h.id &&
+              (!s.status || s.status === 'active' || s.status === 'Active')
+          ).length
+        : 0;
       return {
         ...h,
-        teacher_name: teacher ? formatLocalizedText(teacher.name, currentLang) : (h.teacher_name || unassignedLabel)
+        teacher_name: teacher ? formatLocalizedText(teacher.name, currentLang) : (h.teacher_name || unassignedLabel),
+        student_count: studentCount,
       };
     });
-  }, [halaqas, teachers, currentLang, t]);
+  }, [halaqas, teachers, students, currentLang, t]);
 
   const preloadedDashboardData = useMemo(() => {
     const rawAcademyName = academy?.name;
