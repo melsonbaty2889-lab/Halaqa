@@ -1,14 +1,14 @@
 import React from 'react';
 import Btn from './Btn';
 
-export default function LoadingButton({ 
-  children, 
-  isLoading = false, 
+export default function LoadingButton({
+  children,
+  isLoading = false,
   loading = false,
-  variant = 'primary', 
+  variant = 'primary',
   size = 'md',
   fullWidth = false,
-  ...restProps 
+  ...restProps
 }) {
   return (
     <Btn
