@@ -979,7 +979,8 @@
     "noExtraDetails": "لا توجد تفاصيل إضافية لهذا النشاط.",
     "onlyTechnicalFieldsChanged": "جميع الحقول المعدلة ذات طابع تقني داخلي",
     "simpleActivityTitle": "سجل الأنشطة العامة",
-    "systemUser": "النظام"
+    "systemUser": "النظام",
+    "unit": "نشاط"
   },
   "maxStudentsLabel": "الحد الأقصى للطلاب",
   "no_search_results": "لم يتم العثور على نتائج تطابق بحثك.",
