@@ -152,7 +152,7 @@ const CommunicationsAndReportsHub = ({ academyId, isRtl, students, countryCode }
         </button>
       </div>
       {activeSubTab === 'communications' ? (
-        <CommunicationHub currentAcademyId={academyId} isRtl={isRtl} />
+        <CommunicationHub academyId={academyId} isRtl={isRtl} />
       ) : (
         <Reports students={students} academyId={academyId} countryCode={countryCode} />
       )}
@@ -856,6 +856,8 @@ export default function MainApp({ session, userRole, trialDaysLeft, isTrial = tr
             isRtl={isRtl}
           />
         );
+      case 'communication':
+        return <CommunicationsAndReportsHub academyId={academyId} isRtl={isRtl} students={students} countryCode={countryCode} />;
       case 'communications-reports':
       case 'notifications_reports':
       case 'reports':
