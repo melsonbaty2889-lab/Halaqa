@@ -11,13 +11,14 @@ import { Btn, Input } from '@/components/UI/UI';
 import PageLayout from '@/components/UI/PageLayout';
 import { Select } from '@/components/UI/Select';
 import { UI } from '@/theme/styles';
+import { getSupportedLanguages } from '@/constants/languages';
+import { handleDatabaseError } from '@/utils/errorHandler';
 import { AVAILABLE_VARIABLES, PRESET_TEMPLATES } from '@/data/reportTemplates';
 import LivePreview from './LivePreview';
 
 export default function CommunicationHub({ academyId, academyName }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n.language || 'ar';
-  // دعم الاتجاه من اليمين لليسار للعربية والأوردو
   const isRtl = currentLang.startsWith('ar') || currentLang.startsWith('ur');
 
   const [activeTab, setActiveTab] = useState('broadcast');
@@ -27,7 +28,7 @@ export default function CommunicationHub({ academyId, academyName }) {
   const [targetAudience, setTargetAudience] = useState('all');
   const [broadcastTitle, setBroadcastTitle] = useState('');
   const [broadcastBody, setBroadcastBody] = useState('');
-  const [sendingBroadcast, setSendingBroadcast] = useState(false);
+  const [sendingBroadcast] = useState(false);
 
   // حالات القوالب
   const [templates, setTemplates] = useState([]);
@@ -47,7 +48,6 @@ export default function CommunicationHub({ academyId, academyName }) {
   const [logs, setLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
 
-  // خيارات الفئات المستهدفة المخصصة للحلقات والمراكز القرآنية
   const targetAudienceOptions = useMemo(() => [
     { value: 'all', label: t('comm.aud_all', 'جميع أولياء أمور وطلاب الحلقات') },
     { value: 'present_today', label: t('comm.aud_present', 'أولياء أمور الحاضرين في الحلقة اليوم') },
@@ -55,7 +55,6 @@ export default function CommunicationHub({ academyId, academyName }) {
     { value: 'huffaz', label: t('comm.aud_huffaz', 'خاتمو الأجزاء والقرآن الكريم') },
   ], [t]);
 
-  // أحداث المشغلات الخاصة بحلقات القرآن الكريم
   const triggerEventOptions = useMemo(() => [
     { value: 'daily_report', label: t('comm.evt_daily', 'تقرير إنجاز الحلقة (حفظ ومراجعة)') },
     { value: 'exam_reminder', label: t('comm.evt_exam', 'تذكير بموعد اختبار الجزء / السورة') },
@@ -64,15 +63,16 @@ export default function CommunicationHub({ academyId, academyName }) {
     { value: 'fee_notice', label: t('comm.evt_fee', 'إشعار كفالة / رسوم الحلقة') },
   ], [t]);
 
-  // اللغات العالمية الأكثر استخداماً في حلقات تحفيظ القرآن حول العالم
-  const languageOptions = useMemo(() => [
-    { value: 'ar', label: 'العربية (Arabic)' },
-    { value: 'en', label: 'English (الإنجليزية)' },
-    { value: 'fr', label: 'Français (الفرنسية)' },
-    { value: 'tr', label: 'Türkçe (التركية)' },
-    { value: 'ur', label: 'اردو (الأوردو)' },
-    { value: 'id', label: 'Bahasa Indonesia (الإندونيسية)' },
-  ], []);
+  // ربط اللغات بالملف المركزي languages.js
+  const languageOptions = useMemo(() => {
+    const langs = getSupportedLanguages(t) || [];
+    return langs.map((lang) => ({
+      value: lang.code,
+      label: lang.nativeName && lang.nativeName !== lang.name
+        ? `${lang.nativeName} (${lang.name})`
+        : lang.name,
+    }));
+  }, [t]);
 
   const loadTemplateIntoForm = useCallback((tmpl) => {
     setTemplateError('');
@@ -101,12 +101,11 @@ export default function CommunicationHub({ academyId, academyName }) {
         loadTemplateIntoForm(data[0]);
       }
     } catch (err) {
-      console.error('Error loading templates:', err);
-      setTemplateError(t('comm.load_tmpl_error', 'تعذر تحميل قوالب الرسائل.'));
+      setTemplateError(handleDatabaseError(err, 'fetch', currentLang));
     } finally {
       setLoadingTemplates(false);
     }
-  }, [academyId, selectedTemplate, isCreatingNew, loadTemplateIntoForm, t]);
+  }, [academyId, selectedTemplate, isCreatingNew, loadTemplateIntoForm, currentLang]);
 
   const fetchLogs = useCallback(async () => {
     if (!academyId) return;
@@ -148,6 +147,7 @@ export default function CommunicationHub({ academyId, academyName }) {
     if (!templateName.trim() || !templateBody.trim() || !academyId) return;
     setSavingTemplate(true);
     setTemplateError('');
+    const isUpdate = Boolean(selectedTemplate?.id);
     try {
       const payload = {
         academy_id: academyId,
@@ -160,7 +160,7 @@ export default function CommunicationHub({ academyId, academyName }) {
         is_active: true,
         updated_at: new Date().toISOString()
       };
-      if (selectedTemplate?.id) {
+      if (isUpdate) {
         const { error } = await supabase
           .from('notification_templates')
           .update(payload)
@@ -175,10 +175,7 @@ export default function CommunicationHub({ academyId, academyName }) {
       setIsCreatingNew(false);
       await fetchTemplates();
     } catch (err) {
-      console.error('Error saving template:', err);
-      setTemplateError(
-        err?.message || t('comm.save_tmpl_error', 'تعذر حفظ قالب الرسالة. يرجى المحاولة مرة أخرى.')
-      );
+      setTemplateError(handleDatabaseError(err, isUpdate ? 'update' : 'insert', currentLang));
     } finally {
       setSavingTemplate(false);
     }
@@ -190,20 +187,22 @@ export default function CommunicationHub({ academyId, academyName }) {
     );
   };
 
-  // معاينة نص الرسالة مع تعويض متحرّك مخصص للإنجاز القرآني
   const previewText = useMemo(() => {
-    let body = activeTab === 'broadcast' ? broadcastBody : templateBody;
-    if (!body) return t('comm.preview_empty', 'معاينة نص الرسالة القرآنية ستظهر هنا...');
+    const body = activeTab === 'broadcast' ? broadcastBody : templateBody;
+    if (!body) return t('comm.preview_empty', 'معاينة نص الرسالة ستظهر هنا...');
     return body
       .replace(/\{student_name\}|\{\{student_name\}\}/g, t('comm.var_student', '[اسم الطالب]'))
       .replace(/\{date\}|\{\{date\}\}/g, new Date().toLocaleDateString(currentLang))
-      .replace(/\{attendance_status\}|\{\{attendance_status\}\}/g, t('comm.var_attendance', '[حضور / غياب]'))
-      .replace(/\{new_memorization\}|\{\{new_memorization\}\}/g, t('comm.var_new', '[سورة البقرة: 1-15]'))
-      .replace(/\{review\}|\{\{review\}\}/g, t('comm.var_review', '[الجزء الأول]'))
-      .replace(/\{session_grade\}|\{\{session_grade\}\}/g, t('comm.var_grade', '[ممتاز  ممتاز]'));
+      .replace(/\{status\}|\{attendance_status\}|\{\{status\}\}|\{\{attendance_status\}\}/g, t('comm.var_attendance', '[حضور / غياب]'))
+      .replace(/\{memorization\}|\{new_memorization\}|\{\{memorization\}\}|\{\{new_memorization\}\}/g, t('comm.var_new', '[الحفظ الجديد]'))
+      .replace(/\{review\}|\{\{review\}\}/g, t('comm.var_review', '[المراجعة]'))
+      .replace(/\{rating\}|\{session_grade\}|\{\{rating\}\}|\{\{session_grade\}\}/g, t('comm.var_grade', '[التقييم]'))
+      .replace(/\{\{test_name\}\}/g, t('comm.var_test', '[اسم الاختبار]'))
+      .replace(/\{\{score\}\}/g, t('comm.var_score', '[الدرجة]'))
+      .replace(/\{\{notes\}\}/g, t('comm.var_notes', '[ملاحظات]'));
   }, [broadcastBody, templateBody, activeTab, currentLang, t]);
 
-  const currentAcademyDisplayName = academyName || t('comm.academy_default', 'مجمع الحلقة الذكية');
+  const currentAcademyDisplayName = academyName || t('comm.academy_default', 'الأكاديمية');
 
   const hubTabs = [
     { id: 'broadcast', label: t('comm.tab_broadcast', 'تعميم جماعي'), Icon: Send },
@@ -223,14 +222,13 @@ export default function CommunicationHub({ academyId, academyName }) {
 
   return (
     <PageLayout
-      title={t('comm.hub_title', 'مركز التواصل والمراسلات للحلقة الذكية')}
-      subtitle={`${t('comm.hub_sub', 'منظومة الإشعارات والتواصل الفوري مع أولياء الأمور والطلاب لـ')} ${currentAcademyDisplayName}`}
+      title={t('comm.hub_title', 'مركز التواصل والمراسلات')}
+      subtitle={`${t('comm.hub_sub', 'منظومة الإشعارات والتواصل الفوري لـ')} ${currentAcademyDisplayName}`}
       icon={Radio}
       hideToolbar
       isRtl={isRtl}
       t={t}
     >
-      {/* تابات الصفحة بنفس نمط تابات باقي الشاشات */}
       <div className="flex flex-wrap gap-1.5 p-1 rounded-xl border border-semantic-borderCard w-fit backdrop-blur-md bg-semantic-surfaceCard/60">
         {hubTabs.map(({ id, label, Icon }) => (
           <button
@@ -256,12 +254,10 @@ export default function CommunicationHub({ academyId, academyName }) {
               <div className={`${UI.card} p-4 sm:p-5`}>
                 <h2 className={`${sectionTitleClass} mb-4`}>
                   <Sparkles size={15} />
-                  <span>{t('comm.bcast_title', 'إرسال تعميم جديد لمجموعات الحلقات')}</span>
+                  <span>{t('comm.bcast_title', 'إرسال تعميم جديد')}</span>
                 </h2>
                 <div className="mb-4">
-                  <label className={labelClass}>
-                    {t('comm.channels', 'قنوات التوصيل المتاحة:')}
-                  </label>
+                  <label className={labelClass}>{t('comm.channels', 'قنوات التوصيل المتاحة:')}</label>
                   <div className="grid grid-cols-3 gap-2">
                     {channelOptions.map(ch => {
                       const active = selectedChannels.includes(ch.id);
@@ -296,7 +292,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                 <div className="mb-3">
                   <Input
                     type="text"
-                    placeholder={t('comm.subject_ph', 'عنوان الرسالة / الموضوع (مثال: موعد اختبار السلسلة)...')}
+                    placeholder={t('comm.subject_ph', 'عنوان الرسالة / الموضوع...')}
                     value={broadcastTitle}
                     onChange={(e) => setBroadcastTitle(e.target.value)}
                   />
@@ -304,28 +300,32 @@ export default function CommunicationHub({ academyId, academyName }) {
                 <div className="mb-3">
                   <div className="flex items-center gap-1.5 mb-1.5 text-[11px] font-semibold text-semantic-textSecondary">
                     <Sparkle size={12} className="text-semantic-actionPrimary" />
-                    <span>{t('comm.presets', 'قوالب وإشعارات قرآنية سريعة:')}</span>
+                    <span>{t('comm.presets', 'قوالب سريعة:')}</span>
                   </div>
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                    {(PRESET_TEMPLATES || []).map((preset, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => {
-                          setBroadcastTitle(preset.title);
-                          setBroadcastBody(preset.body);
-                        }}
-                        className="shrink-0 px-2.5 py-1 rounded-lg text-[11px] bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textPrimary hover:border-semantic-actionPrimary/50 hover:bg-semantic-actionPrimary/10 transition-colors cursor-pointer"
-                      >
-                        + {preset.title}
-                      </button>
-                    ))}
+                    {(PRESET_TEMPLATES || []).map((preset, idx) => {
+                      const presetTitle = isRtl ? (preset.nameAr || preset.title) : (preset.nameEn || preset.title);
+                      const presetBody = isRtl ? (preset.textAr || preset.body) : (preset.textEn || preset.body);
+                      return (
+                        <button
+                          key={preset.id || idx}
+                          type="button"
+                          onClick={() => {
+                            setBroadcastTitle(presetTitle || '');
+                            setBroadcastBody(presetBody || '');
+                          }}
+                          className="shrink-0 px-2.5 py-1 rounded-lg text-[11px] bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textPrimary hover:border-semantic-actionPrimary/50 hover:bg-semantic-actionPrimary/10 transition-colors cursor-pointer"
+                        >
+                          + {presetTitle}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
                 <div className="mb-4">
                   <textarea
                     rows={5}
-                    placeholder={t('comm.body_ph', 'اكتب نص الرسالة لولي أمر الطالب / الطالب مع إمكانية استخدام المتغيرات...')}
+                    placeholder={t('comm.body_ph', 'اكتب نص الرسالة مع إمكانية استخدام المتغيرات...')}
                     value={broadcastBody}
                     onChange={(e) => setBroadcastBody(e.target.value)}
                     className={textareaClass}
@@ -347,9 +347,7 @@ export default function CommunicationHub({ academyId, academyName }) {
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                 <div className={`${UI.card} p-3 md:col-span-4`}>
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="text-xs font-bold text-semantic-textPrimary">
-                      {t('comm.tmpl_list', 'قوالب مجمع الحلقات')}
-                    </span>
+                    <span className="text-xs font-bold text-semantic-textPrimary">{t('comm.tmpl_list', 'قوالب الرسائل')}</span>
                     <button
                       type="button"
                       onClick={handleNewTemplate}
@@ -364,9 +362,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                       <Loader2 size={16} className="animate-spin mx-auto mb-1" />
                     </div>
                   ) : templates.length === 0 && !isCreatingNew ? (
-                    <div className="text-center py-6 text-[11px] text-semantic-textSecondary">
-                      {t('comm.no_tmpl', 'لا توجد قوالب محفوظة')}
-                    </div>
+                    <div className="text-center py-6 text-[11px] text-semantic-textSecondary">{t('comm.no_tmpl', 'لا توجد قوالب محفوظة')}</div>
                   ) : (
                     <div className="flex flex-col gap-1.5">
                       {templates.map(tmpl => (
@@ -403,7 +399,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                       <label className={labelClass}>{t('comm.tmpl_title', 'عنوان الرسالة الظاهر:')}</label>
                       <Input
                         type="text"
-                        placeholder={t('comm.tmpl_title_ph', 'مثال: إنجاز الطالب اليومي في الحلقة')}
+                        placeholder={t('comm.tmpl_title_ph', 'مثال: إنجاز الطالب اليومي')}
                         value={templateTitle}
                         onChange={(e) => setTemplateTitle(e.target.value)}
                       />
@@ -428,24 +424,27 @@ export default function CommunicationHub({ academyId, academyName }) {
                     />
                   </div>
                   <div className="mb-3">
-                    <label className={labelClass}>{t('comm.vars', 'إدراج متغيرات الحلقة القرآنية الآلية:')}</label>
+                    <label className={labelClass}>{t('comm.vars', 'إدراج متغيرات آلية:')}</label>
                     <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                      {(AVAILABLE_VARIABLES || []).map((v, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => setTemplateBody(prev => prev + ' ' + v.code)}
-                          className="shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-mono bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary hover:bg-semantic-actionPrimary/10 transition-colors cursor-pointer"
-                        >
-                          + {isRtl ? v.labelAr : v.labelEn}
-                        </button>
-                      ))}
+                      {(AVAILABLE_VARIABLES || []).map((v, i) => {
+                        const varCode = v.key || v.code || '';
+                        return (
+                          <button
+                            key={varCode || i}
+                            type="button"
+                            onClick={() => setTemplateBody(prev => `${prev}${prev ? ' ' : ''}${varCode}`)}
+                            className="shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-mono bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary hover:bg-semantic-actionPrimary/10 transition-colors cursor-pointer"
+                          >
+                            + {isRtl ? v.labelAr : v.labelEn}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                   <div className="mb-4">
                     <textarea
                       rows={5}
-                      placeholder={t('comm.tmpl_body_ph', 'نص القالب مع المتغيرات مثل {student_name} و {new_memorization}...')}
+                      placeholder={t('comm.tmpl_body_ph', 'نص القالب مع المتغيرات مثل {{student_name}}...')}
                       value={templateBody}
                       onChange={(e) => setTemplateBody(e.target.value)}
                       className={textareaClass}
@@ -494,7 +493,7 @@ export default function CommunicationHub({ academyId, academyName }) {
               <span className="p-1.5 rounded-lg bg-semantic-actionPrimary/10 text-semantic-actionPrimary flex items-center justify-center">
                 <History size={15} />
               </span>
-              <span>{t('comm.logs_title', 'سجل مراسلات وإشعار الحلقات')}</span>
+              <span>{t('comm.logs_title', 'سجل المراسلات والإشعارات')}</span>
             </h2>
             <button
               type="button"
@@ -514,9 +513,7 @@ export default function CommunicationHub({ academyId, academyName }) {
           ) : logs.length === 0 ? (
             <div className="text-center py-10 rounded-xl border border-dashed border-semantic-borderInput bg-semantic-surfaceInput/40">
               <History className="w-10 h-10 mx-auto mb-2 text-semantic-textSecondary opacity-60" />
-              <p className="text-xs font-medium text-semantic-textSecondary">
-                {t('comm.no_logs', 'لا توجد سجلات إرسال في الوقت الحالي')}
-              </p>
+              <p className="text-xs font-medium text-semantic-textSecondary">{t('comm.no_logs', 'لا توجد سجلات إرسال في الوقت الحالي')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-semantic-borderCard">
