@@ -993,8 +993,11 @@
   "notifications": {
     "all": "الكل",
     "clearAll": "حذف الكل",
+    "countLabel": "إشعار",
     "empty": "لا توجد إشعارات جديدة",
     "markAllRead": "تحديد الكل كمقروء",
+    "markAllShort": "قراءة الكل",
+    "markRead": "تعليم مقروء",
     "new": "جديد",
     "title": "التنبيهات",
     "unread": "غير مقروء"
