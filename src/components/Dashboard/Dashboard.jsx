@@ -248,14 +248,14 @@ export default function Dashboard({
       <StatsOverview stats={stats} userRole={cleanRole} t={t} />
 
       <section className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
-      <TopPerformersCard topPerformers={stats.topPerformers} setActiveTab={setActiveTab} t={t} safeText={safeText} />
-      <AtRiskStudentsCard
-        atRiskStudents={stats.atRiskStudents}
-        lastSessionDate={stats.lastSessionDate}
-        setActiveTab={setActiveTab}
-        t={t}
-        safeText={safeText}
-      />
+        <TopPerformersCard topPerformers={stats.topPerformers} setActiveTab={setActiveTab} t={t} safeText={safeText} />
+        <AtRiskStudentsCard
+          atRiskStudents={stats.atRiskStudents}
+          lastSessionDate={stats.lastSessionDate}
+          setActiveTab={setActiveTab}
+          t={t}
+          safeText={safeText}
+        />
       </section>
 
       <ActiveHalaqasSection
