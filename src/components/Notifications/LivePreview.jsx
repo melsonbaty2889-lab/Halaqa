@@ -6,22 +6,24 @@ export default function LivePreview({
   isRtl,
   title,
   templateTitle,
-  currentAcademyDisplayName = 'ح',
-  previewText
+  currentAcademyDisplayName = 'A',
+  previewText,
+  channelLabel
 }) {
-  const displayChar = (currentAcademyDisplayName && currentAcademyDisplayName.trim())
-    ? currentAcademyDisplayName.trim().charAt(0)
-    : 'ح';
+  const cleanName = (currentAcademyDisplayName || '').trim();
+  const displayChar = cleanName ? cleanName.charAt(0).toUpperCase() : 'A';
+  const statusBadge = isRtl ? 'مشفّر' : 'Encrypted';
+  const liveLabel = isRtl ? 'الآن • معاينة مباشرة' : 'Now • Live Preview';
+  const headerLabel = isRtl ? 'معاينة الرسالة لدى المستلم' : 'Recipient Screen Preview';
 
   return (
     <div className="w-full max-w-[320px] rounded-2xl overflow-hidden bg-semantic-surfaceCard border border-semantic-borderCard shadow-main">
-      {/* شريط علوي بلون الإجراء الأساسي بدل الحدود السميكة */}
       <div className="h-1 bg-semantic-actionPrimary" />
       <div className="p-4 flex flex-col items-center">
         <div className="w-12 h-1 rounded-full mb-4 bg-semantic-borderInput" />
         <div className="text-[11px] font-bold mb-3 flex items-center gap-1.5 text-semantic-textPrimary">
           <MessageSquare size={13} className="text-semantic-success" />
-          <span>{isRtl ? 'معاينة الرسالة لدى ولي الأمر' : 'Parent Screen Preview'}</span>
+          <span>{headerLabel}</span>
         </div>
         <div className="w-full rounded-xl p-3.5 min-h-[280px] flex flex-col justify-between bg-semantic-surfaceInput border border-semantic-borderInput">
           <div>
@@ -34,7 +36,7 @@ export default function LivePreview({
                   {title || templateTitle || currentAcademyDisplayName}
                 </div>
                 <div className="text-[9px] text-semantic-textSecondary">
-                  {isRtl ? 'الآن • رسالة مباشرة' : 'Now • Direct Message'}
+                  {channelLabel ? `${channelLabel} • ${liveLabel}` : liveLabel}
                 </div>
               </div>
             </div>
@@ -44,7 +46,7 @@ export default function LivePreview({
           </div>
           <div className="mt-4 pt-2 border-t border-semantic-borderInput flex items-center justify-between text-[9px] text-semantic-textSecondary">
             <span className="truncate">{currentAcademyDisplayName}</span>
-            <span className="font-bold tracking-wider text-semantic-success">Encrypted</span>
+            <span className="font-bold tracking-wider text-semantic-success">{statusBadge}</span>
           </div>
         </div>
       </div>
