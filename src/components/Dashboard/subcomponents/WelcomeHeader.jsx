@@ -1,9 +1,11 @@
 import React from 'react';
-import { UI } from '@/theme/styles';
+import { LayoutDashboard } from 'lucide-react';
+import { PageLayout } from '@/components/UI';
 import { ROLES, sanitizeRole } from '@/constants/roles';
 
 export const WelcomeHeader = ({ displayName, userRole, t }) => {
   const cleanRole = sanitizeRole(userRole);
+  const translate = typeof t === 'function' ? t : (key, fallback) => fallback || key;
 
   const roleConfig = {
     [ROLES.SUPER_ADMIN]: {
@@ -33,23 +35,16 @@ export const WelcomeHeader = ({ displayName, userRole, t }) => {
   };
 
   const currentRole = roleConfig[cleanRole] || roleConfig[ROLES.ADMIN];
+  const welcomePrefix = translate('dashboard.welcome', 'أهلاً بك،');
+  const titleText = displayName ? `${welcomePrefix} ${displayName}` : welcomePrefix;
 
   return (
-    <header className={`${UI.card} p-3 sm:p-4 w-full flex flex-col justify-center gap-1 min-w-0`}>
-      {/* الترحيب والاسم مجتمعان في سطر واحد بدون UI.title */}
-      <h1 className="text-sm sm:text-base font-bold m-0 p-0 leading-tight inline-flex items-center gap-1.5 flex-wrap min-w-0">
-        <span className="text-semantic-textSecondary shrink-0">
-          {t('dashboard.welcome', 'أهلاً بك،')}
-        </span>
-        <span className="text-semantic-actionPrimary font-extrabold truncate max-w-full">
-          {displayName}
-        </span>
-      </h1>
-
-      {/* النص الوصفي تحت الاسم مباشرة */}
-      <p className="text-xs m-0 leading-relaxed text-semantic-textSecondary opacity-80 font-normal">
-        {t(currentRole.subtitleKey, currentRole.defaultSubtitle)}
-      </p>
-    </header>
+    <PageLayout
+      title={titleText}
+      subtitle={translate(currentRole.subtitleKey, currentRole.defaultSubtitle)}
+      icon={LayoutDashboard}
+      hideToolbar
+      t={translate}
+    />
   );
 };
