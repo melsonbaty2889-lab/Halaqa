@@ -21,6 +21,34 @@ const CreateAcademy = lazy(() => import('@/components/Auth/CreateAcademy'));
 const AdminDashboard = lazy(() => import('@/components/SuperAdmin/AdminDashboard'));
 const SubscriptionPage = lazy(() => import('@/components/SaaS/SubscriptionPage'));
 
+const KNOWN_TABS = new Set([
+  'dashboard', 'students', 'student-profile', 'students-management',
+  'teachers', 'halaqas', 'active-halaqas', 'classes', 'attendance',
+  'exams', 'payments', 'finance', 'subscriptions', 'upgrade',
+  'settings', 'realtime-audit', 'audit_logs', 'activity-logs', 'activity_logs',
+  'parents', 'parents-guardians', 'parents-management',
+  'gamification', 'gamification-streaks', 'achievements', 'rewards', 'streaks', 'badges',
+  'interactive_quran', 'curriculum', 'curricula', 'curricula-islamic-studies', 'curricula_islamic_studies',
+  'documents', 'student-documents', 'documents-files',
+  'communication', 'communications-reports', 'notifications_reports', 'reports',
+  'referrals', 'affiliate-rewards',
+]);
+
+const resolveRouteTab = (pathname = '') => {
+  const segments = pathname.split('/').filter(Boolean);
+  if (segments.length === 0) return null;
+  if (segments[0] === 'dashboard' && segments[1] && KNOWN_TABS.has(segments[1])) {
+    return segments[1];
+  }
+  if (segments[1] && KNOWN_TABS.has(segments[1])) {
+    return segments[1];
+  }
+  if (KNOWN_TABS.has(segments[0])) {
+    return segments[0];
+  }
+  return null;
+};
+
 const FullPageLoader = ({ label }) => {
   return (
     <div className="bg-transparent min-h-screen flex flex-col items-center justify-center text-semantic-actionPrimary gap-3 font-cairo">
@@ -132,6 +160,8 @@ export default function MainContent() {
 
   const isSuperAdminViewingAcademy =
     appState === 'SUPER_ADMIN' && Boolean(isImpersonatingAcademy && academy?.id);
+
+  const routeTab = resolveRouteTab(location.pathname);
 
   return (
     <Suspense
@@ -284,6 +314,7 @@ export default function MainContent() {
               <MainApp
                 session={user ? { user } : null}
                 userRole={ROLES.SUPER_ADMIN}
+                routeTab={routeTab}
                 onLogout={logout}
               />
             </ProtectedRoute>
@@ -342,6 +373,7 @@ export default function MainContent() {
                       <MainApp
                         session={user ? { user } : null}
                         userRole={(activeRole || ROLES.STUDENT).toString().toLowerCase().trim()}
+                        routeTab={routeTab}
                         onLogout={logout}
                       />
                     </ProtectedRoute>
@@ -356,6 +388,7 @@ export default function MainContent() {
                       <MainApp
                         session={user ? { user } : null}
                         userRole={(activeRole || ROLES.STUDENT).toString().toLowerCase().trim()}
+                        routeTab={routeTab}
                         onLogout={logout}
                       />
                     </ProtectedRoute>
