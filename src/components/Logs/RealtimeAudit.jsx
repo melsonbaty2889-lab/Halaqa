@@ -3,7 +3,6 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ShieldAlert,
-  Search,
   RefreshCw,
   Code2,
   ChevronDown,
@@ -19,9 +18,9 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import CustomDatePicker from '@/components/UI/CustomDatePicker';
+import { PageLayout } from '@/components/UI';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
-import { UI } from '@/theme/styles';
 
 import { SUPPORTED_LANGS } from './logs.config';
 import OperationBadge from './OperationBadge';
@@ -445,11 +444,169 @@ export default function RealtimeAudit({ session, userRole }) {
     };
   }, []);
 
+  const hasActiveFilters = Boolean(
+    searchTerm.trim() ||
+      selectedOperation !== 'ALL' ||
+      selectedUser !== 'ALL' ||
+      (startDate && endDate)
+  );
+
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setSelectedOperation('ALL');
+    setSelectedUser('ALL');
+    setDateRange([null, null]);
+  };
+
+  const statsGrid = (
+    <div className="grid grid-cols-3 gap-2">
+      <button
+        type="button"
+        onClick={() => setSelectedOperation('ALL')}
+        className={`p-2.5 sm:p-3 rounded-xl border text-start transition-all cursor-pointer ${
+          selectedOperation === 'ALL'
+            ? 'bg-semantic-surfaceCard border-semantic-actionPrimary shadow-[0_0_12px_var(--color-action-primary-glow)]'
+            : 'bg-semantic-surfaceCard border-semantic-borderCard'
+        }`}
+      >
+        <span className="text-[10px] sm:text-xs text-semantic-textSecondary block truncate">
+          {safeTranslate('logs.todayTotal', 'إجمالي اليوم')}
+        </span>
+        <span className="text-sm sm:text-xl font-black text-semantic-textPrimary">
+          {stats.todayTotal}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setSelectedOperation('UPDATE')}
+        className={`p-2.5 sm:p-3 rounded-xl border text-start transition-all cursor-pointer ${
+          selectedOperation === 'UPDATE' || selectedOperation === 'INSERT'
+            ? 'bg-semantic-surfaceCard border-semantic-actionPrimary shadow-[0_0_12px_var(--color-action-primary-glow)]'
+            : 'bg-semantic-surfaceCard border-semantic-borderCard'
+        }`}
+      >
+        <span className="text-[10px] sm:text-xs text-semantic-textSecondary block truncate">
+          {safeTranslate('logs.todayModifications', 'تعديلات اليوم')}
+        </span>
+        <span className="text-sm sm:text-xl font-black text-semantic-textPrimary">
+          {stats.inserts + stats.updates}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setSelectedOperation('DELETE')}
+        className={`p-2.5 sm:p-3 rounded-xl border text-start transition-all cursor-pointer ${
+          selectedOperation === 'DELETE'
+            ? 'bg-semantic-surfaceCard border-semantic-danger/50 shadow-[0_0_12px_var(--color-danger-bg)]'
+            : 'bg-semantic-surfaceCard border-semantic-borderCard'
+        }`}
+      >
+        <span className="text-[10px] sm:text-xs text-semantic-textSecondary block truncate">
+          {safeTranslate('logs.todayDeletes', 'حذف اليوم')}
+        </span>
+        <span className="text-sm sm:text-xl font-black text-semantic-danger">
+          {stats.deletes}
+        </span>
+      </button>
+    </div>
+  );
+
+  const filtersChildren = (
+    <div className="space-y-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="relative flex items-center">
+          <Users
+            size={14}
+            className={`absolute ${
+              isRtl ? 'right-3' : 'left-3'
+            } text-semantic-textSecondary pointer-events-none`}
+          />
+          <select
+            value={selectedUser}
+            onChange={(e) => setSelectedUser(e.target.value)}
+            className={`w-full bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl py-2 text-xs text-semantic-textPrimary focus:outline-none appearance-none cursor-pointer ${
+              isRtl ? 'pr-9 pl-7' : 'pl-9 pr-7'
+            }`}
+          >
+            <option value="ALL">
+              {safeTranslate('logs.allUsers', 'جميع المشرفين')} ({uniqueUsers.length})
+            </option>
+            {uniqueUsers.map((u) => (
+              <option key={String(u.id)} value={String(u.id)}>
+                {String(u.name)}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            size={13}
+            className={`absolute ${
+              isRtl ? 'left-3' : 'right-3'
+            } text-semantic-textSecondary pointer-events-none`}
+          />
+        </div>
+
+        <div className="relative z-30">
+          <CustomDatePicker
+            selectsRange={true}
+            startDate={startDate}
+            endDate={endDate}
+            onChange={(update) => setDateRange(update)}
+            placeholderText={safeTranslate('logs.dateRangePlaceholder', 'اختر نطاق التاريخ...')}
+            isArabic={isRtl}
+            className="w-full bg-semantic-surfaceInput border border-semantic-borderInput text-xs text-semantic-textPrimary rounded-xl py-2 px-3 focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-1.5 overflow-x-auto scrollbar-none pt-1">
+        <div className="flex items-center gap-1.5">
+          {[
+            { id: 'ALL', label: safeTranslate('logs.allOps', 'الكل') },
+            { id: 'INSERT', label: safeTranslate('logs.insertOp', 'إضافة') },
+            { id: 'UPDATE', label: safeTranslate('logs.updateOp', 'تعديل') },
+            { id: 'DELETE', label: safeTranslate('logs.deleteOp', 'حذف') }
+          ].map((op) => (
+            <button
+              key={op.id}
+              type="button"
+              onClick={() => setSelectedOperation(op.id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                selectedOperation === op.id
+                  ? 'bg-semantic-actionPrimary text-semantic-textPrimary font-bold shadow-[0_0_10px_var(--color-action-primary-glow)]'
+                  : 'bg-semantic-surfaceInput text-semantic-textSecondary border border-semantic-borderInput hover:text-semantic-textPrimary'
+              }`}
+            >
+              {op.label}
+            </button>
+          ))}
+        </div>
+
+        {!isAdvancedMode && (
+          <button
+            type="button"
+            onClick={() => setOnlyChanged(!onlyChanged)}
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
+              onlyChanged
+                ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/30'
+                : 'bg-semantic-surfaceInput text-semantic-textSecondary border border-semantic-borderInput'
+            }`}
+          >
+            <Filter size={12} />
+            <span>
+              {onlyChanged
+                ? safeTranslate('logs.hideUnchanged', 'الحقول المعدلة فقط')
+                : safeTranslate('logs.showUnchanged', 'جميع الحقول')}
+            </span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
   return (
-    <div
-      dir={isRtl ? 'rtl' : 'ltr'}
-      className="min-h-screen p-2.5 sm:p-6 bg-transparent text-semantic-textPrimary select-none relative space-y-3 sm:space-y-4"
-    >
+    <div className="min-h-screen p-2.5 sm:p-6 bg-transparent text-semantic-textPrimary relative space-y-3 sm:space-y-4">
       {toast && (
         <div
           className={`fixed bottom-4 left-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-2xl bg-semantic-surfaceCard border text-xs font-medium text-semantic-textPrimary backdrop-blur-md ${
@@ -468,369 +625,193 @@ export default function RealtimeAudit({ session, userRole }) {
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex flex-col gap-3 pb-3 border-b border-semantic-borderCard">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/20 shadow-[0_0_12px_var(--color-action-primary-glow)]">
-              <ShieldAlert size={20} />
-            </div>
-            <div>
-              <h1 className={UI.title}>
-                {safeTranslate('logs.title', 'سجل العمليات المباشر')}
-              </h1>
-              <p className={`${UI.subtitle} text-[11px] hidden sm:block`}>
-                {safeTranslate('logs.subtitle', 'متابعة التغييرات في الأكاديمية لحظة بلحظة')}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 sm:gap-2">
+      <PageLayout
+        title={safeTranslate('logs.title', 'سجل العمليات المباشر')}
+        subtitle={safeTranslate('logs.subtitle', 'متابعة التغييرات في الأكاديمية لحظة بلحظة')}
+        icon={ShieldAlert}
+        actionButtonText={safeTranslate('common.refresh', 'تحديث')}
+        onActionButtonClick={fetchAuditLogs}
+        statsGrid={statsGrid}
+        searchQuery={searchTerm}
+        onSearchChange={setSearchTerm}
+        searchPlaceholder={safeTranslate(
+          'logs.searchPlaceholder',
+          'بحث باسم القسم، الطالب، أو المشرف...'
+        )}
+        filtersChildren={filtersChildren}
+        totalCount={logs.length}
+        filteredCount={filteredLogs.length}
+        hasActiveFilters={hasActiveFilters}
+        onResetFilters={handleResetFilters}
+        onRefresh={fetchAuditLogs}
+        countUnitText={safeTranslate('logs.unit', 'سجل')}
+        isLoading={loading}
+        isRtl={isRtl}
+        t={safeTranslate}
+      >
+        <div className="space-y-3">
+          {/* View Switcher */}
+          <div className="grid grid-cols-2 gap-1 bg-semantic-surfaceCard p-1 rounded-xl border border-semantic-borderCard backdrop-blur-md">
             <button
               type="button"
-              onClick={fetchAuditLogs}
-              aria-label={safeTranslate('common.refresh', 'تحديث')}
-              title={safeTranslate('common.refresh', 'تحديث')}
-              className="p-2 rounded-xl bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary transition-all cursor-pointer"
+              onClick={() => setIsAdvancedMode(false)}
+              className={`py-1.5 sm:py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                !isAdvancedMode
+                  ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-[0_0_12px_var(--color-action-primary-glow)]'
+                  : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
+              }`}
             >
-              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+              <Sparkles size={14} />
+              <span>{safeTranslate('logs.managerMode', 'وضع المدير (مبسط)')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAdvancedMode(true)}
+              className={`py-1.5 sm:py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                isAdvancedMode
+                  ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-[0_0_12px_var(--color-action-primary-glow)]'
+                  : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
+              }`}
+            >
+              <Code size={14} />
+              <span>{safeTranslate('logs.developerMode', 'وضع المطور (متقدم)')}</span>
             </button>
           </div>
-        </div>
 
-        {/* View Switcher */}
-        <div className="grid grid-cols-2 gap-1 bg-semantic-surfaceCard p-1 rounded-xl border border-semantic-borderCard backdrop-blur-md">
-          <button
-            type="button"
-            onClick={() => setIsAdvancedMode(false)}
-            className={`py-1.5 sm:py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              !isAdvancedMode
-                ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-[0_0_12px_var(--color-action-primary-glow)]'
-                : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-            }`}
-          >
-            <Sparkles size={14} />
-            <span>{safeTranslate('logs.managerMode', 'وضع المدير (مبسط)')}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsAdvancedMode(true)}
-            className={`py-1.5 sm:py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-              isAdvancedMode
-                ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-[0_0_12px_var(--color-action-primary-glow)]'
-                : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-            }`}
-          >
-            <Code size={14} />
-            <span>{safeTranslate('logs.developerMode', 'وضع المطور (متقدم)')}</span>
-          </button>
-        </div>
-      </div>
+          {/* Feed Area */}
+          <div className="space-y-2 relative z-10">
+            {paginatedLogs.length === 0 ? (
+              <div className="p-8 text-center text-xs text-semantic-textSecondary bg-semantic-surfaceCard rounded-xl border border-dashed border-semantic-borderCard">
+                {safeTranslate('logs.noLogs', 'لا توجد سجلات تطابق خيارات البحث الحالية')}
+              </div>
+            ) : (
+              paginatedLogs.map((log) => {
+                const isExpanded = expandedLogId === log.id;
+                const showRaw = Boolean(showRawJsonMap[log.id]);
+                const normalizedRow = normalizedLogForDiff(log);
 
-      {/* Stats Section */}
-      <div className="grid grid-cols-3 gap-2">
-        <button
-          type="button"
-          onClick={() => setSelectedOperation('ALL')}
-          className={`p-2.5 sm:p-3 rounded-xl border text-start transition-all cursor-pointer ${
-            selectedOperation === 'ALL'
-              ? 'bg-semantic-surfaceCard border-semantic-actionPrimary shadow-[0_0_12px_var(--color-action-primary-glow)]'
-              : 'bg-semantic-surfaceCard border-semantic-borderCard'
-          }`}
-        >
-          <span className="text-[10px] sm:text-xs text-semantic-textSecondary block truncate">
-            {safeTranslate('logs.todayTotal', 'إجمالي اليوم')}
-          </span>
-          <span className="text-sm sm:text-xl font-black text-semantic-textPrimary">
-            {stats.todayTotal}
-          </span>
-        </button>
+                return (
+                  <div
+                    key={log.id}
+                    className="rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard overflow-hidden shadow-sm backdrop-blur-md"
+                  >
+                    <div
+                      onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
+                      className="p-3 sm:p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-semantic-surfaceInput/50 transition-colors"
+                    >
+                      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <OperationBadge operation={log.operation} t={t} />
+                        <div className="truncate">
+                          <div className="text-xs sm:text-sm text-semantic-textPrimary truncate">
+                            {formatHumanActionSentence(log)}
+                          </div>
+                          <div className="flex items-center gap-2 text-[10px] sm:text-xs text-semantic-textSecondary mt-0.5">
+                            <span className="font-mono">
+                              {log.created_at
+                                ? new Date(log.created_at).toLocaleTimeString(currentLang, {
+                                    hour: '2-digit',
+                                    minute: '2-digit'
+                                  })
+                                : ''}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
 
-        <button
-          type="button"
-          onClick={() => setSelectedOperation('UPDATE')}
-          className={`p-2.5 sm:p-3 rounded-xl border text-start transition-all cursor-pointer ${
-            selectedOperation === 'UPDATE' || selectedOperation === 'INSERT'
-              ? 'bg-semantic-surfaceCard border-semantic-actionPrimary shadow-[0_0_12px_var(--color-action-primary-glow)]'
-              : 'bg-semantic-surfaceCard border-semantic-borderCard'
-          }`}
-        >
-          <span className="text-[10px] sm:text-xs text-semantic-textSecondary block truncate">
-            {safeTranslate('logs.todayModifications', 'تعديلات اليوم')}
-          </span>
-          <span className="text-sm sm:text-xl font-black text-semantic-textPrimary">
-            {stats.inserts + stats.updates}
-          </span>
-        </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isExpanded ? (
+                          <ChevronUp size={18} className="text-semantic-textSecondary" />
+                        ) : (
+                          <ChevronDown size={18} className="text-semantic-textSecondary" />
+                        )}
+                      </div>
+                    </div>
 
-        <button
-          type="button"
-          onClick={() => setSelectedOperation('DELETE')}
-          className={`p-2.5 sm:p-3 rounded-xl border text-start transition-all cursor-pointer ${
-            selectedOperation === 'DELETE'
-              ? 'bg-semantic-surfaceCard border-semantic-danger/50 shadow-[0_0_12px_var(--color-danger-bg)]'
-              : 'bg-semantic-surfaceCard border-semantic-borderCard'
-          }`}
-        >
-          <span className="text-[10px] sm:text-xs text-semantic-textSecondary block truncate">
-            {safeTranslate('logs.todayDeletes', 'حذف اليوم')}
-          </span>
-          <span className="text-sm sm:text-xl font-black text-semantic-danger">
-            {stats.deletes}
-          </span>
-        </button>
-      </div>
+                    {isExpanded && (
+                      <div className="p-3.5 border-t border-semantic-borderCard bg-semantic-surfaceInput space-y-3">
+                        <div className="flex items-center justify-between border-b border-semantic-borderCard pb-2 gap-2 flex-wrap">
+                          <span className="text-[10px] text-semantic-textSecondary font-mono">
+                            ID: #{log.id}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setShowRawJsonMap((prev) => ({ ...prev, [log.id]: !prev[log.id] }));
+                            }}
+                            className="text-[10px] font-bold text-semantic-textSecondary hover:text-semantic-textPrimary flex items-center gap-1 bg-semantic-surfaceCard px-2 py-1 rounded-lg border border-semantic-borderCard cursor-pointer"
+                          >
+                            <Code2 size={12} />
+                            <span>
+                              {showRaw
+                                ? safeTranslate('logs.showFormatted', 'عرض التنسيق المنسق')
+                                : safeTranslate('logs.showRaw', 'عرض JSON الخام')}
+                            </span>
+                          </button>
+                        </div>
 
-      {/* Filters Bar */}
-      <div className="p-3 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard backdrop-blur-md space-y-2.5 relative z-20">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div className="relative flex items-center">
-            <Search
-              size={14}
-              className={`absolute ${
-                isRtl ? 'right-3' : 'left-3'
-              } text-semantic-textSecondary pointer-events-none`}
-            />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={safeTranslate(
-                'logs.searchPlaceholder',
-                'بحث باسم القسم، الطالب، أو المشرف...'
-              )}
-              className={`w-full bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl py-2 text-xs text-semantic-textPrimary placeholder:text-semantic-textSecondary focus:outline-none focus:border-semantic-actionPrimary ${
-                isRtl ? 'pr-9 pl-3' : 'pl-9 pr-3'
-              }`}
-            />
+                        {showRaw ? (
+                          <div className="relative bg-semantic-surfaceInput/90 backdrop-blur-md p-3 rounded-xl border border-semantic-borderInput font-mono text-[11px] overflow-x-auto text-semantic-actionPrimary dir-ltr">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(JSON.stringify(log, null, 2));
+                                showToast(
+                                  safeTranslate('logs.copied', 'تم نسخ كود JSON'),
+                                  'success'
+                                );
+                              }}
+                              className="absolute top-2 right-2 p-1.5 rounded-lg bg-semantic-surfaceInput text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer"
+                            >
+                              <Copy size={13} />
+                            </button>
+                            <pre>{JSON.stringify(log, null, 2)}</pre>
+                          </div>
+                        ) : (
+                          <CompactDiffViewer
+                            log={normalizedRow}
+                            isAdvancedMode={isAdvancedMode}
+                            onlyChanged={onlyChanged}
+                            t={t}
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
           </div>
 
-          <div className="relative flex items-center">
-            <Users
-              size={14}
-              className={`absolute ${
-                isRtl ? 'right-3' : 'left-3'
-              } text-semantic-textSecondary pointer-events-none`}
-            />
-            <select
-              value={selectedUser}
-              onChange={(e) => setSelectedUser(e.target.value)}
-              className={`w-full bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl py-2 text-xs text-semantic-textPrimary focus:outline-none appearance-none cursor-pointer ${
-                isRtl ? 'pr-9 pl-7' : 'pl-9 pr-7'
-              }`}
-            >
-              <option value="ALL">
-                {safeTranslate('logs.allUsers', 'جميع المشرفين')} ({uniqueUsers.length})
-              </option>
-              {uniqueUsers.map((u) => (
-                <option key={String(u.id)} value={String(u.id)}>
-                  {String(u.name)}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              size={13}
-              className={`absolute ${
-                isRtl ? 'left-3' : 'right-3'
-              } text-semantic-textSecondary pointer-events-none`}
-            />
-          </div>
-        </div>
-
-        <div className="relative z-30">
-          <CustomDatePicker
-            selectsRange={true}
-            startDate={startDate}
-            endDate={endDate}
-            onChange={(update) => setDateRange(update)}
-            placeholderText={safeTranslate('logs.dateRangePlaceholder', 'اختر نطاق التاريخ...')}
-            isArabic={isRtl}
-            className="w-full bg-semantic-surfaceInput border border-semantic-borderInput text-xs text-semantic-textPrimary rounded-xl py-2 px-3 focus:outline-none"
-          />
-        </div>
-
-        {/* Operations & Filter Toggles */}
-        <div className="flex items-center justify-between gap-1.5 overflow-x-auto scrollbar-none pt-1">
-          <div className="flex items-center gap-1.5">
-            {[
-              { id: 'ALL', label: safeTranslate('logs.allOps', 'الكل') },
-              { id: 'INSERT', label: safeTranslate('logs.insertOp', 'إضافة') },
-              { id: 'UPDATE', label: safeTranslate('logs.updateOp', 'تعديل') },
-              { id: 'DELETE', label: safeTranslate('logs.deleteOp', 'حذف') }
-            ].map((op) => (
-              <button
-                key={op.id}
-                type="button"
-                onClick={() => setSelectedOperation(op.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                  selectedOperation === op.id
-                    ? 'bg-semantic-actionPrimary text-semantic-textPrimary font-bold shadow-[0_0_10px_var(--color-action-primary-glow)]'
-                    : 'bg-semantic-surfaceInput text-semantic-textSecondary border border-semantic-borderInput hover:text-semantic-textPrimary'
-                }`}
-              >
-                {op.label}
-              </button>
-            ))}
-          </div>
-
-          {!isAdvancedMode && (
-            <button
-              type="button"
-              onClick={() => setOnlyChanged(!onlyChanged)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
-                onlyChanged
-                  ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/30'
-                  : 'bg-semantic-surfaceInput text-semantic-textSecondary border border-semantic-borderInput'
-              }`}
-            >
-              <Filter size={12} />
+          {/* Pagination */}
+          {filteredLogs.length > 0 && (
+            <div className="p-3 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard backdrop-blur-md flex items-center justify-between text-xs text-semantic-textSecondary relative z-10">
               <span>
-                {onlyChanged
-                  ? safeTranslate('logs.hideUnchanged', 'الحقول المعدلة فقط')
-                  : safeTranslate('logs.showUnchanged', 'جميع الحقول')}
+                {safeTranslate('logs.page', 'صفحة')} {currentPage}{' '}
+                {safeTranslate('logs.of', 'من')} {totalPages}
               </span>
-            </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                  disabled={currentPage === 1}
+                  className="p-1.5 rounded-lg bg-semantic-surfaceInput text-semantic-textPrimary disabled:opacity-30 hover:bg-semantic-borderInput cursor-pointer"
+                >
+                  {isRtl ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                  disabled={currentPage === totalPages}
+                  className="p-1.5 rounded-lg bg-semantic-surfaceInput text-semantic-textPrimary disabled:opacity-30 hover:bg-semantic-borderInput cursor-pointer"
+                >
+                  {isRtl ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+                </button>
+              </div>
+            </div>
           )}
         </div>
-      </div>
-
-      {/* Feed Area */}
-      <div className="space-y-2 relative z-10">
-        {loading ? (
-          <div className="p-12 text-center text-xs text-semantic-textSecondary bg-semantic-surfaceCard rounded-xl border border-semantic-borderCard flex flex-col items-center gap-3">
-            <Loader2 size={24} className="animate-spin text-semantic-actionPrimary" />
-            <span>{safeTranslate('logs.loading', 'جاري تحميل البيانات...')}</span>
-          </div>
-        ) : paginatedLogs.length === 0 ? (
-          <div className="p-8 text-center text-xs text-semantic-textSecondary bg-semantic-surfaceCard rounded-xl border border-dashed border-semantic-borderCard">
-            {safeTranslate('logs.noLogs', 'لا توجد سجلات تطابق خيارات البحث الحالية')}
-          </div>
-        ) : (
-          paginatedLogs.map((log) => {
-            const isExpanded = expandedLogId === log.id;
-            const showRaw = Boolean(showRawJsonMap[log.id]);
-            const normalizedRow = normalizedLogForDiff(log);
-
-            return (
-              <div
-                key={log.id}
-                className="rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard overflow-hidden shadow-sm backdrop-blur-md"
-              >
-                <div
-                  onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
-                  className="p-3 sm:p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-semantic-surfaceInput/50 transition-colors"
-                >
-                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <OperationBadge operation={log.operation} t={t} />
-                    <div className="truncate">
-                      <div className="text-xs sm:text-sm text-semantic-textPrimary truncate">
-                        {formatHumanActionSentence(log)}
-                      </div>
-                      <div className="flex items-center gap-2 text-[10px] sm:text-xs text-semantic-textSecondary mt-0.5">
-                        <span className="font-mono">
-                          {log.created_at
-                            ? new Date(log.created_at).toLocaleTimeString(currentLang, {
-                                hour: '2-digit',
-                                minute: '2-digit'
-                              })
-                            : ''}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {isExpanded ? (
-                      <ChevronUp size={18} className="text-semantic-textSecondary" />
-                    ) : (
-                      <ChevronDown size={18} className="text-semantic-textSecondary" />
-                    )}
-                  </div>
-                </div>
-
-                {isExpanded && (
-                  <div className="p-3.5 border-t border-semantic-borderCard bg-semantic-surfaceInput space-y-3">
-                    <div className="flex items-center justify-between border-b border-semantic-borderCard pb-2 gap-2 flex-wrap">
-                      <span className="text-[10px] text-semantic-textSecondary font-mono">
-                        ID: #{log.id}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowRawJsonMap((prev) => ({ ...prev, [log.id]: !prev[log.id] }));
-                        }}
-                        className="text-[10px] font-bold text-semantic-textSecondary hover:text-semantic-textPrimary flex items-center gap-1 bg-semantic-surfaceCard px-2 py-1 rounded-lg border border-semantic-borderCard cursor-pointer"
-                      >
-                        <Code2 size={12} />
-                        <span>
-                          {showRaw
-                            ? safeTranslate('logs.showFormatted', 'عرض التنسيق المنسق')
-                            : safeTranslate('logs.showRaw', 'عرض JSON الخام')}
-                        </span>
-                      </button>
-                    </div>
-
-                    {showRaw ? (
-                      <div className="relative bg-semantic-surfaceInput/90 backdrop-blur-md p-3 rounded-xl border border-semantic-borderInput font-mono text-[11px] overflow-x-auto text-semantic-actionPrimary dir-ltr">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(JSON.stringify(log, null, 2));
-                            showToast(
-                              safeTranslate('logs.copied', 'تم نسخ كود JSON'),
-                              'success'
-                            );
-                          }}
-                          className="absolute top-2 right-2 p-1.5 rounded-lg bg-semantic-surfaceInput text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer"
-                        >
-                          <Copy size={13} />
-                        </button>
-                        <pre>{JSON.stringify(log, null, 2)}</pre>
-                      </div>
-                    ) : (
-                      <CompactDiffViewer
-                        log={normalizedRow}
-                        isAdvancedMode={isAdvancedMode}
-                        onlyChanged={onlyChanged}
-                        t={t}
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })
-        )}
-      </div>
-
-      {/* Pagination */}
-      {!loading && filteredLogs.length > 0 && (
-        <div className="p-3 rounded-xl bg-semantic-surfaceCard border border-semantic-borderCard backdrop-blur-md flex items-center justify-between text-xs text-semantic-textSecondary relative z-10">
-          <span>
-            {safeTranslate('logs.page', 'صفحة')} {currentPage}{' '}
-            {safeTranslate('logs.of', 'من')} {totalPages}
-          </span>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-              disabled={currentPage === 1}
-              className="p-1.5 rounded-lg bg-semantic-surfaceInput text-semantic-textPrimary disabled:opacity-30 hover:bg-semantic-borderInput cursor-pointer"
-            >
-              {isRtl ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
-              disabled={currentPage === totalPages}
-              className="p-1.5 rounded-lg bg-semantic-surfaceInput text-semantic-textPrimary disabled:opacity-30 hover:bg-semantic-borderInput cursor-pointer"
-            >
-              {isRtl ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
-            </button>
-          </div>
-        </div>
-      )}
+      </PageLayout>
     </div>
   );
 }
