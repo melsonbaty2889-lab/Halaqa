@@ -11,12 +11,35 @@ import urTranslation from '@/locales/ur.json';
 import idTranslation from '@/locales/id.json';
 
 const SUPPORTED_LANGUAGES = ['ar', 'en', 'fr', 'tr', 'ur', 'id'];
-const RTL_LANGUAGES = ['ar', 'ur', 'fa', 'he', 'arc'];
+const RTL_LANGUAGES = ['ar', 'ur'];
 
 export const getLanguageDirection = (lng) => {
   if (!lng) return 'rtl';
-  const langCode = lng.split('-')[0].toLowerCase();
+  const langCode = String(lng).split('-')[0].toLowerCase();
   return RTL_LANGUAGES.includes(langCode) ? 'rtl' : 'ltr';
+};
+
+const getCleanLang = (lng) => {
+  if (!lng) return 'ar';
+  const code = String(lng).split('-')[0].toLowerCase();
+  return SUPPORTED_LANGUAGES.includes(code) ? code : 'ar';
+};
+
+const getSavedLanguage = () => {
+  try {
+    if (typeof window === 'undefined') return 'ar';
+    const saved = window.localStorage.getItem('i18nextLng');
+    return saved ? getCleanLang(saved) : 'ar';
+  } catch {
+    return 'ar';
+  }
+};
+
+const applyDocumentLanguage = (lng) => {
+  if (typeof document === 'undefined') return;
+  const cleanLang = getCleanLang(lng);
+  document.documentElement.setAttribute('lang', cleanLang);
+  document.documentElement.setAttribute('dir', getLanguageDirection(cleanLang));
 };
 
 const resources = {
@@ -28,12 +51,15 @@ const resources = {
   id: { translation: idTranslation },
 };
 
+const initialLng = getSavedLanguage();
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
     resources,
-    fallbackLng: ['ar', 'en'],
+    lng: initialLng,
+    fallbackLng: 'ar',
     supportedLngs: SUPPORTED_LANGUAGES,
     nonExplicitSupportedLngs: true,
     lowerCaseLng: true,
@@ -41,36 +67,26 @@ i18n
     react: { useSuspense: false },
     interpolation: { escapeValue: false },
     detection: {
-      order: ['querystring', 'localStorage', 'navigator', 'htmlTag'],
+      order: ['querystring', 'localStorage', 'htmlTag'],
       lookupQuerystring: 'lang',
       lookupLocalStorage: 'i18nextLng',
       caches: ['localStorage'],
     },
   });
 
-const getCleanLang = (lng) => {
-  if (!lng) return 'ar';
-  const code = lng.split('-')[0].toLowerCase();
-  return SUPPORTED_LANGUAGES.includes(code) ? code : 'ar';
-};
-
-const initialLng = getCleanLang(i18n.language);
-
-if (typeof document !== 'undefined') {
-  document.documentElement.setAttribute('dir', getLanguageDirection(initialLng));
-  document.documentElement.setAttribute('lang', initialLng);
-}
-
-let lastAppliedLang = initialLng;
+applyDocumentLanguage(i18n.language || initialLng);
 
 if (i18n && typeof i18n.on === 'function') {
   i18n.on('languageChanged', (lng) => {
-    const validLanguage = getCleanLang(lng);
-    if (validLanguage !== lastAppliedLang && typeof document !== 'undefined') {
-      lastAppliedLang = validLanguage;
-      document.documentElement.setAttribute('dir', getLanguageDirection(validLanguage));
-      document.documentElement.setAttribute('lang', validLanguage);
+    const cleanLang = getCleanLang(lng);
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('i18nextLng', cleanLang);
+      }
+    } catch {
+      // تجاهل أخطاء التخزين المحلي
     }
+    applyDocumentLanguage(cleanLang);
   });
 }
 
