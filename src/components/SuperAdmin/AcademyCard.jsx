@@ -2,6 +2,26 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ExternalLink, MessageCircle, PlusCircle, Check } from 'lucide-react';
 
+const SUPPORTED_LANGUAGES = new Set(['ar', 'en', 'fr', 'tr', 'ur', 'id']);
+
+const resolveNeutralLocale = (lang) => {
+  const base = String(lang || 'ar').split('-')[0].toLowerCase();
+  return SUPPORTED_LANGUAGES.has(base) ? base : 'ar';
+};
+
+const formatCardDate = (value, lang) => {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+  const locale = resolveNeutralLocale(lang);
+  return new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    numberingSystem: 'latn'
+  }).format(date);
+};
+
 export default function AcademyCard({
   academy,
   selectedAcademyIds = [],
@@ -15,7 +35,8 @@ export default function AcademyCard({
   processingId,
   getSafeText
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const currentLang = i18n?.language || 'ar';
 
   const isSelected = Array.isArray(selectedAcademyIds) && selectedAcademyIds.includes(academy?.id);
 
@@ -161,7 +182,7 @@ export default function AcademyCard({
         <div className="flex justify-between items-center text-semantic-textSecondary">
           <span>{t('superAdmin.registrationDate', 'تاريخ التسجيل:')}</span>
           <span className="text-semantic-textPrimary font-medium">
-            {academy?.created_at ? new Date(academy.created_at).toLocaleDateString('ar-EG') : '-'}
+            {formatCardDate(academy?.created_at, currentLang)}
           </span>
         </div>
 
@@ -174,7 +195,7 @@ export default function AcademyCard({
                 : 'text-semantic-success'
             }`}
           >
-            {expiryDate ? new Date(expiryDate).toLocaleDateString('ar-EG') : '-'}
+            {formatCardDate(expiryDate, currentLang)}
           </span>
         </div>
       </div>
