@@ -17,6 +17,8 @@ import {
   AlertCircle
 } from 'lucide-react';
 
+const SUPPORTED_LANGUAGES = ['ar', 'en', 'fr', 'tr', 'ur', 'id'];
+
 const toSafeText = (val, lang = 'ar') => {
   if (val === null || val === undefined) return '';
   if (typeof val === 'string' || typeof val === 'number') return String(val);
@@ -34,6 +36,21 @@ const toSafeText = (val, lang = 'ar') => {
     return '';
   }
   return '';
+};
+
+const formatExamDate = (dateValue, lang = 'ar') => {
+  const date = dateValue
+    ? new Date(String(dateValue).replace(/-/g, '/'))
+    : new Date();
+  if (Number.isNaN(date.getTime())) return '—';
+  const baseLang = String(lang || 'ar').toLowerCase().split('-')[0];
+  const locale = SUPPORTED_LANGUAGES.includes(baseLang) ? baseLang : 'ar';
+  return new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    numberingSystem: 'latn'
+  }).format(date);
 };
 
 export default function Exams({ students = [], academyId }) {
@@ -360,9 +377,7 @@ export default function Exams({ students = [], academyId }) {
             ? t('exams.defaultExamTargetQuran', 'اختبار المنهج القرآني')
             : t('exams.defaultExamTargetGeneral', 'اختبار المنهج الدراسي')),
         score: log.final_score,
-        date: log.date
-          ? new Date(log.date.replace(/-/g, '/')).toLocaleDateString(currentLang)
-          : new Date().toLocaleDateString(currentLang),
+        date: formatExamDate(log.date, currentLang),
         verificationCode: certCode,
         academyName:
           academyDisplayName ||
@@ -772,11 +787,7 @@ export default function Exams({ students = [], academyId }) {
                               : t('exams.tajweed.needsWorkShort', 'متابعة')}
                           </td>
                           <td className="py-3.5 px-3 text-center text-semantic-textMuted font-mono text-[11px]">
-                            {log.date
-                              ? new Date(log.date.replace(/-/g, '/')).toLocaleDateString(
-                                  currentLang
-                                )
-                              : '—'}
+                            {log.date ? formatExamDate(log.date, currentLang) : '—'}
                           </td>
                           <td className="py-3.5 px-3 text-center">
                             <button
