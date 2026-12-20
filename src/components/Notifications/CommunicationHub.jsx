@@ -16,6 +16,38 @@ import { handleDatabaseError } from '@/utils/errorHandler';
 import { AVAILABLE_VARIABLES, PRESET_TEMPLATES } from '@/data/reportTemplates';
 import LivePreview from './LivePreview';
 
+const SUPPORTED_LANGUAGES = new Set(['ar', 'en', 'fr', 'tr', 'ur', 'id']);
+
+const resolveNeutralLocale = (lang) => {
+  const base = String(lang || 'ar').split('-')[0].toLowerCase();
+  return SUPPORTED_LANGUAGES.has(base) ? base : 'ar';
+};
+
+const formatPreviewDate = (lang) => {
+  const locale = resolveNeutralLocale(lang);
+  return new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    numberingSystem: 'latn'
+  }).format(new Date());
+};
+
+const formatLogDateTime = (value, lang) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const locale = resolveNeutralLocale(lang);
+  return new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    numberingSystem: 'latn'
+  }).format(date);
+};
+
 export default function CommunicationHub({ academyId, academyName }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n.language || 'ar';
@@ -191,7 +223,7 @@ export default function CommunicationHub({ academyId, academyName }) {
     if (!body) return t('comm.preview_empty', 'معاينة نص الرسالة ستظهر هنا...');
     return body
       .replace(/\{student_name\}|\{\{student_name\}\}/g, t('comm.var_student', '[اسم الطالب]'))
-      .replace(/\{date\}|\{\{date\}\}/g, new Date().toLocaleDateString(currentLang))
+      .replace(/\{date\}|\{\{date\}\}/g, formatPreviewDate(currentLang))
       .replace(/\{status\}|\{attendance_status\}|\{\{status\}\}|\{\{attendance_status\}\}/g, t('comm.var_attendance', '[حضور / غياب]'))
       .replace(/\{memorization\}|\{new_memorization\}|\{\{memorization\}\}|\{\{new_memorization\}\}/g, t('comm.var_new', '[الحفظ الجديد]'))
       .replace(/\{review\}|\{\{review\}\}/g, t('comm.var_review', '[المراجعة]'))
@@ -574,7 +606,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                       </td>
                       <td className="p-2.5 max-w-xs truncate text-semantic-textSecondary">{log.sent_text}</td>
                       <td className="p-2.5 text-[10px] text-semantic-textSecondary">
-                        {new Date(log.created_at).toLocaleString(currentLang)}
+                        {formatLogDateTime(log.created_at, currentLang)}
                       </td>
                     </tr>
                   ))}
