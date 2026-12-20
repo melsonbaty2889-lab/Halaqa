@@ -26,14 +26,16 @@ export default function SidebarMenu({
     if (val === null || val === undefined) return '';
     if (typeof val === 'string' || typeof val === 'number') return String(val);
     if (typeof val === 'object') {
-      const extracted = val.ar || val.en || val.fr || val.tr || val.ur || val.id;
+      const extracted = isRtl
+        ? (val.ar || val.ur || val.en || val.fr || val.tr || val.id)
+        : (val.en || val.fr || val.tr || val.id || val.ar || val.ur);
       if (extracted && typeof extracted !== 'object') return String(extracted);
 
       const firstVal = Object.values(val).find((v) => v && typeof v !== 'object');
       if (firstVal) return String(firstVal);
     }
     return '';
-  }, [propGetText]);
+  }, [propGetText, isRtl]);
 
   const currentActiveKey = useMemo(() => {
     if (!activeTab || typeof activeTab !== 'string') return '';
@@ -51,6 +53,7 @@ export default function SidebarMenu({
             <div key={section.id} className="mb-1 w-full">
               <button
                 type="button"
+                aria-expanded={isExpanded}
                 onClick={() => toggleSection && toggleSection(section.id)}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border-0 text-[12.5px] font-bold cursor-pointer transition-all duration-200 select-none ${
                   isExpanded
