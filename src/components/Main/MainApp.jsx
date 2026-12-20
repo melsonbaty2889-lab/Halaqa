@@ -16,6 +16,13 @@ import Dashboard from '@/components/Dashboard/Dashboard';
 import SubscriptionPage from '@/components/SaaS/SubscriptionPage';
 import AffiliateRewards from '@/components/SaaS/AffiliateRewards';
 
+const SUPPORTED_LANGUAGES = new Set(['ar', 'en', 'fr', 'tr', 'ur', 'id']);
+
+const resolveNeutralLocale = (lang) => {
+  const base = String(lang || 'ar').split('-')[0].toLowerCase();
+  return SUPPORTED_LANGUAGES.has(base) ? base : 'ar';
+};
+
 const OriginalEmeraldBackground = () => (
   <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none">
     <div className="absolute inset-0 bg-gradient-to-br from-dark-bg/80 via-dark-card/60 to-dark-bg/90 backdrop-blur-[2px]" />
@@ -325,10 +332,11 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
   const isFetchingRef = useRef(false);
 
   const numberFormatter = useMemo(() => {
+    const locale = resolveNeutralLocale(currentLang);
     try {
-      return new Intl.NumberFormat(currentLang, { useGrouping: true });
+      return new Intl.NumberFormat(locale, { useGrouping: true, numberingSystem: 'latn' });
     } catch (e) {
-      return new Intl.NumberFormat('ar', { useGrouping: true });
+      return new Intl.NumberFormat('ar', { useGrouping: true, numberingSystem: 'latn' });
     }
   }, [currentLang]);
 
@@ -346,16 +354,26 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
   }, [isMobile]);
 
   const updateAcademyTime = useCallback(() => {
+    const locale = resolveNeutralLocale(currentLang);
+    const now = new Date();
     try {
-      const formatter = new Intl.DateTimeFormat(currentLang, {
+      const formatter = new Intl.DateTimeFormat(locale, {
         timeZone: timezone || 'UTC',
         hour: '2-digit',
         minute: '2-digit',
-        hour12: true
+        hour12: true,
+        numberingSystem: 'latn'
       });
-      setAcademyTime(formatter.format(new Date()));
+      setAcademyTime(formatter.format(now));
     } catch (e) {
-      setAcademyTime(new Date().toLocaleTimeString());
+      const fallbackFormatter = new Intl.DateTimeFormat(locale, {
+        timeZone: 'UTC',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+        numberingSystem: 'latn'
+      });
+      setAcademyTime(fallbackFormatter.format(now));
     }
   }, [timezone, currentLang]);
 
