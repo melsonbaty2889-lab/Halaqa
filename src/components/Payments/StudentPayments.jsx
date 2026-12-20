@@ -32,6 +32,7 @@ import PaymentReminderModal from './PaymentReminderModal';
 import { usePaymentsLedger } from './usePaymentsLedger';
 
 const RTL_LANGUAGES = new Set(['ar', 'ur']);
+const SUPPORTED_LANGUAGES = new Set(['ar', 'en', 'fr', 'tr', 'ur', 'id']);
 
 const ALLOWED_DB_PAYMENT_METHODS = new Set([
   'cash',
@@ -267,10 +268,12 @@ export default function StudentPayments({
     (monthStr) => {
       const [year, month] = monthStr.split('-');
       try {
-        return new Date(Number(year), Number(month) - 1, 1).toLocaleDateString(currentLang, {
+        const locale = SUPPORTED_LANGUAGES.has(currentLang) ? currentLang : DEFAULT_LANGUAGE;
+        return new Intl.DateTimeFormat(locale, {
           month: 'long',
-          year: 'numeric'
-        });
+          year: 'numeric',
+          numberingSystem: 'latn'
+        }).format(new Date(Number(year), Number(month) - 1, 1));
       } catch {
         return `${year}-${month}`;
       }
