@@ -3,6 +3,16 @@ import React from 'react';
 import { ChevronLeft, ChevronRight, ChevronDown, X } from 'lucide-react';
 import { HIJRI_MONTHS } from '@/utils/dateUtils';
 
+const SUPPORTED_LANGUAGES = ['ar', 'en', 'fr', 'tr', 'ur', 'id'];
+
+const formatGregorianMonth = (year, monthIndex, cleanLang) => {
+  const baseLang = String(cleanLang || 'ar').split('-')[0].toLowerCase();
+  const locale = SUPPORTED_LANGUAGES.includes(baseLang) ? baseLang : 'ar';
+  return new Intl.DateTimeFormat(locale, { month: 'long' }).format(
+    new Date(year, monthIndex, 1)
+  );
+};
+
 export default function DatePickerHeader({
   calendarMode,
   gregorianView,
@@ -52,7 +62,7 @@ export default function DatePickerHeader({
           >
             <span>
               {calendarMode === 'gregorian'
-                ? new Date(gregorianView.year, gregorianView.month, 1).toLocaleDateString(cleanLang, { month: 'long' })
+                ? formatGregorianMonth(gregorianView.year, gregorianView.month, cleanLang)
                 : t(`datePicker.hijriMonths.${hijriView.month}`, currentHijriMonths[hijriView.month] || '')}
             </span>
             <ChevronDown size={14} className="text-semantic-textSecondary" />
@@ -82,7 +92,7 @@ export default function DatePickerHeader({
                             : 'text-semantic-textPrimary hover:bg-semantic-surfaceInput'
                         }`}
                       >
-                        {new Date(gregorianView.year, i, 1).toLocaleDateString(cleanLang, { month: 'long' })}
+                        {formatGregorianMonth(gregorianView.year, i, cleanLang)}
                       </button>
                     );
                   })
