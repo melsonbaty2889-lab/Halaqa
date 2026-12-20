@@ -11,17 +11,41 @@ const getTodayDateString = () => {
   return `${year}-${month}-${day}`;
 };
 
+const toSafeNumberOrNull = (val) => {
+  if (val === undefined || val === null || val === '') return null;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : null;
+};
+
+const ALLOWED_EXAM_TYPES = new Set(['weekly', 'monthly', 'quarterly', 'final']);
+
+const normalizeExamType = (examType) => {
+  if (typeof examType === 'string' && ALLOWED_EXAM_TYPES.has(examType)) {
+    return examType;
+  }
+  return 'monthly';
+};
+
 /**
  * جلب جلسة اليوم للحلقة أو إنشاء واحدة جديدة تلقائياً مع دعم نوع الجلسة والمعلم
  */
-export const getOrCreateSession = async ({ academyId, halaqaId, teacherId, sessionType = 'standard', sessionNotes = null }) => {
+export const getOrCreateSession = async ({
+  academyId,
+  halaqaId,
+  teacherId,
+  sessionType = 'standard',
+  sessionNotes = null
+}) => {
+  if (!academyId || !halaqaId) {
+    throw new Error('academyId and halaqaId are required to get or create a session.');
+  }
+
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
   const endOfDay = new Date();
   endOfDay.setHours(23, 59, 59, 999);
 
-  // 1️⃣ البحث عن جلسة من نفس النوع لنفس الحلقة اليوم
   const { data: existingSession, error: fetchError } = await supabase
     .from('attendance_sessions')
     .select('*')
@@ -33,7 +57,7 @@ export const getOrCreateSession = async ({ academyId, halaqaId, teacherId, sessi
     .maybeSingle();
 
   if (fetchError) {
-    console.error("🚨 Error fetching session:", fetchError.message);
+    console.error('🚨 Error fetching session:', fetchError.message);
     throw fetchError;
   }
 
@@ -41,7 +65,6 @@ export const getOrCreateSession = async ({ academyId, halaqaId, teacherId, sessi
     return existingSession;
   }
 
-  // 2️⃣ لو الجلسة مش موجودة، يتم إنشاء جلسة جديدة
   const { data: newSession, error: insertError } = await supabase
     .from('attendance_sessions')
     .insert([
@@ -51,14 +74,14 @@ export const getOrCreateSession = async ({ academyId, halaqaId, teacherId, sessi
         teacher_id: teacherId || null,
         session_date: new Date().toISOString(),
         session_type: sessionType,
-        session_notes: sessionNotes,
+        session_notes: sessionNotes
       }
     ])
     .select()
     .single();
 
   if (insertError) {
-    console.error("🚨 Error creating session:", insertError.message);
+    console.error('🚨 Error creating session:', insertError.message);
     throw insertError;
   }
 
@@ -75,7 +98,7 @@ export const fetchAttendance = async (academyId, date) => {
     .eq('date', date);
 
   if (error) {
-    console.error("🚨 Error fetching attendance:", error.message);
+    console.error('🚨 Error fetching attendance:', error.message);
     throw error;
   }
   return data || [];
@@ -90,7 +113,7 @@ export const upsertAttendance = async (records) => {
     .select();
 
   if (error) {
-    console.error("🚨 Error upserting attendance:", error.message);
+    console.error('🚨 Error upserting attendance:', error.message);
     throw error;
   }
   return data || true;
@@ -104,22 +127,26 @@ export const saveDailySession = async ({
   attendanceStatus,
   attendanceNotes,
   hifzData,
-  sessionType = 'standard',
+  sessionType = 'standard'
 }) => {
   try {
+    if (!studentId || !academyId) {
+      throw new Error('studentId and academyId are required.');
+    }
+
     const today = getTodayDateString();
+    let sessionId = null;
 
-    // 1️⃣ أولاً: جلب أو إنشاء الجلسة للحصول على session_id
-    const session = await getOrCreateSession({
-      academyId,
-      halaqaId,
-      teacherId,
-      sessionType,
-    });
+    if (halaqaId) {
+      const session = await getOrCreateSession({
+        academyId,
+        halaqaId,
+        teacherId,
+        sessionType
+      });
+      sessionId = session?.id || null;
+    }
 
-    const sessionId = session?.id || null;
-
-    // 2️⃣ ثانياً: حفظ الحضور والغياب مع ربطه بـ session_id
     const { data: attendanceRow, error: attendanceError } = await supabase
       .from('attendance')
       .upsert(
@@ -131,7 +158,7 @@ export const saveDailySession = async ({
           date: today,
           status: attendanceStatus,
           notes: attendanceNotes || null,
-          curriculum_item_id: hifzData?.curriculumItemId || null,
+          curriculum_item_id: hifzData?.curriculumItemId || null
         },
         { onConflict: 'student_id,halaqa_id,date' }
       )
@@ -161,48 +188,61 @@ export const saveDailySession = async ({
             review_from_ayah: hifzData.reviewFromAyah || null,
             review_to_ayah: hifzData.reviewToAyah || null,
             grade: hifzData.grade || null,
-            mistakes_count: hifzData.mistakes !== undefined ? Number(hifzData.mistakes) : null,
-            notes: hifzData.notes || null,
-          },
+            mistakes_count: toSafeNumberOrNull(hifzData.mistakes),
+            notes: hifzData.notes || null
+          }
         ]);
 
       if (progressError) throw progressError;
 
       if (hifzData.hifzSurahId) {
-        await supabase
+        const { error: studentUpdateErr } = await supabase
           .from('students')
           .update({
             current_surah_id: hifzData.hifzSurahId,
-            updated_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
           })
-          .eq('id', studentId);
+          .eq('id', studentId)
+          .eq('academy_id', academyId);
+
+        if (studentUpdateErr) {
+          console.warn('⚠️ Failed to update student current_surah_id:', studentUpdateErr.message);
+        }
       }
 
-      await sendNotification({
-        userId: studentId,
-        academyId,
-        notificationType: NOTIFICATION_TYPES.RECITATION,
-        titleKey: 'notifications.recitation.title',
-        messageKey: 'notifications.recitation.message',
-        metadata: {
-          grade: hifzData.grade || null,
-        },
-        entityType: 'daily_progress',
-        actionUrl: '/dashboard'
-      });
+      try {
+        await sendNotification({
+          userId: studentId,
+          academyId,
+          notificationType: NOTIFICATION_TYPES.RECITATION,
+          titleKey: 'notifications.recitation.title',
+          messageKey: 'notifications.recitation.message',
+          metadata: {
+            grade: hifzData.grade || null
+          },
+          entityType: 'daily_progress',
+          actionUrl: '/dashboard'
+        });
+      } catch (notifErr) {
+        console.warn('⚠️ Recitation notification skipped:', notifErr?.message || notifErr);
+      }
     } else if (attendanceStatus) {
-      await sendNotification({
-        userId: studentId,
-        academyId,
-        notificationType: NOTIFICATION_TYPES.ATTENDANCE,
-        titleKey: 'notifications.attendance.title',
-        messageKey: 'notifications.attendance.message',
-        metadata: {
-          status: attendanceStatus
-        },
-        entityType: 'attendance',
-        actionUrl: '/dashboard'
-      });
+      try {
+        await sendNotification({
+          userId: studentId,
+          academyId,
+          notificationType: NOTIFICATION_TYPES.ATTENDANCE,
+          titleKey: 'notifications.attendance.title',
+          messageKey: 'notifications.attendance.message',
+          metadata: {
+            status: attendanceStatus
+          },
+          entityType: 'attendance',
+          actionUrl: '/dashboard'
+        });
+      } catch (notifErr) {
+        console.warn('⚠️ Attendance notification skipped:', notifErr?.message || notifErr);
+      }
     }
 
     return { success: true, error: null, sessionId };
@@ -228,65 +268,98 @@ export const saveStudentExam = async ({
   prompts,
   tajweedGrade,
   finalScore,
-  notes,
+  maxScore = 100,
+  notes
 }) => {
   try {
+    if (!studentId || !academyId) {
+      throw new Error('studentId and academyId are required to save an exam.');
+    }
+
     const today = getTodayDateString();
+    const safeExamType = normalizeExamType(examType);
+    const safeMaxScore = toSafeNumberOrNull(maxScore) ?? 100;
+    const parsedScore = toSafeNumberOrNull(finalScore);
+    const safeFinalScore =
+      parsedScore === null
+        ? null
+        : Math.min(safeMaxScore, Math.max(0, parsedScore));
+
+    const payload = {
+      student_id: studentId,
+      academy_id: academyId,
+      teacher_id: teacherId || null,
+      halaqa_id: halaqaId || null,
+      curriculum_item_id: curriculumItemId || null,
+      exam_type: safeExamType,
+      exam_scope: examScope || null,
+      from_surah_id: toSafeNumberOrNull(fromSurahId),
+      to_surah_id: toSafeNumberOrNull(toSurahId),
+      from_ayah: toSafeNumberOrNull(fromAyah),
+      to_ayah: toSafeNumberOrNull(toAyah),
+      mistakes: toSafeNumberOrNull(mistakes),
+      prompts: toSafeNumberOrNull(prompts),
+      tajweed_grade: tajweedGrade || null,
+      final_score: safeFinalScore,
+      max_score: safeMaxScore,
+      notes: notes || null,
+      date: today
+    };
 
     const { data, error } = await supabase
       .from('exams')
-      .insert([
-        {
-          student_id: studentId,
-          academy_id: academyId,
-          teacher_id: teacherId || null,
-          halaqa_id: halaqaId || null,
-          curriculum_item_id: curriculumItemId || null,
-          exam_type: examType || 'monthly',
-          exam_scope: examScope || null,
-          from_surah_id: fromSurahId || null,
-          to_surah_id: toSurahId || null,
-          from_ayah: fromAyah || null,
-          to_ayah: toAyah || null,
-          mistakes: mistakes !== undefined ? Number(mistakes) : null,
-          prompts: prompts !== undefined ? Number(prompts) : null,
-          tajweed_grade: tajweedGrade || null,
-          final_score: finalScore !== undefined ? Number(finalScore) : null,
-          notes: notes || null,
-          date: today,
-        },
-      ])
-      .select();
+      .insert([payload])
+      .select()
+      .single();
 
     if (error) throw error;
 
-    if (finalScore !== undefined && finalScore !== null) {
-      await supabase
+    const warnings = [];
+
+    if (safeFinalScore !== null) {
+      const { error: scoreUpdateErr } = await supabase
         .from('students')
         .update({
-          last_test_score: Number(finalScore),
-          updated_at: new Date().toISOString(),
+          last_test_score: safeFinalScore,
+          updated_at: new Date().toISOString()
         })
-        .eq('id', studentId);
+        .eq('id', studentId)
+        .eq('academy_id', academyId);
+
+      if (scoreUpdateErr) {
+        console.warn('⚠️ Failed to update student last_test_score:', scoreUpdateErr.message);
+        warnings.push('student_score_update_failed');
+      }
     }
 
-    await sendNotification({
-      userId: studentId,
-      academyId,
-      notificationType: NOTIFICATION_TYPES.EXAM,
-      titleKey: 'notifications.exam.title',
-      messageKey: 'notifications.exam.message',
-      metadata: {
-        score: finalScore !== undefined && finalScore !== null ? finalScore : null,
-        examType: examType || null,
-        examScope: examScope || null
-      },
-      entityType: 'exam',
-      entityId: data?.[0]?.id || null,
-      actionUrl: '/dashboard'
-    });
+    try {
+      await sendNotification({
+        userId: studentId,
+        academyId,
+        notificationType: NOTIFICATION_TYPES.EXAM,
+        titleKey: 'notifications.exam.title',
+        messageKey: 'notifications.exam.message',
+        metadata: {
+          score: safeFinalScore,
+          maxScore: safeMaxScore,
+          examType: safeExamType,
+          examScope: examScope || null
+        },
+        entityType: 'exam',
+        entityId: data?.id || null,
+        actionUrl: '/dashboard'
+      });
+    } catch (notifErr) {
+      console.warn('⚠️ Exam notification skipped:', notifErr?.message || notifErr);
+      warnings.push('notification_failed');
+    }
 
-    return { success: true, data };
+    return {
+      success: true,
+      data: data ? [data] : [],
+      exam: data || null,
+      warnings
+    };
   } catch (error) {
     console.error('🚨 Error saving exam:', error.message);
     return { success: false, error: error.message };
@@ -298,5 +371,5 @@ export const sessionService = {
   upsertAttendance,
   saveDailySession,
   saveStudentExam,
-  getOrCreateSession,
+  getOrCreateSession
 };
