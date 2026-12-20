@@ -313,6 +313,7 @@ export default function useCurriculumManagement({
 
         const list = rawList.map((c: any) => ({
           ...c,
+          is_active: c.is_active !== false,
           source_type: c.source_type || 'structured',
           curriculum_scope: c.curriculum_scope || 'academy_private',
           file: c.file_id ? filesById[c.file_id] || null : null,
@@ -562,7 +563,7 @@ export default function useCurriculumManagement({
       } catch (err: any) {
         console.error('Error saving curriculum:', err);
         if (createdFileId) {
-          await supabase.from('files').delete().eq('id', createdFileId);
+          await supabase.from('files').delete().eq('id', createdFileId).eq('academy_id', academyId);
         }
         if (uploadedStoragePath) {
           await supabase.storage.from(STORAGE_BUCKET).remove([uploadedStoragePath]);
@@ -588,6 +589,93 @@ export default function useCurriculumManagement({
       activeCurriculum,
       showError,
     ]
+  );
+
+  const toggleActiveCurriculum = useCallback(
+    async (curriculum: any): Promise<boolean> => {
+      if (!curriculum?.id || !academyId || saving) return false;
+      const nextActive = !(curriculum.is_active !== false);
+
+      setSaving(true);
+      clearFeedback();
+      try {
+        const { error } = await supabase
+          .from('curricula')
+          .update({ is_active: nextActive })
+          .eq('id', curriculum.id)
+          .eq('academy_id', academyId);
+
+        if (error) throw error;
+
+        invalidateCurriculaCache();
+        await loadAllCurricula(curriculum.id);
+        setDataVersion((v) => v + 1);
+        showSuccess(
+          nextActive
+            ? translate('curriculum.messages.curriculumActivated', 'تم تفعيل المنهج بنجاح.')
+            : translate('curriculum.messages.curriculumDeactivated', 'تم إيقاف المنهج بنجاح.')
+        );
+        return true;
+      } catch (err: any) {
+        console.error('Error toggling curriculum active state:', err);
+        showError(
+          translate('curriculum.errors.toggleActiveFailed', 'تعذر تحديث حالة المنهج.')
+        );
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [academyId, saving, clearFeedback, invalidateCurriculaCache, loadAllCurricula, showSuccess, showError, translate]
+  );
+
+  const deleteCurriculum = useCallback(
+    async (curriculum: any): Promise<boolean> => {
+      if (!curriculum?.id || !academyId || saving) return false;
+
+      setSaving(true);
+      clearFeedback();
+      try {
+        const fileId = curriculum.file_id || curriculum.file?.id || null;
+        const storagePath = extractStoragePath(curriculum.file?.file_url);
+        const bucketName = curriculum.file?.bucket_name || STORAGE_BUCKET;
+
+        const { error } = await supabase
+          .from('curricula')
+          .delete()
+          .eq('id', curriculum.id)
+          .eq('academy_id', academyId);
+
+        if (error) throw error;
+
+        if (fileId) {
+          await supabase.from('files').delete().eq('id', fileId).eq('academy_id', academyId);
+        }
+        if (storagePath) {
+          await supabase.storage.from(bucketName).remove([storagePath]);
+        }
+
+        const remaining = curricula.filter((c) => c.id !== curriculum.id);
+        const nextPreferredId = remaining[0]?.id || '';
+
+        invalidateCurriculaCache();
+        await loadAllCurricula(nextPreferredId);
+        setDataVersion((v) => v + 1);
+        showSuccess(
+          translate('curriculum.messages.curriculumDeleted', 'تم حذف المنهج بنجاح.')
+        );
+        return true;
+      } catch (err: any) {
+        console.error('Error deleting curriculum:', err);
+        showError(
+          translate('curriculum.errors.deleteCurriculumFailed', 'تعذر حذف المنهج.')
+        );
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [academyId, saving, clearFeedback, curricula, invalidateCurriculaCache, loadAllCurricula, showSuccess, showError, translate]
   );
 
   const saveLevel = useCallback(
@@ -986,6 +1074,8 @@ export default function useCurriculumManagement({
     loadAllCurricula,
     openCurriculumFile,
     saveCurriculum,
+    toggleActiveCurriculum,
+    deleteCurriculum,
     saveLevel,
     deleteLevel,
     reorderLevel,
