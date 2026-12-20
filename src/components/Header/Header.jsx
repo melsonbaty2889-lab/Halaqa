@@ -14,6 +14,14 @@ import NotificationMenu from './NotificationMenu';
 import ProfileMenu from './ProfileMenu';
 import EditProfileModal from './EditProfileModal';
 
+const resolveLocale = (lang) => {
+  const normalized = String(lang || 'ar').toLowerCase();
+  if (normalized.startsWith('ar')) return 'ar-EG';
+  if (normalized.startsWith('fr')) return 'fr-FR';
+  if (normalized.startsWith('en')) return 'en-GB';
+  return 'ar-EG';
+};
+
 export default function Header({ 
   sidebarOpen, 
   setSidebarOpen, 
@@ -350,10 +358,10 @@ export default function Header({
     if (!dateString) return '';
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return '';
-    return date.toLocaleTimeString(currentLanguage, {
+    return new Intl.DateTimeFormat(resolveLocale(currentLanguage), {
       hour: '2-digit',
       minute: '2-digit'
-    });
+    }).format(date);
   }, [currentLanguage]);
 
   const handleToggleSidebar = () => {
@@ -381,9 +389,9 @@ export default function Header({
         </button>
 
         <div className="flex flex-col min-w-0 flex-1">
-          <h1 className="m-0 text-xs sm:text-sm font-extrabold text-[var(--text-main)] truncate leading-tight select-none">
+          <span className="m-0 text-xs sm:text-sm font-extrabold text-[var(--text-main)] truncate leading-tight select-none">
             {academyName}
-          </h1>
+          </span>
           <span className="text-[10px] text-[var(--text-sub)] font-medium hidden sm:flex items-center gap-1.5">
             <span className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-[var(--emerald-text)] shadow-[0_0_6px_var(--emerald-text)]' : 'bg-[var(--error)]'}`} />
             {isOnline ? t('header.onlineSync', 'متصل بالمزامنة') : t('header.offline', 'غير متصل')}
