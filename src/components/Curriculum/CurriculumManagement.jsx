@@ -1,1064 +1,136 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
+import { UI } from '@/theme/styles';
+import PageLayout from '@/components/UI/PageLayout';
+import Select from '@/components/UI/Select';
+import ConfirmModal from '@/components/UI/ConfirmModal';
+import DocumentPreviewModal from '@/components/UI/DocumentPreviewModal';
+import useCurriculumManagement, { toSafeText } from '@/hooks/useCurriculumManagement';
+import {
+  CURRICULUM_CATEGORY_OPTIONS,
+  mapOptionsWithTranslation,
+} from '@/constants/curriculumOptions';
+import CurriculumFileCard from './CurriculumFileCard';
+import CurriculumStructure from './CurriculumStructure';
+import CurriculumModals, { EMPTY_ITEM_FORM } from './CurriculumModals';
+import CurriculumQuestionsModal from './CurriculumQuestionsModal';
+import CurriculumQuizModal from './CurriculumQuizModal';
+import {
+  BookOpen,
+  Pencil,
+  Power,
+  Trash2,
+  CheckCircle2,
+  AlertCircle,
+  X,
+} from 'lucide-react';
 
-export type TranslateFn = (key: string, fallback?: string) => string;
-export type CurriculumSourceType = 'structured' | 'file';
-export type CurriculumScopeType = 'academy_private' | 'academy_general';
-
-export interface PreviewDocumentPayload {
-  file_url: string;
-  file_name: string;
-  mime_type: string;
-}
-
-export interface UseCurriculumManagementProps {
-  academyId?: string | null;
-  currentLang?: string;
-  t?: TranslateFn;
-}
-
-export interface CurriculumItemFormValues {
-  id: string | null;
-  level_id: string;
-  titleText: string;
-  item_type: string;
-  content_type: string;
-  surah_number: string | number;
-  from_ayah: string | number;
-  to_ayah: string | number;
-  book_name: string;
-  chapter_number: string | number;
-  from_page: string | number;
-  to_page: string | number;
-  estimated_duration: string | number;
-}
-
-export interface SaveCurriculumParams {
-  mode: 'create' | 'rename';
-  title: string;
-  category?: string;
-  sourceType?: CurriculumSourceType;
-  curriculumScope?: CurriculumScopeType;
-  file?: File | null;
-}
-
-const SUPPORTED_LANGS = ['ar', 'en', 'fr', 'tr', 'ur', 'id'] as const;
-const STORAGE_BUCKET = 'documents';
-const REORDER_OFFSET = 10000;
-
-export const toSafeText = (val: unknown, lang = 'ar'): string => {
-  if (val === null || val === undefined) return '';
-  if (typeof val === 'string' || typeof val === 'number') return String(val);
-  if (typeof val === 'object') {
-    const obj = val as Record<string, unknown>;
-    const normalizedLang = String(lang || 'ar').split('-')[0].toLowerCase();
-    const picked =
-      obj[normalizedLang] ||
-      obj[lang] ||
-      obj.ar ||
-      obj.en ||
-      obj.fr ||
-      obj.tr ||
-      obj.ur ||
-      obj.id ||
-      Object.values(obj).find((v) => typeof v === 'string' || typeof v === 'number');
-    if (typeof picked === 'string' || typeof picked === 'number') return String(picked);
-    return '';
-  }
-  return '';
-};
-
-const buildLocalizedTitle = (
-  existingTitle: unknown,
-  cleanTitle: string,
-  lang: string
-): Record<string, string> => {
-  const base: Record<string, string> = {};
-  if (existingTitle && typeof existingTitle === 'object') {
-    for (const key of SUPPORTED_LANGS) {
-      const currentVal = (existingTitle as Record<string, unknown>)[key];
-      if (typeof currentVal === 'string' && currentVal.trim()) {
-        base[key] = currentVal.trim();
-      }
-    }
-  }
-  const normalized = String(lang || 'ar').split('-')[0].toLowerCase();
-  const activeKey = SUPPORTED_LANGS.includes(normalized as (typeof SUPPORTED_LANGS)[number])
-    ? normalized
-    : 'ar';
-  base[activeKey] = cleanTitle;
-  return base;
-};
-
-const parseNullableInt = (val: unknown): number | null => {
-  if (val === '' || val === null || val === undefined) return null;
-  const num = Number(val);
-  return Number.isNaN(num) ? null : Math.trunc(num);
-};
-
-const parsePassingScore = (val: unknown): number => {
-  if (val === '' || val === null || val === undefined) return 70;
-  const num = Number(val);
-  if (!Number.isFinite(num)) return 70;
-  return Math.max(0, Math.min(100, Math.trunc(num)));
-};
-
-const sanitizeStorageFileName = (fileName: string): string => {
-  const cleaned = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-  return cleaned || 'curriculum-file';
-};
-
-const extractStoragePath = (fileUrl?: string | null): string | null => {
-  if (!fileUrl) return null;
-
-  try {
-    const parsed = new URL(fileUrl);
-    const possibleMarkers = [
-      `/object/public/${STORAGE_BUCKET}/`,
-      `/object/sign/${STORAGE_BUCKET}/`,
-      `/object/authenticated/${STORAGE_BUCKET}/`,
-      `/${STORAGE_BUCKET}/`,
-    ];
-
-    for (const marker of possibleMarkers) {
-      const idx = parsed.pathname.indexOf(marker);
-      if (idx !== -1) {
-        return decodeURIComponent(parsed.pathname.slice(idx + marker.length));
-      }
-    }
-  } catch {
-    const fallbackMarkers = [
-      `/object/public/${STORAGE_BUCKET}/`,
-      `/object/sign/${STORAGE_BUCKET}/`,
-      `/object/authenticated/${STORAGE_BUCKET}/`,
-      `/${STORAGE_BUCKET}/`,
-    ];
-
-    for (const marker of fallbackMarkers) {
-      const idx = fileUrl.indexOf(marker);
-      if (idx !== -1) {
-        return decodeURIComponent(fileUrl.slice(idx + marker.length).split('?')[0]);
-      }
-    }
-  }
-
-  return null;
-};
-
-export default function useCurriculumManagement({
+export default function CurriculumManagement({
   academyId,
-  currentLang = 'ar',
-  t,
-}: UseCurriculumManagementProps = {}) {
-  const queryClient = useQueryClient();
-  const normalizedLang = String(currentLang || 'ar').split('-')[0].toLowerCase();
+  studentId: studentIdProp = null,
+  isStudentView = false,
+  students = [],
+  halaqas = [],
+  isRtl: isRtlProp,
+}) {
+  const { t, i18n } = useTranslation();
+  const currentLang = i18n?.language || 'ar';
+  const rtlLanguages = ['ar', 'ur'];
+  const isRtl =
+    isRtlProp !== undefined
+      ? isRtlProp
+      : i18n?.dir
+      ? i18n.dir() === 'rtl'
+      : rtlLanguages.some((lng) => currentLang.startsWith(lng));
 
-  const translate = useCallback(
-    (key: string, fallback: string) => (t ? t(key, fallback) : fallback),
-    [t]
-  );
-
-  const [curricula, setCurricula] = useState<any[]>([]);
-  const [selectedCurriculumId, setSelectedCurriculumId] = useState<string>('');
-  const [levels, setLevels] = useState<any[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [saving, setSaving] = useState<boolean>(false);
-  const [openingFile, setOpeningFile] = useState<boolean>(false);
-  const [dataVersion, setDataVersion] = useState<number>(0);
-  const [feedback, setFeedback] = useState<{ type: '' | 'success' | 'error'; text: string }>({
-    type: '',
-    text: '',
-  });
-
-  const activeCurriculum = useMemo(
-    () => curricula.find((c) => c.id === selectedCurriculumId) || null,
-    [curricula, selectedCurriculumId]
-  );
-
-  const clearFeedback = useCallback(() => {
-    setFeedback({ type: '', text: '' });
-  }, []);
-
-  const showSuccess = useCallback((msg: string) => {
-    setFeedback({ type: 'success', text: msg });
-  }, []);
-
-  const showError = useCallback((msg: string) => {
-    setFeedback({ type: 'error', text: msg });
-  }, []);
-
-  const fetchCurriculumDetails = useCallback(
-    async (curriculumId: string) => {
-      if (!curriculumId) {
-        setLevels([]);
-        return;
-      }
-
-      const { data: levelsRows, error: levelsError } = await supabase
-        .from('curriculum_levels')
-        .select('id, curriculum_id, title, order_index, passing_score')
-        .eq('curriculum_id', curriculumId)
-        .order('order_index', { ascending: true });
-
-      if (levelsError) throw levelsError;
-
-      const levelsList = Array.isArray(levelsRows) ? levelsRows : [];
-      const levelIds = levelsList.map((l) => l.id);
-
-      let itemsByLevelId: Record<string, any[]> = {};
-      if (levelIds.length > 0) {
-        const { data: itemsRows, error: itemsError } = await supabase
-          .from('curriculum_items')
-          .select(`
-            id,
-            level_id,
-            title,
-            item_type,
-            content_type,
-            surah_number,
-            from_ayah,
-            to_ayah,
-            book_name,
-            chapter_number,
-            from_page,
-            to_page,
-            estimated_duration,
-            order_index
-          `)
-          .in('level_id', levelIds)
-          .order('order_index', { ascending: true });
-
-        if (itemsError) throw itemsError;
-
-        itemsByLevelId = (itemsRows || []).reduce((acc: Record<string, any[]>, row: any) => {
-          if (!acc[row.level_id]) acc[row.level_id] = [];
-          acc[row.level_id].push({
-            ...row,
-            displayTitle:
-              toSafeText(row.title, normalizedLang) ||
-              translate('curriculum.items.untitled', 'عنصر بدون عنوان'),
-          });
-          return acc;
-        }, {});
-      }
-
-      const formatted = levelsList.map((lvl: any) => {
-        const lvlItems = itemsByLevelId[lvl.id] || [];
-        return {
-          ...lvl,
-          level_name:
-            toSafeText(lvl.title, normalizedLang) ||
-            translate('curriculum.levels.untitled', 'مستوى بدون عنوان'),
-          items_count: lvlItems.length,
-          items: lvlItems,
-        };
-      });
-
-      setLevels(formatted);
-    },
-    [normalizedLang, translate]
-  );
-
-  const loadAllCurricula = useCallback(
-    async (preferredCurriculumId = '') => {
-      if (!academyId) {
-        setCurricula([]);
-        setSelectedCurriculumId('');
-        setLevels([]);
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
-      try {
-        const { data: curriculaRows, error } = await supabase
-          .from('curricula')
-          .select(`
-            id,
-            academy_id,
-            title,
-            category,
-            is_active,
-            created_at,
-            file_id,
-            source_type,
-            curriculum_scope
-          `)
-          .eq('academy_id', academyId)
-          .order('created_at', { ascending: true });
-
-        if (error) throw error;
-
-        const rawList = Array.isArray(curriculaRows) ? curriculaRows : [];
-        const fileIds = Array.from(
-          new Set(rawList.map((c: any) => c.file_id).filter(Boolean))
-        );
-
-        let filesById: Record<string, any> = {};
-        if (fileIds.length > 0) {
-          const { data: filesRows, error: filesError } = await supabase
-            .from('files')
-            .select('id, file_url, file_name, file_size, mime_type, bucket_name')
-            .in('id', fileIds)
-            .eq('academy_id', academyId);
-
-          if (filesError) throw filesError;
-
-          filesById = (filesRows || []).reduce((acc: Record<string, any>, f: any) => {
-            acc[f.id] = f;
-            return acc;
-          }, {});
-        }
-
-        const list = rawList.map((c: any) => ({
-          ...c,
-          is_active: c.is_active !== false,
-          source_type: c.source_type || 'structured',
-          curriculum_scope: c.curriculum_scope || 'academy_private',
-          file: c.file_id ? filesById[c.file_id] || null : null,
-          displayTitle:
-            toSafeText(c.title, normalizedLang) ||
-            translate('curriculum.untitled', 'منهج بدون عنوان'),
-        }));
-
-        setCurricula(list);
-
-        const targetId =
-          preferredCurriculumId && list.some((c) => c.id === preferredCurriculumId)
-            ? preferredCurriculumId
-            : list.some((c) => c.id === selectedCurriculumId)
-            ? selectedCurriculumId
-            : list[0]?.id || '';
-
-        setSelectedCurriculumId(targetId);
-        await fetchCurriculumDetails(targetId);
-      } catch (err: any) {
-        console.error('Error loading curricula:', err);
-        showError(
-          translate('curriculum.errors.loadFailed', 'تعذر تحميل بيانات المناهج والمستويات.')
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    [academyId, normalizedLang, selectedCurriculumId, fetchCurriculumDetails, showError, translate]
-  );
+  const [selectedStudentId, setSelectedStudentId] = useState(studentIdProp || '');
+  const [resolvedStudentId, setResolvedStudentId] = useState(studentIdProp || null);
+  const [progressByItemId, setProgressByItemId] = useState({});
 
   useEffect(() => {
-    loadAllCurricula();
-  }, [academyId]);
-
-  const selectCurriculum = useCallback(
-    async (nextId: string) => {
-      setSelectedCurriculumId(nextId);
-      clearFeedback();
-      setLoading(true);
-      try {
-        await fetchCurriculumDetails(nextId);
-      } catch (err: any) {
-        console.error('Error selecting curriculum:', err);
-        showError(
-          translate('curriculum.errors.loadFailed', 'تعذر تحميل مستويات المنهج المختار.')
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    [clearFeedback, fetchCurriculumDetails, showError, translate]
-  );
-
-  const openCurriculumFile = useCallback(
-    async (curriculum: any): Promise<PreviewDocumentPayload | null> => {
-      const fileObj = curriculum?.file;
-      if (!fileObj) {
-        showError(
-          translate('curriculum.errors.fileNotFound', 'لا يوجد ملف مرفق بهذا المنهج.')
-        );
-        return null;
-      }
-
-      const fileName =
-        fileObj.file_name ||
-        curriculum?.displayTitle ||
-        translate('curriculum.file.defaultName', 'ملف المنهج المرفق');
-      const mimeType = fileObj.mime_type || '';
-      const bucketName = fileObj.bucket_name || STORAGE_BUCKET;
-      const storagePath = extractStoragePath(fileObj.file_url);
-
-      if (!storagePath) {
-        if (fileObj.file_url) {
-          return {
-            file_url: fileObj.file_url,
-            file_name: fileName,
-            mime_type: mimeType,
-          };
-        }
-        showError(
-          translate('curriculum.errors.invalidPath', 'تعذر تحديد مسار الملف في التخزين.')
-        );
-        return null;
-      }
-
-      setOpeningFile(true);
-      clearFeedback();
-      try {
-        const { data, error } = await supabase.storage
-          .from(bucketName)
-          .createSignedUrl(storagePath, 300);
-
-        if (error) throw error;
-        if (!data?.signedUrl) {
-          throw new Error('missing_signed_url');
-        }
-
-        return {
-          file_url: data.signedUrl,
-          file_name: fileName,
-          mime_type: mimeType,
-        };
-      } catch (err: any) {
-        console.error('Error opening curriculum file:', err);
-        showError(
-          translate('curriculum.errors.openFileFailed', 'حدث خطأ أثناء فتح الملف.')
-        );
-        return null;
-      } finally {
-        setOpeningFile(false);
-      }
-    },
-    [clearFeedback, showError, translate]
-  );
-
-  const invalidateCurriculaCache = useCallback(() => {
-    if (academyId) {
-      queryClient.invalidateQueries({ queryKey: ['curricula', academyId] });
+    if (studentIdProp) {
+      setSelectedStudentId(studentIdProp);
+      setResolvedStudentId(studentIdProp);
+      return;
     }
-  }, [academyId, queryClient]);
 
-  const saveCurriculum = useCallback(
-    async ({
-      mode,
-      title,
-      category,
-      sourceType = 'structured',
-      curriculumScope = 'academy_private',
-      file = null,
-    }: SaveCurriculumParams): Promise<boolean> => {
-      const cleanTitle = (title || '').trim();
-      if (!cleanTitle || !academyId || saving) return false;
+    if (!isStudentView && selectedStudentId) {
+      setResolvedStudentId(selectedStudentId);
+      return;
+    }
 
-      if (mode === 'create' && sourceType === 'file' && !file) {
-        showError(
-          translate('curriculum.errors.fileRequired', 'برجاء اختيار ملف قبل الحفظ.')
-        );
-        return false;
+    let cancelled = false;
+
+    async function resolveCurrentStudent() {
+      if (!academyId) {
+        if (!cancelled) setResolvedStudentId(null);
+        return;
       }
-
-      setSaving(true);
-      clearFeedback();
-
-      let uploadedStoragePath: string | null = null;
-      let createdFileId: string | null = null;
 
       try {
-        if (mode === 'create') {
-          if (sourceType === 'file' && file) {
-            const { data: userData } = await supabase.auth.getUser();
-            const currentUserId = userData?.user?.id || null;
-
-            const safeName = sanitizeStorageFileName(file.name);
-            uploadedStoragePath = `curricula/${academyId}/${Date.now()}-${safeName}`;
-
-            const { error: uploadError } = await supabase.storage
-              .from(STORAGE_BUCKET)
-              .upload(uploadedStoragePath, file, {
-                contentType: file.type || 'application/octet-stream',
-                upsert: false,
-              });
-
-            if (uploadError) throw uploadError;
-
-            const { data: publicUrlData } = supabase.storage
-              .from(STORAGE_BUCKET)
-              .getPublicUrl(uploadedStoragePath);
-
-            const { data: fileRow, error: fileInsertError } = await supabase
-              .from('files')
-              .insert([
-                {
-                  academy_id: academyId,
-                  file_url: publicUrlData?.publicUrl || uploadedStoragePath,
-                  file_name: file.name,
-                  file_size: file.size,
-                  mime_type: file.type || 'application/octet-stream',
-                  bucket_name: STORAGE_BUCKET,
-                  created_by: currentUserId,
-                },
-              ])
-              .select('id')
-              .single();
-
-            if (fileInsertError) throw fileInsertError;
-            createdFileId = fileRow.id;
-          }
-
-          const { data: created, error } = await supabase
-            .from('curricula')
-            .insert([
-              {
-                academy_id: academyId,
-                title: buildLocalizedTitle(null, cleanTitle, normalizedLang),
-                category: category || 'quran',
-                is_active: true,
-                source_type: sourceType,
-                curriculum_scope: curriculumScope,
-                file_id: createdFileId,
-              },
-            ])
-            .select('id')
-            .single();
-
-          if (error) throw error;
-
-          invalidateCurriculaCache();
-          await loadAllCurricula(created.id);
-          setDataVersion((v) => v + 1);
-          showSuccess(
-            translate('curriculum.messages.curriculumCreated', 'تم إنشاء المنهج بنجاح.')
-          );
-          return true;
+        const { data: authData } = await supabase.auth.getUser();
+        const userId = authData?.user?.id;
+        if (!userId || cancelled) {
+          if (!cancelled) setResolvedStudentId(null);
+          return;
         }
 
-        if (mode === 'rename' && activeCurriculum) {
-          const updatedTitleJson = buildLocalizedTitle(
-            activeCurriculum.title,
-            cleanTitle,
-            normalizedLang
-          );
+        const { data: studentByUser, error: studentErr } = await supabase
+          .from('students')
+          .select('id')
+          .eq('academy_id', academyId)
+          .eq('user_id', userId)
+          .maybeSingle();
 
-          const { error } = await supabase
-            .from('curricula')
-            .update({
-              title: updatedTitleJson,
-              category: category || activeCurriculum.category || 'quran',
-              curriculum_scope:
-                curriculumScope || activeCurriculum.curriculum_scope || 'academy_private',
-            })
-            .eq('id', activeCurriculum.id)
-            .eq('academy_id', academyId);
+        if (studentErr) throw studentErr;
 
-          if (error) throw error;
-
-          invalidateCurriculaCache();
-          await loadAllCurricula(activeCurriculum.id);
-          setDataVersion((v) => v + 1);
-          showSuccess(
-            translate('curriculum.messages.curriculumRenamed', 'تم تحديث بيانات المنهج بنجاح.')
-          );
-          return true;
+        if (!cancelled) {
+          setResolvedStudentId(studentByUser?.id || null);
         }
-
-        return false;
-      } catch (err: any) {
-        console.error('Error saving curriculum:', err);
-        if (createdFileId) {
-          await supabase.from('files').delete().eq('id', createdFileId).eq('academy_id', academyId);
-        }
-        if (uploadedStoragePath) {
-          await supabase.storage.from(STORAGE_BUCKET).remove([uploadedStoragePath]);
-        }
-
-        showError(
-          translate('curriculum.errors.saveCurriculumFailed', 'تعذر حفظ بيانات المنهج.')
-        );
-        return false;
-      } finally {
-        setSaving(false);
+      } catch {
+        if (!cancelled) setResolvedStudentId(null);
       }
-    },
-    [
-      academyId,
-      saving,
-      clearFeedback,
-      normalizedLang,
-      invalidateCurriculaCache,
-      loadAllCurricula,
-      showSuccess,
-      translate,
-      activeCurriculum,
-      showError,
-    ]
-  );
+    }
 
-  const toggleActiveCurriculum = useCallback(
-    async (curriculum: any): Promise<boolean> => {
-      if (!curriculum?.id || !academyId || saving) return false;
-      const nextActive = !(curriculum.is_active !== false);
+    resolveCurrentStudent();
+    return () => {
+      cancelled = true;
+    };
+  }, [academyId, studentIdProp, selectedStudentId, isStudentView]);
 
-      setSaving(true);
-      clearFeedback();
-      try {
-        const { error } = await supabase
-          .from('curricula')
-          .update({ is_active: nextActive })
-          .eq('id', curriculum.id)
-          .eq('academy_id', academyId);
+  const fetchStudentItemProgress = useCallback(async () => {
+    if (!resolvedStudentId) {
+      setProgressByItemId({});
+      return;
+    }
 
-        if (error) throw error;
+    try {
+      const { data, error } = await supabase
+        .from('student_progress')
+        .select('item_id, status, score')
+        .eq('student_id', resolvedStudentId)
+        .eq('is_archived', false);
 
-        invalidateCurriculaCache();
-        await loadAllCurricula(curriculum.id);
-        setDataVersion((v) => v + 1);
-        showSuccess(
-          nextActive
-            ? translate('curriculum.messages.curriculumActivated', 'تم تفعيل المنهج بنجاح.')
-            : translate('curriculum.messages.curriculumDeactivated', 'تم إيقاف المنهج بنجاح.')
-        );
-        return true;
-      } catch (err: any) {
-        console.error('Error toggling curriculum active state:', err);
-        showError(
-          translate('curriculum.errors.toggleActiveFailed', 'تعذر تحديث حالة المنهج.')
-        );
-        return false;
-      } finally {
-        setSaving(false);
-      }
-    },
-    [academyId, saving, clearFeedback, invalidateCurriculaCache, loadAllCurricula, showSuccess, showError, translate]
-  );
+      if (error) throw error;
 
-  const deleteCurriculum = useCallback(
-    async (curriculum: any): Promise<boolean> => {
-      if (!curriculum?.id || !academyId || saving) return false;
-
-      setSaving(true);
-      clearFeedback();
-      try {
-        const fileId = curriculum.file_id || curriculum.file?.id || null;
-        const storagePath = extractStoragePath(curriculum.file?.file_url);
-        const bucketName = curriculum.file?.bucket_name || STORAGE_BUCKET;
-
-        const { error } = await supabase
-          .from('curricula')
-          .delete()
-          .eq('id', curriculum.id)
-          .eq('academy_id', academyId);
-
-        if (error) throw error;
-
-        if (fileId) {
-          await supabase.from('files').delete().eq('id', fileId).eq('academy_id', academyId);
+      const map = {};
+      (data || []).forEach((row) => {
+        if (row.item_id) {
+          map[row.item_id] = row;
         }
-        if (storagePath) {
-          await supabase.storage.from(bucketName).remove([storagePath]);
-        }
+      });
+      setProgressByItemId(map);
+    } catch {
+      setProgressByItemId({});
+    }
+  }, [resolvedStudentId]);
 
-        const remaining = curricula.filter((c) => c.id !== curriculum.id);
-        const nextPreferredId = remaining[0]?.id || '';
+  useEffect(() => {
+    fetchStudentItemProgress();
+  }, [fetchStudentItemProgress]);
 
-        invalidateCurriculaCache();
-        await loadAllCurricula(nextPreferredId);
-        setDataVersion((v) => v + 1);
-        showSuccess(
-          translate('curriculum.messages.curriculumDeleted', 'تم حذف المنهج بنجاح.')
-        );
-        return true;
-      } catch (err: any) {
-        console.error('Error deleting curriculum:', err);
-        showError(
-          translate('curriculum.errors.deleteCurriculumFailed', 'تعذر حذف المنهج.')
-        );
-        return false;
-      } finally {
-        setSaving(false);
-      }
-    },
-    [academyId, saving, clearFeedback, curricula, invalidateCurriculaCache, loadAllCurricula, showSuccess, showError, translate]
-  );
-
-  const saveLevel = useCallback(
-    async ({
-      mode,
-      levelId,
-      title,
-      passingScore,
-    }: {
-      mode: 'create' | 'rename';
-      levelId?: string | null;
-      title: string;
-      passingScore?: number | string;
-    }): Promise<boolean> => {
-      const cleanTitle = (title || '').trim();
-      if (!cleanTitle || !selectedCurriculumId || saving) return false;
-
-      setSaving(true);
-      clearFeedback();
-      try {
-        const parsedPassing = parsePassingScore(passingScore);
-
-        if (mode === 'create') {
-          const nextOrder =
-            levels.reduce(
-              (maxVal, lvl) => Math.max(maxVal, Number(lvl.order_index) || 0),
-              0
-            ) + 1;
-
-          const { error } = await supabase.from('curriculum_levels').insert([
-            {
-              curriculum_id: selectedCurriculumId,
-              title: buildLocalizedTitle(null, cleanTitle, normalizedLang),
-              order_index: nextOrder,
-              passing_score: parsedPassing,
-            },
-          ]);
-
-          if (error) throw error;
-          await fetchCurriculumDetails(selectedCurriculumId);
-          setDataVersion((v) => v + 1);
-          showSuccess(
-            translate('curriculum.messages.levelCreated', 'تم إضافة المستوى بنجاح.')
-          );
-          return true;
-        }
-
-        if (mode === 'rename' && levelId) {
-          const targetLvl = levels.find((l) => l.id === levelId);
-          const updatedTitleJson = buildLocalizedTitle(
-            targetLvl?.title,
-            cleanTitle,
-            normalizedLang
-          );
-
-          const { error } = await supabase
-            .from('curriculum_levels')
-            .update({
-              title: updatedTitleJson,
-              passing_score: parsedPassing,
-            })
-            .eq('id', levelId);
-
-          if (error) throw error;
-          await fetchCurriculumDetails(selectedCurriculumId);
-          setDataVersion((v) => v + 1);
-          showSuccess(
-            translate('curriculum.messages.levelRenamed', 'تم تعديل المستوى بنجاح.')
-          );
-          return true;
-        }
-
-        return false;
-      } catch (err: any) {
-        console.error('Error saving level:', err);
-        showError(
-          translate('curriculum.errors.saveLevelFailed', 'تعذر حفظ بيانات المستوى.')
-        );
-        return false;
-      } finally {
-        setSaving(false);
-      }
-    },
-    [
-      selectedCurriculumId,
-      saving,
-      clearFeedback,
-      levels,
-      normalizedLang,
-      fetchCurriculumDetails,
-      showSuccess,
-      translate,
-      showError,
-    ]
-  );
-
-  const deleteLevel = useCallback(
-    async (level: any) => {
-      if (!level?.id || saving) return;
-      setSaving(true);
-      clearFeedback();
-      try {
-        const { error } = await supabase
-          .from('curriculum_levels')
-          .delete()
-          .eq('id', level.id);
-
-        if (error) throw error;
-        await fetchCurriculumDetails(selectedCurriculumId);
-        setDataVersion((v) => v + 1);
-        showSuccess(
-          translate('curriculum.messages.levelDeleted', 'تم حذف المستوى بنجاح.')
-        );
-      } catch (err: any) {
-        console.error('Error deleting level:', err);
-        showError(
-          translate('curriculum.errors.deleteLevelFailed', 'تعذر حذف المستوى.')
-        );
-      } finally {
-        setSaving(false);
-      }
-    },
-    [
-      saving,
-      clearFeedback,
-      fetchCurriculumDetails,
-      selectedCurriculumId,
-      showSuccess,
-      translate,
-      showError,
-    ]
-  );
-
-  const reorderLevel = useCallback(
-    async (levelIdx: number, direction: 'up' | 'down') => {
-      const swapIdx = direction === 'up' ? levelIdx - 1 : levelIdx + 1;
-      if (swapIdx < 0 || swapIdx >= levels.length || saving) return;
-
-      setSaving(true);
-      clearFeedback();
-      try {
-        const reordered = [...levels];
-        const [moved] = reordered.splice(levelIdx, 1);
-        reordered.splice(swapIdx, 0, moved);
-
-        for (let i = 0; i < reordered.length; i += 1) {
-          const { error: offsetErr } = await supabase
-            .from('curriculum_levels')
-            .update({ order_index: REORDER_OFFSET + i + 1 })
-            .eq('id', reordered[i].id);
-          if (offsetErr) throw offsetErr;
-        }
-
-        for (let i = 0; i < reordered.length; i += 1) {
-          const { error: finalErr } = await supabase
-            .from('curriculum_levels')
-            .update({ order_index: i + 1 })
-            .eq('id', reordered[i].id);
-          if (finalErr) throw finalErr;
-        }
-
-        await fetchCurriculumDetails(selectedCurriculumId);
-        setDataVersion((v) => v + 1);
-        showSuccess(
-          translate('curriculum.messages.levelsReordered', 'تم تحديث ترتيب المستويات.')
-        );
-      } catch (err: any) {
-        console.error('Error reordering levels:', err);
-        showError(
-          translate('curriculum.errors.reorderFailed', 'تعذر إعادة ترتيب المستويات.')
-        );
-      } finally {
-        setSaving(false);
-      }
-    },
-    [
-      levels,
-      saving,
-      clearFeedback,
-      fetchCurriculumDetails,
-      selectedCurriculumId,
-      showSuccess,
-      translate,
-      showError,
-    ]
-  );
-
-  const saveItem = useCallback(
-    async (form: CurriculumItemFormValues): Promise<boolean> => {
-      const cleanTitle = (form?.titleText || '').trim();
-      if (!cleanTitle || !form?.level_id || saving) return false;
-
-      const fromAyah = parseNullableInt(form.from_ayah);
-      const toAyah = parseNullableInt(form.to_ayah);
-      const fromPage = parseNullableInt(form.from_page);
-      const toPage = parseNullableInt(form.to_page);
-
-      if (fromAyah !== null && toAyah !== null && toAyah < fromAyah) {
-        showError(
-          translate(
-            'curriculum.errors.invalidAyahRange',
-            'رقم آية النهاية يجب أن يكون أكبر من أو يساوي آية البداية.'
-          )
-        );
-        return false;
-      }
-
-      if (fromPage !== null && toPage !== null && toPage < fromPage) {
-        showError(
-          translate(
-            'curriculum.errors.invalidPageRange',
-            'رقم صفحة النهاية يجب أن يكون أكبر من أو يساوي صفحة البداية.'
-          )
-        );
-        return false;
-      }
-
-      setSaving(true);
-      clearFeedback();
-      try {
-        const targetLevel = levels.find((l) => l.id === form.level_id);
-        const existingItem = targetLevel?.items?.find((it: any) => it.id === form.id);
-
-        const payload = {
-          level_id: form.level_id,
-          title: buildLocalizedTitle(existingItem?.title, cleanTitle, normalizedLang),
-          item_type: (form.item_type || '').trim() || 'lesson',
-          content_type: (form.content_type || '').trim() || 'quran',
-          surah_number: parseNullableInt(form.surah_number),
-          from_ayah: fromAyah,
-          to_ayah: toAyah,
-          book_name: (form.book_name || '').trim() || null,
-          chapter_number: parseNullableInt(form.chapter_number),
-          from_page: fromPage,
-          to_page: toPage,
-          estimated_duration: parseNullableInt(form.estimated_duration),
-        };
-
-        if (form.id) {
-          const { error } = await supabase
-            .from('curriculum_items')
-            .update(payload)
-            .eq('id', form.id);
-
-          if (error) throw error;
-          showSuccess(
-            translate('curriculum.messages.itemUpdated', 'تم تحديث عنصر المنهج بنجاح.')
-          );
-        } else {
-          const currentItems = targetLevel?.items || [];
-          const nextOrder =
-            currentItems.reduce(
-              (maxVal: number, it: any) => Math.max(maxVal, Number(it.order_index) || 0),
-              0
-            ) + 1;
-
-          const { error } = await supabase
-            .from('curriculum_items')
-            .insert([{ ...payload, order_index: nextOrder }]);
-
-          if (error) throw error;
-          showSuccess(
-            translate('curriculum.messages.itemCreated', 'تم إضافة عنصر المنهج بنجاح.')
-          );
-        }
-
-        await fetchCurriculumDetails(selectedCurriculumId);
-        setDataVersion((v) => v + 1);
-        return true;
-      } catch (err: any) {
-        console.error('Error saving item:', err);
-        showError(
-          translate('curriculum.errors.saveItemFailed', 'تعذر حفظ عنصر المنهج.')
-        );
-        return false;
-      } finally {
-        setSaving(false);
-      }
-    },
-    [
-      saving,
-      clearFeedback,
-      levels,
-      normalizedLang,
-      showSuccess,
-      translate,
-      fetchCurriculumDetails,
-      selectedCurriculumId,
-      showError,
-    ]
-  );
-
-  const deleteItem = useCallback(
-    async (item: any) => {
-      if (!item?.id || saving) return;
-      setSaving(true);
-      clearFeedback();
-      try {
-        const { error } = await supabase
-          .from('curriculum_items')
-          .delete()
-          .eq('id', item.id);
-
-        if (error) throw error;
-        await fetchCurriculumDetails(selectedCurriculumId);
-        setDataVersion((v) => v + 1);
-        showSuccess(
-          translate('curriculum.messages.itemDeleted', 'تم حذف عنصر المنهج بنجاح.')
-        );
-      } catch (err: any) {
-        console.error('Error deleting item:', err);
-        showError(
-          translate('curriculum.errors.deleteItemFailed', 'تعذر حذف عنصر المنهج.')
-        );
-      } finally {
-        setSaving(false);
-      }
-    },
-    [
-      saving,
-      clearFeedback,
-      fetchCurriculumDetails,
-      selectedCurriculumId,
-      showSuccess,
-      translate,
-      showError,
-    ]
-  );
-
-  const reorderItem = useCallback(
-    async (level: any, itemIdx: number, direction: 'up' | 'down') => {
-      const items = Array.isArray(level?.items) ? [...level.items] : [];
-      const swapIdx = direction === 'up' ? itemIdx - 1 : itemIdx + 1;
-      if (swapIdx < 0 || swapIdx >= items.length || saving) return;
-
-      setSaving(true);
-      clearFeedback();
-      try {
-        const [moved] = items.splice(itemIdx, 1);
-        items.splice(swapIdx, 0, moved);
-
-        for (let i = 0; i < items.length; i += 1) {
-          const { error: offsetErr } = await supabase
-            .from('curriculum_items')
-            .update({ order_index: REORDER_OFFSET + i + 1 })
-            .eq('id', items[i].id);
-          if (offsetErr) throw offsetErr;
-        }
-
-        for (let i = 0; i < items.length; i += 1) {
-          const { error: finalErr } = await supabase
-            .from('curriculum_items')
-            .update({ order_index: i + 1 })
-            .eq('id', items[i].id);
-          if (finalErr) throw finalErr;
-        }
-
-        await fetchCurriculumDetails(selectedCurriculumId);
-        setDataVersion((v) => v + 1);
-        showSuccess(
-          translate('curriculum.messages.itemsReordered', 'تم تحديث ترتيب العناصر.')
-        );
-      } catch (err: any) {
-        console.error('Error reordering items:', err);
-        showError(
-          translate('curriculum.errors.reorderFailed', 'تعذر إعادة ترتيب العناصر.')
-        );
-      } finally {
-        setSaving(false);
-      }
-    },
-    [
-      saving,
-      clearFeedback,
-      fetchCurriculumDetails,
-      selectedCurriculumId,
-      showSuccess,
-      translate,
-      showError,
-    ]
-  );
-
-  return {
+  const {
     curricula,
     selectedCurriculumId,
     activeCurriculum,
@@ -1066,7 +138,6 @@ export default function useCurriculumManagement({
     loading,
     saving,
     openingFile,
-    dataVersion,
     feedback,
     clearFeedback,
     showError,
@@ -1082,5 +153,604 @@ export default function useCurriculumManagement({
     saveItem,
     deleteItem,
     reorderItem,
-  };
+  } = useCurriculumManagement({
+    academyId,
+    currentLang,
+    t,
+  });
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [scopeFilter, setScopeFilter] = useState('all');
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [questionsTarget, setQuestionsTarget] = useState(null);
+  const [quizTarget, setQuizTarget] = useState(null);
+  const [confirmDeleteCurriculum, setConfirmDeleteCurriculum] = useState(false);
+
+  const [curriculumModal, setCurriculumModal] = useState({
+    open: false,
+    mode: 'create',
+    title: '',
+    category: 'quran',
+    sourceType: 'structured',
+    curriculumScope: 'academy_private',
+    file: null,
+  });
+
+  const [levelModal, setLevelModal] = useState({
+    open: false,
+    mode: 'create',
+    levelId: null,
+    title: '',
+    passingScore: 70,
+  });
+
+  const [itemModal, setItemModal] = useState({
+    open: false,
+    form: { ...EMPTY_ITEM_FORM },
+  });
+
+  const [selectedItemInfo, setSelectedItemInfo] = useState(null);
+
+  const stats = useMemo(() => {
+    const totalCurricula = curricula.length;
+    const fileCurricula = curricula.filter(
+      (c) => c && c.source_type === 'file'
+    ).length;
+    const totalLevels = levels.length;
+    const totalItems = levels.reduce(
+      (sum, lvl) =>
+        sum + (lvl.items_count ?? (Array.isArray(lvl.items) ? lvl.items.length : 0)),
+      0
+    );
+    return { totalCurricula, fileCurricula, totalLevels, totalItems };
+  }, [curricula, levels]);
+
+  const filteredCurricula = useMemo(
+    () =>
+      curricula.filter((c) => {
+        if (!c) return false;
+        const q = (searchQuery || '').toString().toLowerCase().trim();
+        const titleStr = (c.displayTitle || '').toString().toLowerCase();
+        const matchesSearch = !q || titleStr.includes(q);
+        const matchesCategory =
+          categoryFilter === 'all' || (c.category || 'quran') === categoryFilter;
+        const matchesScope =
+          scopeFilter === 'all' ||
+          (c.curriculum_scope || 'academy_private') === scopeFilter;
+        return matchesSearch && matchesCategory && matchesScope;
+      }),
+    [curricula, searchQuery, categoryFilter, scopeFilter]
+  );
+
+  const curriculumOptions = useMemo(
+    () =>
+      filteredCurricula.map((c) => ({
+        value: c.id,
+        label:
+          c.is_active === false
+            ? `${c.displayTitle} (${t('curriculum.inactiveBadge', 'متوقف')})`
+            : c.displayTitle,
+      })),
+    [filteredCurricula, t]
+  );
+
+  const studentOptions = useMemo(
+    () =>
+      (Array.isArray(students) ? students : []).map((st) => ({
+        value: st.id,
+        label: toSafeText(st.name, currentLang) || st.student_code || st.id,
+      })),
+    [students, currentLang]
+  );
+
+  const categoryOptions = useMemo(
+    () => [
+      { label: t('curriculum.categories.all', 'جميع التصنيفات'), value: 'all' },
+      ...mapOptionsWithTranslation(CURRICULUM_CATEGORY_OPTIONS, t),
+    ],
+    [t]
+  );
+
+  const scopeOptions = useMemo(
+    () => [
+      { value: 'all', label: t('curriculum.scopes.all', 'جميع النطاقات') },
+      { value: 'academy_private', label: t('curriculum.scopes.private', 'خاص بالأكاديمية') },
+      { value: 'academy_general', label: t('curriculum.scopes.general', 'مرجع عام للأكاديمية') },
+    ],
+    [t]
+  );
+
+  const hasActiveFilters =
+    Boolean((searchQuery || '').trim()) ||
+    categoryFilter !== 'all' ||
+    scopeFilter !== 'all';
+
+  const resetFilters = useCallback(() => {
+    setSearchQuery('');
+    setCategoryFilter('all');
+    setScopeFilter('all');
+  }, []);
+
+  const handleOpenCurriculumFile = useCallback(
+    async (curriculum) => {
+      const payload = await openCurriculumFile(curriculum);
+      if (payload?.file_url) {
+        setPreviewDoc(payload);
+      }
+    },
+    [openCurriculumFile]
+  );
+
+  const openCreateCurriculumModal = useCallback(() => {
+    if (isStudentView) return;
+    setCurriculumModal({
+      open: true,
+      mode: 'create',
+      title: '',
+      category: categoryFilter !== 'all' ? categoryFilter : 'quran',
+      sourceType: 'structured',
+      curriculumScope: 'academy_private',
+      file: null,
+    });
+  }, [isStudentView, categoryFilter]);
+
+  const openRenameCurriculumModal = useCallback(() => {
+    if (isStudentView || !activeCurriculum) return;
+    setCurriculumModal({
+      open: true,
+      mode: 'rename',
+      title:
+        toSafeText(activeCurriculum.title, currentLang) ||
+        activeCurriculum.displayTitle,
+      category: activeCurriculum.category || 'quran',
+      sourceType: activeCurriculum.source_type || 'structured',
+      curriculumScope: activeCurriculum.curriculum_scope || 'academy_private',
+      file: null,
+    });
+  }, [isStudentView, activeCurriculum, currentLang]);
+
+  const handleSaveCurriculum = useCallback(
+    async (e) => {
+      e.preventDefault();
+      if (isStudentView) return;
+      const ok = await saveCurriculum({
+        mode: curriculumModal.mode,
+        title: curriculumModal.title,
+        category: curriculumModal.category,
+        sourceType: curriculumModal.sourceType,
+        curriculumScope: curriculumModal.curriculumScope,
+        file: curriculumModal.file,
+      });
+      if (ok) {
+        setCurriculumModal((prev) => ({ ...prev, open: false, file: null }));
+      }
+    },
+    [isStudentView, saveCurriculum, curriculumModal]
+  );
+
+  const handleToggleActiveCurriculum = useCallback(async () => {
+    if (isStudentView || !activeCurriculum || saving) return;
+    await toggleActiveCurriculum(activeCurriculum);
+  }, [isStudentView, activeCurriculum, saving, toggleActiveCurriculum]);
+
+  const handleConfirmDeleteCurriculum = useCallback(async () => {
+    if (isStudentView || !activeCurriculum || saving) return;
+    const ok = await deleteCurriculum(activeCurriculum);
+    if (ok) {
+      setConfirmDeleteCurriculum(false);
+    }
+  }, [isStudentView, activeCurriculum, saving, deleteCurriculum]);
+
+  const openAddLevelModal = useCallback(() => {
+    if (isStudentView) return;
+    if (!selectedCurriculumId) {
+      showError(
+        t(
+          'curriculum.errors.noCurriculumSelected',
+          'يرجى اختيار أو إضافة منهج أولاً قبل إضافة مستوى.'
+        )
+      );
+      return;
+    }
+    setLevelModal({
+      open: true,
+      mode: 'create',
+      levelId: null,
+      title: '',
+      passingScore: 70,
+    });
+  }, [isStudentView, selectedCurriculumId, showError, t]);
+
+  const openRenameLevelModal = useCallback(
+    (level) => {
+      if (isStudentView) return;
+      setLevelModal({
+        open: true,
+        mode: 'rename',
+        levelId: level.id,
+        title: toSafeText(level.title, currentLang) || level.level_name,
+        passingScore: level.passing_score ?? 70,
+      });
+    },
+    [isStudentView, currentLang]
+  );
+
+  const handleSaveLevel = useCallback(
+    async (e) => {
+      e.preventDefault();
+      if (isStudentView) return;
+      const ok = await saveLevel({
+        mode: levelModal.mode,
+        levelId: levelModal.levelId,
+        title: levelModal.title,
+        passingScore: levelModal.passingScore,
+      });
+      if (ok) {
+        setLevelModal((prev) => ({ ...prev, open: false }));
+      }
+    },
+    [isStudentView, saveLevel, levelModal]
+  );
+
+  const openAddItemModal = useCallback(
+    (level) => {
+      if (isStudentView) return;
+      setItemModal({
+        open: true,
+        form: {
+          ...EMPTY_ITEM_FORM,
+          level_id: level.id,
+          content_type: activeCurriculum?.category === 'quran' ? 'quran' : 'text',
+        },
+      });
+    },
+    [isStudentView, activeCurriculum?.category]
+  );
+
+  const openEditItemModal = useCallback(
+    (item, level) => {
+      if (isStudentView) return;
+      setItemModal({
+        open: true,
+        form: {
+          id: item.id,
+          level_id: item.level_id || level.id,
+          titleText:
+            toSafeText(item.title, currentLang) || item.displayTitle || '',
+          item_type: item.item_type || 'lesson',
+          content_type: item.content_type || 'quran',
+          surah_number: item.surah_number ?? '',
+          from_ayah: item.from_ayah ?? '',
+          to_ayah: item.to_ayah ?? '',
+          book_name: item.book_name || '',
+          chapter_number: item.chapter_number ?? '',
+          from_page: item.from_page ?? '',
+          to_page: item.to_page ?? '',
+          estimated_duration: item.estimated_duration ?? '',
+        },
+      });
+    },
+    [isStudentView, currentLang]
+  );
+
+  const handleSaveItem = useCallback(
+    async (e) => {
+      e.preventDefault();
+      if (isStudentView) return;
+      const ok = await saveItem(itemModal.form);
+      if (ok) {
+        setItemModal({ open: false, form: { ...EMPTY_ITEM_FORM } });
+      }
+    },
+    [isStudentView, saveItem, itemModal.form]
+  );
+
+  const isFileCurriculum = activeCurriculum?.source_type === 'file';
+  const showStudentPicker = !isStudentView && !studentIdProp && studentOptions.length > 0;
+  const showManageCurriculumActions = !isStudentView && Boolean(activeCurriculum);
+
+  const pickerPlaceholder =
+    curricula.length === 0
+      ? t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')
+      : t('curriculum.picker.selectPlaceholder', 'اختر منهجاً من القائمة');
+
+  return (
+    <>
+      <PageLayout
+        title={t('curriculum.pageTitle', 'المناهج والمستويات')}
+        subtitle={
+          isStudentView
+            ? t(
+                'curriculum.studentSubtitle',
+                'استعراض المناهج والدروس وحل الاختبارات ومتابعة تقدمك'
+              )
+            : t(
+                'curriculum.pageSubtitle',
+                'إدارة المناهج والكتب والمستويات بوضوح وسهولة'
+              )
+        }
+        icon={BookOpen}
+        actionButtonText={
+          isStudentView ? undefined : t('curriculum.picker.create', 'منهج جديد')
+        }
+        onActionButtonClick={isStudentView ? undefined : openCreateCurriculumModal}
+        statsGrid={
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-actionPrimary" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('curriculum.stats.totalCurricula', 'إجمالي المناهج')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
+                {stats.totalCurricula}
+              </p>
+            </div>
+
+            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-success" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('curriculum.stats.fileBooks', 'ملفات وكتب')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-success mt-1">
+                {stats.fileCurricula}
+              </p>
+            </div>
+
+            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-warning" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('curriculum.stats.levelsSelected', 'مستويات المنهج الحالي')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">
+                {stats.totalLevels}
+              </p>
+            </div>
+
+            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-actionPrimary" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('curriculum.stats.itemsSelected', 'دروس المنهج الحالي')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
+                {stats.totalItems}
+              </p>
+            </div>
+          </div>
+        }
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder={t('curriculum.searchPlaceholder', 'ابحث باسم المنهج...')}
+        filtersChildren={
+          <div className="relative z-30 flex flex-wrap gap-2">
+            <Select
+              value={categoryFilter}
+              onChange={(val) => setCategoryFilter(val || 'all')}
+              options={categoryOptions}
+              placeholder={t('curriculum.categories.all', 'جميع التصنيفات')}
+              searchable={false}
+            />
+            <Select
+              value={scopeFilter}
+              onChange={(val) => setScopeFilter(val || 'all')}
+              options={scopeOptions}
+              placeholder={t('curriculum.scopes.all', 'جميع النطاقات')}
+              searchable={false}
+            />
+          </div>
+        }
+        totalCount={stats.totalCurricula}
+        filteredCount={filteredCurricula.length}
+        hasActiveFilters={hasActiveFilters}
+        onResetFilters={resetFilters}
+        onRefresh={() => loadAllCurricula(selectedCurriculumId)}
+        countUnitText={t('curriculum.unit', 'منهج')}
+        isLoading={loading}
+        isRtl={isRtl}
+        t={t}
+      >
+        <div className="space-y-4">
+          {feedback.text && (
+            <div
+              className={`p-3.5 rounded-xl border text-xs font-bold flex items-start justify-between gap-2 ${
+                feedback.type === 'success'
+                  ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
+                  : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
+              }`}
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                {feedback.type === 'error' ? (
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                )}
+                <span className="break-words leading-relaxed">{feedback.text}</span>
+              </div>
+              <button
+                type="button"
+                onClick={clearFeedback}
+                className="p-1 opacity-75 hover:opacity-100 cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          <div className={`${UI.card} p-4`}>
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div
+                className={
+                  showStudentPicker && showManageCurriculumActions
+                    ? 'md:col-span-5 min-w-0'
+                    : showStudentPicker || showManageCurriculumActions
+                    ? 'md:col-span-8 min-w-0'
+                    : 'md:col-span-12 min-w-0'
+                }
+              >
+                <Select
+                  label={t('curriculum.picker.label', 'اختر المنهج')}
+                  value={selectedCurriculumId}
+                  onChange={(val) => selectCurriculum(val || '')}
+                  options={curriculumOptions}
+                  placeholder={pickerPlaceholder}
+                  noOptionsMessage={t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')}
+                  disabled={loading || saving || curriculumOptions.length === 0}
+                  dir={isRtl ? 'rtl' : 'ltr'}
+                  t={t}
+                />
+              </div>
+
+              {showStudentPicker && (
+                <div className="md:col-span-3 min-w-0">
+                  <Select
+                    label={t('curriculum.quiz.selectStudent', 'الطالب للاختبار')}
+                    value={selectedStudentId}
+                    onChange={(val) => setSelectedStudentId(val || '')}
+                    options={studentOptions}
+                    placeholder={t('curriculum.quiz.selectStudentPlaceholder', 'اختر طالباً')}
+                    searchable={true}
+                    disabled={loading || saving}
+                    dir={isRtl ? 'rtl' : 'ltr'}
+                    t={t}
+                  />
+                </div>
+              )}
+
+              {showManageCurriculumActions && (
+                <div className="md:col-span-4 flex flex-wrap md:justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={openRenameCurriculumModal}
+                    disabled={saving}
+                    className={`${UI.btnSecondary} px-3 py-2 text-xs whitespace-nowrap shrink-0`}
+                  >
+                    <Pencil className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('curriculum.picker.rename', 'تعديل المنهج')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleToggleActiveCurriculum}
+                    disabled={saving}
+                    className={`${UI.btnSecondary} px-3 py-2 text-xs whitespace-nowrap shrink-0`}
+                  >
+                    <Power className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {activeCurriculum?.is_active === false
+                        ? t('curriculum.picker.activate', 'تفعيل')
+                        : t('curriculum.picker.deactivate', 'إيقاف')}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteCurriculum(true)}
+                    disabled={saving}
+                    className="px-3 py-2 rounded-xl border border-semantic-danger/30 bg-semantic-dangerBg text-semantic-danger hover:opacity-90 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('common.delete', 'حذف')}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {activeCurriculum && isFileCurriculum ? (
+            <CurriculumFileCard
+              curriculum={activeCurriculum}
+              openingFile={openingFile}
+              onOpenFile={() => handleOpenCurriculumFile(activeCurriculum)}
+              dir={isRtl ? 'rtl' : 'ltr'}
+            />
+          ) : (
+            <CurriculumStructure
+              levels={levels}
+              progressByItemId={progressByItemId}
+              isStudentView={isStudentView}
+              onAddLevel={isStudentView ? undefined : openAddLevelModal}
+              onRenameLevel={isStudentView ? undefined : openRenameLevelModal}
+              onDeleteLevel={isStudentView ? undefined : deleteLevel}
+              onReorderLevel={isStudentView ? undefined : reorderLevel}
+              onAddItem={isStudentView ? undefined : openAddItemModal}
+              onEditItem={isStudentView ? undefined : openEditItemModal}
+              onDeleteItem={isStudentView ? undefined : deleteItem}
+              onReorderItem={isStudentView ? undefined : reorderItem}
+              onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
+              onManageQuestions={
+                isStudentView ? undefined : (item, level) => setQuestionsTarget({ item, level })
+              }
+              onTakeQuiz={(item, level) => setQuizTarget({ item, level })}
+              dir={isRtl ? 'rtl' : 'ltr'}
+            />
+          )}
+        </div>
+      </PageLayout>
+
+      <DocumentPreviewModal
+        previewDoc={previewDoc}
+        onClose={() => setPreviewDoc(null)}
+        t={t}
+        dir={isRtl ? 'rtl' : 'ltr'}
+      />
+
+      {!isStudentView && (
+        <ConfirmModal
+          isOpen={confirmDeleteCurriculum}
+          onClose={() => !saving && setConfirmDeleteCurriculum(false)}
+          onConfirm={handleConfirmDeleteCurriculum}
+          variant="danger"
+          title={t('curriculum.deleteTitle', 'حذف المنهج')}
+          message={t(
+            'curriculum.confirmDeleteCascade',
+            'هل أنت متأكد من حذف هذا المنهج؟ سيؤدي ذلك إلى حذف جميع المستويات والعناصر والأسئلة وسجلات التقدم المرتبطة به.'
+          )}
+          confirmText={t('common.delete', 'حذف')}
+          cancelText={t('common.cancel', 'إلغاء')}
+          t={t}
+          lang={currentLang}
+          isArabic={isRtl}
+        />
+      )}
+
+      {!isStudentView && (
+        <CurriculumQuestionsModal
+          isOpen={Boolean(questionsTarget?.item?.id)}
+          onClose={() => setQuestionsTarget(null)}
+          item={questionsTarget?.item || null}
+          academyId={academyId}
+          isRtl={isRtl}
+        />
+      )}
+
+      <CurriculumQuizModal
+        isOpen={Boolean(quizTarget?.item?.id)}
+        onClose={() => setQuizTarget(null)}
+        item={quizTarget?.item || null}
+        passingScore={quizTarget?.level?.passing_score ?? 70}
+        studentId={resolvedStudentId}
+        academyId={academyId}
+        isRtl={isRtl}
+        onCompleted={fetchStudentItemProgress}
+      />
+
+      {!isStudentView && (
+        <CurriculumModals
+          isRtl={isRtl}
+          saving={saving}
+          curriculumModal={curriculumModal}
+          setCurriculumModal={setCurriculumModal}
+          onSaveCurriculum={handleSaveCurriculum}
+          levelModal={levelModal}
+          setLevelModal={setLevelModal}
+          onSaveLevel={handleSaveLevel}
+          itemModal={itemModal}
+          setItemModal={setItemModal}
+          onSaveItem={handleSaveItem}
+          selectedItemInfo={selectedItemInfo}
+          onCloseSelectedItem={() => setSelectedItemInfo(null)}
+        />
+      )}
+    </>
+  );
 }
