@@ -73,12 +73,12 @@ export default function CertificateModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-semantic-bgPage/85 backdrop-blur-md overflow-y-auto font-cairo">
-      {/* شريط الأزرار العلوي (مخفي أثناء الطباعة) */}
+      {/* شريط الأزرار العلوي */}
       <div className="fixed top-4 end-4 z-50 flex items-center gap-3 print:hidden">
         <button
           type="button"
           onClick={handlePrint}
-          className={`${UI.btnPrimary} px-5 py-2.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-2 shadow-lg cursor-pointer`}
+          className={`${UI.btnPrimary} px-5 py-2.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-2 shadow-main cursor-pointer`}
         >
           <Printer className="w-4 h-4" />
           <span>{t('cert.printBtn', 'طباعة / تصدير')}</span>
@@ -97,7 +97,7 @@ export default function CertificateModal({
       <div className="w-full max-w-3xl my-8 print:m-0 print:w-full print:max-w-none">
         <div
           ref={printRef}
-          className={`certificate-container ${UI.card} relative border-8 border-double border-semantic-actionPrimary/40 p-8 md:p-12 rounded-2xl text-center shadow-2xl text-semantic-textPrimary overflow-hidden`}
+          className={`certificate-container ${UI.card} relative border-8 border-double border-semantic-actionPrimary/40 p-6 sm:p-8 md:p-12 rounded-2xl text-center shadow-main text-semantic-textPrimary overflow-hidden`}
           dir={isRtl ? 'rtl' : 'ltr'}
         >
           {/* الزوايا الزخرفية للشهادة */}
@@ -107,7 +107,7 @@ export default function CertificateModal({
           <div className="absolute bottom-2 end-2 w-10 h-10 border-b-2 border-e-2 border-semantic-actionPrimary/60" />
 
           {/* الهيدر */}
-          <div className="flex justify-between items-center mb-6 border-b border-semantic-borderCard pb-4">
+          <div className="flex flex-col sm:flex-row justify-between items-center gap-3 mb-6 border-b border-semantic-borderCard pb-4">
             <div className="text-start">
               <h4 className="text-sm font-extrabold text-semantic-actionPrimary">
                 {academyName}
@@ -163,7 +163,7 @@ export default function CertificateModal({
           </div>
 
           {/* الفوتر: التاريخ، الـ QR، والاعتماد */}
-          <div className="mt-10 pt-6 border-t border-semantic-borderCard grid grid-cols-3 items-center gap-4 text-xs">
+          <div className="mt-10 pt-6 border-t border-semantic-borderCard grid grid-cols-1 sm:grid-cols-3 items-center gap-4 text-xs">
             <div className="text-start">
               <p className="text-semantic-textSecondary text-[10px]">
                 {t('cert.issueDate', 'تاريخ الإصدار')}
@@ -175,7 +175,7 @@ export default function CertificateModal({
 
             <div className="flex flex-col items-center justify-center">
               {qrCodeUrl ? (
-                <div className="bg-semantic-surfaceCard p-1 rounded-lg shadow-md border border-semantic-borderCard">
+                <div className="bg-semantic-surfaceCard p-1 rounded-lg shadow-main border border-semantic-borderCard">
                   <img
                     src={qrCodeUrl}
                     alt={t('cert.qrAlt', 'رمز التحقق')}
@@ -215,10 +215,9 @@ export default function CertificateModal({
           }
           .certificate-container {
             position: absolute;
-            left: 0;
+            inset-inline-start: 0;
             top: 0;
             width: 100%;
-            box-shadow: none !important;
           }
         }
       `}</style>
