@@ -1,19 +1,27 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Trophy, Flame, Award, Target, Zap, Star } from 'lucide-react';
+import { Trophy, Flame, Award, Target, Zap, Star, AlertCircle, RefreshCw } from 'lucide-react';
 import { PageLayout } from '@/components/UI';
 import StudentBadges from './StudentBadges';
 import AchievementChart from './AchievementChart';
 import { UI } from '@/theme/styles';
 
+const DEFAULT_TIMEOUT_MS = 15000;
+
 export default function GamificationStreaks({
   badges = [],
   quest = null,
   weeklyData = [],
-  leaderboard = []
+  leaderboard = [],
+  isLoading = false,
+  error = null,
+  onRetry = null,
+  timeoutMs = DEFAULT_TIMEOUT_MS
 }) {
   const { t, i18n } = useTranslation();
   const [activeTab, setActiveTab] = useState('leaderboard');
+  const [timedOut, setTimedOut] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
   const isRTL = i18n.dir() === 'rtl';
 
   const currentQuest = quest || {
@@ -27,6 +35,36 @@ export default function GamificationStreaks({
     Math.max(Math.round(((Number(currentQuest.current) || 0) / safeTarget) * 100), 0),
     100
   );
+
+  useEffect(() => {
+    if (leaderboard.length > 0 || error || !isLoading) {
+      setTimedOut(false);
+      return undefined;
+    }
+
+    const timer = setTimeout(() => {
+      setTimedOut(true);
+    }, Math.max(Number(timeoutMs) || DEFAULT_TIMEOUT_MS, 1000));
+
+    return () => clearTimeout(timer);
+  }, [leaderboard.length, error, isLoading, timeoutMs, retryNonce]);
+
+  const handleRetry = useCallback(() => {
+    setTimedOut(false);
+    setRetryNonce((prev) => prev + 1);
+    if (typeof onRetry === 'function') {
+      onRetry();
+    } else if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
+  }, [onRetry]);
+
+  const showLeaderboardError = Boolean(error) || (leaderboard.length === 0 && timedOut);
+  const leaderboardErrorMessage = error
+    ? typeof error === 'string'
+      ? error
+      : error?.message || t('gamification.leaderboardError', 'تعذر تحديث نقاط لوحة المتصدرين.')
+    : t('gamification.leaderboardTimeout', 'انتهت مهلة تحديث نقاط لوحة المتصدرين.');
 
   return (
     <div className="p-4 max-w-5xl mx-auto">
@@ -87,10 +125,32 @@ export default function GamificationStreaks({
           {activeTab === 'leaderboard' && (
             <div className={`${UI.card} rounded-2xl p-4 shadow-lg space-y-3`}>
               {leaderboard.length === 0 ? (
-                <div className="text-center py-8 text-xs text-semantic-textMuted">
-                  <Trophy className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p>{t('gamification.noLeaderboardData', 'جاري تحديث نقاط لوحة المتصدرين...')}</p>
-                </div>
+                showLeaderboardError ? (
+                  <div className="text-center py-8 px-4 space-y-3 rounded-xl border border-semantic-danger/30 bg-semantic-dangerBg">
+                    <AlertCircle className="w-8 h-8 mx-auto text-semantic-danger" />
+                    <p className="text-xs font-bold text-semantic-danger m-0">
+                      {leaderboardErrorMessage}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleRetry}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-semantic-surfaceCard text-semantic-textPrimary border border-semantic-borderCard hover:border-semantic-actionPrimary/50 transition-all cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>{t('common.retry', 'إعادة المحاولة')}</span>
+                    </button>
+                  </div>
+                ) : isLoading ? (
+                  <div className="text-center py-8 text-xs text-semantic-textMuted">
+                    <Trophy className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                    <p>{t('gamification.noLeaderboardData', 'جاري تحديث نقاط لوحة المتصدرين...')}</p>
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-xs text-semantic-textMuted">
+                    <Trophy className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                    <p>{t('gamification.emptyLeaderboard', 'لا توجد بيانات في لوحة المتصدرين حالياً.')}</p>
+                  </div>
+                )
               ) : (
                 leaderboard.map((item, idx) => (
                   <div
