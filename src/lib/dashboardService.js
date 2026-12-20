@@ -1,5 +1,32 @@
 // src/lib/dashboardService.js
 
+const CAIRO_TIME_ZONE = 'Africa/Cairo';
+
+const getCairoDateKey = (date = new Date()) => {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: CAIRO_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    numberingSystem: 'latn'
+  });
+  return formatter.format(date);
+};
+
+const getCairoTime24 = (date = new Date()) => {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: CAIRO_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    numberingSystem: 'latn'
+  }).formatToParts(date);
+
+  const map = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${map.hour || '00'}:${map.minute || '00'}:${map.second || '00'}`;
+};
+
 /**
  * جلب إحصائيات لوحة التحكم بناءً على صلاحيات المستخدم والأكاديمية
  * @param {Object} supabase - عميل Supabase
@@ -7,7 +34,7 @@
  */
 export async function getDashboardStats(supabase, profile) {
   try {
-    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Cairo' });
+    const today = getCairoDateKey(new Date());
 
     // 🔴 صلاحية الأدمن العام 'super_admin'
     if (profile?.role === 'super_admin') {
@@ -140,13 +167,7 @@ export async function getDashboardStats(supabase, profile) {
       let activeHalaqasData = [];
 
       if (!halaqasError && halaqasData) {
-        const currentCairoTime = new Date().toLocaleTimeString('en-US', {
-          timeZone: 'Africa/Cairo',
-          hour12: false,
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit'
-        });
+        const currentCairoTime = getCairoTime24(new Date());
 
         const formatTimeDisplay = (timeStr) => {
           if (!timeStr || typeof timeStr !== 'string' || !timeStr.includes(':')) {
