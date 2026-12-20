@@ -1,5 +1,5 @@
 // src/components/Exams/Exams.jsx
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { sessionService } from '@/lib/sessionService';
@@ -71,8 +71,10 @@ export default function Exams({ students = [], academyId }) {
   const [defaultCurriculumId, setDefaultCurriculumId] = useState(null);
   const [halaqaCurriculumMap, setHalaqaCurriculumMap] = useState({});
   const [halaqaTeacherMap, setHalaqaTeacherMap] = useState({});
+  const [curriculumItems, setCurriculumItems] = useState([]);
 
   const [selectedStudent, setSelectedStudent] = useState('');
+  const [selectedCurriculumItemId, setSelectedCurriculumItemId] = useState('');
   const [examType, setExamType] = useState('surah');
   const [examContent, setExamContent] = useState('');
   const [fullErrors, setFullErrors] = useState(0);
@@ -96,6 +98,35 @@ export default function Exams({ students = [], academyId }) {
     0,
     100 - fullErrors * mistakeWeight - warnings * promptWeight
   );
+
+  const selectedStudentObj = useMemo(
+    () => students.find((s) => String(s.id) === String(selectedStudent)) || null,
+    [students, selectedStudent]
+  );
+
+  const availableCurriculumItems = useMemo(() => {
+    if (!curriculumItems.length) return [];
+    const studentHalaqaId = selectedStudentObj?.halaqa_id || null;
+    const preferredCurriculumId =
+      (studentHalaqaId && halaqaCurriculumMap[studentHalaqaId]) || defaultCurriculumId;
+
+    if (!preferredCurriculumId) return curriculumItems;
+
+    const matching = curriculumItems.filter(
+      (item) => item.curriculum_id === preferredCurriculumId
+    );
+    return matching.length > 0 ? matching : curriculumItems;
+  }, [curriculumItems, selectedStudentObj, halaqaCurriculumMap, defaultCurriculumId]);
+
+  useEffect(() => {
+    if (!selectedCurriculumItemId) return;
+    const stillExists = availableCurriculumItems.some(
+      (item) => String(item.id) === String(selectedCurriculumItemId)
+    );
+    if (!stillExists) {
+      setSelectedCurriculumItemId('');
+    }
+  }, [availableCurriculumItems, selectedCurriculumItemId]);
 
   useEffect(() => {
     async function fetchAcademyContext() {
@@ -135,11 +166,15 @@ export default function Exams({ students = [], academyId }) {
           .select('id, curriculum_id, teacher_id')
           .eq('academy_id', academyId);
 
+        const currMap = {};
+        const curriculumIds = new Set();
         if (Array.isArray(halaqasRows)) {
-          const currMap = {};
           const teacherMap = {};
           halaqasRows.forEach((h) => {
-            if (h.id && h.curriculum_id) currMap[h.id] = h.curriculum_id;
+            if (h.id && h.curriculum_id) {
+              currMap[h.id] = h.curriculum_id;
+              curriculumIds.add(h.curriculum_id);
+            }
             if (h.id && h.teacher_id) teacherMap[h.id] = h.teacher_id;
           });
           setHalaqaCurriculumMap(currMap);
@@ -148,13 +183,59 @@ export default function Exams({ students = [], academyId }) {
 
         const { data: curriculaRows } = await supabase
           .from('curricula')
-          .select('id, created_at')
+          .select('id, title, created_at')
           .eq('academy_id', academyId)
-          .order('created_at', { ascending: true })
-          .limit(1);
+          .order('created_at', { ascending: true });
 
-        if (Array.isArray(curriculaRows) && curriculaRows[0]?.id) {
+        const curriculumTitleMap = {};
+        if (Array.isArray(curriculaRows) && curriculaRows.length > 0) {
           setDefaultCurriculumId(curriculaRows[0].id);
+          curriculaRows.forEach((c) => {
+            curriculumIds.add(c.id);
+            curriculumTitleMap[c.id] = toSafeText(c.title, currentLang) || '';
+          });
+        }
+
+        const targetCurriculumIds = Array.from(curriculumIds);
+        if (targetCurriculumIds.length > 0) {
+          const { data: levelsRows } = await supabase
+            .from('curriculum_levels')
+            .select('id, curriculum_id, title, order_index')
+            .in('curriculum_id', targetCurriculumIds)
+            .order('order_index', { ascending: true });
+
+          const levelsList = Array.isArray(levelsRows) ? levelsRows : [];
+          const levelMap = {};
+          levelsList.forEach((lvl) => {
+            levelMap[lvl.id] = lvl;
+          });
+
+          const levelIds = levelsList.map((lvl) => lvl.id);
+          if (levelIds.length > 0) {
+            const { data: itemsRows } = await supabase
+              .from('curriculum_items')
+              .select('id, level_id, title, order_index')
+              .in('level_id', levelIds)
+              .order('order_index', { ascending: true });
+
+            const formattedItems = (itemsRows || []).map((item) => {
+              const lvl = levelMap[item.level_id] || {};
+              const currId = lvl.curriculum_id || null;
+              return {
+                id: item.id,
+                level_id: item.level_id,
+                curriculum_id: currId,
+                title: toSafeText(item.title, currentLang) || item.id,
+                levelTitle: toSafeText(lvl.title, currentLang) || '',
+                curriculumTitle: currId ? curriculumTitleMap[currId] || '' : ''
+              };
+            });
+            setCurriculumItems(formattedItems);
+          } else {
+            setCurriculumItems([]);
+          }
+        } else {
+          setCurriculumItems([]);
         }
       } catch (err) {
         console.error('🚨 خطأ في جلب بيانات الأكاديمية وإعدادات الاختبارات:', err);
@@ -207,8 +288,7 @@ export default function Exams({ students = [], academyId }) {
     setFeedbackMsg({ type: '', text: '' });
 
     try {
-      const studentObj = students.find((s) => String(s.id) === String(selectedStudent));
-      const resolvedHalaqaId = studentObj?.halaqa_id || null;
+      const resolvedHalaqaId = selectedStudentObj?.halaqa_id || null;
       const resolvedTeacherId = resolvedHalaqaId
         ? halaqaTeacherMap[resolvedHalaqaId] || null
         : null;
@@ -222,7 +302,7 @@ export default function Exams({ students = [], academyId }) {
         academyId,
         teacherId: resolvedTeacherId,
         halaqaId: resolvedHalaqaId,
-        curriculumItemId: null,
+        curriculumItemId: selectedCurriculumItemId || null,
         examType: 'monthly',
         examScope: examType,
         mistakes: fullErrors,
@@ -245,6 +325,7 @@ export default function Exams({ students = [], academyId }) {
       });
 
       setSelectedStudent('');
+      setSelectedCurriculumItemId('');
       setExamContent('');
       setFullErrors(0);
       setWarnings(0);
@@ -469,7 +550,7 @@ export default function Exams({ students = [], academyId }) {
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-5">
               <div>
                 <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
                   {t('exams.selectStudent', 'اختر الطالب الخاضع للاختبار')}
@@ -524,6 +605,28 @@ export default function Exams({ students = [], academyId }) {
                       </option>
                     </>
                   )}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
+                  {t('exams.curriculumItemLabel', 'عنصر المنهج المرتبط (اختياري)')}
+                </label>
+                <select
+                  value={selectedCurriculumItemId}
+                  onChange={(e) => setSelectedCurriculumItemId(e.target.value)}
+                  className={UI.input}
+                >
+                  <option value="">
+                    {t('exams.curriculumItemPlaceholder', '-- بدون ربط مباشر بعنصر --')}
+                  </option>
+                  {availableCurriculumItems.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {[item.curriculumTitle, item.levelTitle, item.title]
+                        .filter(Boolean)
+                        .join(' • ')}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
