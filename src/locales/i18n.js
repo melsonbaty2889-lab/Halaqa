@@ -19,25 +19,49 @@ export const getLanguageDirection = (lng) => {
   return RTL_LANGUAGES.includes(langCode) ? 'rtl' : 'ltr';
 };
 
-const getCleanLang = (lng) => {
-  if (!lng) return 'ar';
+const normalizeSupportedLang = (lng) => {
+  if (!lng) return null;
   const code = String(lng).split('-')[0].toLowerCase();
-  return SUPPORTED_LANGUAGES.includes(code) ? code : 'ar';
+  return SUPPORTED_LANGUAGES.includes(code) ? code : null;
 };
 
-const getSavedLanguage = () => {
+const getDeviceLanguage = () => {
   try {
-    if (typeof window === 'undefined') return 'ar';
-    const saved = window.localStorage.getItem('i18nextLng');
-    return saved ? getCleanLang(saved) : 'ar';
+    if (typeof navigator === 'undefined') return null;
+    const candidates = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages
+      : [navigator.language];
+
+    for (const candidate of candidates) {
+      const matched = normalizeSupportedLang(candidate);
+      if (matched) return matched;
+    }
+    return null;
   } catch {
-    return 'ar';
+    return null;
   }
+};
+
+const resolveInitialLanguage = () => {
+  try {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const queryLang = normalizeSupportedLang(params.get('lang'));
+      if (queryLang) return queryLang;
+
+      const savedLang = normalizeSupportedLang(window.localStorage.getItem('i18nextLng'));
+      if (savedLang) return savedLang;
+    }
+  } catch {
+    // تجاهل أخطاء التخزين أو الرابط
+  }
+
+  return getDeviceLanguage() || 'ar';
 };
 
 const applyDocumentLanguage = (lng) => {
   if (typeof document === 'undefined') return;
-  const cleanLang = getCleanLang(lng);
+  const cleanLang = normalizeSupportedLang(lng) || 'ar';
   document.documentElement.setAttribute('lang', cleanLang);
   document.documentElement.setAttribute('dir', getLanguageDirection(cleanLang));
 };
@@ -51,7 +75,7 @@ const resources = {
   id: { translation: idTranslation },
 };
 
-const initialLng = getSavedLanguage();
+const initialLng = resolveInitialLanguage();
 
 i18n
   .use(LanguageDetector)
@@ -67,7 +91,7 @@ i18n
     react: { useSuspense: false },
     interpolation: { escapeValue: false },
     detection: {
-      order: ['querystring', 'localStorage', 'htmlTag'],
+      order: ['querystring', 'localStorage', 'navigator'],
       lookupQuerystring: 'lang',
       lookupLocalStorage: 'i18nextLng',
       caches: ['localStorage'],
@@ -78,7 +102,7 @@ applyDocumentLanguage(i18n.language || initialLng);
 
 if (i18n && typeof i18n.on === 'function') {
   i18n.on('languageChanged', (lng) => {
-    const cleanLang = getCleanLang(lng);
+    const cleanLang = normalizeSupportedLang(lng) || 'ar';
     try {
       if (typeof window !== 'undefined') {
         window.localStorage.setItem('i18nextLng', cleanLang);
