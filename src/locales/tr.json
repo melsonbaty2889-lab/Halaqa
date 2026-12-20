@@ -806,6 +806,8 @@
   "exams": {
     "assessmentScope": "مستوى ونوع الاختبار الرسمي",
     "conductExam": "عقد لجنة اختبار وإصدار تقييم موثق",
+    "curriculumItemLabel": "عنصر المنهج المرتبط (اختياري)",
+    "curriculumItemPlaceholder": "-- بدون ربط مباشر بعنصر --",
     "defaultAcademyName": "الأكاديمية التعليمية",
     "defaultExamTargetGeneral": "اختبار المنهج الدراسي",
     "defaultExamTargetQuran": "اختبار المنهج القرآني",
