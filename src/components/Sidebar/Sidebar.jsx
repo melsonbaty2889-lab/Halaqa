@@ -148,10 +148,7 @@ export default function Sidebar({
     );
 
     if (targetSection) {
-      setOpenSectionId(prev => {
-        if (prev === targetSection.id) return prev;
-        return prev ?? targetSection.id;
-      });
+      setOpenSectionId(targetSection.id);
     }
   }, [activeTab, menuSections]);
 
