@@ -172,7 +172,8 @@ export default function Exams({ students = [], academyId }) {
         .from('exams')
         .select(`
           *,
-          students (name, halaqa_id)
+          students (name, halaqa_id),
+          curriculum_items (title, level_id, curriculum_levels (curriculum_id))
         `)
         .eq('academy_id', academyId)
         .order('date', { ascending: false });
@@ -262,7 +263,8 @@ export default function Exams({ students = [], academyId }) {
   };
 
   const resolveCurriculumIdForExam = async (log) => {
-    if (log.curriculum_id) return log.curriculum_id;
+    const embeddedCurriculumId = log.curriculum_items?.curriculum_levels?.curriculum_id;
+    if (embeddedCurriculumId) return embeddedCurriculumId;
 
     if (log.curriculum_item_id) {
       const { data: itemRow } = await supabase
@@ -292,6 +294,14 @@ export default function Exams({ students = [], academyId }) {
 
     return defaultCurriculumId;
   };
+
+  const getExamSummaryText = useCallback(
+    (log) => {
+      const itemTitle = toSafeText(log.curriculum_items?.title, currentLang);
+      return log.notes || itemTitle || '—';
+    },
+    [currentLang]
+  );
 
   const handlePrintCertificate = async (log) => {
     if (Number(log.final_score) < 75) return;
@@ -368,11 +378,13 @@ export default function Exams({ students = [], academyId }) {
         certCode = insertedCert.verification_code;
       }
 
+      const itemTitle = toSafeText(log.curriculum_items?.title, currentLang);
+
       setSelectedCertData({
         studentName,
         examTarget:
-          log.exam_target ||
           log.notes ||
+          itemTitle ||
           (isQuranTrack
             ? t('exams.defaultExamTargetQuran', 'اختبار المنهج القرآني')
             : t('exams.defaultExamTargetGeneral', 'اختبار المنهج الدراسي')),
@@ -402,7 +414,8 @@ export default function Exams({ students = [], academyId }) {
   const normalizedQuery = searchQuery.toLowerCase().trim();
   const filteredLogs = examLogs.filter((log) => {
     const studentName = formatStudentName(log.students?.name).toLowerCase();
-    const content = (log.exam_target || log.notes || '').toLowerCase();
+    const itemTitle = toSafeText(log.curriculum_items?.title, currentLang).toLowerCase();
+    const content = (log.notes || log.exam_scope || itemTitle || '').toLowerCase();
     return studentName.includes(normalizedQuery) || content.includes(normalizedQuery);
   });
 
@@ -745,7 +758,7 @@ export default function Exams({ students = [], academyId }) {
                       const studentName =
                         formatStudentName(log.students?.name) ||
                         t('exams.studentUnavailable', 'طالب غير متوفر');
-                      const examTarget = log.exam_target || log.notes || '—';
+                      const examSummary = getExamSummaryText(log);
                       const scopeLabel = log.exam_scope || log.exam_type;
                       const canIssueCert = Number(log.final_score) >= 75;
                       const isThisIssuing = issuingCertId === log.id;
@@ -766,7 +779,7 @@ export default function Exams({ students = [], academyId }) {
                                 ? t('exams.types.versesShort', 'آيات')
                                 : scopeLabel || t('exams.types.generalShort', 'اختبار')}
                             </span>
-                            <span className="text-semantic-textSecondary">{examTarget}</span>
+                            <span className="text-semantic-textSecondary">{examSummary}</span>
                           </td>
                           <td
                             className={`py-3.5 px-3 text-center font-extrabold font-mono ${
