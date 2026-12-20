@@ -45,6 +45,21 @@ const parseJsonSafe = (val) => {
   return null;
 };
 
+const formatLogTime = (dateValue, lang = 'ar') => {
+  if (!dateValue) return '';
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) return '';
+  const baseLang = String(lang || 'ar').toLowerCase().split('-')[0];
+  const locale = Array.isArray(SUPPORTED_LANGS) && SUPPORTED_LANGS.includes(baseLang)
+    ? baseLang
+    : 'ar';
+  return new Intl.DateTimeFormat(locale, {
+    hour: '2-digit',
+    minute: '2-digit',
+    numberingSystem: 'latn'
+  }).format(date);
+};
+
 export default function RealtimeAudit({ session, userRole }) {
   const { t, i18n } = useTranslation();
   const academyContext = useAcademy() || {};
@@ -707,12 +722,7 @@ export default function RealtimeAudit({ session, userRole }) {
                           </div>
                           <div className="flex items-center gap-2 text-[10px] sm:text-xs text-semantic-textSecondary mt-0.5">
                             <span className="font-mono">
-                              {log.created_at
-                                ? new Date(log.created_at).toLocaleTimeString(currentLang, {
-                                    hour: '2-digit',
-                                    minute: '2-digit'
-                                  })
-                                : ''}
+                              {formatLogTime(log.created_at, currentLang)}
                             </span>
                           </div>
                         </div>
