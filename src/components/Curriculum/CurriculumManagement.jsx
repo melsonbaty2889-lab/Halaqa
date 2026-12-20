@@ -246,8 +246,8 @@ export default function CurriculumManagement({
   const scopeOptions = useMemo(
     () => [
       { value: 'all', label: t('curriculum.scopes.all', 'جميع النطاقات') },
-      { value: 'academy_private', label: t('curriculum.scopes.academy_private', 'خاص بالأكاديمية') },
-      { value: 'public_template', label: t('curriculum.scopes.public_template', 'قالب عام') },
+      { value: 'academy_private', label: t('curriculum.scopes.academy_private', 'مخصص') },
+      { value: 'academy_general', label: t('curriculum.scopes.academy_general', 'عام') },
     ],
     [t]
   );
