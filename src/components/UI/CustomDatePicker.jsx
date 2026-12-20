@@ -8,6 +8,7 @@ import DatePickerDaysGrid from './DatePickerDaysGrid';
 const HIJRI_MIN_YEAR = 1356;
 const HIJRI_MAX_YEAR = 1530;
 const DEFAULT_FUTURE_YEARS = 25;
+const SUPPORTED_LANGUAGES = new Set(['ar', 'en', 'fr', 'tr', 'ur', 'id']);
 
 const getTodayNoon = () => {
   const d = new Date();
@@ -28,7 +29,8 @@ export default function CustomDatePicker({
 }) {
   const activeDateValue = value ?? selectedDate;
 
-  const cleanLang = (lang || 'ar').toLowerCase().split('-')[0];
+  const rawLang = (lang || 'ar').toLowerCase().split('-')[0];
+  const cleanLang = SUPPORTED_LANGUAGES.has(rawLang) ? rawLang : 'ar';
   const isRtl = ['ar', 'ur'].includes(cleanLang);
 
   const [calendarMode, setCalendarMode] = useState('gregorian');
@@ -163,7 +165,7 @@ export default function CustomDatePicker({
     }
   };
 
-    const handleGregorianDaySelect = (day) => {
+  const handleGregorianDaySelect = (day) => {
     const selected = new Date(gregorianView.year, gregorianView.month, day, 12, 0, 0);
     if (disableFuture && selected > todayNoon) return;
     onChange(selected, { calendarMode: 'gregorian' });
@@ -199,9 +201,9 @@ export default function CustomDatePicker({
       const safeYear = Math.max(HIJRI_MIN_YEAR, Math.min(HIJRI_MAX_YEAR, hijriView.year));
       const startOfMonth = moment(`${safeYear}/${hijriView.month + 1}/1`, 'iYYYY/iM/iD');
       if (startOfMonth.isValid() && !isNaN(startOfMonth.iDaysInMonth())) {
-        return { 
-          daysInMonth: startOfMonth.iDaysInMonth(), 
-          firstDayOfWeek: startOfMonth.day() 
+        return {
+          daysInMonth: startOfMonth.iDaysInMonth(),
+          firstDayOfWeek: startOfMonth.day()
         };
       }
     } catch (e) {
@@ -211,7 +213,7 @@ export default function CustomDatePicker({
   }, [hijriView]);
 
   // 8. خيارات السنوات والشهور
-    const gregorianYearsOptions = useMemo(() => {
+  const gregorianYearsOptions = useMemo(() => {
     const currentY = todayNoon.getFullYear();
     const safeOffset = Math.max(5, Number(futureYearsOffset) || DEFAULT_FUTURE_YEARS);
     const startYear = disableFuture ? currentY : currentY + safeOffset;
@@ -257,26 +259,30 @@ export default function CustomDatePicker({
     return false;
   };
 
-    const handleSelectToday = () => {
+  const handleSelectToday = () => {
     onChange(getTodayNoon(), { calendarMode });
     setIsOpen(false);
     setOpenDropdown(null);
   };
 
   const weekDaysHeaders = useMemo(() => {
+    const formatter = new Intl.DateTimeFormat(cleanLang, {
+      weekday: 'narrow',
+      numberingSystem: 'latn'
+    });
     const days = [];
     const baseDate = new Date(2023, 0, 1);
     for (let i = 0; i < 7; i++) {
       const d = new Date(baseDate);
       d.setDate(baseDate.getDate() + i);
-      days.push(d.toLocaleDateString(cleanLang, { weekday: 'narrow' }));
+      days.push(formatter.format(d));
     }
     return days;
   }, [cleanLang]);
 
   return (
     <div className="relative w-full text-start" dir={isRtl ? 'rtl' : 'ltr'} ref={pickerRef}>
-      
+
       {/* Label and Age */}
       <div className="flex items-center justify-between mb-1.5">
         <label className="text-xs font-semibold text-semantic-textSecondary">
@@ -290,7 +296,7 @@ export default function CustomDatePicker({
       </div>
 
       {/* Main Input Display */}
-      <div 
+      <div
         onClick={() => {
           setIsOpen(!isOpen);
           setOpenDropdown(null);
@@ -321,8 +327,8 @@ export default function CustomDatePicker({
         >
           <Globe size={13} />
           <span>
-            {calendarMode === 'gregorian' 
-              ? t('datePicker.gregorian', 'ميلادي') 
+            {calendarMode === 'gregorian'
+              ? t('datePicker.gregorian', 'ميلادي')
               : t('datePicker.hijri', 'هجري')}
           </span>
         </button>
@@ -331,7 +337,7 @@ export default function CustomDatePicker({
       {/* Popover Card */}
       {isOpen && (
         <div className="absolute z-50 mt-2 w-full max-w-sm rounded-2xl border border-semantic-borderCard bg-semantic-surfaceCard p-4 shadow-xl backdrop-blur-md">
-          
+
           {/* Sub-component: Header */}
           <DatePickerHeader
             calendarMode={calendarMode}
