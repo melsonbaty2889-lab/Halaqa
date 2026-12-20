@@ -1,5 +1,6 @@
 import React, { useState, lazy, Suspense, useCallback, useEffect } from 'react';
 import { Routes, Route, useSearchParams, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 
 import GlobalErrorBoundary from '@/components/AppLayout/GlobalErrorBoundary';
@@ -126,9 +127,11 @@ const FallbackLoader = () => (
 export default function App() {
   useAndroidFocusFix();
 
+  const { i18n } = useTranslation();
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const view = searchParams.get('view');
+  const activeLang = (i18n.language || 'ar').split('-')[0].toLowerCase() || 'ar';
 
   const isDirectLinkRoute =
     location.pathname === '/verify' ||
@@ -166,7 +169,7 @@ export default function App() {
             {isDevEnv && view === 'test' ? (
               <DevPlayground />
             ) : showSplash && !isDirectLinkRoute ? (
-              <SplashScreen lang="ar" onFinish={handleSplashFinish} />
+              <SplashScreen lang={activeLang} onFinish={handleSplashFinish} />
             ) : (
               <Routes>
                 <Route path="/verify/:code" element={<CertificateVerify />} />
