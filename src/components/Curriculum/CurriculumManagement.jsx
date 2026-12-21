@@ -7,6 +7,7 @@ import Select from '@/components/UI/Select';
 import ConfirmModal from '@/components/UI/ConfirmModal';
 import DocumentPreviewModal from '@/components/UI/DocumentPreviewModal';
 import useCurriculumManagement, { toSafeText } from '@/hooks/useCurriculumManagement';
+import { isRtlLanguage } from '@/utils/textUtils';
 import {
   CURRICULUM_CATEGORY_OPTIONS,
   mapOptionsWithTranslation,
@@ -36,13 +37,10 @@ export default function CurriculumManagement({
 }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
-  const rtlLanguages = ['ar', 'ur'];
   const isRtl =
     isRtlProp !== undefined
-      ? isRtlProp
-      : i18n?.dir
-      ? i18n.dir() === 'rtl'
-      : rtlLanguages.some((lng) => currentLang.startsWith(lng));
+      ? Boolean(isRtlProp)
+      : isRtlLanguage(currentLang, i18n);
 
   const [selectedStudentId, setSelectedStudentId] = useState(studentIdProp || '');
   const [resolvedStudentId, setResolvedStudentId] = useState(studentIdProp || null);
@@ -195,7 +193,7 @@ export default function CurriculumManagement({
   const stats = useMemo(() => {
     const totalCurricula = curricula.length;
     const fileCurricula = curricula.filter(
-      (c) => c && c.source_type === 'file'
+      (c) => c && (c.source_type === 'file' || Boolean(c.file))
     ).length;
     const totalLevels = levels.length;
     const totalItems = levels.reduce(
@@ -446,7 +444,6 @@ export default function CurriculumManagement({
     [isStudentView, saveItem, itemModal.form]
   );
 
-  const isFileCurriculum = activeCurriculum?.source_type === 'file';
   const showStudentPicker = !isStudentView && !studentIdProp && studentOptions.length > 0;
   const showManageCurriculumActions = !isStudentView && Boolean(activeCurriculum);
 
@@ -656,34 +653,34 @@ export default function CurriculumManagement({
             </div>
           </div>
 
-          {activeCurriculum && isFileCurriculum ? (
+          {activeCurriculum?.file && (
             <CurriculumFileCard
               curriculum={activeCurriculum}
               openingFile={openingFile}
               onOpenFile={() => handleOpenCurriculumFile(activeCurriculum)}
               dir={isRtl ? 'rtl' : 'ltr'}
             />
-          ) : (
-            <CurriculumStructure
-              levels={levels}
-              progressByItemId={progressByItemId}
-              isStudentView={isStudentView}
-              onAddLevel={isStudentView ? undefined : openAddLevelModal}
-              onRenameLevel={isStudentView ? undefined : openRenameLevelModal}
-              onDeleteLevel={isStudentView ? undefined : deleteLevel}
-              onReorderLevel={isStudentView ? undefined : reorderLevel}
-              onAddItem={isStudentView ? undefined : openAddItemModal}
-              onEditItem={isStudentView ? undefined : openEditItemModal}
-              onDeleteItem={isStudentView ? undefined : deleteItem}
-              onReorderItem={isStudentView ? undefined : reorderItem}
-              onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
-              onManageQuestions={
-                isStudentView ? undefined : (item, level) => setQuestionsTarget({ item, level })
-              }
-              onTakeQuiz={(item, level) => setQuizTarget({ item, level })}
-              dir={isRtl ? 'rtl' : 'ltr'}
-            />
           )}
+
+          <CurriculumStructure
+            levels={levels}
+            progressByItemId={progressByItemId}
+            isStudentView={isStudentView}
+            onAddLevel={isStudentView ? undefined : openAddLevelModal}
+            onRenameLevel={isStudentView ? undefined : openRenameLevelModal}
+            onDeleteLevel={isStudentView ? undefined : deleteLevel}
+            onReorderLevel={isStudentView ? undefined : reorderLevel}
+            onAddItem={isStudentView ? undefined : openAddItemModal}
+            onEditItem={isStudentView ? undefined : openEditItemModal}
+            onDeleteItem={isStudentView ? undefined : deleteItem}
+            onReorderItem={isStudentView ? undefined : reorderItem}
+            onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
+            onManageQuestions={
+              isStudentView ? undefined : (item, level) => setQuestionsTarget({ item, level })
+            }
+            onTakeQuiz={(item, level) => setQuizTarget({ item, level })}
+            dir={isRtl ? 'rtl' : 'ltr'}
+          />
         </div>
       </PageLayout>
 
