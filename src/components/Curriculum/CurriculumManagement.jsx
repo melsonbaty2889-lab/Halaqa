@@ -449,7 +449,7 @@ export default function CurriculumManagement({
     [isStudentView, saveItem, itemModal.form]
   );
 
-  const showStudentPicker = !isStudentView && !studentIdProp && studentOptions.length > 0;
+  const showStudentPicker = false;
   const showManageCurriculumActions = !isStudentView && Boolean(activeCurriculum);
 
   const pickerPlaceholder =
