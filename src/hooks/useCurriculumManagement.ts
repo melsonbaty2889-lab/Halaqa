@@ -436,6 +436,49 @@ export default function useCurriculumManagement({
     }
   }, [academyId, queryClient]);
 
+  const uploadCurriculumFile = useCallback(
+    async (file: File): Promise<{ fileId: string; storagePath: string }> => {
+      const { data: userData } = await supabase.auth.getUser();
+      const currentUserId = userData?.user?.id || null;
+
+      const safeName = sanitizeStorageFileName(file.name);
+      const storagePath = `curricula/${academyId}/${Date.now()}-${safeName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .upload(storagePath, file, {
+          contentType: file.type || 'application/octet-stream',
+          upsert: false,
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicUrlData } = supabase.storage
+        .from(STORAGE_BUCKET)
+        .getPublicUrl(storagePath);
+
+      const { data: fileRow, error: fileInsertError } = await supabase
+        .from('files')
+        .insert([
+          {
+            academy_id: academyId,
+            file_url: publicUrlData?.publicUrl || storagePath,
+            file_name: file.name,
+            file_size: file.size,
+            mime_type: file.type || 'application/octet-stream',
+            bucket_name: STORAGE_BUCKET,
+            created_by: currentUserId,
+          },
+        ])
+        .select('id')
+        .single();
+
+      if (fileInsertError) throw fileInsertError;
+      return { fileId: fileRow.id, storagePath };
+    },
+    [academyId]
+  );
+
   const saveCurriculum = useCallback(
     async ({
       mode,
@@ -464,43 +507,9 @@ export default function useCurriculumManagement({
       try {
         if (mode === 'create') {
           if (sourceType === 'file' && file) {
-            const { data: userData } = await supabase.auth.getUser();
-            const currentUserId = userData?.user?.id || null;
-
-            const safeName = sanitizeStorageFileName(file.name);
-            uploadedStoragePath = `curricula/${academyId}/${Date.now()}-${safeName}`;
-
-            const { error: uploadError } = await supabase.storage
-              .from(STORAGE_BUCKET)
-              .upload(uploadedStoragePath, file, {
-                contentType: file.type || 'application/octet-stream',
-                upsert: false,
-              });
-
-            if (uploadError) throw uploadError;
-
-            const { data: publicUrlData } = supabase.storage
-              .from(STORAGE_BUCKET)
-              .getPublicUrl(uploadedStoragePath);
-
-            const { data: fileRow, error: fileInsertError } = await supabase
-              .from('files')
-              .insert([
-                {
-                  academy_id: academyId,
-                  file_url: publicUrlData?.publicUrl || uploadedStoragePath,
-                  file_name: file.name,
-                  file_size: file.size,
-                  mime_type: file.type || 'application/octet-stream',
-                  bucket_name: STORAGE_BUCKET,
-                  created_by: currentUserId,
-                },
-              ])
-              .select('id')
-              .single();
-
-            if (fileInsertError) throw fileInsertError;
-            createdFileId = fileRow.id;
+            const uploaded = await uploadCurriculumFile(file);
+            createdFileId = uploaded.fileId;
+            uploadedStoragePath = uploaded.storagePath;
           }
 
           const { data: created, error } = await supabase
@@ -537,18 +546,38 @@ export default function useCurriculumManagement({
             normalizedLang
           );
 
+          const oldFileId = activeCurriculum.file_id || activeCurriculum.file?.id || null;
+          const oldStoragePath = extractStoragePath(activeCurriculum.file?.file_url);
+          const oldBucketName = activeCurriculum.file?.bucket_name || STORAGE_BUCKET;
+
+          const updatePayload: Record<string, any> = {
+            title: updatedTitleJson,
+            category: category || activeCurriculum.category || 'quran',
+            curriculum_scope:
+              curriculumScope || activeCurriculum.curriculum_scope || 'academy_private',
+          };
+
+          if (file) {
+            const uploaded = await uploadCurriculumFile(file);
+            createdFileId = uploaded.fileId;
+            uploadedStoragePath = uploaded.storagePath;
+            updatePayload.file_id = createdFileId;
+          }
+
           const { error } = await supabase
             .from('curricula')
-            .update({
-              title: updatedTitleJson,
-              category: category || activeCurriculum.category || 'quran',
-              curriculum_scope:
-                curriculumScope || activeCurriculum.curriculum_scope || 'academy_private',
-            })
+            .update(updatePayload)
             .eq('id', activeCurriculum.id)
             .eq('academy_id', academyId);
 
           if (error) throw error;
+
+          if (file && oldFileId && oldFileId !== createdFileId) {
+            await supabase.from('files').delete().eq('id', oldFileId).eq('academy_id', academyId);
+            if (oldStoragePath) {
+              await supabase.storage.from(oldBucketName).remove([oldStoragePath]);
+            }
+          }
 
           invalidateCurriculaCache();
           await loadAllCurricula(activeCurriculum.id);
@@ -581,6 +610,7 @@ export default function useCurriculumManagement({
       academyId,
       saving,
       clearFeedback,
+      uploadCurriculumFile,
       normalizedLang,
       invalidateCurriculaCache,
       loadAllCurricula,
