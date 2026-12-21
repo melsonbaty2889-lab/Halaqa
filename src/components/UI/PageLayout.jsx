@@ -26,6 +26,7 @@ export default function PageLayout({
   onResetFilters,
   onRefresh,
   countUnitText = 'عنصر', // 'طالب' | 'فرد' | 'حلقة' | 'ولي أمر'
+  countLabel,
 
   // 5. المحتوى والتحكم
   children,
@@ -98,7 +99,7 @@ export default function PageLayout({
             <span className="flex items-center gap-1.5 font-medium">
               <ListFilter className="w-3.5 h-3.5 text-semantic-actionPrimary" />
               <span>
-                {`عرض ${filteredCount} من إجمالي ${totalCount} ${countUnitText}`}
+                {countLabel || `عرض ${filteredCount} من إجمالي ${totalCount} ${countUnitText}`}
               </span>
             </span>
 
