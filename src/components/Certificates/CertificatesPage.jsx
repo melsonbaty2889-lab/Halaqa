@@ -6,25 +6,16 @@ import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
 import { PageLayout } from '@/components/UI';
 import { UI } from '@/theme/styles';
-import { toSafeText, formatExamDate } from '@/utils/textUtils';
+import { toSafeText, formatExamDate, isRtlLanguage } from '@/utils/textUtils';
+import { extractCertificateScore, buildCertificateData } from '@/utils/certificateUtils';
 import CertificateModal from './CertificateModal';
-
-const RTL_LANGS = ['ar', 'ur'];
-
-const extractScore = (metadata) => {
-  if (!metadata || typeof metadata !== 'object') return null;
-  const raw = metadata.score ?? metadata.exam_score ?? metadata.grade ?? null;
-  if (raw === null || raw === undefined || raw === '') return null;
-  return raw;
-};
 
 export default function CertificatesPage() {
   const { t, i18n } = useTranslation();
   const { academy } = useAcademy();
 
   const currentLang = i18n?.language || 'ar';
-  const baseLang = String(currentLang).split('-')[0].toLowerCase();
-  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : RTL_LANGS.includes(baseLang);
+  const isRtl = isRtlLanguage(currentLang, i18n);
 
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -102,27 +93,30 @@ export default function CertificatesPage() {
   };
 
   const openModalForRow = (row) => {
-    const score = extractScore(row.metadata);
+    const score = extractCertificateScore(row.metadata);
     const tajweedGrade =
       row.metadata && typeof row.metadata === 'object' && row.metadata.tajweedGrade
         ? row.metadata.tajweedGrade
         : 'excellent';
 
-    setSelectedCert({
-      studentName:
-        toSafeText(row.students?.name, currentLang || 'ar') ||
-        t('cert.defaultStudent', 'اسم الطالب'),
-      examTarget:
-        toSafeText(row.curricula?.title, currentLang || 'ar') ||
-        t('cert.defaultTarget', 'المنهج أو البرنامج'),
-      score: score ?? undefined,
-      date: row.issued_at,
-      verificationCode: row.verification_code,
-      academyName:
-        toSafeText(academy?.name, currentLang || 'ar') ||
-        t('cert.defaultInstitution', 'اسم المركز أو الأكاديمية'),
-      tajweedGrade,
-    });
+    setSelectedCert(
+      buildCertificateData({
+        studentName: row.students?.name,
+        examTarget: row.curricula?.title,
+        score: score ?? undefined,
+        date: row.issued_at,
+        verificationCode: row.verification_code,
+        academyName: academy?.name,
+        metadata: row.metadata,
+        rating: tajweedGrade,
+        lang: currentLang || 'ar',
+        fallbacks: {
+          studentName: t('cert.defaultStudent', 'اسم الطالب'),
+          examTarget: t('cert.defaultTarget', 'المنهج أو البرنامج'),
+          academyName: t('cert.defaultInstitution', 'اسم المركز أو الأكاديمية')
+        }
+      })
+    );
   };
 
   const hasActiveFilters = Boolean(searchTerm.trim());
@@ -189,7 +183,7 @@ export default function CertificatesPage() {
             </thead>
             <tbody className="divide-y divide-semantic-borderCard">
               {filteredRows.map((row) => {
-                const score = extractScore(row.metadata);
+                const score = extractCertificateScore(row.metadata);
                 const isVerified = Boolean(row.verification_code);
                 const verifyHref = `/verify/${encodeURIComponent(row.verification_code)}`;
 
