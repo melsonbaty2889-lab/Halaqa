@@ -3,13 +3,24 @@ import { supabase } from '@/lib/supabase';
 
 // ── Types & Interfaces ──────────────────────────────────────────
 
-export interface ExamRecord {
+export interface ExamRelationInfo {
+  students?: { name?: unknown; halaqa_id?: string | null } | null;
+  curriculum_items?: {
+    title?: unknown;
+    level_id?: string | null;
+    curriculum_levels?: { curriculum_id?: string | null } | null;
+  } | null;
+}
+
+export interface ExamRecord extends ExamRelationInfo {
   id: string;
   academy_id: string;
   student_id: string;
   teacher_id?: string | null;
   halaqa_id?: string | null;
+  curriculum_item_id?: string | null;
   exam_type: string;
+  exam_scope?: string | null;
   from_surah_id?: number | null;
   to_surah_id?: number | null;
   from_ayah?: number | null;
@@ -37,9 +48,9 @@ export function useExams(academyId?: string | null) {
 
   const isValidAcademyId = Boolean(
     academyId &&
-    academyId !== 'undefined' &&
-    typeof academyId === 'string' &&
-    academyId.trim() !== ''
+      academyId !== 'undefined' &&
+      typeof academyId === 'string' &&
+      academyId.trim() !== ''
   );
 
   // 1. جلب اختبارات طالب محدد أو حلقة معينة
@@ -76,7 +87,39 @@ export function useExams(academyId?: string | null) {
     [academyId, isValidAcademyId]
   );
 
-  // 2. إضافة نتيجة اختبار جديدة
+  // 2. جلب سجل الاختبارات مع بيانات الطالب وعنصر المنهج المرتبط
+  const fetchExamLogsWithRelations = useCallback(async () => {
+    if (!isValidAcademyId) {
+      setLoading(false);
+      setExams([]);
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const { data, error } = await supabase
+        .from('exams')
+        .select(`
+          *,
+          students (name, halaqa_id),
+          curriculum_items (title, level_id, curriculum_levels (curriculum_id))
+        `)
+        .eq('academy_id', academyId!)
+        .order('date', { ascending: false });
+
+      if (error) throw error;
+
+      setExams(Array.isArray(data) ? (data as ExamRecord[]) : []);
+    } catch (err) {
+      console.error('Error fetching exam logs with relations:', err);
+      setExams([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [academyId, isValidAcademyId]);
+
+  // 3. إضافة نتيجة اختبار جديدة
   const addExamResult = useCallback(
     async (examData: AddExamInput) => {
       if (!isValidAcademyId) {
@@ -118,6 +161,7 @@ export function useExams(academyId?: string | null) {
     exams,
     loading,
     fetchExams,
+    fetchExamLogsWithRelations,
     addExamResult,
   };
 }
