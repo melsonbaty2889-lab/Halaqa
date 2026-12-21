@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { PageLayout } from '@/components/UI';
 import { UI } from '@/theme/styles';
-import { toSafeText, formatExamDate } from '@/utils/textUtils';
+import { toSafeText, formatExamDate, isRtlLanguage } from '@/utils/textUtils';
 import {
   ShieldCheck,
   ShieldAlert,
@@ -16,13 +16,18 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 
-const RTL_LANGS = ['ar', 'ur'];
+const safeDecode = (val) => {
+  try {
+    return decodeURIComponent(val || '');
+  } catch {
+    return String(val || '');
+  }
+};
 
 export default function CertificateVerify() {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
-  const baseLang = String(currentLang).split('-')[0].toLowerCase();
-  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : RTL_LANGS.includes(baseLang);
+  const isRtl = isRtlLanguage(currentLang, i18n);
   const BackArrow = isRtl ? ArrowRight : ArrowLeft;
 
   const { code: routeCode } = useParams();
@@ -41,7 +46,7 @@ export default function CertificateVerify() {
     let isActive = true;
 
     async function verifyCertificate() {
-      const cleanCode = decodeURIComponent(code || '').trim();
+      const cleanCode = safeDecode(code).trim();
       if (!cleanCode) {
         if (!isActive) return;
         setCert(null);
