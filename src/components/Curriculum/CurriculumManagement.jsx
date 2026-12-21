@@ -547,6 +547,10 @@ export default function CurriculumManagement({
         onResetFilters={resetFilters}
         onRefresh={() => loadAllCurricula(selectedCurriculumId)}
         countUnitText={t('curriculum.unit', 'منهج')}
+        countLabel={t('curriculum.countInPicker', {
+           filtered: filteredCurricula.length,
+           total: stats.totalCurricula,
+           defaultValue: `في القائمة: ${filteredCurricula.length} من ${stats.totalCurricula} منهج`,})}
         isLoading={loading}
         isRtl={isRtl}
         t={t}
