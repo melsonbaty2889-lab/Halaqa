@@ -30,6 +30,11 @@ import {
   Input,
   Select,
   Table,
+  THead,
+  TBody,
+  TR,
+  TH,
+  TD,
   Badge,
   EmptyState,
   Skeleton
@@ -112,6 +117,15 @@ export default function Exams({ students = [], academyId }) {
     return map;
   }, [students, formatStudentName]);
 
+  const studentOptions = useMemo(
+    () =>
+      students.map((std) => ({
+        value: String(std.id),
+        label: formatStudentName(std.name)
+      })),
+    [students, formatStudentName]
+  );
+
   const availableCurriculumItems = useMemo(() => {
     if (!curriculumItems.length) return [];
     const studentHalaqaId = selectedStudentObj?.halaqa_id || null;
@@ -125,6 +139,15 @@ export default function Exams({ students = [], academyId }) {
     );
     return matching.length > 0 ? matching : curriculumItems;
   }, [curriculumItems, selectedStudentObj, halaqaCurriculumMap, defaultCurriculumId]);
+
+  const curriculumItemOptions = useMemo(
+    () =>
+      availableCurriculumItems.map((item) => ({
+        value: String(item.id),
+        label: [item.curriculumTitle, item.levelTitle, item.title].filter(Boolean).join(' • ')
+      })),
+    [availableCurriculumItems]
+  );
 
   useEffect(() => {
     if (!selectedCurriculumItemId) return;
@@ -386,10 +409,7 @@ export default function Exams({ students = [], academyId }) {
       if (!resolvedCurriculumId) {
         setFeedbackMsg({
           type: 'error',
-          text: t(
-            'exams.errors.missingCurriculum',
-            'لا يوجد منهج مرتبط لإصدار الشهادة.'
-          )
+          text: t('exams.errors.missingCurriculum', 'لا يوجد منهج مرتبط لإصدار الشهادة.')
         });
         return;
       }
@@ -552,215 +572,6 @@ export default function Exams({ students = [], academyId }) {
 
   const isCertSection = activeSection === 'certificates';
 
-  const examColumns = useMemo(
-    () => [
-      {
-        key: 'student',
-        label: t('exams.table.student', 'الطالب'),
-        render: (log) => (
-          <span className="font-bold text-semantic-textPrimary">
-            {formatStudentName(log.students?.name) || t('common.notAvailable', 'غير متوفر')}
-          </span>
-        )
-      },
-      {
-        key: 'scope',
-        label: t('exams.table.scope', 'الموضوع'),
-        render: (log) => {
-          const scopeKey = log.exam_scope || log.exam_type;
-          const summary =
-            log.notes || toSafeText(log.curriculum_items?.title, currentLang || 'ar') || '—';
-          return (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <Badge variant="neutral">
-                {scopeLabelMap[scopeKey] || scopeKey || t('exams.types.general', 'اختبار')}
-              </Badge>
-              <span className="text-semantic-textSecondary">{summary}</span>
-            </div>
-          );
-        }
-      },
-      {
-        key: 'score',
-        label: t('exams.table.score', 'الدرجة'),
-        align: 'center',
-        render: (log) => {
-          const variant =
-            log.final_score >= 90
-              ? 'success'
-              : log.final_score >= 75
-                ? 'primary'
-                : 'danger';
-          return (
-            <Badge variant={variant} className="font-mono">
-              {log.final_score}%
-            </Badge>
-          );
-        }
-      },
-      {
-        key: 'rating',
-        label: t('exams.table.rating', 'التقدير'),
-        align: 'center',
-        render: (log) =>
-          log.tajweed_grade === 'excellent'
-            ? t('exams.rating.excellent', 'ممتاز')
-            : log.tajweed_grade === 'good'
-              ? t('exams.rating.good', 'جيد')
-              : t('exams.rating.needsWork', 'متابعة')
-      },
-      {
-        key: 'date',
-        label: t('exams.table.date', 'التاريخ'),
-        align: 'center',
-        render: (log) => (
-          <span className="font-mono text-[11px] text-semantic-textMuted">
-            {formatExamDate(log.date, currentLang || 'ar')}
-          </span>
-        )
-      },
-      {
-        key: 'certificate',
-        label: t('exams.table.certificate', 'الشهادة'),
-        align: 'center',
-        render: (log) => {
-          const canIssueCert = Number(log.final_score) >= 75;
-          const isThisIssuing = issuingCertId === log.id;
-          return (
-            <Btn
-              variant="secondary"
-              size="sm"
-              disabled={!canIssueCert || isThisIssuing}
-              onClick={() => handlePrintCertificate(log)}
-            >
-              {isThisIssuing ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Printer className="w-3.5 h-3.5" />
-              )}
-              <span>{t('exams.viewCert', 'عرض الشهادة')}</span>
-            </Btn>
-          );
-        }
-      }
-    ],
-    [t, formatStudentName, currentLang, scopeLabelMap, issuingCertId]
-  );
-
-  const certificateColumns = useMemo(
-    () => [
-      {
-        key: 'student',
-        label: t('exams.table.student', 'الطالب'),
-        render: (cert) => (
-          <span className="font-bold text-semantic-textPrimary">
-            {studentNameMap.get(String(cert.student_id)) || t('common.notAvailable', 'غير متوفر')}
-          </span>
-        )
-      },
-      {
-        key: 'curriculum',
-        label: t('exams.table.curriculum', 'المنهج أو البرنامج'),
-        render: (cert) => (
-          <span className="text-semantic-textSecondary">
-            {curriculumTitlesMap[cert.curriculum_id] || '—'}
-          </span>
-        )
-      },
-      {
-        key: 'score',
-        label: t('exams.table.score', 'الدرجة'),
-        align: 'center',
-        render: (cert) => {
-          const meta =
-            cert?.metadata && typeof cert.metadata === 'object' ? cert.metadata : {};
-          const scoreVal = meta.score ?? meta.exam_score ?? null;
-          return scoreVal !== null && scoreVal !== undefined ? (
-            <Badge variant="success" className="font-mono">
-              {scoreVal}%
-            </Badge>
-          ) : (
-            '—'
-          );
-        }
-      },
-      {
-        key: 'code',
-        label: t('exams.table.code', 'الرمز'),
-        align: 'center',
-        render: (cert) => {
-          const code = cert?.verification_code || '';
-          return (
-            <div className="inline-flex items-center gap-1.5 font-mono text-[11px]">
-              <span>{code || '—'}</span>
-              {code && (
-                <button
-                  type="button"
-                  onClick={() => handleCopyCode(code)}
-                  className="p-1 rounded hover:bg-semantic-surfaceInput text-semantic-textSecondary cursor-pointer"
-                  aria-label={t('common.copy', 'نسخ')}
-                >
-                  {copiedCode === code ? (
-                    <Check className="w-3.5 h-3.5 text-semantic-success" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              )}
-            </div>
-          );
-        }
-      },
-      {
-        key: 'date',
-        label: t('exams.table.date', 'التاريخ'),
-        align: 'center',
-        render: (cert) => (
-          <span className="font-mono text-[11px] text-semantic-textMuted">
-            {formatExamDate(cert?.issued_at, currentLang || 'ar')}
-          </span>
-        )
-      },
-      {
-        key: 'actions',
-        label: t('common.actions', 'الإجراءات'),
-        align: 'center',
-        render: (cert) => {
-          const code = cert?.verification_code || '';
-          const verifyUrl =
-            cert?.verified_url ||
-            (typeof window !== 'undefined' && code
-              ? `${window.location.origin}/verify/${code}`
-              : '');
-          return (
-            <div className="inline-flex items-center gap-2">
-              <Btn
-                variant="secondary"
-                size="sm"
-                onClick={() => handleOpenIssuedCertificate(cert)}
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>{t('exams.viewCert', 'عرض الشهادة')}</span>
-              </Btn>
-              {verifyUrl && (
-                <a
-                  href={verifyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-semantic-actionPrimary hover:underline"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>{t('exams.verify', 'تحقق')}</span>
-                </a>
-              )}
-            </div>
-          );
-        }
-      }
-    ],
-    [t, studentNameMap, curriculumTitlesMap, currentLang, copiedCode]
-  );
-
   return (
     <div className="p-1 font-cairo">
       <PageLayout
@@ -835,44 +646,25 @@ export default function Exams({ students = [], academyId }) {
                   <Select
                     label={t('exams.selectStudent', 'الطالب')}
                     value={selectedStudent}
-                    onChange={(e) => setSelectedStudent(e.target.value)}
-                  >
-                    <option value="">{t('exams.selectStudentPlaceholder', 'اختر الطالب')}</option>
-                    {students.map((std) => (
-                      <option key={std.id} value={std.id}>
-                        {formatStudentName(std.name)}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(val) => setSelectedStudent(val)}
+                    options={studentOptions}
+                    placeholder={t('exams.selectStudentPlaceholder', 'اختر الطالب')}
+                  />
 
                   <Select
                     label={t('exams.assessmentScope', 'نوع التقييم')}
                     value={examScope}
-                    onChange={(e) => setExamScope(e.target.value)}
-                  >
-                    {scopeOptions.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(val) => setExamScope(val)}
+                    options={scopeOptions}
+                  />
 
                   <Select
                     label={t('exams.curriculumItemLabel', 'عنصر المنهج')}
                     value={selectedCurriculumItemId}
-                    onChange={(e) => setSelectedCurriculumItemId(e.target.value)}
-                  >
-                    <option value="">
-                      {t('exams.curriculumItemPlaceholder', 'بدون ربط مباشر')}
-                    </option>
-                    {availableCurriculumItems.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {[item.curriculumTitle, item.levelTitle, item.title]
-                          .filter(Boolean)
-                          .join(' • ')}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(val) => setSelectedCurriculumItemId(val)}
+                    options={curriculumItemOptions}
+                    placeholder={t('exams.curriculumItemPlaceholder', 'بدون ربط مباشر')}
+                  />
                 </div>
 
                 <div className="mb-5">
@@ -969,15 +761,13 @@ export default function Exams({ students = [], academyId }) {
                 </div>
 
                 <div className="mb-5">
-                  <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
-                    {t('exams.notes', 'ملاحظات')}
-                  </label>
-                  <textarea
+                  <Input
+                    as="textarea"
+                    label={t('exams.notes', 'ملاحظات')}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder={t('exams.notesPlaceholder', 'ملاحظة مختصرة تُلحق بالسجل أو الشهادة')}
                     rows={2}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textPrimary resize-none"
                   />
                 </div>
 
@@ -1022,11 +812,84 @@ export default function Exams({ students = [], academyId }) {
                     title={t('exams.noLogs', 'لا توجد اختبارات مسجلة.')}
                   />
                 ) : (
-                  <Table
-                    columns={examColumns}
-                    data={filteredLogs}
-                    keyField="id"
-                  />
+                  <Table>
+                    <THead>
+                      <TR>
+                        <TH>{t('exams.table.student', 'الطالب')}</TH>
+                        <TH>{t('exams.table.scope', 'الموضوع')}</TH>
+                        <TH className="text-center">{t('exams.table.score', 'الدرجة')}</TH>
+                        <TH className="text-center">{t('exams.table.rating', 'التقدير')}</TH>
+                        <TH className="text-center">{t('exams.table.date', 'التاريخ')}</TH>
+                        <TH className="text-center">{t('exams.table.certificate', 'الشهادة')}</TH>
+                      </TR>
+                    </THead>
+                    <TBody>
+                      {filteredLogs.map((log) => {
+                        const scopeKey = log.exam_scope || log.exam_type;
+                        const summary =
+                          log.notes ||
+                          toSafeText(log.curriculum_items?.title, currentLang || 'ar') ||
+                          '—';
+                        const variant =
+                          log.final_score >= 90
+                            ? 'success'
+                            : log.final_score >= 75
+                              ? 'primary'
+                              : 'danger';
+                        const canIssueCert = Number(log.final_score) >= 75;
+                        const isThisIssuing = issuingCertId === log.id;
+
+                        return (
+                          <TR key={log.id}>
+                            <TD className="font-bold">
+                              {formatStudentName(log.students?.name) ||
+                                t('common.notAvailable', 'غير متوفر')}
+                            </TD>
+                            <TD>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <Badge variant="neutral">
+                                  {scopeLabelMap[scopeKey] ||
+                                    scopeKey ||
+                                    t('exams.types.general', 'اختبار')}
+                                </Badge>
+                                <span className="text-semantic-textSecondary">{summary}</span>
+                              </div>
+                            </TD>
+                            <TD className="text-center">
+                              <Badge variant={variant} className="font-mono">
+                                {log.final_score}%
+                              </Badge>
+                            </TD>
+                            <TD className="text-center">
+                              {log.tajweed_grade === 'excellent'
+                                ? t('exams.rating.excellent', 'ممتاز')
+                                : log.tajweed_grade === 'good'
+                                  ? t('exams.rating.good', 'جيد')
+                                  : t('exams.rating.needsWork', 'متابعة')}
+                            </TD>
+                            <TD className="text-center font-mono text-[11px] text-semantic-textMuted">
+                              {formatExamDate(log.date, currentLang || 'ar')}
+                            </TD>
+                            <TD className="text-center">
+                              <Btn
+                                variant="secondary"
+                                size="sm"
+                                disabled={!canIssueCert || isThisIssuing}
+                                onClick={() => handlePrintCertificate(log)}
+                              >
+                                {isThisIssuing ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Printer className="w-3.5 h-3.5" />
+                                )}
+                                <span>{t('exams.viewCert', 'عرض الشهادة')}</span>
+                              </Btn>
+                            </TD>
+                          </TR>
+                        );
+                      })}
+                    </TBody>
+                  </Table>
                 )}
               </Card>
             </div>
@@ -1040,11 +903,97 @@ export default function Exams({ students = [], academyId }) {
                   title={t('exams.noCertificates', 'لا توجد شهادات مطابقة.')}
                 />
               ) : (
-                <Table
-                  columns={certificateColumns}
-                  data={filteredCertificates}
-                  keyField="id"
-                />
+                <Table>
+                  <THead>
+                    <TR>
+                      <TH>{t('exams.table.student', 'الطالب')}</TH>
+                      <TH>{t('exams.table.curriculum', 'المنهج أو البرنامج')}</TH>
+                      <TH className="text-center">{t('exams.table.score', 'الدرجة')}</TH>
+                      <TH className="text-center">{t('exams.table.code', 'الرمز')}</TH>
+                      <TH className="text-center">{t('exams.table.date', 'التاريخ')}</TH>
+                      <TH className="text-center">{t('common.actions', 'الإجراءات')}</TH>
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {filteredCertificates.map((cert) => {
+                      const meta =
+                        cert?.metadata && typeof cert.metadata === 'object' ? cert.metadata : {};
+                      const scoreVal = meta.score ?? meta.exam_score ?? null;
+                      const code = cert?.verification_code || '';
+                      const verifyUrl =
+                        cert?.verified_url ||
+                        (typeof window !== 'undefined' && code
+                          ? `${window.location.origin}/verify/${code}`
+                          : '');
+
+                      return (
+                        <TR key={cert.id}>
+                          <TD className="font-bold">
+                            {studentNameMap.get(String(cert.student_id)) ||
+                              t('common.notAvailable', 'غير متوفر')}
+                          </TD>
+                          <TD className="text-semantic-textSecondary">
+                            {curriculumTitlesMap[cert.curriculum_id] || '—'}
+                          </TD>
+                          <TD className="text-center">
+                            {scoreVal !== null && scoreVal !== undefined ? (
+                              <Badge variant="success" className="font-mono">
+                                {scoreVal}%
+                              </Badge>
+                            ) : (
+                              '—'
+                            )}
+                          </TD>
+                          <TD className="text-center font-mono text-[11px]">
+                            <div className="inline-flex items-center gap-1.5">
+                              <span>{code || '—'}</span>
+                              {code && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyCode(code)}
+                                  className="p-1 rounded hover:bg-semantic-surfaceInput text-semantic-textSecondary cursor-pointer"
+                                  aria-label={t('common.copy', 'نسخ')}
+                                >
+                                  {copiedCode === code ? (
+                                    <Check className="w-3.5 h-3.5 text-semantic-success" />
+                                  ) : (
+                                    <Copy className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                          </TD>
+                          <TD className="text-center font-mono text-[11px] text-semantic-textMuted">
+                            {formatExamDate(cert?.issued_at, currentLang || 'ar')}
+                          </TD>
+                          <TD className="text-center">
+                            <div className="inline-flex items-center gap-2">
+                              <Btn
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => handleOpenIssuedCertificate(cert)}
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>{t('exams.viewCert', 'عرض الشهادة')}</span>
+                              </Btn>
+                              {verifyUrl && (
+                                <a
+                                  href={verifyUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-semantic-actionPrimary hover:underline"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                  <span>{t('exams.verify', 'تحقق')}</span>
+                                </a>
+                              )}
+                            </div>
+                          </TD>
+                        </TR>
+                      );
+                    })}
+                  </TBody>
+                </Table>
               )}
             </Card>
           )}
