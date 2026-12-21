@@ -15,7 +15,8 @@ import { supabase } from '@/lib/supabase';
 import { sessionService } from '@/lib/sessionService';
 import { useExams } from '@/hooks/useExams';
 import { useCertificates } from '@/hooks/useCertificates';
-import { toSafeText, formatExamDate } from '@/utils/textUtils';
+import { toSafeText, formatExamDate, isRtlLanguage } from '@/utils/textUtils';
+import { buildCertificateData } from '@/utils/certificateUtils';
 import {
   getCurriculumCategoryOptions,
   getCurriculumItemTypeOptions
@@ -38,13 +39,10 @@ import {
 } from '@/components/UI';
 import CertificateModal from '@/components/Certificates/CertificateModal';
 
-const RTL_LANGS = ['ar', 'ur'];
-
 export default function Exams({ students = [], academyId }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
-  const baseLang = String(currentLang).split('-')[0].toLowerCase();
-  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : RTL_LANGS.includes(baseLang);
+  const isRtl = isRtlLanguage(currentLang, i18n);
 
   const formatStudentName = useCallback(
     (nameData) => toSafeText(nameData, currentLang || 'ar'),
@@ -355,20 +353,26 @@ export default function Exams({ students = [], academyId }) {
 
       const itemTitle = toSafeText(log.curriculum_items?.title, currentLang || 'ar');
 
-      setSelectedCertData({
-        studentName,
-        examTarget:
-          log.notes ||
-          itemTitle ||
-          curriculumTitlesMap[resolvedCurriculumId] ||
-          t('cert.defaultTarget', 'المنهج أو البرنامج'),
-        score: log.final_score,
-        date: log.date || null,
-        verificationCode: certCode,
-        academyName:
-          academyDisplayName || t('cert.defaultInstitution', 'اسم المركز أو الأكاديمية'),
-        tajweedGrade: log.tajweed_grade || 'good'
-      });
+      setSelectedCertData(
+        buildCertificateData({
+          studentName,
+          examTarget:
+            log.notes ||
+            itemTitle ||
+            curriculumTitlesMap[resolvedCurriculumId],
+          score: log.final_score,
+          date: log.date || null,
+          verificationCode: certCode,
+          academyName: academyDisplayName,
+          rating: log.tajweed_grade || 'good',
+          lang: currentLang || 'ar',
+          fallbacks: {
+            studentName: t('cert.defaultStudent', 'اسم الطالب'),
+            examTarget: t('cert.defaultTarget', 'المنهج أو البرنامج'),
+            academyName: t('cert.defaultInstitution', 'اسم المركز أو الأكاديمية')
+          }
+        })
+      );
 
       setIsCertModalOpen(true);
     } catch (err) {
