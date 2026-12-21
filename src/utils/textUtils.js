@@ -1,6 +1,19 @@
 // src/utils/textUtils.js
 import { formatGregorianDate } from './dateUtils';
 
+const RTL_LANGS = ['ar', 'ur'];
+
+/**
+ * تحديد ما إذا كانت اللغة الحالية تكتب من اليمين إلى اليسار
+ */
+export const isRtlLanguage = (lang = 'ar', i18nInstance = null) => {
+  if (i18nInstance && typeof i18nInstance.dir === 'function') {
+    return i18nInstance.dir() === 'rtl';
+  }
+  const baseLang = String(lang || 'ar').split('-')[0].toLowerCase();
+  return RTL_LANGS.includes(baseLang);
+};
+
 /**
  * دالة موحدة لاستخراج النصوص المترجمة بأمان مع نص افتراضي
  */
