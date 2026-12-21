@@ -92,6 +92,11 @@ export default function Exams({ students = [], academyId }) {
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
   const [selectedCertData, setSelectedCertData] = useState(null);
 
+  // الخطوة 1: حالات قسم الشهادات المدمج داخل شاشة الاختبارات
+  const [activeSection, setActiveSection] = useState('exams'); // 'exams' | 'certificates'
+  const [issuedCertificates, setIssuedCertificates] = useState([]);
+  const [loadingCertificates, setLoadingCertificates] = useState(false);
+
   const isQuranTrack = learningType === 'quran';
 
   const calculatedScore = Math.max(
@@ -265,6 +270,41 @@ export default function Exams({ students = [], academyId }) {
       console.error('🚨 خطأ في جلب سجل الاختبارات السابقة:', err);
     } finally {
       setLoadingLogs(false);
+    }
+  }, [academyId]);
+
+  // الخطوة 1: جلب الشهادات الصادرة لأكاديمية المستخدم الحالية
+  const fetchIssuedCertificates = useCallback(async () => {
+    if (!academyId) {
+      setIssuedCertificates([]);
+      return;
+    }
+    setLoadingCertificates(true);
+    try {
+      const { data, error } = await supabase
+        .from('certificates')
+        .select(`
+          id,
+          student_id,
+          curriculum_id,
+          verification_code,
+          certificate_type,
+          issued_at,
+          verified_url,
+          metadata,
+          students!inner (name, academy_id),
+          curricula (title)
+        `)
+        .eq('students.academy_id', academyId)
+        .order('issued_at', { ascending: false });
+
+      if (error) throw error;
+      setIssuedCertificates(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error('🚨 خطأ في جلب الشهادات الصادرة:', err);
+      setIssuedCertificates([]);
+    } finally {
+      setLoadingCertificates(false);
     }
   }, [academyId]);
 
