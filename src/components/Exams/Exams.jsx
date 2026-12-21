@@ -54,7 +54,8 @@ export default function Exams({ students = [], academyId }) {
   const {
     exams: examLogs,
     loading: loadingLogs,
-    fetchExamLogsWithRelations
+    fetchExamLogsWithRelations,
+    fetchAcademyContext
   } = useExams(academyId);
 
   const { issueCertificate, updateCertificateMetadata } = useCertificates(academyId);
@@ -149,122 +150,28 @@ export default function Exams({ students = [], academyId }) {
   }, [availableCurriculumItems, selectedCurriculumItemId]);
 
   useEffect(() => {
-    async function fetchAcademyContext() {
-      if (!academyId) return;
-      try {
-        const { data: academyRow, error: academyErr } = await supabase
-          .from('academies')
-          .select('id, name, learning_type, mistake_weight')
-          .eq('id', academyId)
-          .maybeSingle();
+    let active = true;
 
-        if (!academyErr && academyRow) {
-          if (academyRow.learning_type) setLearningType(academyRow.learning_type);
-          const resolvedName = toSafeText(academyRow.name, currentLang || 'ar');
-          if (resolvedName) setAcademyDisplayName(resolvedName);
-          if (academyRow.mistake_weight !== null && academyRow.mistake_weight !== undefined) {
-            setMistakeWeight(Number(academyRow.mistake_weight));
-          }
-        }
+    async function loadContext() {
+      const ctx = await fetchAcademyContext(currentLang || 'ar');
+      if (!active || !ctx) return;
 
-        const { data: promptSetting } = await supabase
-          .from('settings')
-          .select('value')
-          .eq('academy_id', academyId)
-          .eq('key', 'prompt_weight')
-          .maybeSingle();
-
-        if (promptSetting?.value !== undefined && promptSetting?.value !== null) {
-          const parsedPrompt = Number(promptSetting.value);
-          if (!Number.isNaN(parsedPrompt) && parsedPrompt >= 0) {
-            setPromptWeight(parsedPrompt);
-          }
-        }
-
-        const { data: halaqasRows } = await supabase
-          .from('halaqas')
-          .select('id, curriculum_id, teacher_id')
-          .eq('academy_id', academyId);
-
-        const currMap = {};
-        const curriculumIds = new Set();
-        if (Array.isArray(halaqasRows)) {
-          const teacherMap = {};
-          halaqasRows.forEach((h) => {
-            if (h.id && h.curriculum_id) {
-              currMap[h.id] = h.curriculum_id;
-              curriculumIds.add(h.curriculum_id);
-            }
-            if (h.id && h.teacher_id) teacherMap[h.id] = h.teacher_id;
-          });
-          setHalaqaCurriculumMap(currMap);
-          setHalaqaTeacherMap(teacherMap);
-        }
-
-        const { data: curriculaRows } = await supabase
-          .from('curricula')
-          .select('id, title, created_at')
-          .eq('academy_id', academyId)
-          .order('created_at', { ascending: true });
-
-        const curriculumTitleMap = {};
-        if (Array.isArray(curriculaRows) && curriculaRows.length > 0) {
-          setDefaultCurriculumId(curriculaRows[0].id);
-          curriculaRows.forEach((c) => {
-            curriculumIds.add(c.id);
-            curriculumTitleMap[c.id] = toSafeText(c.title, currentLang || 'ar') || '';
-          });
-        }
-        setCurriculumTitlesMap(curriculumTitleMap);
-
-        const targetCurriculumIds = Array.from(curriculumIds);
-        if (targetCurriculumIds.length > 0) {
-          const { data: levelsRows } = await supabase
-            .from('curriculum_levels')
-            .select('id, curriculum_id, title, order_index')
-            .in('curriculum_id', targetCurriculumIds)
-            .order('order_index', { ascending: true });
-
-          const levelsList = Array.isArray(levelsRows) ? levelsRows : [];
-          const levelMap = {};
-          levelsList.forEach((lvl) => {
-            levelMap[lvl.id] = lvl;
-          });
-
-          const levelIds = levelsList.map((lvl) => lvl.id);
-          if (levelIds.length > 0) {
-            const { data: itemsRows } = await supabase
-              .from('curriculum_items')
-              .select('id, level_id, title, order_index')
-              .in('level_id', levelIds)
-              .order('order_index', { ascending: true });
-
-            const formattedItems = (itemsRows || []).map((item) => {
-              const lvl = levelMap[item.level_id] || {};
-              const currId = lvl.curriculum_id || null;
-              return {
-                id: item.id,
-                level_id: item.level_id,
-                curriculum_id: currId,
-                title: toSafeText(item.title, currentLang || 'ar') || item.id,
-                levelTitle: toSafeText(lvl.title, currentLang || 'ar') || '',
-                curriculumTitle: currId ? curriculumTitleMap[currId] || '' : ''
-              };
-            });
-            setCurriculumItems(formattedItems);
-          } else {
-            setCurriculumItems([]);
-          }
-        } else {
-          setCurriculumItems([]);
-        }
-      } catch (err) {
-        console.error('Error fetching academy context:', err);
-      }
+      setMistakeWeight(ctx.mistakeWeight);
+      setPromptWeight(ctx.promptWeight);
+      setLearningType(ctx.learningType);
+      setAcademyDisplayName(ctx.academyDisplayName);
+      setDefaultCurriculumId(ctx.defaultCurriculumId);
+      setCurriculumTitlesMap(ctx.curriculumTitlesMap);
+      setHalaqaCurriculumMap(ctx.halaqaCurriculumMap);
+      setHalaqaTeacherMap(ctx.halaqaTeacherMap);
+      setCurriculumItems(ctx.curriculumItems);
     }
 
-    fetchAcademyContext();
-  }, [academyId, currentLang]);
+    loadContext();
+    return () => {
+      active = false;
+    };
+  }, [fetchAcademyContext, currentLang]);
 
   useEffect(() => {
     fetchExamLogsWithRelations();
