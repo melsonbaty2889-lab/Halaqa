@@ -666,6 +666,23 @@ export default function useCurriculumManagement({
       setSaving(true);
       clearFeedback();
       try {
+        const { count, error: certCheckError } = await supabase
+          .from('certificates')
+          .select('id', { count: 'exact', head: true })
+          .eq('curriculum_id', curriculum.id);
+
+        if (certCheckError) throw certCheckError;
+
+        if ((count ?? 0) > 0) {
+          showError(
+            translate(
+              'curriculum.errors.deleteBlockedByCertificates',
+              'لا يمكن حذف هذا المنهج لوجود شهادات صادرة مرتبطة به. يجب أرشفة أو معالجة الشهادات أولاً.'
+            )
+          );
+          return false;
+        }
+
         const fileId = curriculum.file_id || curriculum.file?.id || null;
         const storagePath = extractStoragePath(curriculum.file?.file_url);
         const bucketName = curriculum.file?.bucket_name || STORAGE_BUCKET;
