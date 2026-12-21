@@ -52,6 +52,7 @@ export default function CurriculumModals({
   const isCreateMode = curriculumModal?.mode === 'create';
   const sourceType = curriculumModal?.sourceType || 'structured';
   const curriculumScope = curriculumModal?.curriculumScope || 'academy_private';
+  const existingFileName = curriculumModal?.existingFileName || '';
 
   const categoryOptions = useMemo(
     () => mapOptionsWithTranslation(CURRICULUM_CATEGORY_OPTIONS, t),
@@ -137,7 +138,7 @@ export default function CurriculumModals({
 
   const closeCurriculumModal = () => {
     if (!saving) {
-      setCurriculumModal((prev) => ({ ...prev, open: false }));
+      setCurriculumModal((prev) => ({ ...prev, open: false, file: null }));
     }
   };
 
@@ -235,16 +236,18 @@ export default function CurriculumModals({
             />
           )}
 
-          {isCreateMode && sourceType === 'file' && (
+          {(isCreateMode && sourceType === 'file') || !isCreateMode ? (
             <div>
               <label className="block text-xs text-semantic-textSecondary mb-1.5 font-semibold">
-                {t('curriculum.modal.fileLabel', 'الملف المرفق')}
+                {isCreateMode
+                  ? t('curriculum.modal.fileLabel', 'الملف المرفق')
+                  : t('curriculum.modal.replaceFileLabel', 'إرفاق أو استبدال ملف (اختياري)')}
               </label>
               <label className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-semantic-borderInput bg-semantic-surfaceInput hover:border-semantic-actionPrimary text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer">
                 <span className="truncate font-medium text-semantic-textPrimary min-w-0">
                   {curriculumModal?.file
                     ? curriculumModal.file.name
-                    : t('curriculum.modal.chooseFile', 'اختر ملفاً من جهازك')}
+                    : existingFileName || t('curriculum.modal.chooseFile', 'اختر ملفاً من جهازك')}
                 </span>
                 <span className="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg bg-semantic-actionPrimary/15 text-semantic-actionPrimary font-bold flex items-center gap-1">
                   <Upload className="w-3.5 h-3.5" />
@@ -263,8 +266,13 @@ export default function CurriculumModals({
                   className="hidden"
                 />
               </label>
+              {!isCreateMode && existingFileName && !curriculumModal?.file && (
+                <p className="text-[11px] text-semantic-textMuted mt-1 mb-0">
+                  {t('curriculum.modal.currentFileHint', 'الملف الحالي سيبقى كما هو ما لم تختر ملفاً جديداً.')}
+                </p>
+              )}
             </div>
-          )}
+          ) : null}
 
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
