@@ -1,33 +1,51 @@
 // src/components/Exams/Exams.jsx
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Award } from 'lucide-react';
+import {
+  Award,
+  GraduationCap,
+  Minus,
+  Plus,
+  CheckCircle2,
+  Loader2,
+  Printer,
+  AlertCircle,
+  ExternalLink,
+  Copy,
+  Check
+} from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { sessionService } from '@/lib/sessionService';
 import { useExams } from '@/hooks/useExams';
 import { useCertificates } from '@/hooks/useCertificates';
-import { getText, toSafeText, formatExamDate } from '@/utils/textUtils';
+import { toSafeText, formatExamDate } from '@/utils/textUtils';
 import {
   getCurriculumCategoryOptions,
   getCurriculumItemTypeOptions
 } from '@/constants/curriculumOptions';
-import { PageLayout } from '@/components/UI';
+import {
+  PageLayout,
+  Card,
+  Btn,
+  Input,
+  Select,
+  Table,
+  Badge,
+  EmptyState,
+  Skeleton
+} from '@/components/UI';
 import CertificateModal from '@/components/Certificates/CertificateModal';
-import ExamFormCard from './ExamFormCard';
-import ExamsHistoryTable from './ExamsHistoryTable';
-import IssuedCertificatesTable from './IssuedCertificatesTable';
+
+const RTL_LANGS = ['ar', 'ur'];
 
 export default function Exams({ students = [], academyId }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
-  const isRtl = i18n?.dir
-    ? i18n.dir() === 'rtl'
-    : ['ar', 'ur'].some((lang) => String(currentLang).toLowerCase().startsWith(lang));
-
-  const tx = useCallback((key, fallback, options) => getText(t, key, fallback, options), [t]);
+  const baseLang = String(currentLang).split('-')[0].toLowerCase();
+  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : RTL_LANGS.includes(baseLang);
 
   const formatStudentName = useCallback(
-    (nameData) => toSafeText(nameData, currentLang),
+    (nameData) => toSafeText(nameData, currentLang || 'ar'),
     [currentLang]
   );
 
@@ -130,7 +148,7 @@ export default function Exams({ students = [], academyId }) {
 
         if (!academyErr && academyRow) {
           if (academyRow.learning_type) setLearningType(academyRow.learning_type);
-          const resolvedName = toSafeText(academyRow.name, currentLang);
+          const resolvedName = toSafeText(academyRow.name, currentLang || 'ar');
           if (resolvedName) setAcademyDisplayName(resolvedName);
           if (academyRow.mistake_weight !== null && academyRow.mistake_weight !== undefined) {
             setMistakeWeight(Number(academyRow.mistake_weight));
@@ -182,7 +200,7 @@ export default function Exams({ students = [], academyId }) {
           setDefaultCurriculumId(curriculaRows[0].id);
           curriculaRows.forEach((c) => {
             curriculumIds.add(c.id);
-            curriculumTitleMap[c.id] = toSafeText(c.title, currentLang) || '';
+            curriculumTitleMap[c.id] = toSafeText(c.title, currentLang || 'ar') || '';
           });
         }
         setCurriculumTitlesMap(curriculumTitleMap);
@@ -216,8 +234,8 @@ export default function Exams({ students = [], academyId }) {
                 id: item.id,
                 level_id: item.level_id,
                 curriculum_id: currId,
-                title: toSafeText(item.title, currentLang) || item.id,
-                levelTitle: toSafeText(lvl.title, currentLang) || '',
+                title: toSafeText(item.title, currentLang || 'ar') || item.id,
+                levelTitle: toSafeText(lvl.title, currentLang || 'ar') || '',
                 curriculumTitle: currId ? curriculumTitleMap[currId] || '' : ''
               };
             });
@@ -249,7 +267,7 @@ export default function Exams({ students = [], academyId }) {
     if (!selectedStudent || !examContent.trim()) {
       setFeedbackMsg({
         type: 'error',
-        text: tx('exams.validationError', 'يرجى اختيار المتعلم وتحديد موضوع الاختبار.')
+        text: t('exams.validationError', 'يرجى اختيار الطالب وتحديد موضوع الاختبار.')
       });
       return;
     }
@@ -283,12 +301,12 @@ export default function Exams({ students = [], academyId }) {
       });
 
       if (!result?.success) {
-        throw new Error(result?.error || tx('exams.saveFailed', 'تعذر حفظ نتيجة الاختبار.'));
+        throw new Error(result?.error || t('exams.saveFailed', 'تعذر حفظ نتيجة الاختبار.'));
       }
 
       setFeedbackMsg({
         type: 'success',
-        text: tx('exams.saveSuccess', 'تم اعتماد نتيجة الاختبار وحفظها بنجاح.')
+        text: t('exams.saveSuccess', 'تم حفظ نتيجة الاختبار بنجاح.')
       });
 
       setSelectedStudent('');
@@ -302,7 +320,7 @@ export default function Exams({ students = [], academyId }) {
     } catch (err) {
       setFeedbackMsg({
         type: 'error',
-        text: err.message || tx('exams.saveFailed', 'تعذر حفظ نتيجة الاختبار.')
+        text: err.message || t('exams.saveFailed', 'تعذر حفظ نتيجة الاختبار.')
       });
     } finally {
       setIsSubmitting(false);
@@ -343,14 +361,6 @@ export default function Exams({ students = [], academyId }) {
     return defaultCurriculumId;
   };
 
-  const getExamSummaryText = useCallback(
-    (log) => {
-      const itemTitle = toSafeText(log.curriculum_items?.title, currentLang);
-      return log.notes || itemTitle || '—';
-    },
-    [currentLang]
-  );
-
   const handlePrintCertificate = async (log) => {
     if (Number(log.final_score) < 75) return;
 
@@ -361,13 +371,13 @@ export default function Exams({ students = [], academyId }) {
       const studentName =
         formatStudentName(log.students?.name) ||
         studentNameMap.get(String(log.student_id)) ||
-        tx('cert.defaultStudent', 'اسم المتعلم');
+        t('cert.defaultStudent', 'اسم الطالب');
       const studentId = log.student_id;
 
       if (!studentId) {
         setFeedbackMsg({
           type: 'error',
-          text: tx('exams.errors.missingStudent', 'بيانات المتعلم غير مكتملة لإصدار الشهادة.')
+          text: t('exams.errors.missingStudent', 'بيانات الطالب غير مكتملة لإصدار الشهادة.')
         });
         return;
       }
@@ -376,9 +386,9 @@ export default function Exams({ students = [], academyId }) {
       if (!resolvedCurriculumId) {
         setFeedbackMsg({
           type: 'error',
-          text: tx(
+          text: t(
             'exams.errors.missingCurriculum',
-            'لا يوجد منهج مرتبط بالحلقة أو الجهة التعليمية لإصدار الشهادة.'
+            'لا يوجد منهج مرتبط لإصدار الشهادة.'
           )
         });
         return;
@@ -411,7 +421,7 @@ export default function Exams({ students = [], academyId }) {
         if (!updatedRes?.success) {
           throw new Error(
             updatedRes?.error?.message ||
-              tx('exams.errors.certificateSaveFailed', 'تعذر حفظ الشهادة في قاعدة البيانات.')
+              t('exams.errors.certificateSaveFailed', 'تعذر حفظ الشهادة.')
           );
         }
       } else {
@@ -425,14 +435,14 @@ export default function Exams({ students = [], academyId }) {
         if (!issuedRes?.success || !issuedRes?.data?.verification_code) {
           throw new Error(
             issuedRes?.error?.message ||
-              tx('exams.errors.certificateSaveFailed', 'تعذر حفظ الشهادة في قاعدة البيانات.')
+              t('exams.errors.certificateSaveFailed', 'تعذر حفظ الشهادة.')
           );
         }
 
         certCode = issuedRes.data.verification_code;
       }
 
-      const itemTitle = toSafeText(log.curriculum_items?.title, currentLang);
+      const itemTitle = toSafeText(log.curriculum_items?.title, currentLang || 'ar');
 
       setSelectedCertData({
         studentName,
@@ -440,12 +450,12 @@ export default function Exams({ students = [], academyId }) {
           log.notes ||
           itemTitle ||
           curriculumTitlesMap[resolvedCurriculumId] ||
-          tx('cert.defaultTarget', 'عنوان المنهج أو الاختبار'),
+          t('cert.defaultTarget', 'المنهج أو البرنامج'),
         score: log.final_score,
         date: log.date || null,
         verificationCode: certCode,
         academyName:
-          academyDisplayName || tx('cert.defaultInstitution', 'اسم الجهة التعليمية'),
+          academyDisplayName || t('cert.defaultInstitution', 'اسم المركز أو الأكاديمية'),
         tajweedGrade: log.tajweed_grade || 'good'
       });
 
@@ -454,9 +464,7 @@ export default function Exams({ students = [], academyId }) {
     } catch (err) {
       setFeedbackMsg({
         type: 'error',
-        text:
-          err.message ||
-          tx('exams.errors.certificateSaveFailed', 'تعذر حفظ الشهادة في قاعدة البيانات.')
+        text: err.message || t('exams.errors.certificateSaveFailed', 'تعذر حفظ الشهادة.')
       });
     } finally {
       setIssuingCertId(null);
@@ -467,10 +475,10 @@ export default function Exams({ students = [], academyId }) {
     const meta = cert?.metadata && typeof cert.metadata === 'object' ? cert.metadata : {};
     const resolvedStudentName =
       studentNameMap.get(String(cert?.student_id)) ||
-      tx('cert.defaultStudent', 'اسم المتعلم');
+      t('cert.defaultStudent', 'اسم الطالب');
     const resolvedCurriculumTitle =
       curriculumTitlesMap[cert?.curriculum_id] ||
-      tx('cert.defaultTarget', 'عنوان المنهج أو الاختبار');
+      t('cert.defaultTarget', 'المنهج أو البرنامج');
 
     setSelectedCertData({
       studentName: resolvedStudentName,
@@ -478,16 +486,17 @@ export default function Exams({ students = [], academyId }) {
       score: meta.score ?? meta.exam_score ?? null,
       date: cert?.issued_at || null,
       verificationCode: cert?.verification_code || '',
-      academyName: academyDisplayName || tx('cert.defaultInstitution', 'اسم الجهة التعليمية'),
+      academyName:
+        academyDisplayName || t('cert.defaultInstitution', 'اسم المركز أو الأكاديمية'),
       tajweedGrade: meta.tajweedGrade || 'good'
     });
     setIsCertModalOpen(true);
   };
 
   const handleCopyCode = async (code) => {
-    if (!code) return;
+    if (!code || typeof navigator === 'undefined' || !navigator.clipboard) return;
     try {
-      await navigator.clipboard?.writeText(code);
+      await navigator.clipboard.writeText(code);
       setCopiedCode(code);
       setTimeout(() => setCopiedCode(''), 1800);
     } catch {
@@ -521,7 +530,7 @@ export default function Exams({ students = [], academyId }) {
     if (!normalizedQuery) return examLogs;
     return examLogs.filter((log) => {
       const studentName = formatStudentName(log.students?.name).toLowerCase();
-      const itemTitle = toSafeText(log.curriculum_items?.title, currentLang).toLowerCase();
+      const itemTitle = toSafeText(log.curriculum_items?.title, currentLang || 'ar').toLowerCase();
       const content = (log.notes || log.exam_scope || itemTitle || '').toLowerCase();
       return studentName.includes(normalizedQuery) || content.includes(normalizedQuery);
     });
@@ -543,22 +552,227 @@ export default function Exams({ students = [], academyId }) {
 
   const isCertSection = activeSection === 'certificates';
 
+  const examColumns = useMemo(
+    () => [
+      {
+        key: 'student',
+        label: t('exams.table.student', 'الطالب'),
+        render: (log) => (
+          <span className="font-bold text-semantic-textPrimary">
+            {formatStudentName(log.students?.name) || t('common.notAvailable', 'غير متوفر')}
+          </span>
+        )
+      },
+      {
+        key: 'scope',
+        label: t('exams.table.scope', 'الموضوع'),
+        render: (log) => {
+          const scopeKey = log.exam_scope || log.exam_type;
+          const summary =
+            log.notes || toSafeText(log.curriculum_items?.title, currentLang || 'ar') || '—';
+          return (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <Badge variant="neutral">
+                {scopeLabelMap[scopeKey] || scopeKey || t('exams.types.general', 'اختبار')}
+              </Badge>
+              <span className="text-semantic-textSecondary">{summary}</span>
+            </div>
+          );
+        }
+      },
+      {
+        key: 'score',
+        label: t('exams.table.score', 'الدرجة'),
+        align: 'center',
+        render: (log) => {
+          const variant =
+            log.final_score >= 90
+              ? 'success'
+              : log.final_score >= 75
+                ? 'primary'
+                : 'danger';
+          return (
+            <Badge variant={variant} className="font-mono">
+              {log.final_score}%
+            </Badge>
+          );
+        }
+      },
+      {
+        key: 'rating',
+        label: t('exams.table.rating', 'التقدير'),
+        align: 'center',
+        render: (log) =>
+          log.tajweed_grade === 'excellent'
+            ? t('exams.rating.excellent', 'ممتاز')
+            : log.tajweed_grade === 'good'
+              ? t('exams.rating.good', 'جيد')
+              : t('exams.rating.needsWork', 'متابعة')
+      },
+      {
+        key: 'date',
+        label: t('exams.table.date', 'التاريخ'),
+        align: 'center',
+        render: (log) => (
+          <span className="font-mono text-[11px] text-semantic-textMuted">
+            {formatExamDate(log.date, currentLang || 'ar')}
+          </span>
+        )
+      },
+      {
+        key: 'certificate',
+        label: t('exams.table.certificate', 'الشهادة'),
+        align: 'center',
+        render: (log) => {
+          const canIssueCert = Number(log.final_score) >= 75;
+          const isThisIssuing = issuingCertId === log.id;
+          return (
+            <Btn
+              variant="secondary"
+              size="sm"
+              disabled={!canIssueCert || isThisIssuing}
+              onClick={() => handlePrintCertificate(log)}
+            >
+              {isThisIssuing ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Printer className="w-3.5 h-3.5" />
+              )}
+              <span>{t('exams.viewCert', 'عرض الشهادة')}</span>
+            </Btn>
+          );
+        }
+      }
+    ],
+    [t, formatStudentName, currentLang, scopeLabelMap, issuingCertId]
+  );
+
+  const certificateColumns = useMemo(
+    () => [
+      {
+        key: 'student',
+        label: t('exams.table.student', 'الطالب'),
+        render: (cert) => (
+          <span className="font-bold text-semantic-textPrimary">
+            {studentNameMap.get(String(cert.student_id)) || t('common.notAvailable', 'غير متوفر')}
+          </span>
+        )
+      },
+      {
+        key: 'curriculum',
+        label: t('exams.table.curriculum', 'المنهج أو البرنامج'),
+        render: (cert) => (
+          <span className="text-semantic-textSecondary">
+            {curriculumTitlesMap[cert.curriculum_id] || '—'}
+          </span>
+        )
+      },
+      {
+        key: 'score',
+        label: t('exams.table.score', 'الدرجة'),
+        align: 'center',
+        render: (cert) => {
+          const meta =
+            cert?.metadata && typeof cert.metadata === 'object' ? cert.metadata : {};
+          const scoreVal = meta.score ?? meta.exam_score ?? null;
+          return scoreVal !== null && scoreVal !== undefined ? (
+            <Badge variant="success" className="font-mono">
+              {scoreVal}%
+            </Badge>
+          ) : (
+            '—'
+          );
+        }
+      },
+      {
+        key: 'code',
+        label: t('exams.table.code', 'الرمز'),
+        align: 'center',
+        render: (cert) => {
+          const code = cert?.verification_code || '';
+          return (
+            <div className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+              <span>{code || '—'}</span>
+              {code && (
+                <button
+                  type="button"
+                  onClick={() => handleCopyCode(code)}
+                  className="p-1 rounded hover:bg-semantic-surfaceInput text-semantic-textSecondary cursor-pointer"
+                  aria-label={t('common.copy', 'نسخ')}
+                >
+                  {copiedCode === code ? (
+                    <Check className="w-3.5 h-3.5 text-semantic-success" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              )}
+            </div>
+          );
+        }
+      },
+      {
+        key: 'date',
+        label: t('exams.table.date', 'التاريخ'),
+        align: 'center',
+        render: (cert) => (
+          <span className="font-mono text-[11px] text-semantic-textMuted">
+            {formatExamDate(cert?.issued_at, currentLang || 'ar')}
+          </span>
+        )
+      },
+      {
+        key: 'actions',
+        label: t('common.actions', 'الإجراءات'),
+        align: 'center',
+        render: (cert) => {
+          const code = cert?.verification_code || '';
+          const verifyUrl =
+            cert?.verified_url ||
+            (typeof window !== 'undefined' && code
+              ? `${window.location.origin}/verify/${code}`
+              : '');
+          return (
+            <div className="inline-flex items-center gap-2">
+              <Btn
+                variant="secondary"
+                size="sm"
+                onClick={() => handleOpenIssuedCertificate(cert)}
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>{t('exams.viewCert', 'عرض الشهادة')}</span>
+              </Btn>
+              {verifyUrl && (
+                <a
+                  href={verifyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-semantic-actionPrimary hover:underline"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{t('exams.verify', 'تحقق')}</span>
+                </a>
+              )}
+            </div>
+          );
+        }
+      }
+    ],
+    [t, studentNameMap, curriculumTitlesMap, currentLang, copiedCode]
+  );
+
   return (
     <div className="p-1 font-cairo">
       <PageLayout
-        title={tx('exams.title', 'الاختبارات والتقييمات الشرعية')}
-        subtitle={tx('exams.subtitle', 'تقييم معتمد', {
-          mistakeWeight,
-          promptWeight,
-          defaultValue: `نظام التقييم والاعتماد (خصم الخطأ: ${mistakeWeight} | خصم التنبيه: ${promptWeight})`
-        })}
+        title={t('exams.title', 'الاختبارات والتقييم')}
+        subtitle={t('exams.subtitle', 'رصد الدرجات وإصدار الشهادات المعتمدة')}
         icon={Award}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder={
           isCertSection
-            ? tx('exams.certSearchPlaceholder', 'بحث بالاسم أو المنهج أو رمز التحقق')
-            : tx('exams.searchPlaceholder', 'بحث بالاسم أو الموضوع')
+            ? t('exams.certSearchPlaceholder', 'بحث بالاسم أو المنهج أو الرمز')
+            : t('exams.searchPlaceholder', 'بحث بالاسم أو الموضوع')
         }
         totalCount={isCertSection ? hookCertificates.length : examLogs.length}
         filteredCount={isCertSection ? filteredCertificates.length : filteredLogs.length}
@@ -566,101 +780,273 @@ export default function Exams({ students = [], academyId }) {
         onResetFilters={() => setSearchQuery('')}
         onRefresh={isCertSection ? fetchIssuedCertificates : fetchExamLogsWithRelations}
         countUnitText={
-          isCertSection ? tx('exams.certUnit', 'شهادة') : tx('exams.unit', 'اختبار')
+          isCertSection ? t('exams.certUnit', 'شهادة') : t('exams.unit', 'اختبار')
         }
         isRtl={isRtl}
         t={t}
       >
         <div className="space-y-6">
-          <div className="flex flex-wrap gap-2 p-1 rounded-xl border border-semantic-borderCard w-fit bg-semantic-surfaceCard/60">
-            <button
-              type="button"
+          <div className="flex flex-wrap gap-2">
+            <Btn
+              variant={activeSection === 'exams' ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => setActiveSection('exams')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                activeSection === 'exams'
-                  ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
-                  : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-              }`}
             >
-              {tx('exams.tabs.exams', 'الاختبارات والتقييم')}
-            </button>
-            <button
-              type="button"
+              {t('exams.tabs.exams', 'الاختبارات')}
+            </Btn>
+            <Btn
+              variant={activeSection === 'certificates' ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => {
                 setActiveSection('certificates');
                 fetchIssuedCertificates();
               }}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-2 ${
-                activeSection === 'certificates'
-                  ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
-                  : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-              }`}
             >
-              <span>{tx('exams.tabs.certificates', 'الشهادات الصادرة')}</span>
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-semantic-surfaceInput text-semantic-textPrimary font-mono">
+              <span>{t('exams.tabs.certificates', 'الشهادات الصادرة')}</span>
+              <Badge variant="neutral" className="font-mono">
                 {hookCertificates.length}
-              </span>
-            </button>
+              </Badge>
+            </Btn>
           </div>
 
           {!isCertSection ? (
             <div className="space-y-6">
-              <ExamFormCard
-                tx={tx}
-                feedbackMsg={feedbackMsg}
-                students={students}
-                formatStudentName={formatStudentName}
-                selectedStudent={selectedStudent}
-                onSelectStudent={setSelectedStudent}
-                examScope={examScope}
-                onChangeExamScope={setExamScope}
-                scopeOptions={scopeOptions}
-                selectedCurriculumItemId={selectedCurriculumItemId}
-                onChangeCurriculumItemId={setSelectedCurriculumItemId}
-                availableCurriculumItems={availableCurriculumItems}
-                examContent={examContent}
-                onChangeExamContent={setExamContent}
-                fullErrors={fullErrors}
-                onChangeFullErrors={setFullErrors}
-                warnings={warnings}
-                onChangeWarnings={setWarnings}
-                mistakeWeight={mistakeWeight}
-                promptWeight={promptWeight}
-                performanceRating={performanceRating}
-                onChangePerformanceRating={setPerformanceRating}
-                notes={notes}
-                onChangeNotes={setNotes}
-                calculatedScore={calculatedScore}
-                isSubmitting={isSubmitting}
-                onSubmit={handleSaveExam}
-              />
+              <Card className="p-6">
+                <h2 className="text-base font-bold text-semantic-textPrimary mb-5 flex items-center gap-2 m-0">
+                  <GraduationCap className="text-semantic-actionPrimary w-5 h-5 shrink-0" />
+                  <span>{t('exams.conductExam', 'رصد اختبار')}</span>
+                </h2>
 
-              <ExamsHistoryTable
-                tx={tx}
-                loadingLogs={loadingLogs}
-                filteredLogs={filteredLogs}
-                formatStudentName={formatStudentName}
-                getExamSummaryText={getExamSummaryText}
-                scopeLabelMap={scopeLabelMap}
-                formatExamDate={formatExamDate}
-                currentLang={currentLang}
-                issuingCertId={issuingCertId}
-                onPrintCertificate={handlePrintCertificate}
-              />
+                {feedbackMsg.text && (
+                  <div
+                    role="status"
+                    className={`p-4 rounded-xl mb-5 text-xs font-bold border flex items-center gap-2 ${
+                      feedbackMsg.type === 'success'
+                        ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
+                        : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
+                    }`}
+                  >
+                    {feedbackMsg.type === 'error' && <AlertCircle className="w-4 h-4 shrink-0" />}
+                    <span>{feedbackMsg.text}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-5">
+                  <Select
+                    label={t('exams.selectStudent', 'الطالب')}
+                    value={selectedStudent}
+                    onChange={(e) => setSelectedStudent(e.target.value)}
+                  >
+                    <option value="">{t('exams.selectStudentPlaceholder', 'اختر الطالب')}</option>
+                    {students.map((std) => (
+                      <option key={std.id} value={std.id}>
+                        {formatStudentName(std.name)}
+                      </option>
+                    ))}
+                  </Select>
+
+                  <Select
+                    label={t('exams.assessmentScope', 'نوع التقييم')}
+                    value={examScope}
+                    onChange={(e) => setExamScope(e.target.value)}
+                  >
+                    {scopeOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </Select>
+
+                  <Select
+                    label={t('exams.curriculumItemLabel', 'عنصر المنهج')}
+                    value={selectedCurriculumItemId}
+                    onChange={(e) => setSelectedCurriculumItemId(e.target.value)}
+                  >
+                    <option value="">
+                      {t('exams.curriculumItemPlaceholder', 'بدون ربط مباشر')}
+                    </option>
+                    {availableCurriculumItems.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {[item.curriculumTitle, item.levelTitle, item.title]
+                          .filter(Boolean)
+                          .join(' • ')}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+
+                <div className="mb-5">
+                  <Input
+                    label={t('exams.examTarget', 'موضوع الاختبار')}
+                    type="text"
+                    value={examContent}
+                    onChange={(e) => setExamContent(e.target.value)}
+                    placeholder={t('exams.examTargetPlaceholder', 'عنوان الباب أو المادة أو المقطع')}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
+                  <Card className="p-4 text-center">
+                    <span className="block text-xs font-bold text-semantic-danger mb-3">
+                      {t('exams.fullErrors', 'الأخطاء')}
+                    </span>
+                    <div className="flex items-center justify-center gap-4">
+                      <Btn
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setFullErrors((prev) => Math.max(0, prev - 1))}
+                        aria-label={t('exams.decreaseErrors', 'إنقاص الأخطاء')}
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </Btn>
+                      <span className="text-xl font-extrabold text-semantic-textPrimary min-w-[24px] font-mono">
+                        {fullErrors}
+                      </span>
+                      <Btn
+                        variant="danger"
+                        size="sm"
+                        onClick={() => setFullErrors((prev) => prev + 1)}
+                        aria-label={t('exams.increaseErrors', 'زيادة الأخطاء')}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </Btn>
+                    </div>
+                    <span className="block text-[10px] text-semantic-textMuted mt-2">
+                      (-{mistakeWeight} {t('exams.ptsEach', 'لكل خطأ')})
+                    </span>
+                  </Card>
+
+                  <Card className="p-4 text-center">
+                    <span className="block text-xs font-bold text-semantic-actionPrimary mb-3">
+                      {t('exams.warnings', 'التنبيهات')}
+                    </span>
+                    <div className="flex items-center justify-center gap-4">
+                      <Btn
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setWarnings((prev) => Math.max(0, prev - 1))}
+                        aria-label={t('exams.decreaseWarnings', 'إنقاص التنبيهات')}
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </Btn>
+                      <span className="text-xl font-extrabold text-semantic-textPrimary min-w-[24px] font-mono">
+                        {warnings}
+                      </span>
+                      <Btn
+                        variant="primary"
+                        size="sm"
+                        onClick={() => setWarnings((prev) => prev + 1)}
+                        aria-label={t('exams.increaseWarnings', 'زيادة التنبيهات')}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </Btn>
+                    </div>
+                    <span className="block text-[10px] text-semantic-textMuted mt-2">
+                      (-{promptWeight} {t('exams.ptsEachWarning', 'لكل تنبيه')})
+                    </span>
+                  </Card>
+                </div>
+
+                <div className="mb-5">
+                  <label className="block text-xs font-bold text-semantic-textSecondary mb-3">
+                    {t('exams.performanceQuality', 'التقدير')}
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {[
+                      { id: 'excellent', label: t('exams.rating.excellent', 'ممتاز') },
+                      { id: 'good', label: t('exams.rating.good', 'جيد') },
+                      { id: 'needs_work', label: t('exams.rating.needsWork', 'متابعة') }
+                    ].map((item) => (
+                      <Btn
+                        key={item.id}
+                        variant={performanceRating === item.id ? 'primary' : 'secondary'}
+                        onClick={() => setPerformanceRating(item.id)}
+                      >
+                        {item.label}
+                      </Btn>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mb-5">
+                  <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
+                    {t('exams.notes', 'ملاحظات')}
+                  </label>
+                  <textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder={t('exams.notesPlaceholder', 'ملاحظة مختصرة تُلحق بالسجل أو الشهادة')}
+                    rows={2}
+                    className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textPrimary resize-none"
+                  />
+                </div>
+
+                <Card className="p-4 text-center mb-6 border-dashed">
+                  <span className="text-xs text-semantic-textSecondary font-bold">
+                    {t('exams.scoreLabel', 'الدرجة النهائية')}
+                  </span>
+                  <div
+                    className={`text-3xl font-extrabold mt-1.5 font-mono ${
+                      calculatedScore >= 90
+                        ? 'text-semantic-success'
+                        : calculatedScore >= 75
+                          ? 'text-semantic-actionPrimary'
+                          : 'text-semantic-danger'
+                    }`}
+                  >
+                    {calculatedScore} / 100
+                  </div>
+                </Card>
+
+                <Btn
+                  variant="primary"
+                  onClick={handleSaveExam}
+                  disabled={isSubmitting}
+                  className="w-full p-4 text-sm"
+                >
+                  <CheckCircle2 className="w-5 h-5 shrink-0" />
+                  <span>
+                    {isSubmitting
+                      ? t('exams.submitting', 'جاري الحفظ...')
+                      : t('exams.submit', 'حفظ النتيجة')}
+                  </span>
+                </Btn>
+              </Card>
+
+              <Card className="p-4">
+                {loadingLogs ? (
+                  <Skeleton className="h-32 w-full" />
+                ) : filteredLogs.length === 0 ? (
+                  <EmptyState
+                    icon={Award}
+                    title={t('exams.noLogs', 'لا توجد اختبارات مسجلة.')}
+                  />
+                ) : (
+                  <Table
+                    columns={examColumns}
+                    data={filteredLogs}
+                    keyField="id"
+                  />
+                )}
+              </Card>
             </div>
           ) : (
-            <IssuedCertificatesTable
-              tx={tx}
-              loadingCertificates={loadingCertificates}
-              filteredCertificates={filteredCertificates}
-              studentNameMap={studentNameMap}
-              curriculumTitlesMap={curriculumTitlesMap}
-              formatExamDate={formatExamDate}
-              currentLang={currentLang}
-              copiedCode={copiedCode}
-              onCopyCode={handleCopyCode}
-              onOpenCertificate={handleOpenIssuedCertificate}
-            />
+            <Card className="p-4">
+              {loadingCertificates ? (
+                <Skeleton className="h-32 w-full" />
+              ) : filteredCertificates.length === 0 ? (
+                <EmptyState
+                  icon={Award}
+                  title={t('exams.noCertificates', 'لا توجد شهادات مطابقة.')}
+                />
+              ) : (
+                <Table
+                  columns={certificateColumns}
+                  data={filteredCertificates}
+                  keyField="id"
+                />
+              )}
+            </Card>
           )}
         </div>
       </PageLayout>
