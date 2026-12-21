@@ -4,9 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Award } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { sessionService } from '@/lib/sessionService';
+import { useExams } from '@/hooks/useExams';
 import { useCertificates } from '@/hooks/useCertificates';
-import { formatGregorianDate } from '@/utils/dateUtils';
-import { getText } from '@/utils/textUtils';
+import { getText, toSafeText, formatExamDate } from '@/utils/textUtils';
 import {
   getCurriculumCategoryOptions,
   getCurriculumItemTypeOptions
@@ -16,35 +16,6 @@ import CertificateModal from '@/components/Certificates/CertificateModal';
 import ExamFormCard from './ExamFormCard';
 import ExamsHistoryTable from './ExamsHistoryTable';
 import IssuedCertificatesTable from './IssuedCertificatesTable';
-
-const toSafeText = (val, lang = 'ar') => {
-  if (val === null || val === undefined) return '';
-  if (typeof val === 'string' || typeof val === 'number') return String(val);
-  if (typeof val === 'object') {
-    const base = String(lang || 'ar').split('-')[0].toLowerCase();
-    const picked =
-      val[base] ||
-      val.ar ||
-      val.en ||
-      val.fr ||
-      val.tr ||
-      val.ur ||
-      val.id ||
-      Object.values(val)[0];
-    if (typeof picked === 'string' || typeof picked === 'number') return String(picked);
-    return '';
-  }
-  return '';
-};
-
-const formatExamDate = (dateValue, lang = 'ar') => {
-  if (!dateValue) return '—';
-  const normalized = String(dateValue).includes('T')
-    ? new Date(dateValue)
-    : new Date(String(dateValue).replace(/-/g, '/'));
-  if (Number.isNaN(normalized.getTime())) return '—';
-  return formatGregorianDate(normalized, lang) || '—';
-};
 
 export default function Exams({ students = [], academyId }) {
   const { t, i18n } = useTranslation();
@@ -61,10 +32,17 @@ export default function Exams({ students = [], academyId }) {
   );
 
   const {
+    exams: examLogs,
+    loading: loadingLogs,
+    fetchExamLogsWithRelations
+  } = useExams(academyId);
+
+  const {
     certificates: hookCertificates,
     loading: loadingCertificates,
     fetchCertificates,
-    issueCertificate
+    issueCertificate,
+    updateCertificateMetadata
   } = useCertificates(academyId);
 
   const [mistakeWeight, setMistakeWeight] = useState(5);
@@ -86,8 +64,6 @@ export default function Exams({ students = [], academyId }) {
   const [performanceRating, setPerformanceRating] = useState('excellent');
   const [notes, setNotes] = useState('');
 
-  const [examLogs, setExamLogs] = useState([]);
-  const [loadingLogs, setLoadingLogs] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [issuingCertId, setIssuingCertId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -260,37 +236,14 @@ export default function Exams({ students = [], academyId }) {
     fetchAcademyContext();
   }, [academyId, currentLang]);
 
-  const fetchExamLogs = useCallback(async () => {
-    if (!academyId) return;
-    setLoadingLogs(true);
-    try {
-      const { data, error } = await supabase
-        .from('exams')
-        .select(`
-          *,
-          students (name, halaqa_id),
-          curriculum_items (title, level_id, curriculum_levels (curriculum_id))
-        `)
-        .eq('academy_id', academyId)
-        .order('date', { ascending: false });
-
-      if (error) throw error;
-      setExamLogs(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error('Error fetching exam logs:', err);
-    } finally {
-      setLoadingLogs(false);
-    }
-  }, [academyId]);
-
   const fetchIssuedCertificates = useCallback(async () => {
     await fetchCertificates();
   }, [fetchCertificates]);
 
   useEffect(() => {
-    fetchExamLogs();
+    fetchExamLogsWithRelations();
     fetchCertificates();
-  }, [fetchExamLogs, fetchCertificates]);
+  }, [fetchExamLogsWithRelations, fetchCertificates]);
 
   const handleSaveExam = async () => {
     if (!selectedStudent || !examContent.trim()) {
@@ -345,7 +298,7 @@ export default function Exams({ students = [], academyId }) {
       setWarnings(0);
       setNotes('');
 
-      fetchExamLogs();
+      await fetchExamLogsWithRelations();
     } catch (err) {
       setFeedbackMsg({
         type: 'error',
@@ -440,7 +393,7 @@ export default function Exams({ students = [], academyId }) {
 
       const { data: existingCert, error: existingErr } = await supabase
         .from('certificates')
-        .select('id, verification_code, metadata')
+        .select('id, verification_code')
         .eq('student_id', studentId)
         .eq('curriculum_id', resolvedCurriculumId)
         .maybeSingle();
@@ -448,25 +401,19 @@ export default function Exams({ students = [], academyId }) {
       if (existingErr) throw existingErr;
 
       let certCode = existingCert?.verification_code || '';
-      const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
       if (existingCert?.id) {
-        const mergedMeta = {
-          ...(existingCert.metadata && typeof existingCert.metadata === 'object'
-            ? existingCert.metadata
-            : {}),
-          ...metadataPayload
-        };
-
-        const { error: updateErr } = await supabase
-          .from('certificates')
-          .update({
-            metadata: mergedMeta,
-            verified_url: origin && certCode ? `${origin}/verify/${certCode}` : null
-          })
-          .eq('id', existingCert.id);
-
-        if (updateErr) throw updateErr;
+        const updatedRes = await updateCertificateMetadata(
+          existingCert.id,
+          certCode,
+          metadataPayload
+        );
+        if (!updatedRes?.success) {
+          throw new Error(
+            updatedRes?.error?.message ||
+              tx('exams.errors.certificateSaveFailed', 'تعذر حفظ الشهادة في قاعدة البيانات.')
+          );
+        }
       } else {
         const issuedRes = await issueCertificate({
           student_id: studentId,
@@ -617,7 +564,7 @@ export default function Exams({ students = [], academyId }) {
         filteredCount={isCertSection ? filteredCertificates.length : filteredLogs.length}
         hasActiveFilters={Boolean(normalizedQuery)}
         onResetFilters={() => setSearchQuery('')}
-        onRefresh={isCertSection ? fetchIssuedCertificates : fetchExamLogs}
+        onRefresh={isCertSection ? fetchIssuedCertificates : fetchExamLogsWithRelations}
         countUnitText={
           isCertSection ? tx('exams.certUnit', 'شهادة') : tx('exams.unit', 'اختبار')
         }
