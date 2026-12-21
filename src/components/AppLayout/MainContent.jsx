@@ -28,7 +28,7 @@ const KNOWN_TABS = new Set([
   'settings', 'realtime-audit', 'audit_logs', 'activity-logs', 'activity_logs',
   'parents', 'parents-guardians', 'parents-management',
   'gamification', 'gamification-streaks', 'achievements', 'rewards', 'streaks', 'badges',
-  'interactive_quran', 'curriculum', 'curricula', 'curricula-islamic-studies', 'curricula_islamic_studies',
+  'interactive_quran', 'curriculum', 'curricula', 'certificates', 'curricula-islamic-studies', 'curricula_islamic_studies',
   'documents', 'student-documents', 'documents-files',
   'communication', 'communications-reports', 'notifications_reports', 'reports',
   'referrals', 'affiliate-rewards',
