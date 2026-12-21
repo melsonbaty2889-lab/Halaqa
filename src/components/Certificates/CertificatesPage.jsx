@@ -1,42 +1,15 @@
+// src/components/Certificates/CertificatesPage.jsx
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Award, Search, ExternalLink, Copy, Check, Eye } from 'lucide-react';
+import { Award, ExternalLink, Copy, Check, Eye } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
 import { PageLayout } from '@/components/UI';
 import { UI } from '@/theme/styles';
+import { toSafeText, formatExamDate } from '@/utils/textUtils';
 import CertificateModal from './CertificateModal';
 
-const SUPPORTED_LANGS = ['ar', 'en', 'fr', 'tr', 'ur', 'id'];
-
-const toSafeText = (value, lang = 'ar') => {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'string' || typeof value === 'number') return String(value);
-  if (typeof value === 'object') {
-    const baseLang = String(lang || 'ar').split('-')[0].toLowerCase();
-    const picked =
-      value[baseLang] ||
-      value.ar ||
-      value.en ||
-      Object.values(value).find((v) => typeof v === 'string' || typeof v === 'number');
-    return picked !== undefined ? String(picked) : '';
-  }
-  return '';
-};
-
-const formatDateLatn = (value, lang = 'ar') => {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  const baseLang = String(lang || 'ar').split('-')[0].toLowerCase();
-  const locale = SUPPORTED_LANGS.includes(baseLang) ? baseLang : 'ar';
-  return new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    numberingSystem: 'latn',
-  }).format(date);
-};
+const RTL_LANGS = ['ar', 'ur'];
 
 const extractScore = (metadata) => {
   if (!metadata || typeof metadata !== 'object') return null;
@@ -50,7 +23,8 @@ export default function CertificatesPage() {
   const { academy } = useAcademy();
 
   const currentLang = i18n?.language || 'ar';
-  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : true;
+  const baseLang = String(currentLang).split('-')[0].toLowerCase();
+  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : RTL_LANGS.includes(baseLang);
 
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -109,8 +83,8 @@ export default function CertificatesPage() {
     const q = searchTerm.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((item) => {
-      const studentName = toSafeText(item.students?.name, currentLang).toLowerCase();
-      const curriculumTitle = toSafeText(item.curricula?.title, currentLang).toLowerCase();
+      const studentName = toSafeText(item.students?.name, currentLang || 'ar').toLowerCase();
+      const curriculumTitle = toSafeText(item.curricula?.title, currentLang || 'ar').toLowerCase();
       const code = String(item.verification_code || '').toLowerCase();
       return studentName.includes(q) || curriculumTitle.includes(q) || code.includes(q);
     });
@@ -136,55 +110,52 @@ export default function CertificatesPage() {
 
     setSelectedCert({
       studentName:
-        toSafeText(row.students?.name, currentLang) ||
+        toSafeText(row.students?.name, currentLang || 'ar') ||
         t('cert.defaultStudent', 'اسم الطالب'),
       examTarget:
-        toSafeText(row.curricula?.title, currentLang) ||
-        t('cert.defaultTarget', 'عنوان المنهج أو الاختبار'),
+        toSafeText(row.curricula?.title, currentLang || 'ar') ||
+        t('cert.defaultTarget', 'المنهج أو البرنامج'),
       score: score ?? undefined,
       date: row.issued_at,
       verificationCode: row.verification_code,
       academyName:
-        toSafeText(academy?.name, currentLang) ||
-        t('cert.defaultInstitution', 'اسم الجهة التعليمية'),
+        toSafeText(academy?.name, currentLang || 'ar') ||
+        t('cert.defaultInstitution', 'اسم المركز أو الأكاديمية'),
       tajweedGrade,
     });
   };
+
+  const hasActiveFilters = Boolean(searchTerm.trim());
 
   return (
     <PageLayout
       title={t('certificates.list.title', 'الشهادات الصادرة')}
       subtitle={t(
         'certificates.list.subtitle',
-        'سجل الشهادات المعتمدة ورموز التحقق الخاصة بالمتعلمين'
+        'سجل الشهادات ورموز التحقق الخاصة بالطلاب'
       )}
       icon={Award}
+      searchQuery={searchTerm}
+      onSearchChange={setSearchTerm}
+      searchPlaceholder={t(
+        'certificates.list.searchPlaceholder',
+        'بحث بالاسم أو المنهج أو الرمز'
+      )}
+      totalCount={rows.length}
+      filteredCount={filteredRows.length}
+      hasActiveFilters={hasActiveFilters}
+      onResetFilters={() => setSearchTerm('')}
+      countUnitText={t('certificates.list.unit', 'شهادة')}
       isLoading={loading}
       isRtl={isRtl}
       t={t}
       onRefresh={loadCertificates}
     >
-      <div className={`${UI.card} p-4 rounded-2xl border border-semantic-borderCard mb-4`}>
-        <div className="relative">
-          <Search className="w-4 h-4 text-semantic-textMuted absolute top-1/2 -translate-y-1/2 start-3" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder={t(
-              'certificates.list.searchPlaceholder',
-              'بحث بالاسم أو المنهج أو الكود'
-            )}
-            className={`${UI.input} ps-9 w-full`}
-          />
-        </div>
-      </div>
-
       {filteredRows.length === 0 ? (
         <div
           className={`${UI.card} p-8 rounded-2xl border border-semantic-borderCard text-center text-sm text-semantic-textSecondary`}
         >
-          {t('certificates.list.empty', 'لا توجد شهادات صادرة مطابقة.')}
+          {t('certificates.list.empty', 'لا توجد شهادات مطابقة.')}
         </div>
       ) : (
         <div
@@ -197,7 +168,7 @@ export default function CertificatesPage() {
                   {t('certificates.list.student', 'الطالب')}
                 </th>
                 <th className="py-3 px-4 text-start font-bold">
-                  {t('certificates.list.curriculum', 'المنهج')}
+                  {t('certificates.list.curriculum', 'المنهج أو البرنامج')}
                 </th>
                 <th className="py-3 px-4 text-start font-bold">
                   {t('certificates.list.score', 'الدرجة')}
@@ -206,10 +177,10 @@ export default function CertificatesPage() {
                   {t('certificates.list.issuedAt', 'تاريخ الإصدار')}
                 </th>
                 <th className="py-3 px-4 text-start font-bold">
-                  {t('certificates.list.code', 'الكود')}
+                  {t('certificates.list.code', 'الرمز')}
                 </th>
                 <th className="py-3 px-4 text-start font-bold">
-                  {t('certificates.list.status', 'حالة التحقق')}
+                  {t('certificates.list.status', 'الحالة')}
                 </th>
                 <th className="py-3 px-4 text-end font-bold">
                   {t('common.actions', 'الإجراءات')}
@@ -228,16 +199,16 @@ export default function CertificatesPage() {
                     className="hover:bg-semantic-surfaceInput/50 transition-colors"
                   >
                     <td className="py-3 px-4 font-bold text-semantic-textPrimary">
-                      {toSafeText(row.students?.name, currentLang) || '—'}
+                      {toSafeText(row.students?.name, currentLang || 'ar') || '—'}
                     </td>
                     <td className="py-3 px-4 text-semantic-textSecondary">
-                      {toSafeText(row.curricula?.title, currentLang) || '—'}
+                      {toSafeText(row.curricula?.title, currentLang || 'ar') || '—'}
                     </td>
                     <td className="py-3 px-4 font-semibold text-semantic-textPrimary">
                       {score !== null ? `${score}%` : '—'}
                     </td>
-                    <td className="py-3 px-4 text-semantic-textSecondary">
-                      {formatDateLatn(row.issued_at, currentLang)}
+                    <td className="py-3 px-4 text-semantic-textSecondary font-mono">
+                      {formatExamDate(row.issued_at, currentLang || 'ar')}
                     </td>
                     <td className="py-3 px-4 font-mono text-[11px]">
                       <div className="inline-flex items-center gap-1.5">
@@ -245,7 +216,7 @@ export default function CertificatesPage() {
                         <button
                           type="button"
                           onClick={() => handleCopy(row.verification_code)}
-                          className="p-1 rounded hover:bg-semantic-surfaceInput text-semantic-textSecondary"
+                          className="p-1 rounded hover:bg-semantic-surfaceInput text-semantic-textSecondary cursor-pointer"
                           aria-label={t('common.copy', 'نسخ')}
                         >
                           {copiedCode === row.verification_code ? (
@@ -259,11 +230,11 @@ export default function CertificatesPage() {
                     <td className="py-3 px-4">
                       {isVerified ? (
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-semantic-successBg text-semantic-success border border-semantic-successBorder">
-                          {t('certificates.verify.activeStatus', 'سارية وموثقة')}
+                          {t('certificates.verify.activeStatus', 'سارية')}
                         </span>
                       ) : (
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-semantic-dangerBg text-semantic-danger">
-                          {t('certificates.list.unverified', 'غير موثقة')}
+                          {t('certificates.list.unverified', 'غير مفعّلة')}
                         </span>
                       )}
                     </td>
@@ -272,7 +243,7 @@ export default function CertificatesPage() {
                         <button
                           type="button"
                           onClick={() => openModalForRow(row)}
-                          className={`${UI.btnSecondary} px-2.5 py-1.5 rounded-lg text-[11px] inline-flex items-center gap-1`}
+                          className={`${UI.btnSecondary} px-2.5 py-1.5 rounded-lg text-[11px] inline-flex items-center gap-1 cursor-pointer`}
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>{t('common.view', 'عرض')}</span>
