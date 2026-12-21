@@ -127,6 +127,7 @@ const Parents = safeLazy(() => import('@/components/Parents/ParentsManagement.js
 const GamificationStreaks = safeLazy(() => import('@/components/Gamification/GamificationStreaks.jsx'));
 const InteractiveQuran = safeLazy(() => import('@/components/Quran/InteractiveQuran.jsx'));
 const Curriculum = safeLazy(() => import('@/components/Curriculum/CurriculumManagement.jsx'));
+const CertificatesPage = safeLazy(() => import('@/components/Certificates/CertificatesPage.jsx'));
 const StudentDocuments = safeLazy(() => import('@/components/Student/StudentDocuments.jsx'));
 
 const CommunicationsAndReportsHub = ({ academyId, isRtl, students, countryCode }) => {
@@ -829,6 +830,19 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             halaqas={halaqas}
             isRtl={isRtl}
           />
+        ) : (
+          <InteractiveQuran
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={normalizedRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
+        );
+      case 'certificates':
+        return isTeacher || isStudentRole ? (
+          <CertificatesPage />
         ) : (
           <InteractiveQuran
             academyId={academyId}
