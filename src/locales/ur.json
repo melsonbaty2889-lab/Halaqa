@@ -330,6 +330,20 @@
     "verified": ""
   },
   "certificates": {
+    "list": {
+      "code": "الكود",
+      "curriculum": "المنهج",
+      "empty": "لا توجد شهادات صادرة مطابقة.",
+      "issuedAt": "تاريخ الإصدار",
+      "score": "الدرجة",
+      "searchPlaceholder": "بحث بالاسم أو المنهج أو الكود",
+      "status": "حالة التحقق",
+      "student": "الطالب",
+      "subtitle": "سجل الشهادات المعتمدة ورموز التحقق الخاصة بالمتعلمين",
+      "title": "الشهادات الصادرة",
+      "unverified": "غير موثقة",
+      "verifyLink": "تحقق"
+    },
     "verify": {
       "activeStatus": "سارية وموثقة",
       "backHome": "العودة للصفحة الرئيسية",
@@ -419,6 +433,7 @@
   },
   "common": {
     "academy": "الأكاديمية",
+    "actions": "الإجراءات",
     "active": "نشط",
     "add": "",
     "and": "و",
