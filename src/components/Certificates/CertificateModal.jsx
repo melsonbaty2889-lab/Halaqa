@@ -1,10 +1,8 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Printer, ShieldCheck, Award } from 'lucide-react';
 import { UI } from '@/theme/styles';
-import { formatExamDate } from '@/utils/textUtils';
-
-const RTL_LANGS = ['ar', 'ur'];
+import { formatExamDate, isRtlLanguage } from '@/utils/textUtils';
 
 export default function CertificateModal({
   isOpen,
@@ -15,13 +13,19 @@ export default function CertificateModal({
 }) {
   const { t, i18n } = useTranslation();
   const printRef = useRef(null);
+  const [qrLoadFailed, setQrLoadFailed] = useState(false);
 
   const currentLang = currentLangProp || i18n?.language || 'ar';
-  const baseLang = String(currentLang).split('-')[0].toLowerCase();
   const isRtl =
     isRtlProp !== undefined
-      ? isRtlProp
-      : RTL_LANGS.includes(baseLang);
+      ? Boolean(isRtlProp)
+      : isRtlLanguage(currentLang, i18n);
+
+  const verificationCode = certData?.verificationCode || '';
+
+  useEffect(() => {
+    setQrLoadFailed(false);
+  }, [verificationCode, isOpen]);
 
   if (!isOpen || !certData) return null;
 
@@ -30,15 +34,17 @@ export default function CertificateModal({
     examTarget = t('cert.defaultTarget', 'عنوان المنهج أو الاختبار'),
     score,
     date = null,
-    verificationCode = '',
     academyName = t('cert.defaultInstitution', 'اسم الجهة التعليمية'),
     tajweedGrade = 'excellent',
   } = certData;
 
-  const formattedDate = formatExamDate(date || new Date(), currentLang || 'ar');
+  const safeDateInput = date || new Date().toISOString();
+  const formattedDate = formatExamDate(safeDateInput, currentLang || 'ar');
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const verifyUrl =
-    origin && verificationCode ? `${origin}/verify/${verificationCode}` : '';
+    origin && verificationCode
+      ? `${origin}/verify/${encodeURIComponent(verificationCode)}`
+      : '';
   const qrCodeUrl = verifyUrl
     ? `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(verifyUrl)}`
     : '';
@@ -150,17 +156,18 @@ export default function CertificateModal({
             </div>
 
             <div className="flex flex-col items-center justify-center">
-              {qrCodeUrl ? (
+              {qrCodeUrl && !qrLoadFailed ? (
                 <div className="bg-semantic-surfaceCard p-1 rounded-lg shadow-main border border-semantic-borderCard">
                   <img
                     src={qrCodeUrl}
                     alt={t('cert.qrAlt', 'رمز التحقق')}
                     className="w-16 h-16 object-contain"
+                    onError={() => setQrLoadFailed(true)}
                   />
                 </div>
               ) : (
                 <div className="px-2.5 py-1.5 rounded-lg border border-semantic-borderCard text-[10px] text-semantic-textMuted">
-                  {t('cert.qrUnavailable', 'بدون رمز تحقق')}
+                  {verificationCode || t('cert.qrUnavailable', 'بدون رمز تحقق')}
                 </div>
               )}
               <span className="text-[9px] text-semantic-textSecondary mt-1 flex items-center gap-1 font-bold">
