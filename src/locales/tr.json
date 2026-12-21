@@ -616,10 +616,12 @@
       "categoryLabel": "التصنيف",
       "chooseFile": "اختر ملفاً من جهازك",
       "createTitle": "إضافة منهج جديد",
+      "currentFileHint": "الملف الحالي سيبقى كما هو ما لم تختر ملفاً جديداً.",
       "fileLabel": "الملف المرفق",
       "nameLabel": "اسم المنهج أو الكتاب",
       "namePlaceholder": "مثال: تحفيظ جزء عم أو شرح كتاب الفقه",
       "renameTitle": "تعديل بيانات المنهج",
+      "replaceFileLabel": "إرفاق أو استبدال ملف (اختياري)",
       "scopeLabel": "الاستخدام",
       "sourceTypeLabel": "نوع المحتوى"
     },
