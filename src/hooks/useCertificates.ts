@@ -162,11 +162,67 @@ export function useCertificates(academyId?: string | null) {
     []
   );
 
+  const updateCertificateMetadata = useCallback(
+    async (
+      certificateId: string,
+      verificationCode: string,
+      extraMetadata: Record<string, unknown> = {}
+    ) => {
+      if (!certificateId) {
+        return { success: false, error: new Error('certificateId is required') };
+      }
+
+      try {
+        const { data: currentRow, error: fetchErr } = await supabase
+          .from('certificates')
+          .select('metadata, verification_code')
+          .eq('id', certificateId)
+          .maybeSingle();
+
+        if (fetchErr) throw fetchErr;
+
+        const code = (verificationCode || currentRow?.verification_code || '').toUpperCase();
+        const origin = typeof window !== 'undefined' ? window.location.origin : '';
+        const verifiedUrl = origin && code ? `${origin}/verify/${code}` : null;
+
+        const mergedMeta = {
+          ...(currentRow?.metadata && typeof currentRow.metadata === 'object'
+            ? currentRow.metadata
+            : {}),
+          ...extraMetadata,
+        };
+
+        const { data, error } = await supabase
+          .from('certificates')
+          .update({
+            metadata: mergedMeta,
+            verified_url: verifiedUrl,
+          })
+          .eq('id', certificateId)
+          .select()
+          .single();
+
+        if (error) throw error;
+
+        const updated = data as CertificateRecord;
+        setCertificates((prev) =>
+          prev.map((item) => (item.id === updated.id ? updated : item))
+        );
+
+        return { success: true, data: updated };
+      } catch (err: unknown) {
+        return { success: false, error: err };
+      }
+    },
+    []
+  );
+
   return {
     certificates,
     loading,
     fetchCertificates,
     issueCertificate,
+    updateCertificateMetadata,
   };
 }
 
