@@ -3,6 +3,13 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
 import { sessionService } from '@/lib/sessionService';
+import { useCertificates } from '@/hooks/useCertificates';
+import { formatGregorianDate } from '@/utils/dateUtils';
+import { getText } from '@/utils/textUtils';
+import {
+  getCurriculumCategoryOptions,
+  getCurriculumItemTypeOptions
+} from '@/constants/curriculumOptions';
 import { UI } from '@/theme/styles';
 import { PageLayout } from '@/components/UI';
 import CertificateModal from '@/components/Certificates/CertificateModal';
@@ -19,8 +26,6 @@ import {
   Copy,
   Check
 } from 'lucide-react';
-
-const SUPPORTED_LANGUAGES = ['ar', 'en', 'fr', 'tr', 'ur', 'id'];
 
 const toSafeText = (val, lang = 'ar') => {
   if (val === null || val === undefined) return '';
@@ -44,16 +49,11 @@ const toSafeText = (val, lang = 'ar') => {
 
 const formatExamDate = (dateValue, lang = 'ar') => {
   if (!dateValue) return '—';
-  const date = new Date(String(dateValue).replace(/-/g, '/'));
-  if (Number.isNaN(date.getTime())) return '—';
-  const baseLang = String(lang || 'ar').toLowerCase().split('-')[0];
-  const locale = SUPPORTED_LANGUAGES.includes(baseLang) ? baseLang : 'ar';
-  return new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    numberingSystem: 'latn'
-  }).format(date);
+  const normalized = String(dateValue).includes('T')
+    ? new Date(dateValue)
+    : new Date(String(dateValue).replace(/-/g, '/'));
+  if (Number.isNaN(normalized.getTime())) return '—';
+  return formatGregorianDate(normalized, lang) || '—';
 };
 
 export default function Exams({ students = [], academyId }) {
@@ -63,16 +63,26 @@ export default function Exams({ students = [], academyId }) {
     ? i18n.dir() === 'rtl'
     : ['ar', 'ur'].some((lang) => String(currentLang).toLowerCase().startsWith(lang));
 
+  const tx = useCallback((key, fallback, options) => getText(t, key, fallback, options), [t]);
+
   const formatStudentName = useCallback(
     (nameData) => toSafeText(nameData, currentLang),
     [currentLang]
   );
+
+  const {
+    certificates: hookCertificates,
+    loading: loadingCertificates,
+    fetchCertificates,
+    issueCertificate
+  } = useCertificates(academyId);
 
   const [mistakeWeight, setMistakeWeight] = useState(5);
   const [promptWeight, setPromptWeight] = useState(2);
   const [learningType, setLearningType] = useState('islamic_studies');
   const [academyDisplayName, setAcademyDisplayName] = useState('');
   const [defaultCurriculumId, setDefaultCurriculumId] = useState(null);
+  const [curriculumTitlesMap, setCurriculumTitlesMap] = useState({});
   const [halaqaCurriculumMap, setHalaqaCurriculumMap] = useState({});
   const [halaqaTeacherMap, setHalaqaTeacherMap] = useState({});
   const [curriculumItems, setCurriculumItems] = useState([]);
@@ -97,10 +107,7 @@ export default function Exams({ students = [], academyId }) {
   const [selectedCertData, setSelectedCertData] = useState(null);
   const [copiedCode, setCopiedCode] = useState('');
 
-  // الخطوة 1: حالات قسم الشهادات المدمج داخل شاشة الاختبارات
   const [activeSection, setActiveSection] = useState('exams'); // 'exams' | 'certificates'
-  const [issuedCertificates, setIssuedCertificates] = useState([]);
-  const [loadingCertificates, setLoadingCertificates] = useState(false);
 
   const isRecitationTrack = learningType === 'quran' || learningType === 'hifz';
 
@@ -113,6 +120,14 @@ export default function Exams({ students = [], academyId }) {
     () => students.find((s) => String(s.id) === String(selectedStudent)) || null,
     [students, selectedStudent]
   );
+
+  const studentNameMap = useMemo(() => {
+    const map = new Map();
+    students.forEach((s) => {
+      map.set(String(s.id), formatStudentName(s.name));
+    });
+    return map;
+  }, [students, formatStudentName]);
 
   const availableCurriculumItems = useMemo(() => {
     if (!curriculumItems.length) return [];
@@ -205,6 +220,7 @@ export default function Exams({ students = [], academyId }) {
             curriculumTitleMap[c.id] = toSafeText(c.title, currentLang) || '';
           });
         }
+        setCurriculumTitlesMap(curriculumTitleMap);
 
         const targetCurriculumIds = Array.from(curriculumIds);
         if (targetCurriculumIds.length > 0) {
@@ -278,51 +294,20 @@ export default function Exams({ students = [], academyId }) {
     }
   }, [academyId]);
 
-  // الخطوة 1: جلب الشهادات الصادرة لأكاديمية المستخدم الحالية
   const fetchIssuedCertificates = useCallback(async () => {
-    if (!academyId) {
-      setIssuedCertificates([]);
-      return;
-    }
-    setLoadingCertificates(true);
-    try {
-      const { data, error } = await supabase
-        .from('certificates')
-        .select(`
-          id,
-          student_id,
-          curriculum_id,
-          verification_code,
-          certificate_type,
-          issued_at,
-          verified_url,
-          metadata,
-          students!inner (name, academy_id),
-          curricula (title)
-        `)
-        .eq('students.academy_id', academyId)
-        .order('issued_at', { ascending: false });
-
-      if (error) throw error;
-      setIssuedCertificates(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error('Error fetching issued certificates:', err);
-      setIssuedCertificates([]);
-    } finally {
-      setLoadingCertificates(false);
-    }
-  }, [academyId]);
+    await fetchCertificates();
+  }, [fetchCertificates]);
 
   useEffect(() => {
     fetchExamLogs();
-    fetchIssuedCertificates();
-  }, [fetchExamLogs, fetchIssuedCertificates]);
+    fetchCertificates();
+  }, [fetchExamLogs, fetchCertificates]);
 
   const handleSaveExam = async () => {
     if (!selectedStudent || !examContent.trim()) {
       setFeedbackMsg({
         type: 'error',
-        text: t('exams.validationError', 'يرجى اختيار المتعلم وتحديد موضوع الاختبار.')
+        text: tx('exams.validationError', 'يرجى اختيار المتعلم وتحديد موضوع الاختبار.')
       });
       return;
     }
@@ -356,12 +341,12 @@ export default function Exams({ students = [], academyId }) {
       });
 
       if (!result?.success) {
-        throw new Error(result?.error || t('exams.saveFailed', 'تعذر حفظ نتيجة الاختبار.'));
+        throw new Error(result?.error || tx('exams.saveFailed', 'تعذر حفظ نتيجة الاختبار.'));
       }
 
       setFeedbackMsg({
         type: 'success',
-        text: t('exams.saveSuccess', 'تم اعتماد نتيجة الاختبار وحفظها بنجاح.')
+        text: tx('exams.saveSuccess', 'تم اعتماد نتيجة الاختبار وحفظها بنجاح.')
       });
 
       setSelectedStudent('');
@@ -375,7 +360,7 @@ export default function Exams({ students = [], academyId }) {
     } catch (err) {
       setFeedbackMsg({
         type: 'error',
-        text: err.message || t('exams.saveFailed', 'تعذر حفظ نتيجة الاختبار.')
+        text: err.message || tx('exams.saveFailed', 'تعذر حفظ نتيجة الاختبار.')
       });
     } finally {
       setIsSubmitting(false);
@@ -424,7 +409,6 @@ export default function Exams({ students = [], academyId }) {
     [currentLang]
   );
 
-  // الخطوة 2: إصدار/تحديث الشهادة مع حفظ metadata والدرجة وتحديث قائمة الشهادات
   const handlePrintCertificate = async (log) => {
     if (Number(log.final_score) < 75) return;
 
@@ -433,13 +417,15 @@ export default function Exams({ students = [], academyId }) {
 
     try {
       const studentName =
-        formatStudentName(log.students?.name) || t('cert.defaultStudent', 'اسم المتعلم');
+        formatStudentName(log.students?.name) ||
+        studentNameMap.get(String(log.student_id)) ||
+        tx('cert.defaultStudent', 'اسم المتعلم');
       const studentId = log.student_id;
 
       if (!studentId) {
         setFeedbackMsg({
           type: 'error',
-          text: t('exams.errors.missingStudent', 'بيانات المتعلم غير مكتملة لإصدار الشهادة.')
+          text: tx('exams.errors.missingStudent', 'بيانات المتعلم غير مكتملة لإصدار الشهادة.')
         });
         return;
       }
@@ -448,7 +434,7 @@ export default function Exams({ students = [], academyId }) {
       if (!resolvedCurriculumId) {
         setFeedbackMsg({
           type: 'error',
-          text: t(
+          text: tx(
             'exams.errors.missingCurriculum',
             'لا يوجد منهج مرتبط بالحلقة أو الجهة التعليمية لإصدار الشهادة.'
           )
@@ -493,37 +479,21 @@ export default function Exams({ students = [], academyId }) {
 
         if (updateErr) throw updateErr;
       } else {
-        const randomSuffix =
-          typeof crypto !== 'undefined' && crypto.randomUUID
-            ? crypto.randomUUID().replace(/-/g, '').substring(0, 8).toUpperCase()
-            : Math.random().toString(36).substring(2, 10).toUpperCase();
+        const issuedRes = await issueCertificate({
+          student_id: studentId,
+          curriculum_id: resolvedCurriculumId,
+          certificate_type: isRecitationTrack ? 'ijazah' : 'achievement',
+          metadata: metadataPayload
+        });
 
-        const newCode = `CERT-${randomSuffix}`;
-        const verifiedUrl = origin ? `${origin}/verify/${newCode}` : null;
-
-        const { data: insertedCert, error: insertError } = await supabase
-          .from('certificates')
-          .insert([
-            {
-              student_id: studentId,
-              curriculum_id: resolvedCurriculumId,
-              verification_code: newCode,
-              certificate_type: isRecitationTrack ? 'ijazah' : 'achievement',
-              verified_url: verifiedUrl,
-              metadata: metadataPayload
-            }
-          ])
-          .select('id, verification_code')
-          .single();
-
-        if (insertError || !insertedCert?.verification_code) {
+        if (!issuedRes?.success || !issuedRes?.data?.verification_code) {
           throw new Error(
-            insertError?.message ||
-              t('exams.errors.certificateSaveFailed', 'تعذر حفظ الشهادة في قاعدة البيانات.')
+            issuedRes?.error?.message ||
+              tx('exams.errors.certificateSaveFailed', 'تعذر حفظ الشهادة في قاعدة البيانات.')
           );
         }
 
-        certCode = insertedCert.verification_code;
+        certCode = issuedRes.data.verification_code;
       }
 
       const itemTitle = toSafeText(log.curriculum_items?.title, currentLang);
@@ -533,24 +503,24 @@ export default function Exams({ students = [], academyId }) {
         examTarget:
           log.notes ||
           itemTitle ||
-          t('cert.defaultTarget', 'عنوان المنهج أو الاختبار'),
+          curriculumTitlesMap[resolvedCurriculumId] ||
+          tx('cert.defaultTarget', 'عنوان المنهج أو الاختبار'),
         score: log.final_score,
         date: log.date || null,
         verificationCode: certCode,
         academyName:
-          academyDisplayName || t('cert.defaultInstitution', 'اسم الجهة التعليمية'),
+          academyDisplayName || tx('cert.defaultInstitution', 'اسم الجهة التعليمية'),
         tajweedGrade: log.tajweed_grade || 'good'
       });
 
       setIsCertModalOpen(true);
-      await fetchIssuedCertificates();
+      await fetchCertificates();
     } catch (err) {
-      console.error('Error issuing certificate:', err);
       setFeedbackMsg({
         type: 'error',
         text:
           err.message ||
-          t('exams.errors.certificateSaveFailed', 'تعذر حفظ الشهادة في قاعدة البيانات.')
+          tx('exams.errors.certificateSaveFailed', 'تعذر حفظ الشهادة في قاعدة البيانات.')
       });
     } finally {
       setIssuingCertId(null);
@@ -559,13 +529,20 @@ export default function Exams({ students = [], academyId }) {
 
   const handleOpenIssuedCertificate = (cert) => {
     const meta = cert?.metadata && typeof cert.metadata === 'object' ? cert.metadata : {};
+    const resolvedStudentName =
+      studentNameMap.get(String(cert?.student_id)) ||
+      tx('cert.defaultStudent', 'اسم المتعلم');
+    const resolvedCurriculumTitle =
+      curriculumTitlesMap[cert?.curriculum_id] ||
+      tx('cert.defaultTarget', 'عنوان المنهج أو الاختبار');
+
     setSelectedCertData({
-      studentName: formatStudentName(cert?.students?.name) || t('cert.defaultStudent', 'اسم المتعلم'),
-      examTarget: toSafeText(cert?.curricula?.title, currentLang) || t('cert.defaultTarget', 'عنوان المنهج أو الاختبار'),
+      studentName: resolvedStudentName,
+      examTarget: resolvedCurriculumTitle,
       score: meta.score ?? meta.exam_score ?? null,
       date: cert?.issued_at || null,
       verificationCode: cert?.verification_code || '',
-      academyName: academyDisplayName || t('cert.defaultInstitution', 'اسم الجهة التعليمية'),
+      academyName: academyDisplayName || tx('cert.defaultInstitution', 'اسم الجهة التعليمية'),
       tajweedGrade: meta.tajweedGrade || 'good'
     });
     setIsCertModalOpen(true);
@@ -582,6 +559,26 @@ export default function Exams({ students = [], academyId }) {
     }
   };
 
+  const scopeOptions = useMemo(() => {
+    const itemTypes = getCurriculumItemTypeOptions(t);
+    const categories = getCurriculumCategoryOptions(t);
+    const allowedItemValues = new Set(['lesson', 'memorization', 'review', 'exam']);
+    const base = itemTypes.filter((opt) => allowedItemValues.has(opt.value));
+    if (!isRecitationTrack) return base;
+    const recitationExtra = categories.filter((opt) =>
+      ['quran', 'tajweed'].includes(opt.value)
+    );
+    return [...base, ...recitationExtra];
+  }, [t, isRecitationTrack]);
+
+  const scopeLabelMap = useMemo(() => {
+    const map = {};
+    scopeOptions.forEach((opt) => {
+      map[opt.value] = opt.label;
+    });
+    return map;
+  }, [scopeOptions]);
+
   const normalizedQuery = searchQuery.toLowerCase().trim();
 
   const filteredLogs = useMemo(() => {
@@ -595,10 +592,10 @@ export default function Exams({ students = [], academyId }) {
   }, [examLogs, normalizedQuery, formatStudentName, currentLang]);
 
   const filteredCertificates = useMemo(() => {
-    if (!normalizedQuery) return issuedCertificates;
-    return issuedCertificates.filter((cert) => {
-      const studentName = formatStudentName(cert.students?.name).toLowerCase();
-      const currTitle = toSafeText(cert.curricula?.title, currentLang).toLowerCase();
+    if (!normalizedQuery) return hookCertificates;
+    return hookCertificates.filter((cert) => {
+      const studentName = (studentNameMap.get(String(cert.student_id)) || '').toLowerCase();
+      const currTitle = (curriculumTitlesMap[cert.curriculum_id] || '').toLowerCase();
       const code = String(cert.verification_code || '').toLowerCase();
       return (
         studentName.includes(normalizedQuery) ||
@@ -606,24 +603,15 @@ export default function Exams({ students = [], academyId }) {
         code.includes(normalizedQuery)
       );
     });
-  }, [issuedCertificates, normalizedQuery, formatStudentName, currentLang]);
-
-  const scopeLabelMap = {
-    unit: t('exams.types.unit', 'وحدة أو باب'),
-    module: t('exams.types.module', 'مقرر كامل'),
-    lesson: t('exams.types.lesson', 'درس أو موضوع'),
-    surah: t('exams.types.surah', 'سورة أو مقطع'),
-    juz: t('exams.types.juz', 'جزء أو قسم'),
-    verses: t('exams.types.verses', 'نصوص محددة')
-  };
+  }, [hookCertificates, normalizedQuery, studentNameMap, curriculumTitlesMap]);
 
   const isCertSection = activeSection === 'certificates';
 
   return (
     <div className="p-1 font-cairo">
       <PageLayout
-        title={t('exams.title', 'الاختبارات والتقييمات الشرعية')}
-        subtitle={t('exams.subtitle', {
+        title={tx('exams.title', 'الاختبارات والتقييمات الشرعية')}
+        subtitle={tx('exams.subtitle', 'تقييم معتمد', {
           mistakeWeight,
           promptWeight,
           defaultValue: `نظام التقييم والاعتماد (خصم الخطأ: ${mistakeWeight} | خصم التنبيه: ${promptWeight})`
@@ -633,20 +621,21 @@ export default function Exams({ students = [], academyId }) {
         onSearchChange={setSearchQuery}
         searchPlaceholder={
           isCertSection
-            ? t('exams.certSearchPlaceholder', 'بحث بالاسم أو المنهج أو رمز التحقق')
-            : t('exams.searchPlaceholder', 'بحث بالاسم أو الموضوع')
+            ? tx('exams.certSearchPlaceholder', 'بحث بالاسم أو المنهج أو رمز التحقق')
+            : tx('exams.searchPlaceholder', 'بحث بالاسم أو الموضوع')
         }
-        totalCount={isCertSection ? issuedCertificates.length : examLogs.length}
+        totalCount={isCertSection ? hookCertificates.length : examLogs.length}
         filteredCount={isCertSection ? filteredCertificates.length : filteredLogs.length}
         hasActiveFilters={Boolean(normalizedQuery)}
         onResetFilters={() => setSearchQuery('')}
         onRefresh={isCertSection ? fetchIssuedCertificates : fetchExamLogs}
-        countUnitText={isCertSection ? t('exams.certUnit', 'شهادة') : t('exams.unit', 'اختبار')}
+        countUnitText={
+          isCertSection ? tx('exams.certUnit', 'شهادة') : tx('exams.unit', 'اختبار')
+        }
         isRtl={isRtl}
         t={t}
       >
         <div className="space-y-6">
-          {/* الخطوة 3: أزرار التبديل الداخلية بين الاختبارات والشهادات الصادرة */}
           <div className="flex flex-wrap gap-2 p-1 rounded-xl border border-semantic-borderCard w-fit bg-semantic-surfaceCard/60">
             <button
               type="button"
@@ -657,7 +646,7 @@ export default function Exams({ students = [], academyId }) {
                   : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
               }`}
             >
-              {t('exams.tabs.exams', 'الاختبارات والتقييم')}
+              {tx('exams.tabs.exams', 'الاختبارات والتقييم')}
             </button>
             <button
               type="button"
@@ -671,20 +660,19 @@ export default function Exams({ students = [], academyId }) {
                   : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
               }`}
             >
-              <span>{t('exams.tabs.certificates', 'الشهادات الصادرة')}</span>
+              <span>{tx('exams.tabs.certificates', 'الشهادات الصادرة')}</span>
               <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-semantic-surfaceInput text-semantic-textPrimary font-mono">
-                {issuedCertificates.length}
+                {hookCertificates.length}
               </span>
             </button>
           </div>
 
           {!isCertSection ? (
             <>
-              {/* نموذج إجراء الاختبار */}
               <div className={`${UI.card} p-6`}>
                 <h2 className="text-base font-bold text-semantic-textPrimary mb-5 flex items-center gap-2 m-0">
                   <GraduationCap className="text-semantic-actionPrimary w-5 h-5 shrink-0" />
-                  <span>{t('exams.conductExam', 'رصد اختبار وتقييم')}</span>
+                  <span>{tx('exams.conductExam', 'رصد اختبار وتقييم')}</span>
                 </h2>
 
                 {feedbackMsg.text && (
@@ -704,7 +692,7 @@ export default function Exams({ students = [], academyId }) {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-5">
                   <div>
                     <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
-                      {t('exams.selectStudent', 'المتعلم')}
+                      {tx('exams.selectStudent', 'المتعلم')}
                     </label>
                     <select
                       value={selectedStudent}
@@ -712,7 +700,7 @@ export default function Exams({ students = [], academyId }) {
                       className={UI.input}
                     >
                       <option value="">
-                        {t('exams.selectStudentPlaceholder', 'اختر المتعلم')}
+                        {tx('exams.selectStudentPlaceholder', 'اختر المتعلم')}
                       </option>
                       {students.map((std) => (
                         <option key={std.id} value={std.id}>
@@ -724,29 +712,24 @@ export default function Exams({ students = [], academyId }) {
 
                   <div>
                     <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
-                      {t('exams.assessmentScope', 'نطاق التقييم')}
+                      {tx('exams.assessmentScope', 'نطاق التقييم')}
                     </label>
                     <select
                       value={examScope}
                       onChange={(e) => setExamScope(e.target.value)}
                       className={UI.input}
                     >
-                      <option value="unit">{scopeLabelMap.unit}</option>
-                      <option value="module">{scopeLabelMap.module}</option>
-                      <option value="lesson">{scopeLabelMap.lesson}</option>
-                      {isRecitationTrack && (
-                        <>
-                          <option value="surah">{scopeLabelMap.surah}</option>
-                          <option value="juz">{scopeLabelMap.juz}</option>
-                          <option value="verses">{scopeLabelMap.verses}</option>
-                        </>
-                      )}
+                      {scopeOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
-                      {t('exams.curriculumItemLabel', 'عنصر المنهج')}
+                      {tx('exams.curriculumItemLabel', 'عنصر المنهج')}
                     </label>
                     <select
                       value={selectedCurriculumItemId}
@@ -754,7 +737,7 @@ export default function Exams({ students = [], academyId }) {
                       className={UI.input}
                     >
                       <option value="">
-                        {t('exams.curriculumItemPlaceholder', 'بدون ربط مباشر')}
+                        {tx('exams.curriculumItemPlaceholder', 'بدون ربط مباشر')}
                       </option>
                       {availableCurriculumItems.map((item) => (
                         <option key={item.id} value={item.id}>
@@ -769,13 +752,13 @@ export default function Exams({ students = [], academyId }) {
 
                 <div className="mb-5">
                   <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
-                    {t('exams.examTarget', 'موضوع الاختبار')}
+                    {tx('exams.examTarget', 'موضوع الاختبار')}
                   </label>
                   <input
                     type="text"
                     value={examContent}
                     onChange={(e) => setExamContent(e.target.value)}
-                    placeholder={t('exams.examTargetPlaceholder', 'عنوان الباب أو المادة أو المقطع')}
+                    placeholder={tx('exams.examTargetPlaceholder', 'عنوان الباب أو المادة أو المقطع')}
                     className={UI.input}
                   />
                 </div>
@@ -783,13 +766,13 @@ export default function Exams({ students = [], academyId }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
                   <div className="p-4 rounded-xl border border-semantic-danger/20 bg-semantic-surfaceInput text-center">
                     <span className="block text-xs font-bold text-semantic-danger mb-3">
-                      {t('exams.fullErrors', 'الأخطاء الرئيسية')}
+                      {tx('exams.fullErrors', 'الأخطاء الرئيسية')}
                     </span>
                     <div className="flex items-center justify-center gap-4">
                       <button
                         type="button"
                         onClick={() => setFullErrors((prev) => Math.max(0, prev - 1))}
-                        aria-label={t('exams.decreaseErrors', 'إنقاص الأخطاء')}
+                        aria-label={tx('exams.decreaseErrors', 'إنقاص الأخطاء')}
                         className="w-9 h-9 rounded-full bg-semantic-surfaceSecondary hover:bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textPrimary flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <Minus className="w-3.5 h-3.5" />
@@ -800,26 +783,26 @@ export default function Exams({ students = [], academyId }) {
                       <button
                         type="button"
                         onClick={() => setFullErrors((prev) => prev + 1)}
-                        aria-label={t('exams.increaseErrors', 'زيادة الأخطاء')}
+                        aria-label={tx('exams.increaseErrors', 'زيادة الأخطاء')}
                         className="w-9 h-9 rounded-full bg-semantic-danger text-semantic-textPrimary flex items-center justify-center transition-opacity hover:opacity-90 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
                     </div>
                     <span className="block text-[10px] text-semantic-textMuted mt-2">
-                      (-{mistakeWeight} {t('exams.ptsEach', 'لكل خطأ')})
+                      (-{mistakeWeight} {tx('exams.ptsEach', 'لكل خطأ')})
                     </span>
                   </div>
 
                   <div className="p-4 rounded-xl border border-semantic-actionPrimary/25 bg-semantic-surfaceInput text-center">
                     <span className="block text-xs font-bold text-semantic-actionPrimary mb-3">
-                      {t('exams.warnings', 'التنبيهات والاستدعاءات')}
+                      {tx('exams.warnings', 'التنبيهات والاستدعاءات')}
                     </span>
                     <div className="flex items-center justify-center gap-4">
                       <button
                         type="button"
                         onClick={() => setWarnings((prev) => Math.max(0, prev - 1))}
-                        aria-label={t('exams.decreaseWarnings', 'إنقاص التنبيهات')}
+                        aria-label={tx('exams.decreaseWarnings', 'إنقاص التنبيهات')}
                         className="w-9 h-9 rounded-full bg-semantic-surfaceSecondary hover:bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textPrimary flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <Minus className="w-3.5 h-3.5" />
@@ -830,27 +813,27 @@ export default function Exams({ students = [], academyId }) {
                       <button
                         type="button"
                         onClick={() => setWarnings((prev) => prev + 1)}
-                        aria-label={t('exams.increaseWarnings', 'زيادة التنبيهات')}
+                        aria-label={tx('exams.increaseWarnings', 'زيادة التنبيهات')}
                         className={`${UI.btnPrimary} w-9 h-9 p-0 rounded-full flex items-center justify-center`}
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>
                     </div>
                     <span className="block text-[10px] text-semantic-textMuted mt-2">
-                      (-{promptWeight} {t('exams.ptsEachWarning', 'لكل تنبيه')})
+                      (-{promptWeight} {tx('exams.ptsEachWarning', 'لكل تنبيه')})
                     </span>
                   </div>
                 </div>
 
                 <div className="mb-5">
                   <label className="block text-xs font-bold text-semantic-textSecondary mb-3">
-                    {t('exams.performanceQuality', 'مستوى الأداء والضبط')}
+                    {tx('exams.performanceQuality', 'مستوى الأداء والضبط')}
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {[
-                      { id: 'excellent', label: t('exams.rating.excellent', 'ممتاز') },
-                      { id: 'good', label: t('exams.rating.good', 'جيد') },
-                      { id: 'needs_work', label: t('exams.rating.needsWork', 'يحتاج متابعة') }
+                      { id: 'excellent', label: tx('exams.rating.excellent', 'ممتاز') },
+                      { id: 'good', label: tx('exams.rating.good', 'جيد') },
+                      { id: 'needs_work', label: tx('exams.rating.needsWork', 'يحتاج متابعة') }
                     ].map((item) => (
                       <button
                         key={item.id}
@@ -870,12 +853,12 @@ export default function Exams({ students = [], academyId }) {
 
                 <div className="mb-5">
                   <label className="block text-xs font-bold text-semantic-textSecondary mb-2">
-                    {t('exams.notes', 'ملحوظة أو توصية للجنة')}
+                    {tx('exams.notes', 'ملحوظة أو توصية للجنة')}
                   </label>
                   <textarea
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder={t('exams.notesPlaceholder', 'إفادة موجزة تُلحق بالسجل أو الشهادة')}
+                    placeholder={tx('exams.notesPlaceholder', 'إفادة موجزة تُلحق بالسجل أو الشهادة')}
                     rows={2}
                     className={`${UI.input} resize-none`}
                   />
@@ -891,7 +874,7 @@ export default function Exams({ students = [], academyId }) {
                   }`}
                 >
                   <span className="text-xs text-semantic-textSecondary font-bold">
-                    {t('exams.scoreLabel', 'الدرجة النهائية')}
+                    {tx('exams.scoreLabel', 'الدرجة النهائية')}
                   </span>
                   <div
                     className={`text-3xl font-extrabold mt-1.5 font-mono ${
@@ -915,41 +898,40 @@ export default function Exams({ students = [], academyId }) {
                   <CheckCircle2 className="w-5 h-5 shrink-0" />
                   <span>
                     {isSubmitting
-                      ? t('exams.submitting', 'جاري الحفظ...')
-                      : t('exams.submit', 'اعتماد النتيجة')}
+                      ? tx('exams.submitting', 'جاري الحفظ...')
+                      : tx('exams.submit', 'اعتماد النتيجة')}
                   </span>
                 </button>
               </div>
 
-              {/* سجل التقييمات */}
               <div className={`${UI.card} p-5`}>
                 {loadingLogs ? (
                   <div className="text-center text-semantic-actionPrimary py-6 text-xs font-bold flex items-center justify-center gap-2">
                     <Loader2 className="animate-spin w-4 h-4" />
-                    <span>{t('exams.loadingLogs', 'جاري تحميل السجل...')}</span>
+                    <span>{tx('exams.loadingLogs', 'جاري تحميل السجل...')}</span>
                   </div>
                 ) : filteredLogs.length === 0 ? (
                   <div className="text-center text-semantic-textMuted py-8 text-xs">
-                    {t('exams.noLogs', 'لا توجد اختبارات مسجلة.')}
+                    {tx('exams.noLogs', 'لا توجد اختبارات مسجلة.')}
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs text-start">
                       <thead>
                         <tr className="border-b border-semantic-borderCard text-semantic-textSecondary font-bold">
-                          <th className="pb-3 px-3 text-start">{t('exams.table.student', 'المتعلم')}</th>
-                          <th className="pb-3 px-3 text-start">{t('exams.table.scope', 'الموضوع')}</th>
-                          <th className="pb-3 px-3 text-center">{t('exams.table.score', 'الدرجة')}</th>
-                          <th className="pb-3 px-3 text-center">{t('exams.table.rating', 'التقدير')}</th>
-                          <th className="pb-3 px-3 text-center">{t('exams.table.date', 'التاريخ')}</th>
-                          <th className="pb-3 px-3 text-center">{t('exams.table.certificate', 'الشهادة')}</th>
+                          <th className="pb-3 px-3 text-start">{tx('exams.table.student', 'المتعلم')}</th>
+                          <th className="pb-3 px-3 text-start">{tx('exams.table.scope', 'الموضوع')}</th>
+                          <th className="pb-3 px-3 text-center">{tx('exams.table.score', 'الدرجة')}</th>
+                          <th className="pb-3 px-3 text-center">{tx('exams.table.rating', 'التقدير')}</th>
+                          <th className="pb-3 px-3 text-center">{tx('exams.table.date', 'التاريخ')}</th>
+                          <th className="pb-3 px-3 text-center">{tx('exams.table.certificate', 'الشهادة')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-semantic-borderCard font-medium">
                         {filteredLogs.map((log) => {
                           const studentName =
                             formatStudentName(log.students?.name) ||
-                            t('exams.studentUnavailable', 'غير متوفر');
+                            tx('exams.studentUnavailable', 'غير متوفر');
                           const examSummary = getExamSummaryText(log);
                           const scopeKey = log.exam_scope || log.exam_type;
                           const canIssueCert = Number(log.final_score) >= 75;
@@ -963,7 +945,7 @@ export default function Exams({ students = [], academyId }) {
                               <td className="py-3.5 px-3 font-bold text-start">{studentName}</td>
                               <td className="py-3.5 px-3 text-start">
                                 <span className="bg-semantic-surfaceInput border border-semantic-borderInput text-[10px] px-1.5 py-0.5 rounded text-semantic-textSecondary me-1.5">
-                                  {scopeLabelMap[scopeKey] || scopeKey || t('exams.types.general', 'اختبار')}
+                                  {scopeLabelMap[scopeKey] || scopeKey || tx('exams.types.general', 'اختبار')}
                                 </span>
                                 <span className="text-semantic-textSecondary">{examSummary}</span>
                               </td>
@@ -980,13 +962,13 @@ export default function Exams({ students = [], academyId }) {
                               </td>
                               <td className="py-3.5 px-3 text-center text-[11px] text-semantic-textSecondary">
                                 {log.tajweed_grade === 'excellent'
-                                  ? t('exams.rating.excellent', 'ممتاز')
+                                  ? tx('exams.rating.excellent', 'ممتاز')
                                   : log.tajweed_grade === 'good'
-                                  ? t('exams.rating.good', 'جيد')
-                                  : t('exams.rating.needsWork', 'يحتاج متابعة')}
+                                  ? tx('exams.rating.good', 'جيد')
+                                  : tx('exams.rating.needsWork', 'يحتاج متابعة')}
                               </td>
                               <td className="py-3.5 px-3 text-center text-semantic-textMuted font-mono text-[11px]">
-                                {log.date ? formatExamDate(log.date, currentLang) : '—'}
+                                {formatExamDate(log.date, currentLang)}
                               </td>
                               <td className="py-3.5 px-3 text-center">
                                 <button
@@ -998,14 +980,14 @@ export default function Exams({ students = [], academyId }) {
                                       ? 'bg-semantic-actionPrimary/10 text-semantic-actionPrimary border-semantic-actionPrimary/30 hover:bg-semantic-actionPrimary hover:text-semantic-textPrimary'
                                       : 'bg-semantic-surfaceInput text-semantic-textMuted border-semantic-borderInput opacity-40 cursor-not-allowed'
                                   }`}
-                                  title={t('exams.viewCertTitle', 'عرض الشهادة')}
+                                  title={tx('exams.viewCertTitle', 'عرض الشهادة')}
                                 >
                                   {isThisIssuing ? (
                                     <Loader2 className="w-3 h-3 animate-spin" />
                                   ) : (
                                     <Printer className="w-3 h-3" />
                                   )}
-                                  <span>{t('exams.viewCert', 'عرض الشهادة')}</span>
+                                  <span>{tx('exams.viewCert', 'عرض الشهادة')}</span>
                                 </button>
                               </td>
                             </tr>
@@ -1018,28 +1000,27 @@ export default function Exams({ students = [], academyId }) {
               </div>
             </>
           ) : (
-            /* الخطوة 3: قسم الشهادات الصادرة المدمج */
             <div className={`${UI.card} p-5`}>
               {loadingCertificates ? (
                 <div className="text-center text-semantic-actionPrimary py-6 text-xs font-bold flex items-center justify-center gap-2">
                   <Loader2 className="animate-spin w-4 h-4" />
-                  <span>{t('exams.loadingCertificates', 'جاري تحميل الشهادات الصادرة...')}</span>
+                  <span>{tx('exams.loadingCertificates', 'جاري تحميل الشهادات الصادرة...')}</span>
                 </div>
               ) : filteredCertificates.length === 0 ? (
                 <div className="text-center text-semantic-textMuted py-8 text-xs">
-                  {t('exams.noCertificates', 'لا توجد شهادات صادرة مطابقة للبحث.')}
+                  {tx('exams.noCertificates', 'لا توجد شهادات صادرة مطابقة للبحث.')}
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs text-start">
                     <thead>
                       <tr className="border-b border-semantic-borderCard text-semantic-textSecondary font-bold">
-                        <th className="pb-3 px-3 text-start">{t('exams.table.student', 'المتعلم')}</th>
-                        <th className="pb-3 px-3 text-start">{t('exams.table.curriculum', 'المنهج')}</th>
-                        <th className="pb-3 px-3 text-center">{t('exams.table.score', 'الدرجة')}</th>
-                        <th className="pb-3 px-3 text-center">{t('exams.table.code', 'رمز التحقق')}</th>
-                        <th className="pb-3 px-3 text-center">{t('exams.table.date', 'التاريخ')}</th>
-                        <th className="pb-3 px-3 text-center">{t('exams.table.actions', 'الإجراءات')}</th>
+                        <th className="pb-3 px-3 text-start">{tx('exams.table.student', 'المتعلم')}</th>
+                        <th className="pb-3 px-3 text-start">{tx('exams.table.curriculum', 'المنهج')}</th>
+                        <th className="pb-3 px-3 text-center">{tx('exams.table.score', 'الدرجة')}</th>
+                        <th className="pb-3 px-3 text-center">{tx('exams.table.code', 'رمز التحقق')}</th>
+                        <th className="pb-3 px-3 text-center">{tx('exams.table.date', 'التاريخ')}</th>
+                        <th className="pb-3 px-3 text-center">{tx('exams.table.actions', 'الإجراءات')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-semantic-borderCard font-medium">
@@ -1062,11 +1043,11 @@ export default function Exams({ students = [], academyId }) {
                             className="hover:bg-semantic-surfaceInput transition-colors text-semantic-textPrimary"
                           >
                             <td className="py-3.5 px-3 font-bold text-start">
-                              {formatStudentName(cert?.students?.name) ||
-                                t('exams.studentUnavailable', 'غير متوفر')}
+                              {studentNameMap.get(String(cert.student_id)) ||
+                                tx('exams.studentUnavailable', 'غير متوفر')}
                             </td>
                             <td className="py-3.5 px-3 text-start text-semantic-textSecondary">
-                              {toSafeText(cert?.curricula?.title, currentLang) || '—'}
+                              {curriculumTitlesMap[cert.curriculum_id] || '—'}
                             </td>
                             <td className="py-3.5 px-3 text-center font-extrabold font-mono text-semantic-success">
                               {scoreVal !== null && scoreVal !== undefined ? `${scoreVal}%` : '—'}
@@ -1079,7 +1060,7 @@ export default function Exams({ students = [], academyId }) {
                                     type="button"
                                     onClick={() => handleCopyCode(code)}
                                     className="p-1 rounded hover:bg-semantic-surfaceSecondary text-semantic-textSecondary cursor-pointer"
-                                    title={t('exams.copyCode', 'نسخ الرمز')}
+                                    title={tx('exams.copyCode', 'نسخ الرمز')}
                                   >
                                     {copiedCode === code ? (
                                       <Check className="w-3 h-3 text-semantic-success" />
@@ -1091,7 +1072,7 @@ export default function Exams({ students = [], academyId }) {
                               </div>
                             </td>
                             <td className="py-3.5 px-3 text-center text-semantic-textMuted font-mono text-[11px]">
-                              {cert?.issued_at ? formatExamDate(cert.issued_at, currentLang) : '—'}
+                              {formatExamDate(cert?.issued_at, currentLang)}
                             </td>
                             <td className="py-3.5 px-3 text-center">
                               <div className="inline-flex items-center gap-1.5">
@@ -1101,7 +1082,7 @@ export default function Exams({ students = [], academyId }) {
                                   className="p-1.5 rounded-lg border text-[10px] font-bold bg-semantic-actionPrimary/10 text-semantic-actionPrimary border-semantic-actionPrimary/30 hover:bg-semantic-actionPrimary hover:text-semantic-textPrimary inline-flex items-center gap-1 cursor-pointer"
                                 >
                                   <Printer className="w-3 h-3" />
-                                  <span>{t('exams.viewCert', 'عرض الشهادة')}</span>
+                                  <span>{tx('exams.viewCert', 'عرض الشهادة')}</span>
                                 </button>
                                 {verifyUrl && (
                                   <a
@@ -1111,7 +1092,7 @@ export default function Exams({ students = [], academyId }) {
                                     className="p-1.5 rounded-lg border text-[10px] font-bold bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput hover:text-semantic-textPrimary inline-flex items-center gap-1"
                                   >
                                     <ExternalLink className="w-3 h-3" />
-                                    <span>{t('exams.verify', 'تحقق')}</span>
+                                    <span>{tx('exams.verify', 'تحقق')}</span>
                                   </a>
                                 )}
                               </div>
