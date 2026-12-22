@@ -30,6 +30,12 @@ const EMPTY_QUESTION_FORM = {
   points: 1,
 };
 
+const QUESTION_ERROR_FALLBACKS = {
+  min_two_options: 'يجب إدخال خيارين على الأقل لسؤال الاختيار من متعدد.',
+  correct_answer_required: 'يرجى تحديد الإجابة الصحيحة للسؤال.',
+  missing_academy_id: 'تعذر تحديد الأكاديمية المرتبطة بالاختبار.',
+};
+
 export default function CurriculumQuestionsModal({
   isOpen,
   onClose,
@@ -319,22 +325,11 @@ export default function CurriculumQuestionsModal({
   };
 
   const formatErrorMessage = (errKey) => {
-    if (errKey === 'min_two_options') {
-      return t(
-        'curriculum.questions.errors.min_two_options',
-        'يجب إدخال خيارين على الأقل لسؤال الاختيار من متعدد.'
-      );
-    }
-    if (errKey === 'correct_answer_required') {
-      return t(
-        'curriculum.questions.errors.correct_answer_required',
-        'يرجى تحديد الإجابة الصحيحة للسؤال.'
-      );
-    }
-    return t(
-      'curriculum.questions.errors.generic',
-      'تعذر إتمام العملية، يرجى مراجعة البيانات والمحاولة مرة أخرى.'
-    );
+    const normalizedKey = typeof errKey === 'string' ? errKey : '';
+    const fallback =
+      QUESTION_ERROR_FALLBACKS[normalizedKey] ||
+      'تعذر إتمام العملية، يرجى مراجعة البيانات والمحاولة مرة أخرى.';
+    return t(`curriculum.questions.errors.${normalizedKey || 'generic'}`, fallback);
   };
 
   return (
