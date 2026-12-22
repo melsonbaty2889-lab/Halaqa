@@ -930,21 +930,10 @@ export default function useCurriculumManagement({
         const [moved] = reordered.splice(levelIdx, 1);
         reordered.splice(swapIdx, 0, moved);
 
-        for (let i = 0; i < reordered.length; i += 1) {
-          const { error: offsetErr } = await supabase
-            .from('curriculum_levels')
-            .update({ order_index: REORDER_OFFSET + i + 1 })
-            .eq('id', reordered[i].id);
-          if (offsetErr) throw offsetErr;
-        }
-
-        for (let i = 0; i < reordered.length; i += 1) {
-          const { error: finalErr } = await supabase
-            .from('curriculum_levels')
-            .update({ order_index: i + 1 })
-            .eq('id', reordered[i].id);
-          if (finalErr) throw finalErr;
-        }
+        await applyReorderOffsetAndFinal(
+          'curriculum_levels',
+          reordered.map((lvl) => lvl.id)
+        );
 
         await fetchCurriculumDetails(selectedCurriculumId);
         setDataVersion((v) => v + 1);
@@ -1123,24 +1112,14 @@ export default function useCurriculumManagement({
       setSaving(true);
       clearFeedback();
       try {
-        const [moved] = items.splice(itemIdx, 1);
-        items.splice(swapIdx, 0, moved);
+        const reordered = [...items];
+        const [moved] = reordered.splice(itemIdx, 1);
+        reordered.splice(swapIdx, 0, moved);
 
-        for (let i = 0; i < items.length; i += 1) {
-          const { error: offsetErr } = await supabase
-            .from('curriculum_items')
-            .update({ order_index: REORDER_OFFSET + i + 1 })
-            .eq('id', items[i].id);
-          if (offsetErr) throw offsetErr;
-        }
-
-        for (let i = 0; i < items.length; i += 1) {
-          const { error: finalErr } = await supabase
-            .from('curriculum_items')
-            .update({ order_index: i + 1 })
-            .eq('id', items[i].id);
-          if (finalErr) throw finalErr;
-        }
+        await applyReorderOffsetAndFinal(
+          'curriculum_items',
+          reordered.map((it) => it.id)
+        );
 
         await fetchCurriculumDetails(selectedCurriculumId);
         setDataVersion((v) => v + 1);
