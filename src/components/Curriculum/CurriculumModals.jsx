@@ -4,6 +4,7 @@ import { Upload } from 'lucide-react';
 import { UI } from '@/theme/styles';
 import Modal from '@/components/UI/Modal';
 import Select from '@/components/UI/Select';
+import { toSafeText } from '@/hooks/useCurriculumManagement';
 import {
   CURRICULUM_CATEGORY_OPTIONS,
   CURRICULUM_CONTENT_TYPE_OPTIONS,
@@ -45,7 +46,8 @@ export default function CurriculumModals({
   selectedItemInfo,
   onCloseSelectedItem,
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const currentLang = i18n?.language || 'ar';
   const dir = isRtl ? 'rtl' : 'ltr';
   const contentType = itemModal?.form?.content_type || 'quran';
 
@@ -153,6 +155,13 @@ export default function CurriculumModals({
       setItemModal({ open: false, form: { ...EMPTY_ITEM_FORM } });
     }
   };
+
+  const selectedLevelTitle = selectedItemInfo?.level
+    ? selectedItemInfo.level.displayTitle ||
+      selectedItemInfo.level.level_name ||
+      toSafeText(selectedItemInfo.level.title, currentLang) ||
+      ''
+    : '';
 
   return (
     <>
@@ -267,8 +276,11 @@ export default function CurriculumModals({
                 />
               </label>
               {!isCreateMode && existingFileName && !curriculumModal?.file && (
-                <p className="text-[11px] text-semantic-textMuted mt-1 mb-0">
-                  {t('curriculum.modal.currentFileHint', 'الملف الحالي سيبقى كما هو ما لم تختر ملفاً جديداً.')}
+                <p className="text-[11px] text-semantic-textMuted mt-1 mb-0 break-words">
+                  {t(
+                    'curriculum.modal.currentFileHint',
+                    'الملف الحالي سيبقى كما هو ما لم تختر ملفاً جديداً.'
+                  )}
                 </p>
               )}
             </div>
@@ -505,43 +517,45 @@ export default function CurriculumModals({
               </div>
             </div>
           ) : (
-            <div className="p-3 rounded-xl bg-semantic-surfaceInput/60 border border-semantic-borderInput grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div className="sm:col-span-2">
-                <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
-                  {t('curriculum.items.bookNameOptional', 'اسم الكتاب (اختياري)')}
-                </label>
-                <input
-                  type="text"
-                  value={itemModal?.form?.book_name || ''}
-                  onChange={(e) =>
-                    setItemModal((prev) => ({
-                      ...prev,
-                      form: { ...prev.form, book_name: e.target.value },
-                    }))
-                  }
-                  className={UI.input}
-                />
+            <div className="p-3 rounded-xl bg-semantic-surfaceInput/60 border border-semantic-borderInput space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
+                    {t('curriculum.items.bookNameOptional', 'اسم الكتاب (اختياري)')}
+                  </label>
+                  <input
+                    type="text"
+                    value={itemModal?.form?.book_name || ''}
+                    onChange={(e) =>
+                      setItemModal((prev) => ({
+                        ...prev,
+                        form: { ...prev.form, book_name: e.target.value },
+                      }))
+                    }
+                    className={UI.input}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
+                    {t('curriculum.items.chapterNumberOptional', 'رقم الباب (اختياري)')}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={itemModal?.form?.chapter_number ?? ''}
+                    onChange={(e) =>
+                      setItemModal((prev) => ({
+                        ...prev,
+                        form: { ...prev.form, chapter_number: e.target.value },
+                      }))
+                    }
+                    className={UI.input}
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
-                  {t('curriculum.items.chapterNumberOptional', 'رقم الباب (اختياري)')}
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  value={itemModal?.form?.chapter_number ?? ''}
-                  onChange={(e) =>
-                    setItemModal((prev) => ({
-                      ...prev,
-                      form: { ...prev.form, chapter_number: e.target.value },
-                    }))
-                  }
-                  className={UI.input}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-semantic-textSecondary mb-1 font-semibold">
                     {t('curriculum.items.fromPageOptional', 'من ص (اختياري)')}
@@ -610,12 +624,14 @@ export default function CurriculumModals({
       >
         {selectedItemInfo && (
           <div className="space-y-2.5 text-xs" dir={dir}>
-            <p className="text-semantic-textSecondary m-0">
-              {t('curriculum.items.levelLabel', 'المستوى')}:{' '}
-              <strong className="text-semantic-textPrimary">
-                {selectedItemInfo.level?.level_name}
-              </strong>
-            </p>
+            {selectedLevelTitle && (
+              <p className="text-semantic-textSecondary m-0">
+                {t('curriculum.items.levelLabel', 'المستوى')}:{' '}
+                <strong className="text-semantic-textPrimary">
+                  {selectedLevelTitle}
+                </strong>
+              </p>
+            )}
             <p className="text-semantic-textSecondary m-0">
               {t('curriculum.items.contentType', 'نوع المادة')}:{' '}
               <span className="text-semantic-textPrimary">
