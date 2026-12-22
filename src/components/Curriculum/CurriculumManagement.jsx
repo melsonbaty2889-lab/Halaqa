@@ -30,7 +30,6 @@ import {
   FilterX,
   ChevronLeft,
   ChevronRight,
-  Eye,
 } from 'lucide-react';
 
 export default function CurriculumManagement({
@@ -283,14 +282,6 @@ export default function CurriculumManagement({
     setCategoryFilter('all');
   }, []);
 
-  const handleSelectCurriculumCard = useCallback(
-    async (curriculum) => {
-      if (!curriculum?.id) return;
-      await selectCurriculum(curriculum.id);
-    },
-    [selectCurriculum]
-  );
-
   const handleOpenCurriculumFile = useCallback(
     async (curriculum) => {
       const payload = await openCurriculumFile(curriculum);
@@ -299,6 +290,17 @@ export default function CurriculumManagement({
       }
     },
     [openCurriculumFile]
+  );
+
+  const handleSelectCurriculumCard = useCallback(
+    async (curriculum) => {
+      if (!curriculum?.id) return;
+      await selectCurriculum(curriculum.id);
+      if (curriculum.source_type === 'file' && curriculum.file) {
+        await handleOpenCurriculumFile(curriculum);
+      }
+    },
+    [selectCurriculum, handleOpenCurriculumFile]
   );
 
   const openCreateCurriculumModal = useCallback(() => {
@@ -820,26 +822,6 @@ export default function CurriculumManagement({
                           }`}
                         />
                       </div>
-
-                      {isReadOnlyGeneralTab && curriculum.file && (
-                        <div
-                          className="flex items-center justify-between gap-2 border-t border-semantic-borderInput/40 pt-2.5 min-w-0"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <span className="text-[11px] text-semantic-textMuted truncate min-w-0">
-                            {curriculum.file.file_name}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenCurriculumFile(curriculum)}
-                            disabled={openingFile}
-                            className={`${UI.btnSecondary} px-2.5 py-1.5 text-xs inline-flex items-center gap-1 shrink-0`}
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>{t('curriculum.file.open', 'فتح الملف')}</span>
-                          </button>
-                        </div>
-                      )}
 
                       {!isStudentView && !isReadOnlyGeneralTab && (
                         <div
