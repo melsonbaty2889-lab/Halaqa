@@ -806,7 +806,7 @@ export default function CurriculumManagement({
                         />
                       </div>
 
-                      {activeTab === 'files' && curriculum.file && (
+                      {(activeTab === 'files' || isReadOnlyGeneralTab) && curriculum.file && (
                         <div
                           className="flex items-center justify-between gap-2 border-t border-semantic-borderInput/40 pt-2.5"
                           onClick={(e) => e.stopPropagation()}
