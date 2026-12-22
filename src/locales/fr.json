@@ -697,6 +697,7 @@
       "submitFailed": "تعذر حفظ الإجابات حالياً، يرجى المحاولة مرة أخرى.",
       "title": "اختبار وأسئلة العنصر"
     },
+    "readOnlyBadge": "للمطالعة فقط",
     "referenceUnit": "مرجع",
     "scopes": {
       "academy_general": "عام",
