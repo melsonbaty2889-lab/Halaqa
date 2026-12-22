@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileText, ExternalLink } from 'lucide-react';
+import { FileText, ExternalLink, Volume2, Video, BookOpen } from 'lucide-react';
 import Card from '@/components/UI/Card';
 import Btn from '@/components/UI/Btn';
 import Badge from '@/components/UI/Badge';
@@ -14,6 +14,22 @@ const formatFileSize = (bytes) => {
   }
   const sizeInKb = Math.max(1, Math.round(num / 1024));
   return `${sizeInKb} KB`;
+};
+
+const detectMediaKind = (mimeType = '', fileName = '') => {
+  const mime = String(mimeType || '').toLowerCase();
+  const name = String(fileName || '').toLowerCase();
+
+  if (mime.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac)(\?.*)?$/i.test(name)) {
+    return 'audio';
+  }
+  if (mime.startsWith('video/') || /\.(mp4|webm|mov|ogg)(\?.*)?$/i.test(name)) {
+    return 'video';
+  }
+  if (mime === 'application/pdf' || /\.pdf(\?.*)?$/i.test(name)) {
+    return 'pdf';
+  }
+  return 'doc';
 };
 
 export default function CurriculumFileCard({
@@ -36,19 +52,40 @@ export default function CurriculumFileCard({
       : t('curriculum.scopes.private', 'خاص بالأكاديمية');
 
   const sizeLabel = formatFileSize(fileObj?.file_size);
+  const mediaKind = useMemo(
+    () => detectMediaKind(fileObj?.mime_type, fileName),
+    [fileObj?.mime_type, fileName]
+  );
+
+  const MediaIcon =
+    mediaKind === 'audio'
+      ? Volume2
+      : mediaKind === 'video'
+      ? Video
+      : mediaKind === 'pdf'
+      ? BookOpen
+      : FileText;
+
+  const actionLabel = openingFile
+    ? t('curriculum.file.opening', 'جاري الفتح...')
+    : mediaKind === 'audio'
+    ? t('curriculum.file.listen', 'تشغيل الصوت')
+    : mediaKind === 'video'
+    ? t('curriculum.file.watch', 'تشغيل الفيديو')
+    : t('curriculum.file.open', 'فتح الملف');
 
   return (
     <Card
       dir={dir}
-      className="w-full font-cairo text-semantic-textPrimary p-3.5 sm:p-4"
+      className="w-full min-w-0 font-cairo text-semantic-textPrimary p-3.5 sm:p-4"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start sm:items-center gap-3 min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+        <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
           <div className="p-2.5 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-semantic-actionPrimary shrink-0">
-            <FileText className="w-5 h-5" />
+            <MediaIcon className="w-5 h-5" />
           </div>
 
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 flex-1 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-bold text-sm sm:text-base text-semantic-textPrimary m-0 break-words">
                 {curriculum.displayTitle}
@@ -61,7 +98,7 @@ export default function CurriculumFileCard({
               </Badge>
             </div>
 
-            <p className="text-xs text-semantic-textSecondary m-0 break-all sm:break-words">
+            <p className="text-xs text-semantic-textSecondary m-0 break-words">
               {fileName}
               {sizeLabel ? ` • ${sizeLabel}` : ''}
             </p>
@@ -78,9 +115,7 @@ export default function CurriculumFileCard({
             startIcon={<ExternalLink className="w-4 h-4 shrink-0" />}
             className="w-full sm:w-auto justify-center whitespace-nowrap shrink-0"
           >
-            {openingFile
-              ? t('curriculum.file.opening', 'جاري الفتح...')
-              : t('curriculum.file.open', 'فتح الملف')}
+            {actionLabel}
           </Btn>
         )}
       </div>
