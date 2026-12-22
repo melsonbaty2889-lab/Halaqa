@@ -24,6 +24,7 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
+  FilterX,
 } from 'lucide-react';
 
 export default function CurriculumManagement({
@@ -267,6 +268,9 @@ export default function CurriculumManagement({
     categoryFilter !== 'all' ||
     scopeFilter !== 'all';
 
+  const hasMatchingCurricula = filteredCurricula.length > 0;
+  const isFilteredEmpty = curricula.length > 0 && !hasMatchingCurricula;
+
   const resetFilters = useCallback(() => {
     setSearchQuery('');
     setCategoryFilter('all');
@@ -450,11 +454,14 @@ export default function CurriculumManagement({
   );
 
   const showStudentPicker = false;
-  const showManageCurriculumActions = !isStudentView && Boolean(activeCurriculum);
+  const showManageCurriculumActions =
+    !isStudentView && Boolean(activeCurriculum) && hasMatchingCurricula;
 
   const pickerPlaceholder =
     curricula.length === 0
       ? t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد')
+      : !hasMatchingCurricula
+      ? t('curriculum.picker.noMatches', 'لا توجد مناهج مطابقة للفلاتر')
       : t('curriculum.picker.selectPlaceholder', 'اختر منهجاً من القائمة');
 
   return (
@@ -505,7 +512,7 @@ export default function CurriculumManagement({
                 {t('curriculum.stats.levelsSelected', 'مستويات المنهج الحالي')}
               </p>
               <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">
-                {stats.totalLevels}
+                {hasMatchingCurricula ? stats.totalLevels : 0}
               </p>
             </div>
 
@@ -515,7 +522,7 @@ export default function CurriculumManagement({
                 {t('curriculum.stats.itemsSelected', 'دروس المنهج الحالي')}
               </p>
               <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
-                {stats.totalItems}
+                {hasMatchingCurricula ? stats.totalItems : 0}
               </p>
             </div>
           </div>
@@ -524,7 +531,7 @@ export default function CurriculumManagement({
         onSearchChange={setSearchQuery}
         searchPlaceholder={t('curriculum.searchPlaceholder', 'ابحث باسم المنهج...')}
         filtersChildren={
-          <div className="relative z-30 flex flex-wrap gap-2">
+          <div className="relative z-30 grid grid-cols-1 sm:grid-cols-2 gap-2">
             <Select
               value={categoryFilter}
               onChange={(val) => setCategoryFilter(val || 'all')}
@@ -592,7 +599,7 @@ export default function CurriculumManagement({
               >
                 <Select
                   label={t('curriculum.picker.label', 'اختر المنهج')}
-                  value={selectedCurriculumId}
+                  value={hasMatchingCurricula ? selectedCurriculumId : ''}
                   onChange={(val) => selectCurriculum(val || '')}
                   options={curriculumOptions}
                   placeholder={pickerPlaceholder}
@@ -659,34 +666,58 @@ export default function CurriculumManagement({
             </div>
           </div>
 
-          {activeCurriculum?.file && (
-            <CurriculumFileCard
-              curriculum={activeCurriculum}
-              openingFile={openingFile}
-              onOpenFile={() => handleOpenCurriculumFile(activeCurriculum)}
-              dir={isRtl ? 'rtl' : 'ltr'}
-            />
-          )}
+          {isFilteredEmpty ? (
+            <div className={`${UI.card} p-6 text-center space-y-3`}>
+              <p className="text-sm font-bold text-semantic-textPrimary">
+                {t('curriculum.picker.noMatchesTitle', 'لا توجد مناهج مطابقة للفلاتر الحالية')}
+              </p>
+              <p className="text-xs text-semantic-textSecondary">
+                {t(
+                  'curriculum.picker.noMatchesHint',
+                  'جرّب تغيير البحث أو التصنيف أو النطاق، أو اضغط لإلغاء الفلاتر.'
+                )}
+              </p>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className={`${UI.btnSecondary} px-4 py-2 text-xs inline-flex items-center gap-1.5`}
+              >
+                <FilterX className="w-3.5 h-3.5" />
+                <span>{t('common.reset_filters', 'إلغاء الفلاتر')}</span>
+              </button>
+            </div>
+          ) : (
+            <>
+              {activeCurriculum?.file && (
+                <CurriculumFileCard
+                  curriculum={activeCurriculum}
+                  openingFile={openingFile}
+                  onOpenFile={() => handleOpenCurriculumFile(activeCurriculum)}
+                  dir={isRtl ? 'rtl' : 'ltr'}
+                />
+              )}
 
-          <CurriculumStructure
-            levels={levels}
-            progressByItemId={progressByItemId}
-            isStudentView={isStudentView}
-            onAddLevel={isStudentView ? undefined : openAddLevelModal}
-            onRenameLevel={isStudentView ? undefined : openRenameLevelModal}
-            onDeleteLevel={isStudentView ? undefined : deleteLevel}
-            onReorderLevel={isStudentView ? undefined : reorderLevel}
-            onAddItem={isStudentView ? undefined : openAddItemModal}
-            onEditItem={isStudentView ? undefined : openEditItemModal}
-            onDeleteItem={isStudentView ? undefined : deleteItem}
-            onReorderItem={isStudentView ? undefined : reorderItem}
-            onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
-            onManageQuestions={
-              isStudentView ? undefined : (item, level) => setQuestionsTarget({ item, level })
-            }
-            onTakeQuiz={(item, level) => setQuizTarget({ item, level })}
-            dir={isRtl ? 'rtl' : 'ltr'}
-          />
+              <CurriculumStructure
+                levels={levels}
+                progressByItemId={progressByItemId}
+                isStudentView={isStudentView}
+                onAddLevel={isStudentView ? undefined : openAddLevelModal}
+                onRenameLevel={isStudentView ? undefined : openRenameLevelModal}
+                onDeleteLevel={isStudentView ? undefined : deleteLevel}
+                onReorderLevel={isStudentView ? undefined : reorderLevel}
+                onAddItem={isStudentView ? undefined : openAddItemModal}
+                onEditItem={isStudentView ? undefined : openEditItemModal}
+                onDeleteItem={isStudentView ? undefined : deleteItem}
+                onReorderItem={isStudentView ? undefined : reorderItem}
+                onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
+                onManageQuestions={
+                  isStudentView ? undefined : (item, level) => setQuestionsTarget({ item, level })
+                }
+                onTakeQuiz={(item, level) => setQuizTarget({ item, level })}
+                dir={isRtl ? 'rtl' : 'ltr'}
+              />
+            </>
+          )}
         </div>
       </PageLayout>
 
