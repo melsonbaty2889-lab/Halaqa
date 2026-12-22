@@ -670,6 +670,8 @@
     "questions": {
       "addOption": "إضافة خيار",
       "addQuestion": "إضافة سؤال",
+      "answerUnavailable": "تعذّر قراءة الإجابة الصحيحة لهذا السؤال. اختر الإجابة الصحيحة قبل الحفظ.",
+      "chooseAnswer": "اختر الإجابة الصحيحة",
       "confirmDelete": "تأكيد حذف السؤال؟",
       "correctAnswerLabel": "الإجابة الصحيحة",
       "duplicate": "تكرار السؤال",
