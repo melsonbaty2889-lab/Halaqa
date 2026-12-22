@@ -123,16 +123,17 @@ export default function useCurriculumQuestions({
   );
 
   const fetchQuestionCorrectAnswer = useCallback(async (questionId) => {
-    if (!questionId) return '';
+    if (!questionId) return { ok: false, answer: '', reason: 'missing_id' };
     try {
       const { data, error: ansErr } = await supabase.rpc('get_question_correct_answer', {
         p_question_id: questionId,
       });
-
-      if (ansErr) return '';
-      return data ? String(data) : '';
-    } catch {
-      return '';
+      if (ansErr) return { ok: false, answer: '', reason: ansErr.message || 'rpc_failed' };
+      const answer = data === null || data === undefined ? '' : String(data).trim();
+      if (!answer) return { ok: false, answer: '', reason: 'empty' };
+      return { ok: true, answer, reason: null };
+    } catch (err) {
+      return { ok: false, answer: '', reason: err?.message || 'exception' };
     }
   }, []);
 
