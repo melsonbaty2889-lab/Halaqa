@@ -26,7 +26,7 @@ const EMPTY_QUESTION_FORM = {
   questionType: 'multiple_choice',
   questionText: '',
   options: createDefaultOptions(),
-  correctAnswer: 'opt_1',
+  correctAnswer: '',
   points: 1,
 };
 
@@ -64,6 +64,7 @@ export default function CurriculumQuestionsModal({
   const [form, setForm] = useState(EMPTY_QUESTION_FORM);
   const [localQuestions, setLocalQuestions] = useState([]);
   const [statusNotice, setStatusNotice] = useState('');
+  const [formWarning, setFormWarning] = useState('');
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const [hydratingQuestionId, setHydratingQuestionId] = useState(null);
 
@@ -79,6 +80,7 @@ export default function CurriculumQuestionsModal({
         options: createDefaultOptions(),
       });
       setStatusNotice('');
+      setFormWarning('');
       setPendingDeleteId(null);
     }
   }, [isOpen, item?.id, fetchQuestions]);
@@ -97,30 +99,38 @@ export default function CurriculumQuestionsModal({
     [t]
   );
 
-  const trueFalseOptions = useMemo(
-    () => [
-      { value: 'true', label: t('curriculum.questions.trueLabel', 'صح') },
-      { value: 'false', label: t('curriculum.questions.falseLabel', 'خطأ') },
-    ],
+  const chooseAnswerOption = useMemo(
+    () => ({
+      value: '',
+      label: t('curriculum.questions.chooseAnswer', 'اختر الإجابة الصحيحة'),
+    }),
     [t]
   );
 
-  const mcCorrectOptions = useMemo(
-    () =>
-      (form.options || [])
-        .map((opt, idx) => ({
-          value: String(opt.id ?? idx + 1),
-          label:
-            (opt.label || '').trim() ||
-            `${t('curriculum.questions.optionLabel', 'خيار')} ${idx + 1}`,
-        }))
-        .filter((opt) =>
-          (form.options || []).some(
-            (o, i) => String(o.id ?? i + 1) === opt.value && (o.label || '').trim()
-          )
-        ),
-    [form.options, t]
+  const trueFalseOptions = useMemo(
+    () => [
+      chooseAnswerOption,
+      { value: 'true', label: t('curriculum.questions.trueLabel', 'صح') },
+      { value: 'false', label: t('curriculum.questions.falseLabel', 'خطأ') },
+    ],
+    [t, chooseAnswerOption]
   );
+
+  const mcCorrectOptions = useMemo(() => {
+    const validOpts = (form.options || [])
+      .map((opt, idx) => ({
+        value: String(opt.id ?? idx + 1),
+        label:
+          (opt.label || '').trim() ||
+          `${t('curriculum.questions.optionLabel', 'خيار')} ${idx + 1}`,
+      }))
+      .filter((opt) =>
+        (form.options || []).some(
+          (o, i) => String(o.id ?? i + 1) === opt.value && (o.label || '').trim()
+        )
+      );
+    return [chooseAnswerOption, ...validOpts];
+  }, [form.options, t, chooseAnswerOption]);
 
   if (!isOpen || !item?.id) return null;
 
@@ -131,6 +141,7 @@ export default function CurriculumQuestionsModal({
       options: createDefaultOptions(),
     });
     setStatusNotice('');
+    setFormWarning('');
     setPendingDeleteId(null);
     onClose?.();
   };
@@ -138,17 +149,12 @@ export default function CurriculumQuestionsModal({
   const handleTypeChange = (nextType) => {
     const resolved = nextType === 'true_false' ? 'true_false' : 'multiple_choice';
     setStatusNotice('');
-    setForm((prev) => {
-      const validOpt = (prev.options || []).find((o) => (o.label || '').trim());
-      return {
-        ...prev,
-        questionType: resolved,
-        correctAnswer:
-          resolved === 'true_false'
-            ? 'true'
-            : String(validOpt?.id || prev.options?.[0]?.id || 'opt_1'),
-      };
-    });
+    setFormWarning('');
+    setForm((prev) => ({
+      ...prev,
+      questionType: resolved,
+      correctAnswer: '',
+    }));
   };
 
   const handleOptionLabelChange = (index, value) => {
@@ -157,16 +163,15 @@ export default function CurriculumQuestionsModal({
       const nextOpts = [...(prev.options || [])];
       const current = nextOpts[index] || { id: `opt_${index + 1}`, label: '' };
       nextOpts[index] = { ...current, label: value };
-      const firstValid = nextOpts.find((o) => (o.label || '').trim());
-      const stillValid = nextOpts.some(
-        (o) => String(o.id) === String(prev.correctAnswer) && (o.label || '').trim()
-      );
+      const stillValid =
+        prev.correctAnswer &&
+        nextOpts.some(
+          (o) => String(o.id) === String(prev.correctAnswer) && (o.label || '').trim()
+        );
       return {
         ...prev,
         options: nextOpts,
-        correctAnswer: stillValid
-          ? prev.correctAnswer
-          : String(firstValid?.id || nextOpts[0]?.id || 'opt_1'),
+        correctAnswer: stillValid ? prev.correctAnswer : '',
       };
     });
   };
@@ -192,18 +197,16 @@ export default function CurriculumQuestionsModal({
       const removed = current[index];
       const nextOpts = current.filter((_, idx) => idx !== index);
       const stillValid =
+        prev.correctAnswer &&
         removed &&
         String(prev.correctAnswer) !== String(removed.id) &&
         nextOpts.some(
           (o) => String(o.id) === String(prev.correctAnswer) && (o.label || '').trim()
         );
-      const firstValid = nextOpts.find((o) => (o.label || '').trim());
       return {
         ...prev,
         options: nextOpts,
-        correctAnswer: stillValid
-          ? prev.correctAnswer
-          : String(firstValid?.id || nextOpts[0]?.id || 'opt_1'),
+        correctAnswer: stillValid ? prev.correctAnswer : '',
       };
     });
   };
@@ -211,17 +214,23 @@ export default function CurriculumQuestionsModal({
   const hydrateFormFromQuestion = async (q, asDuplicate = false) => {
     if (!q?.id || saving || hydratingQuestionId) return;
     setStatusNotice('');
+    setFormWarning('');
     setPendingDeleteId(null);
     setHydratingQuestionId(q.id);
 
     try {
-      const fetchedAnswer = await fetchQuestionCorrectAnswer(q.id);
-      const rawCorrect = fetchedAnswer || String(q.correct_answer || '');
+      const fetched = await fetchQuestionCorrectAnswer(q.id);
+      const rawCorrect = fetched.ok ? fetched.answer : '';
       const targetId = asDuplicate ? null : q.id;
       const baseText = q.displayText || '';
+      const answerUnavailableMsg = t(
+        'curriculum.questions.answerUnavailable',
+        'تعذّر قراءة الإجابة الصحيحة لهذا السؤال. اختر الإجابة الصحيحة قبل الحفظ.'
+      );
 
       if (q.question_type === 'true_false') {
-        const normalizedTf = rawCorrect.toLowerCase() === 'false' ? 'false' : 'true';
+        const tfValue = rawCorrect.toLowerCase();
+        const normalizedTf = tfValue === 'true' || tfValue === 'false' ? tfValue : '';
         setForm({
           id: targetId,
           questionType: 'true_false',
@@ -230,6 +239,9 @@ export default function CurriculumQuestionsModal({
           correctAnswer: normalizedTf,
           points: q.points || 1,
         });
+        if (!normalizedTf) {
+          setFormWarning(answerUnavailableMsg);
+        }
         return;
       }
 
@@ -245,10 +257,7 @@ export default function CurriculumQuestionsModal({
       const matchedIdx = existingOpts.findIndex(
         (o, idx) => String(o.id ?? `opt_${idx + 1}`) === rawCorrect
       );
-      const resolvedCorrect =
-        matchedIdx >= 0
-          ? padded[matchedIdx].id
-          : rawCorrect || padded[0]?.id || 'opt_1';
+      const resolvedCorrect = matchedIdx >= 0 ? padded[matchedIdx].id : '';
 
       setForm({
         id: targetId,
@@ -258,6 +267,9 @@ export default function CurriculumQuestionsModal({
         correctAnswer: resolvedCorrect,
         points: q.points || 1,
       });
+      if (!resolvedCorrect) {
+        setFormWarning(answerUnavailableMsg);
+      }
     } finally {
       setHydratingQuestionId(null);
     }
@@ -270,6 +282,7 @@ export default function CurriculumQuestionsModal({
   const handleConfirmDeleteQuestion = async (questionId) => {
     if (!questionId || saving) return;
     setStatusNotice('');
+    setFormWarning('');
     setPendingDeleteId(null);
     const prevList = localQuestions;
     setLocalQuestions((curr) => curr.filter((q) => q.id !== questionId));
@@ -291,6 +304,7 @@ export default function CurriculumQuestionsModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
     setStatusNotice('');
+    setFormWarning('');
     const isEditing = Boolean(form.id);
 
     const payloadOptions =
@@ -374,38 +388,47 @@ export default function CurriculumQuestionsModal({
               t={t}
             />
 
-            {form.questionType === 'true_false' ? (
-              <Select
-                label={t('curriculum.questions.correctAnswerLabel', 'الإجابة الصحيحة')}
-                value={form.correctAnswer}
-                onChange={(val) => {
-                  setStatusNotice('');
-                  setForm((prev) => ({ ...prev, correctAnswer: val || 'true' }));
-                }}
-                options={trueFalseOptions}
-                searchable={false}
-                disabled={saving}
-                dir={dir}
-                t={t}
-              />
-            ) : (
-              <Select
-                label={t('curriculum.questions.correctAnswerLabel', 'الإجابة الصحيحة')}
-                value={form.correctAnswer}
-                onChange={(val) => {
-                  setStatusNotice('');
-                  setForm((prev) => ({
-                    ...prev,
-                    correctAnswer: String(val || mcCorrectOptions[0]?.value || 'opt_1'),
-                  }));
-                }}
-                options={mcCorrectOptions}
-                searchable={false}
-                disabled={saving || mcCorrectOptions.length === 0}
-                dir={dir}
-                t={t}
-              />
-            )}
+            <div className="space-y-1">
+              {formWarning && (
+                <p className="text-xs font-semibold text-semantic-danger m-0">
+                  {formWarning}
+                </p>
+              )}
+              {form.questionType === 'true_false' ? (
+                <Select
+                  label={t('curriculum.questions.correctAnswerLabel', 'الإجابة الصحيحة')}
+                  value={form.correctAnswer}
+                  onChange={(val) => {
+                    setStatusNotice('');
+                    setFormWarning('');
+                    setForm((prev) => ({ ...prev, correctAnswer: val || '' }));
+                  }}
+                  options={trueFalseOptions}
+                  searchable={false}
+                  disabled={saving}
+                  dir={dir}
+                  t={t}
+                />
+              ) : (
+                <Select
+                  label={t('curriculum.questions.correctAnswerLabel', 'الإجابة الصحيحة')}
+                  value={form.correctAnswer}
+                  onChange={(val) => {
+                    setStatusNotice('');
+                    setFormWarning('');
+                    setForm((prev) => ({
+                      ...prev,
+                      correctAnswer: String(val || ''),
+                    }));
+                  }}
+                  options={mcCorrectOptions}
+                  searchable={false}
+                  disabled={saving || mcCorrectOptions.length <= 1}
+                  dir={dir}
+                  t={t}
+                />
+              )}
+            </div>
 
             <div>
               <label className="block text-xs font-semibold text-semantic-textSecondary mb-1">
@@ -493,6 +516,7 @@ export default function CurriculumQuestionsModal({
                 type="button"
                 onClick={() => {
                   setStatusNotice('');
+                  setFormWarning('');
                   setForm({
                     ...EMPTY_QUESTION_FORM,
                     options: createDefaultOptions(),
