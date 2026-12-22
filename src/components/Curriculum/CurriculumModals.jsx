@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Upload } from 'lucide-react';
+import { Upload, SlidersHorizontal } from 'lucide-react';
 import { UI } from '@/theme/styles';
 import Modal from '@/components/UI/Modal';
 import Select from '@/components/UI/Select';
@@ -50,6 +50,8 @@ export default function CurriculumModals({
   const currentLang = i18n?.language || 'ar';
   const dir = isRtl ? 'rtl' : 'ltr';
   const contentType = itemModal?.form?.content_type || 'quran';
+
+  const [showAdvancedScope, setShowAdvancedScope] = useState(false);
 
   const isCreateMode = curriculumModal?.mode === 'create';
   const sourceType = curriculumModal?.sourceType || 'structured';
@@ -140,6 +142,7 @@ export default function CurriculumModals({
 
   const closeCurriculumModal = () => {
     if (!saving) {
+      setShowAdvancedScope(false);
       setCurriculumModal((prev) => ({ ...prev, open: false, file: null }));
     }
   };
@@ -209,41 +212,25 @@ export default function CurriculumModals({
               t={t}
             />
 
-            <Select
-              label={t('curriculum.modal.scopeLabel', 'الاستخدام')}
-              value={curriculumScope}
-              onChange={(val) =>
-                setCurriculumModal((prev) => ({
-                  ...prev,
-                  curriculumScope: val || 'academy_private',
-                }))
-              }
-              options={scopeOptions}
-              searchable={false}
-              disabled={saving}
-              dir={dir}
-              t={t}
-            />
+            {isCreateMode && (
+              <Select
+                label={t('curriculum.modal.sourceTypeLabel', 'طريقة الإضافة')}
+                value={sourceType}
+                onChange={(val) =>
+                  setCurriculumModal((prev) => ({
+                    ...prev,
+                    sourceType: val || 'structured',
+                    file: val === 'file' ? prev.file || null : null,
+                  }))
+                }
+                options={sourceTypeOptions}
+                searchable={false}
+                disabled={saving}
+                dir={dir}
+                t={t}
+              />
+            )}
           </div>
-
-          {isCreateMode && (
-            <Select
-              label={t('curriculum.modal.sourceTypeLabel', 'نوع المحتوى')}
-              value={sourceType}
-              onChange={(val) =>
-                setCurriculumModal((prev) => ({
-                  ...prev,
-                  sourceType: val || 'structured',
-                  file: val === 'file' ? prev.file || null : null,
-                }))
-              }
-              options={sourceTypeOptions}
-              searchable={false}
-              disabled={saving}
-              dir={dir}
-              t={t}
-            />
-          )}
 
           {(isCreateMode && sourceType === 'file') || !isCreateMode ? (
             <div>
@@ -285,6 +272,42 @@ export default function CurriculumModals({
               )}
             </div>
           ) : null}
+
+          {/* خيارات متقدمة مخفية لتقليل التشتت */}
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => setShowAdvancedScope((prev) => !prev)}
+              className="text-[11px] font-bold text-semantic-textSecondary hover:text-semantic-actionPrimary inline-flex items-center gap-1.5 cursor-pointer bg-transparent border-0 p-0"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>
+                {showAdvancedScope
+                  ? t('curriculum.modal.hideAdvanced', 'إخفاء خيارات المشاركة')
+                  : t('curriculum.modal.showAdvanced', 'خيارات المشاركة (خاص / مرجع عام)')}
+              </span>
+            </button>
+
+            {(showAdvancedScope || !isCreateMode) && (
+              <div className="mt-2.5">
+                <Select
+                  label={t('curriculum.modal.scopeLabel', 'نطاق الاستخدام')}
+                  value={curriculumScope}
+                  onChange={(val) =>
+                    setCurriculumModal((prev) => ({
+                      ...prev,
+                      curriculumScope: val || 'academy_private',
+                    }))
+                  }
+                  options={scopeOptions}
+                  searchable={false}
+                  disabled={saving}
+                  dir={dir}
+                  t={t}
+                />
+              </div>
+            )}
+          </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
