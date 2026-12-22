@@ -240,7 +240,7 @@ export default function CurriculumStructure({
                     </div>
 
                     {hasLevelActions && (
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-semantic-borderCard">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-semantic-borderCard">
                         {allowAddItem ? (
                           <Btn
                             type="button"
@@ -248,7 +248,7 @@ export default function CurriculumStructure({
                             size="sm"
                             onClick={() => onAddItem(level)}
                             startIcon={<FilePlus2 className="w-3.5 h-3.5 shrink-0" />}
-                            className="whitespace-nowrap w-full sm:w-auto justify-center"
+                            className="whitespace-nowrap"
                             style={ICON_BTN_STYLE}
                           >
                             {t('curriculum.items.add', 'إضافة عنصر')}
@@ -257,7 +257,7 @@ export default function CurriculumStructure({
                           <span />
                         )}
 
-                        <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           {allowReorderLevel && (
                             <>
                               <Btn
@@ -466,7 +466,7 @@ export default function CurriculumStructure({
                                   </div>
                                 )}
 
-                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-semantic-borderCard">
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-semantic-borderCard">
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     {allowManageQuestions && (
                                       <Btn
@@ -501,7 +501,7 @@ export default function CurriculumStructure({
                                     )}
                                   </div>
 
-                                  <div className="flex items-center justify-end gap-1 flex-wrap">
+                                  <div className="flex items-center gap-1 flex-wrap">
                                     {allowReorderItem && (
                                       <>
                                         <Btn
