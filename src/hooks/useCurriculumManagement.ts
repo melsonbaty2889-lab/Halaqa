@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 
@@ -161,6 +161,7 @@ export default function useCurriculumManagement({
 
   const [curricula, setCurricula] = useState<any[]>([]);
   const [selectedCurriculumId, setSelectedCurriculumId] = useState<string>('');
+  const selectedCurriculumIdRef = useRef<string>('');
   const [levels, setLevels] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
@@ -170,6 +171,10 @@ export default function useCurriculumManagement({
     type: '',
     text: '',
   });
+
+  useEffect(() => {
+    selectedCurriculumIdRef.current = selectedCurriculumId;
+  }, [selectedCurriculumId]);
 
   const activeCurriculum = useMemo(
     () => curricula.find((c) => c.id === selectedCurriculumId) || null,
@@ -267,6 +272,7 @@ export default function useCurriculumManagement({
       if (!academyId) {
         setCurricula([]);
         setSelectedCurriculumId('');
+        selectedCurriculumIdRef.current = '';
         setLevels([]);
         if (!silent) setLoading(false);
         return;
@@ -326,14 +332,16 @@ export default function useCurriculumManagement({
 
         setCurricula(list);
 
+        const currentSelected = selectedCurriculumIdRef.current;
         const targetId =
           preferredCurriculumId && list.some((c) => c.id === preferredCurriculumId)
             ? preferredCurriculumId
-            : list.some((c) => c.id === selectedCurriculumId)
-            ? selectedCurriculumId
+            : currentSelected && list.some((c) => c.id === currentSelected)
+            ? currentSelected
             : list[0]?.id || '';
 
         setSelectedCurriculumId(targetId);
+        selectedCurriculumIdRef.current = targetId;
         await fetchCurriculumDetails(targetId);
       } catch (err: any) {
         console.error('Error loading curricula:', err);
@@ -344,16 +352,28 @@ export default function useCurriculumManagement({
         if (!silent) setLoading(false);
       }
     },
-    [academyId, normalizedLang, selectedCurriculumId, fetchCurriculumDetails, showError, translate]
+    [academyId, normalizedLang, fetchCurriculumDetails, showError, translate]
   );
 
   useEffect(() => {
-    loadAllCurricula();
-  }, [academyId]);
+    let active = true;
+    selectedCurriculumIdRef.current = '';
+    setSelectedCurriculumId('');
+    setLevels([]);
+
+    if (active) {
+      loadAllCurricula();
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [academyId, loadAllCurricula]);
 
   const selectCurriculum = useCallback(
     async (nextId: string) => {
       setSelectedCurriculumId(nextId);
+      selectedCurriculumIdRef.current = nextId;
       clearFeedback();
       try {
         await fetchCurriculumDetails(nextId);
@@ -432,6 +452,7 @@ export default function useCurriculumManagement({
   const invalidateCurriculaCache = useCallback(() => {
     if (academyId) {
       queryClient.invalidateQueries({ queryKey: ['curricula', academyId] });
+      queryClient.invalidateQueries({ queryKey: ['curricula'] });
     }
   }, [academyId, queryClient]);
 
