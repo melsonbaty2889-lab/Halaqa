@@ -621,11 +621,13 @@
       "createTitle": "إضافة منهج جديد",
       "currentFileHint": "الملف الحالي سيبقى كما هو ما لم تختر ملفاً جديداً.",
       "fileLabel": "الملف المرفق",
+      "hideAdvanced": "إخفاء خيارات المشاركة",
       "nameLabel": "اسم المنهج أو الكتاب",
       "namePlaceholder": "مثال: تحفيظ جزء عم أو شرح كتاب الفقه",
       "renameTitle": "تعديل بيانات المنهج",
       "replaceFileLabel": "إرفاق أو استبدال ملف (اختياري)",
       "scopeLabel": "الاستخدام",
+      "showAdvanced": "خيارات المشاركة (خاص / مرجع عام)",
       "sourceTypeLabel": "نوع المحتوى"
     },
     "noActiveCurricula": "لا توجد مناهج نشطة حالياً.",
