@@ -35,8 +35,6 @@ export default function CurriculumManagement({
   academyId,
   studentId: studentIdProp = null,
   isStudentView = false,
-  students = [],
-  halaqas = [],
   isRtl: isRtlProp,
 }) {
   const { t, i18n } = useTranslation();
@@ -49,19 +47,12 @@ export default function CurriculumManagement({
       ? i18n.dir() === 'rtl'
       : rtlLanguages.some((lng) => currentLang.startsWith(lng));
 
-  const [selectedStudentId, setSelectedStudentId] = useState(studentIdProp || '');
   const [resolvedStudentId, setResolvedStudentId] = useState(studentIdProp || null);
   const [progressByItemId, setProgressByItemId] = useState({});
 
   useEffect(() => {
     if (studentIdProp) {
-      setSelectedStudentId(studentIdProp);
       setResolvedStudentId(studentIdProp);
-      return;
-    }
-
-    if (!isStudentView && selectedStudentId) {
-      setResolvedStudentId(selectedStudentId);
       return;
     }
 
@@ -102,7 +93,7 @@ export default function CurriculumManagement({
     return () => {
       cancelled = true;
     };
-  }, [academyId, studentIdProp, selectedStudentId, isStudentView]);
+  }, [academyId, studentIdProp]);
 
   const fetchStudentItemProgress = useCallback(async () => {
     if (!resolvedStudentId) {
@@ -164,15 +155,15 @@ export default function CurriculumManagement({
     t,
   });
 
-  // التبويبان فقط: 'curricula' (مناهج الأكاديمية) | 'general' (مصادر عامة للمطالعة)
   const [activeTab, setActiveTab] = useState('curricula');
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'files' | 'active' | 'inactive'
+  const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [previewDoc, setPreviewDoc] = useState(null);
   const [questionsTarget, setQuestionsTarget] = useState(null);
   const [quizTarget, setQuizTarget] = useState(null);
   const [curriculumToDelete, setCurriculumToDelete] = useState(null);
+  const [selectedItemInfo, setSelectedItemInfo] = useState(null);
 
   const [curriculumModal, setCurriculumModal] = useState({
     open: false,
@@ -198,9 +189,6 @@ export default function CurriculumManagement({
     form: { ...EMPTY_ITEM_FORM },
   });
 
-  const [selectedItemInfo, setSelectedItemInfo] = useState(null);
-
-  // إخفاء رسالة التنبيه تلقائياً بعد 5 ثوانٍ
   useEffect(() => {
     if (!feedback?.text) return;
     const timer = setTimeout(() => {
@@ -209,27 +197,23 @@ export default function CurriculumManagement({
     return () => clearTimeout(timer);
   }, [feedback?.text, feedback?.type, clearFeedback]);
 
-  // مسح الرسالة القديمة عند تغيير التبويب أو الفلاتر
   useEffect(() => {
     clearFeedback();
   }, [activeTab, statusFilter, categoryFilter, clearFeedback]);
 
   const tabCounts = useMemo(() => {
     const safeList = Array.isArray(curricula) ? curricula.filter(Boolean) : [];
-    const generalList = safeList.filter((c) => c.curriculum_scope === 'academy_general');
-    const academyList = safeList.filter((c) => c.curriculum_scope !== 'academy_general');
     return {
-      curricula: academyList.length,
-      general: generalList.length,
+      curricula: safeList.filter((c) => c.curriculum_scope !== 'academy_general').length,
+      general: safeList.filter((c) => c.curriculum_scope === 'academy_general').length,
     };
   }, [curricula]);
 
   const tabScopedCurricula = useMemo(() => {
     const safeList = Array.isArray(curricula) ? curricula.filter(Boolean) : [];
-    if (activeTab === 'general') {
-      return safeList.filter((c) => c.curriculum_scope === 'academy_general');
-    }
-    return safeList.filter((c) => c.curriculum_scope !== 'academy_general');
+    return activeTab === 'general'
+      ? safeList.filter((c) => c.curriculum_scope === 'academy_general')
+      : safeList.filter((c) => c.curriculum_scope !== 'academy_general');
   }, [curricula, activeTab]);
 
   const stats = useMemo(() => {
@@ -502,6 +486,41 @@ export default function CurriculumManagement({
     filteredCurricula.some((c) => c.id === activeCurriculum.id);
   const isReadOnlyGeneralTab = activeTab === 'general';
 
+  const statCards = [
+    {
+      key: 'all',
+      label: t('curriculum.stats.totalCurricula', 'إجمالي المناهج'),
+      value: stats.total,
+      activeClass: 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary',
+      barClass: 'bg-semantic-actionPrimary',
+      valueClass: 'text-semantic-textPrimary',
+    },
+    {
+      key: 'files',
+      label: t('curriculum.stats.fileBooks', 'ملفات وكتب'),
+      value: stats.files,
+      activeClass: 'border-semantic-success ring-1 ring-semantic-success',
+      barClass: 'bg-semantic-success',
+      valueClass: 'text-semantic-success',
+    },
+    {
+      key: 'active',
+      label: t('curriculum.stats.active', 'المناهج النشطة'),
+      value: stats.active,
+      activeClass: 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary',
+      barClass: 'bg-semantic-actionPrimary',
+      valueClass: 'text-semantic-textPrimary',
+    },
+    {
+      key: 'inactive',
+      label: t('curriculum.stats.inactive', 'المتوقفة'),
+      value: stats.inactive,
+      activeClass: 'border-semantic-warning ring-1 ring-semantic-warning',
+      barClass: 'bg-semantic-warning',
+      valueClass: 'text-semantic-warning',
+    },
+  ];
+
   return (
     <>
       <PageLayout
@@ -525,89 +544,29 @@ export default function CurriculumManagement({
         statsGrid={
           activeTab === 'curricula' ? (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 w-full">
-              <div
-                onClick={() => setStatusFilter('all')}
-                className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all min-w-0 ${
-                  statusFilter === 'all'
-                    ? 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary'
-                    : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
-                }`}
-              >
+              {statCards.map((card) => (
                 <div
-                  className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
-                    statusFilter === 'all' ? 'bg-semantic-actionPrimary' : 'bg-transparent'
+                  key={card.key}
+                  onClick={() => setStatusFilter(card.key)}
+                  className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all min-w-0 ${
+                    statusFilter === card.key
+                      ? card.activeClass
+                      : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
                   }`}
-                />
-                <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium truncate">
-                  {t('curriculum.stats.totalCurricula', 'إجمالي المناهج')}
-                </p>
-                <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
-                  {stats.total}
-                </p>
-              </div>
-
-              <div
-                onClick={() => setStatusFilter('files')}
-                className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all min-w-0 ${
-                  statusFilter === 'files'
-                    ? 'border-semantic-success ring-1 ring-semantic-success'
-                    : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
-                }`}
-              >
-                <div
-                  className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
-                    statusFilter === 'files' ? 'bg-semantic-success' : 'bg-transparent'
-                  }`}
-                />
-                <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium truncate">
-                  {t('curriculum.stats.fileBooks', 'ملفات وكتب')}
-                </p>
-                <p className="text-base sm:text-xl font-bold text-semantic-success mt-1">
-                  {stats.files}
-                </p>
-              </div>
-
-              <div
-                onClick={() => setStatusFilter('active')}
-                className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all min-w-0 ${
-                  statusFilter === 'active'
-                    ? 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary'
-                    : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
-                }`}
-              >
-                <div
-                  className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
-                    statusFilter === 'active' ? 'bg-semantic-actionPrimary' : 'bg-transparent'
-                  }`}
-                />
-                <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium truncate">
-                  {t('curriculum.stats.active', 'المناهج النشطة')}
-                </p>
-                <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
-                  {stats.active}
-                </p>
-              </div>
-
-              <div
-                onClick={() => setStatusFilter('inactive')}
-                className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all min-w-0 ${
-                  statusFilter === 'inactive'
-                    ? 'border-semantic-warning ring-1 ring-semantic-warning'
-                    : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
-                }`}
-              >
-                <div
-                  className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
-                    statusFilter === 'inactive' ? 'bg-semantic-warning' : 'bg-transparent'
-                  }`}
-                />
-                <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium truncate">
-                  {t('curriculum.stats.inactive', 'المتوقفة')}
-                </p>
-                <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">
-                  {stats.inactive}
-                </p>
-              </div>
+                >
+                  <div
+                    className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
+                      statusFilter === card.key ? card.barClass : 'bg-transparent'
+                    }`}
+                  />
+                  <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium truncate">
+                    {card.label}
+                  </p>
+                  <p className={`text-base sm:text-xl font-bold mt-1 ${card.valueClass}`}>
+                    {card.value}
+                  </p>
+                </div>
+              ))}
             </div>
           ) : null
         }
@@ -640,7 +599,6 @@ export default function CurriculumManagement({
         t={t}
       >
         <div className="space-y-4 w-full max-w-full overflow-x-clip">
-          {/* تبويبان فقط: مناهج الأكاديمية | مصادر عامة */}
           <div className="grid grid-cols-2 gap-1.5 w-full bg-semantic-surfaceInput/60 p-1.5 rounded-2xl border border-semantic-borderCard">
             <button
               type="button"
@@ -718,22 +676,6 @@ export default function CurriculumManagement({
               <BookOpen className="w-12 h-12 text-semantic-textSecondary opacity-60 mx-auto" />
               <p className="text-semantic-textSecondary font-bold text-sm">
                 {getEmptyStateMessage()}
-              </p>
-              <p className="text-semantic-textMuted text-xs max-w-md mx-auto leading-relaxed">
-                {hasActiveFilters
-                  ? t(
-                      'curriculum.emptyFilterHint',
-                      'جرّب تغيير التصنيف أو مسح كلمة البحث للوصول لباقي العناصر.'
-                    )
-                  : isReadOnlyGeneralTab
-                  ? t(
-                      'curriculum.emptyGeneralHint',
-                      'هذا القسم مخصص للمطالعة والاطلاع فقط دون اختبارات أو تعديل.'
-                    )
-                  : t(
-                      'curriculum.emptyCurriculaHint',
-                      'ابدأ بإضافة منهج بمستويات ودروس أو رفع ملف جاهز (PDF / Word) لتشغيل الحلقات.'
-                    )}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                 {hasActiveFilters && (
