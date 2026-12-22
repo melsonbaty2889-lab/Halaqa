@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Upload, SlidersHorizontal } from 'lucide-react';
 import { UI } from '@/theme/styles';
@@ -57,6 +57,12 @@ export default function CurriculumModals({
   const sourceType = curriculumModal?.sourceType || 'structured';
   const curriculumScope = curriculumModal?.curriculumScope || 'academy_private';
   const existingFileName = curriculumModal?.existingFileName || '';
+
+  useEffect(() => {
+    if (curriculumModal?.open && isCreateMode && curriculumScope === 'academy_general') {
+      setShowAdvancedScope(true);
+    }
+  }, [curriculumModal?.open, isCreateMode, curriculumScope]);
 
   const categoryOptions = useMemo(
     () => mapOptionsWithTranslation(CURRICULUM_CATEGORY_OPTIONS, t),
@@ -220,7 +226,6 @@ export default function CurriculumModals({
                   setCurriculumModal((prev) => ({
                     ...prev,
                     sourceType: val || 'structured',
-                    file: val === 'file' ? prev.file || null : null,
                   }))
                 }
                 options={sourceTypeOptions}
@@ -273,7 +278,6 @@ export default function CurriculumModals({
             </div>
           ) : null}
 
-          {/* خيارات متقدمة مخفية لتقليل التشتت */}
           <div className="pt-1">
             <button
               type="button"
