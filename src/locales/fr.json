@@ -547,6 +547,7 @@
     "usd": ""
   },
   "curriculum": {
+    "activeBadge": "نشط",
     "addModal": {
       "label": "اسم المستوى",
       "placeholder": "مثال: المستوى الأول",
@@ -624,6 +625,10 @@
       "scopeLabel": "الاستخدام",
       "sourceTypeLabel": "نوع المحتوى"
     },
+    "noActiveCurricula": "لا توجد مناهج نشطة حالياً.",
+    "noFileCurricula": "لا توجد مناهج مرفقة كملفات.",
+    "noInactiveCurricula": "لا توجد مناهج متوقفة حالياً.",
+    "noSearchResults": "لم يتم العثور على مناهج تطابق البحث.",
     "pageSubtitle": "إدارة المناهج والكتب والمستويات بوضوح وسهولة",
     "pageTitle": "المناهج والمستويات",
     "picker": {
@@ -701,7 +706,9 @@
       "structured": "مستويات ودروس"
     },
     "stats": {
+      "active": "المناهج النشطة",
       "fileBooks": "ملفات وكتب",
+      "inactive": "المتوقفة",
       "itemsSelected": "دروس المنهج الحالي",
       "levelsSelected": "مستويات المنهج الحالي",
       "totalCurricula": "إجمالي المناهج"
