@@ -40,8 +40,7 @@ export default function CurriculumFileCard({
   return (
     <Card
       dir={dir}
-      className="w-full font-cairo text-semantic-textPrimary"
-      style={{ padding: 16 }}
+      className="w-full font-cairo text-semantic-textPrimary p-3.5 sm:p-4"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
@@ -51,15 +50,18 @@ export default function CurriculumFileCard({
 
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-bold text-sm sm:text-base text-semantic-textPrimary m-0 truncate">
+              <h3 className="font-bold text-sm sm:text-base text-semantic-textPrimary m-0 break-words">
                 {curriculum.displayTitle}
               </h3>
-              <Badge color="var(--color-text-secondary)" className="whitespace-nowrap">
+              <Badge
+                color="var(--color-action-primary)"
+                className="whitespace-nowrap text-[11px]"
+              >
                 {scopeLabel}
               </Badge>
             </div>
 
-            <p className="text-xs text-semantic-textSecondary m-0 truncate">
+            <p className="text-xs text-semantic-textSecondary m-0 break-all sm:break-words">
               {fileName}
               {sizeLabel ? ` • ${sizeLabel}` : ''}
             </p>
@@ -74,7 +76,7 @@ export default function CurriculumFileCard({
             disabled={openingFile || !fileObj}
             onClick={onOpenFile}
             startIcon={<ExternalLink className="w-4 h-4 shrink-0" />}
-            className="whitespace-nowrap shrink-0"
+            className="w-full sm:w-auto justify-center whitespace-nowrap shrink-0"
           >
             {openingFile
               ? t('curriculum.file.opening', 'جاري الفتح...')
