@@ -547,10 +547,7 @@ export default function CurriculumManagement({
         onResetFilters={resetFilters}
         onRefresh={() => loadAllCurricula(selectedCurriculumId)}
         countUnitText={t('curriculum.unit', 'منهج')}
-        countLabel={t('curriculum.countInPicker', {
-           filtered: filteredCurricula.length,
-           total: stats.totalCurricula,
-           defaultValue: `في القائمة: ${filteredCurricula.length} من ${stats.totalCurricula} منهج`,})}
+        countLabel={`في القائمة: ${filteredCurricula.length} من ${stats.totalCurricula} منهج`}
         isLoading={loading}
         isRtl={isRtl}
         t={t}
@@ -623,7 +620,7 @@ export default function CurriculumManagement({
               )}
 
               {showManageCurriculumActions && (
-                <div className="md:col-span-4 flex flex-wrap md:justify-end gap-2">
+                <div className="md:col-span-4 grid grid-cols-3 sm:flex sm:flex-wrap md:justify-end gap-2">
                   <button
                     type="button"
                     onClick={openRenameCurriculumModal}
@@ -652,7 +649,7 @@ export default function CurriculumManagement({
                     type="button"
                     onClick={() => setConfirmDeleteCurriculum(true)}
                     disabled={saving}
-                    className="px-3 py-2 rounded-xl border border-semantic-danger/30 bg-semantic-dangerBg text-semantic-danger hover:opacity-90 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-3 py-2 rounded-xl border border-semantic-danger/30 bg-semantic-dangerBg text-semantic-danger hover:opacity-90 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5 shrink-0" />
                     <span>{t('common.delete', 'حذف')}</span>
