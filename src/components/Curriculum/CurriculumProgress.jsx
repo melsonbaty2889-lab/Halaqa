@@ -188,11 +188,11 @@ export default function CurriculumProgress({
         <div className="flex items-center gap-2 min-w-0">
           <BookOpen className="w-5 h-5 text-semantic-actionPrimary shrink-0" />
           <div className="min-w-0">
-            <h3 className="font-bold text-sm sm:text-base text-semantic-textPrimary m-0 truncate">
+            <h3 className="font-bold text-sm sm:text-base text-semantic-textPrimary m-0 break-words">
               {t('curriculum.progress.title', 'مستوى التقدم في المنهج')}
             </h3>
             {studentName ? (
-              <p className="text-xs text-semantic-textSecondary m-0 truncate">
+              <p className="text-xs text-semantic-textSecondary m-0 break-words">
                 {studentName}
               </p>
             ) : null}
@@ -200,7 +200,7 @@ export default function CurriculumProgress({
         </div>
 
         {!loading && progress.length > 0 && (
-          <span className="text-xs px-2.5 py-1 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary shrink-0">
+          <span className="text-xs px-2.5 py-1 rounded-lg bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textSecondary shrink-0 whitespace-nowrap">
             {progress.length} {t('curriculum.unit', 'منهج')}
           </span>
         )}
@@ -211,9 +211,9 @@ export default function CurriculumProgress({
           {t('curriculum.progress.loading', 'جاري تحميل البيانات...')}
         </div>
       ) : error ? (
-        <div className="p-3 rounded-xl bg-semantic-dangerBg border border-semantic-danger/30 text-xs font-semibold text-semantic-danger flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+        <div className="p-3 rounded-xl bg-semantic-dangerBg border border-semantic-danger/30 text-xs font-semibold text-semantic-danger flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span className="break-words">{error}</span>
         </div>
       ) : progress.length === 0 ? (
         <div className="text-center py-6 text-xs text-semantic-textSecondary">
@@ -226,17 +226,17 @@ export default function CurriculumProgress({
               key={item.id}
               className="p-3.5 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl space-y-2"
             >
-              <div className="flex justify-between items-center gap-2 text-xs">
-                <span className="font-bold text-semantic-textPrimary truncate">
+              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1.5 text-xs">
+                <span className="font-bold text-semantic-textPrimary break-words">
                   {item.curriculumName}
                 </span>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   {item.avgScore !== null && (
-                    <span className="text-semantic-textSecondary font-semibold">
+                    <span className="text-semantic-textSecondary font-semibold whitespace-nowrap">
                       {t('curriculum.progress.avgScore', 'متوسط الدرجات')}: {item.avgScore}%
                     </span>
                   )}
-                  <span className="text-semantic-actionPrimary font-bold">
+                  <span className="text-semantic-actionPrimary font-bold whitespace-nowrap">
                     {item.completionPercentage}% ({item.completedItems}/{item.totalItems})
                   </span>
                 </div>
