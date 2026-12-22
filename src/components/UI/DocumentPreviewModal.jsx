@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   FileText,
   ZoomIn,
@@ -8,6 +8,10 @@ import {
   Download,
   Volume2,
   Video,
+  Play,
+  Pause,
+  RotateCcw as RewindIcon,
+  RotateCw as ForwardIcon,
 } from 'lucide-react';
 import Modal from './Modal';
 
@@ -77,12 +81,15 @@ const DocumentPreviewModal = ({
   dir = 'rtl',
 }) => {
   const [internalZoom, setInternalZoom] = useState(1);
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const audioRef = useRef(null);
 
   const zoomScale = externalZoom !== undefined ? externalZoom : internalZoom;
   const setZoomScale = externalSetZoom || setInternalZoom;
 
   useEffect(() => {
     setZoomScale(1);
+    setIsPlayingAudio(false);
   }, [previewDoc?.file_url, setZoomScale]);
 
   if (!previewDoc) return null;
@@ -96,6 +103,23 @@ const DocumentPreviewModal = ({
   const showAudio = !showImage && isAudio(mimeType, fileUrl);
   const showVideo = !showImage && !showAudio && isVideo(mimeType, fileUrl);
   const showPdf = !showImage && !showAudio && !showVideo && isPdf(mimeType, fileUrl);
+
+  const toggleAudioPlay = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (el.paused) {
+      el.play().catch(() => {});
+    } else {
+      el.pause();
+    }
+  };
+
+  const seekAudio = (deltaSeconds) => {
+    const el = audioRef.current;
+    if (!el) return;
+    const duration = Number.isFinite(el.duration) ? el.duration : Infinity;
+    el.currentTime = Math.max(0, Math.min(duration, (el.currentTime || 0) + deltaSeconds));
+  };
 
   const headerTitle = (
     <span className="inline-flex items-center gap-2 min-w-0" title={fileName}>
@@ -198,11 +222,56 @@ const DocumentPreviewModal = ({
                   {t('curriculum.viewer.audioHint', 'استمع للمادة الصوتية مباشرة داخل الصفحة')}
                 </p>
               </div>
+
+              <div className="flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => seekAudio(-10)}
+                  className="px-3 py-2 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-semantic-textPrimary text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  title={t('curriculum.viewer.rewind10', 'رجوع 10 ثوانٍ')}
+                >
+                  <RewindIcon className="w-4 h-4" />
+                  <span>-10s</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleAudioPlay}
+                  className="px-4 py-2 rounded-xl bg-semantic-actionPrimary text-semantic-textPrimary text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {isPlayingAudio ? (
+                    <>
+                      <Pause className="w-4 h-4" />
+                      <span>{t('common.pause', 'إيقاف')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-4 h-4" />
+                      <span>{t('common.play', 'تشغيل')}</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => seekAudio(10)}
+                  className="px-3 py-2 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-semantic-textPrimary text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  title={t('curriculum.viewer.forward10', 'تقديم 10 ثوانٍ')}
+                >
+                  <span>+10s</span>
+                  <ForwardIcon className="w-4 h-4" />
+                </button>
+              </div>
+
               <audio
+                ref={audioRef}
                 key={fileUrl}
                 src={fileUrl}
                 controls
                 preload="metadata"
+                onPlay={() => setIsPlayingAudio(true)}
+                onPause={() => setIsPlayingAudio(false)}
+                onEnded={() => setIsPlayingAudio(false)}
                 className="w-full"
               />
             </div>
@@ -212,6 +281,8 @@ const DocumentPreviewModal = ({
                 key={fileUrl}
                 src={fileUrl}
                 controls
+                autoPlay
+                playsInline
                 preload="metadata"
                 className="w-full max-h-[75vh] rounded-xl bg-semantic-bgPage shadow-main"
               />
