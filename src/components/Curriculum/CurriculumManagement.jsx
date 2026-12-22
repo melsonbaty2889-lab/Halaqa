@@ -755,7 +755,7 @@ export default function CurriculumManagement({
                     <div
                       key={curriculum.id}
                       onClick={() => handleSelectCurriculumCard(curriculum)}
-                      className={`border rounded-2xl p-3.5 sm:p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                      className={`h-full border rounded-2xl p-3 sm:p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                         isSelected
                           ? 'bg-semantic-surfaceCard border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary shadow-md'
                           : isInactive
@@ -835,7 +835,7 @@ export default function CurriculumManagement({
                             type="button"
                             onClick={() => openRenameCurriculumModal(curriculum)}
                             disabled={saving}
-                            className={`${UI.btnSecondary} px-2 py-1.5 text-[11px] sm:text-xs inline-flex items-center justify-center gap-1 min-w-0`}
+                            className={`${UI.btnSecondary} px-1.5 py-1.5 text-[11px] inline-flex items-center justify-center gap-1 min-w-0 whitespace-nowrap`}
                           >
                             <Pencil className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">
@@ -847,7 +847,7 @@ export default function CurriculumManagement({
                             type="button"
                             onClick={() => handleToggleActiveCurriculum(curriculum)}
                             disabled={saving}
-                            className={`${UI.btnSecondary} px-2 py-1.5 text-[11px] sm:text-xs inline-flex items-center justify-center gap-1 min-w-0`}
+                            className={`${UI.btnSecondary} px-1.5 py-1.5 text-[11px] inline-flex items-center justify-center gap-1 min-w-0 whitespace-nowrap`}
                           >
                             <Power className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">
@@ -861,7 +861,7 @@ export default function CurriculumManagement({
                             type="button"
                             onClick={() => setCurriculumToDelete(curriculum)}
                             disabled={saving}
-                            className="px-2 py-1.5 rounded-xl border border-semantic-danger/30 bg-semantic-dangerBg text-semantic-danger hover:opacity-90 text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 min-w-0 cursor-pointer"
+                            className="px-1.5 py-1.5 rounded-xl border border-semantic-danger/30 bg-semantic-dangerBg text-semantic-danger hover:opacity-90 text-[11px] font-bold inline-flex items-center justify-center gap-1 min-w-0 whitespace-nowrap cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">{t('common.delete', 'حذف')}</span>
