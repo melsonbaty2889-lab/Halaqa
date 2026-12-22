@@ -31,42 +31,92 @@ export default function CurriculumProgress({
     setError('');
 
     try {
-      const { data, error: fetchErr } = await supabase
+      const { data: progressRows, error: fetchErr } = await supabase
         .from('student_progress')
-        .select(`
-          id,
-          status,
-          score,
-          is_archived,
-          item_id,
-          curriculum_items!inner (
-            id,
-            title,
-            level_id,
-            curriculum_levels!inner (
-              id,
-              title,
-              curriculum_id,
-              curricula!inner (
-                id,
-                title,
-                category
-              )
-            )
-          )
-        `)
+        .select('id, status, score, is_archived, item_id')
         .eq('student_id', studentId)
         .eq('is_archived', false);
 
       if (fetchErr) throw fetchErr;
 
+      const rows = Array.isArray(progressRows) ? progressRows : [];
+      if (rows.length === 0) {
+        setProgress([]);
+        return;
+      }
+
+      const itemIds = Array.from(
+        new Set(rows.map((r) => r.item_id).filter(Boolean))
+      );
+
+      const itemsById = new Map();
+      if (itemIds.length > 0) {
+        const { data: itemsData, error: itemsErr } = await supabase
+          .from('curriculum_items')
+          .select('id, title, level_id')
+          .in('id', itemIds);
+
+        if (itemsErr) throw itemsErr;
+        (itemsData || []).forEach((itm) => {
+          if (itm?.id) itemsById.set(itm.id, itm);
+        });
+      }
+
+      const levelIdsFromItems = Array.from(
+        new Set(
+          Array.from(itemsById.values())
+            .map((itm) => itm.level_id)
+            .filter(Boolean)
+        )
+      );
+
+      const levelsById = new Map();
+      if (levelIdsFromItems.length > 0) {
+        const { data: levelsData, error: levelsErr } = await supabase
+          .from('curriculum_levels')
+          .select('id, title, curriculum_id')
+          .in('id', levelIdsFromItems);
+
+        if (levelsErr) throw levelsErr;
+        (levelsData || []).forEach((lvl) => {
+          if (lvl?.id) levelsById.set(lvl.id, lvl);
+        });
+      }
+
+      const curriculumIdsFromLevels = Array.from(
+        new Set(
+          Array.from(levelsById.values())
+            .map((lvl) => lvl.curriculum_id)
+            .filter(Boolean)
+        )
+      );
+
+      const curriculaById = new Map();
+      if (curriculumIdsFromLevels.length > 0) {
+        const { data: curriculaData, error: currErr } = await supabase
+          .from('curricula')
+          .select('id, title, category')
+          .in('id', curriculumIdsFromLevels);
+
+        if (currErr) throw currErr;
+        (curriculaData || []).forEach((curr) => {
+          if (curr?.id) curriculaById.set(curr.id, curr);
+        });
+      }
+
       const groupedByCurriculum = new Map();
 
-      (data || []).forEach((row) => {
-        const itemObj = row.curriculum_items || null;
-        const levelObj = itemObj?.curriculum_levels || null;
-        const curriculumObj = levelObj?.curricula || null;
-        const curriculumId = curriculumObj?.id || levelObj?.curriculum_id || row.id;
+      rows.forEach((row) => {
+        const itemObj = row.item_id ? itemsById.get(row.item_id) || null : null;
+        const levelObj = itemObj?.level_id
+          ? levelsById.get(itemObj.level_id) || null
+          : null;
+        const curriculumObj = levelObj?.curriculum_id
+          ? curriculaById.get(levelObj.curriculum_id) || null
+          : null;
+
+        const curriculumId =
+          curriculumObj?.id || levelObj?.curriculum_id || `row_${row.id}`;
         const curriculumName =
           toSafeText(curriculumObj?.title, currentLang) ||
           t('curriculum.progress.defaultCurriculum', 'المنهج');
@@ -76,7 +126,7 @@ export default function CurriculumProgress({
             id: curriculumId,
             curriculumName,
             category: curriculumObj?.category || '',
-            levelIds: new Set(),
+            hasRealCurriculum: Boolean(curriculumObj?.id || levelObj?.curriculum_id),
             trackedItemsCount: 0,
             totalItems: 0,
             completedItems: 0,
@@ -86,33 +136,30 @@ export default function CurriculumProgress({
         }
 
         const entry = groupedByCurriculum.get(curriculumId);
-        if (levelObj?.id) {
-          entry.levelIds.add(levelObj.id);
-        }
         entry.trackedItemsCount += 1;
         if (row.status === 'completed') {
           entry.completedItems += 1;
         }
-        if (typeof row.score === 'number' && !Number.isNaN(row.score)) {
+        if (typeof row.score === 'number' && Number.isFinite(row.score)) {
           entry.scoreSum += row.score;
           entry.scoredCount += 1;
         }
       });
 
-      const realCurriculumIds = Array.from(groupedByCurriculum.keys()).filter((id) =>
-        groupedByCurriculum.get(id)?.levelIds?.size > 0
-      );
+      const realCurriculumIds = Array.from(groupedByCurriculum.entries())
+        .filter(([, entry]) => entry.hasRealCurriculum)
+        .map(([currId]) => currId);
 
       if (realCurriculumIds.length > 0) {
-        const { data: levelsData, error: levelsErr } = await supabase
+        const { data: allLevelsData, error: allLevelsErr } = await supabase
           .from('curriculum_levels')
           .select('id, curriculum_id')
           .in('curriculum_id', realCurriculumIds);
 
-        if (levelsErr) throw levelsErr;
+        if (allLevelsErr) throw allLevelsErr;
 
         const levelToCurriculum = new Map();
-        (levelsData || []).forEach((lvl) => {
+        (allLevelsData || []).forEach((lvl) => {
           if (lvl.id && lvl.curriculum_id) {
             levelToCurriculum.set(lvl.id, lvl.curriculum_id);
           }
@@ -120,18 +167,21 @@ export default function CurriculumProgress({
 
         const allLevelIds = Array.from(levelToCurriculum.keys());
         if (allLevelIds.length > 0) {
-          const { data: itemsData, error: itemsErr } = await supabase
+          const { data: allItemsData, error: allItemsErr } = await supabase
             .from('curriculum_items')
             .select('id, level_id')
             .in('level_id', allLevelIds);
 
-          if (itemsErr) throw itemsErr;
+          if (allItemsErr) throw allItemsErr;
 
           const countsByCurriculum = new Map();
-          (itemsData || []).forEach((itm) => {
+          (allItemsData || []).forEach((itm) => {
             const currId = levelToCurriculum.get(itm.level_id);
             if (currId) {
-              countsByCurriculum.set(currId, (countsByCurriculum.get(currId) || 0) + 1);
+              countsByCurriculum.set(
+                currId,
+                (countsByCurriculum.get(currId) || 0) + 1
+              );
             }
           });
 
@@ -152,7 +202,9 @@ export default function CurriculumProgress({
             : 0;
         const safePercent = Math.max(0, Math.min(100, rawPercent));
         const avgScore =
-          entry.scoredCount > 0 ? Math.round(entry.scoreSum / entry.scoredCount) : null;
+          entry.scoredCount > 0
+            ? Math.round(entry.scoreSum / entry.scoredCount)
+            : null;
 
         return {
           ...entry,
