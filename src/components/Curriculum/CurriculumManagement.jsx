@@ -884,43 +884,45 @@ export default function CurriculumManagement({
                     />
                   )}
 
-                  <CurriculumStructure
-                    levels={levels}
-                    progressByItemId={progressByItemId}
-                    isStudentView={isStudentView || isReadOnlyGeneralTab}
-                    onAddLevel={
-                      isStudentView || isReadOnlyGeneralTab ? undefined : openAddLevelModal
-                    }
-                    onRenameLevel={
-                      isStudentView || isReadOnlyGeneralTab ? undefined : openRenameLevelModal
-                    }
-                    onDeleteLevel={
-                      isStudentView || isReadOnlyGeneralTab ? undefined : deleteLevel
-                    }
-                    onReorderLevel={
-                      isStudentView || isReadOnlyGeneralTab ? undefined : reorderLevel
-                    }
-                    onAddItem={
-                      isStudentView || isReadOnlyGeneralTab ? undefined : openAddItemModal
-                    }
-                    onEditItem={
-                      isStudentView || isReadOnlyGeneralTab ? undefined : openEditItemModal
-                    }
-                    onDeleteItem={
-                      isStudentView || isReadOnlyGeneralTab ? undefined : deleteItem
-                    }
-                    onReorderItem={
-                      isStudentView || isReadOnlyGeneralTab ? undefined : reorderItem
-                    }
-                    onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
-                    onManageQuestions={
-                      isStudentView || isReadOnlyGeneralTab
-                        ? undefined
-                        : (item, level) => setQuestionsTarget({ item, level })
-                    }
-                    onTakeQuiz={(item, level) => setQuizTarget({ item, level })}
-                    dir={isRtl ? 'rtl' : 'ltr'}
-                  />
+                  {(activeCurriculum.source_type !== 'file' || levels.length > 0) && (
+                    <CurriculumStructure
+                      levels={levels}
+                      progressByItemId={progressByItemId}
+                      isStudentView={isStudentView || isReadOnlyGeneralTab}
+                      onAddLevel={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : openAddLevelModal
+                      }
+                      onRenameLevel={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : openRenameLevelModal
+                      }
+                      onDeleteLevel={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : deleteLevel
+                      }
+                      onReorderLevel={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : reorderLevel
+                      }
+                      onAddItem={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : openAddItemModal
+                      }
+                      onEditItem={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : openEditItemModal
+                      }
+                      onDeleteItem={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : deleteItem
+                      }
+                      onReorderItem={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : reorderItem
+                      }
+                      onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
+                      onManageQuestions={
+                        isStudentView || isReadOnlyGeneralTab
+                          ? undefined
+                          : (item, level) => setQuestionsTarget({ item, level })
+                      }
+                      onTakeQuiz={(item, level) => setQuizTarget({ item, level })}
+                      dir={isRtl ? 'rtl' : 'ltr'}
+                    />
+                  )}
                 </div>
               )}
             </>
