@@ -99,6 +99,20 @@ const DocumentPreviewModal = ({
     previewDoc.file_name || t('curriculum.file.defaultName', 'ملف المنهج المرفق');
   const mimeType = previewDoc.mime_type || '';
 
+  const fileSizeLabel = (() => {
+    const bytes = Number(previewDoc?.file_size);
+    if (!Number.isFinite(bytes) || bytes <= 0) return '';
+    const mb = bytes / (1024 * 1024);
+    return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  })();
+
+  const fileExtLabel = (() => {
+    const fromName = String(fileName || '').split('.').pop();
+    if (fromName && fromName !== fileName) return fromName.toUpperCase();
+    const fromMime = String(mimeType || '').split('/').pop();
+    return fromMime ? fromMime.toUpperCase() : '';
+  })();
+
   const showImage = isImage(mimeType, fileUrl);
   const showAudio = !showImage && isAudio(mimeType, fileUrl);
   const showVideo = !showImage && !showAudio && isVideo(mimeType, fileUrl);
@@ -143,6 +157,12 @@ const DocumentPreviewModal = ({
     >
       <div dir={dir} className="flex flex-col flex-1 min-h-0 overflow-hidden font-cairo">
         <div className="flex items-center justify-end px-3 py-2 border-b border-semantic-borderCard bg-semantic-surfaceCard shrink-0 gap-1.5 flex-wrap">
+          {(fileExtLabel || fileSizeLabel) && (
+            <span className="me-auto text-[11px] text-semantic-textSecondary truncate">
+              {[fileExtLabel, fileSizeLabel].filter(Boolean).join(' • ')}
+            </span>
+          )}
+
           {showImage && (
             <div className="flex items-center bg-semantic-surfaceInput rounded-lg p-0.5 border border-semantic-borderInput gap-0.5 me-1">
               <button
@@ -187,10 +207,11 @@ const DocumentPreviewModal = ({
               <a
                 href={fileUrl}
                 download={fileName}
-                className="p-1.5 text-semantic-textSecondary hover:text-semantic-textPrimary bg-semantic-surfaceInput hover:bg-semantic-borderInput/50 rounded-lg transition-colors flex items-center justify-center border border-semantic-borderCard"
+                className="px-2.5 py-1.5 text-xs font-bold text-semantic-textSecondary hover:text-semantic-textPrimary bg-semantic-surfaceInput hover:bg-semantic-borderInput/50 rounded-lg transition-colors inline-flex items-center gap-1.5 border border-semantic-borderCard"
                 title={t('common.download', 'تحميل')}
               >
-                <Download className="w-4 h-4" />
+                <Download className="w-3.5 h-3.5" />
+                <span>{t('common.download', 'تحميل')}</span>
               </a>
             </>
           )}
