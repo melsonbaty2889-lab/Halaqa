@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { toSafeText } from '@/hooks/useCurriculumManagement';
 
@@ -47,6 +47,7 @@ export default function useCurriculumQuestions({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const inFlightFetchRef = useRef({ itemId: null, promise: null });
   const normalizedLang = String(currentLang || 'ar').split('-')[0].toLowerCase();
 
   const fetchQuestions = useCallback(
@@ -56,45 +57,67 @@ export default function useCurriculumQuestions({
         return [];
       }
 
+      if (
+        inFlightFetchRef.current.itemId === curriculumItemId &&
+        inFlightFetchRef.current.promise
+      ) {
+        return inFlightFetchRef.current.promise;
+      }
+
       setLoading(true);
       setError('');
-      try {
-        const { data, error: fetchErr } = await supabase
-          .from('curriculum_questions')
-          .select(
-            'id, curriculum_item_id, question_type, question_text, options, points, order_index, is_active'
-          )
-          .eq('curriculum_item_id', curriculumItemId)
-          .eq('is_active', true)
-          .order('order_index', { ascending: true });
 
-        if (fetchErr) throw fetchErr;
+      const requestPromise = (async () => {
+        try {
+          const { data, error: fetchErr } = await supabase
+            .from('curriculum_questions')
+            .select(
+              'id, curriculum_item_id, question_type, question_text, options, points, order_index, is_active'
+            )
+            .eq('curriculum_item_id', curriculumItemId)
+            .eq('is_active', true)
+            .order('order_index', { ascending: true });
 
-        const formatted = (data || []).map((q) => {
-          const formattedOptions =
-            q.question_type === 'true_false'
-              ? [
-                  { id: 'true', label: toSafeText(q.options?.[0]?.label, normalizedLang) || 'true' },
-                  { id: 'false', label: toSafeText(q.options?.[1]?.label, normalizedLang) || 'false' },
-                ]
-              : normalizeOptions(q.options, normalizedLang);
+          if (fetchErr) throw fetchErr;
 
-          return {
-            ...q,
-            displayText: toSafeText(q.question_text, normalizedLang),
-            formattedOptions,
-          };
-        });
+          const formatted = (data || []).map((q) => {
+            const formattedOptions =
+              q.question_type === 'true_false'
+                ? [
+                    {
+                      id: 'true',
+                      label: toSafeText(q.options?.[0]?.label, normalizedLang) || 'true',
+                    },
+                    {
+                      id: 'false',
+                      label: toSafeText(q.options?.[1]?.label, normalizedLang) || 'false',
+                    },
+                  ]
+                : normalizeOptions(q.options, normalizedLang);
 
-        setQuestions(formatted);
-        return formatted;
-      } catch (err) {
-        setError(err?.message || 'fetch_questions_failed');
-        setQuestions([]);
-        return [];
-      } finally {
-        setLoading(false);
-      }
+            return {
+              ...q,
+              displayText: toSafeText(q.question_text, normalizedLang),
+              formattedOptions,
+            };
+          });
+
+          setQuestions(formatted);
+          return formatted;
+        } catch (err) {
+          setError(err?.message || 'fetch_questions_failed');
+          setQuestions([]);
+          return [];
+        } finally {
+          setLoading(false);
+          if (inFlightFetchRef.current.itemId === curriculumItemId) {
+            inFlightFetchRef.current = { itemId: null, promise: null };
+          }
+        }
+      })();
+
+      inFlightFetchRef.current = { itemId: curriculumItemId, promise: requestPromise };
+      return requestPromise;
     },
     [normalizedLang]
   );
