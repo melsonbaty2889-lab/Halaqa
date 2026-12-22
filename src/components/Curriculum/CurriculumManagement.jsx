@@ -20,7 +20,6 @@ import {
   BookOpen,
   FileText,
   Layers,
-  FolderOpen,
   Library,
   Pencil,
   Power,
@@ -167,7 +166,7 @@ export default function CurriculumManagement({
     t,
   });
 
-  // التبويبات الـ 3: 'curricula' | 'files' | 'general'
+  // التبويبان فقط: 'curricula' (مناهج الأكاديمية) | 'general' (مصادر عامة للمطالعة)
   const [activeTab, setActiveTab] = useState('curricula');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'files' | 'active' | 'inactive'
@@ -219,22 +218,20 @@ export default function CurriculumManagement({
 
   const tabCounts = useMemo(() => {
     const safeList = Array.isArray(curricula) ? curricula.filter(Boolean) : [];
+    const generalList = safeList.filter((c) => c.curriculum_scope === 'academy_general');
+    const academyList = safeList.filter((c) => c.curriculum_scope !== 'academy_general');
     return {
-      curricula: safeList.length,
-      files: safeList.filter((c) => c.source_type === 'file').length,
-      general: safeList.filter((c) => c.curriculum_scope === 'academy_general').length,
+      curricula: academyList.length,
+      general: generalList.length,
     };
   }, [curricula]);
 
   const tabScopedCurricula = useMemo(() => {
     const safeList = Array.isArray(curricula) ? curricula.filter(Boolean) : [];
-    if (activeTab === 'files') {
-      return safeList.filter((c) => c.source_type === 'file');
-    }
     if (activeTab === 'general') {
       return safeList.filter((c) => c.curriculum_scope === 'academy_general');
     }
-    return safeList;
+    return safeList.filter((c) => c.curriculum_scope !== 'academy_general');
   }, [curricula, activeTab]);
 
   const stats = useMemo(() => {
@@ -311,12 +308,12 @@ export default function CurriculumManagement({
       mode: 'create',
       title: '',
       category: categoryFilter !== 'all' ? categoryFilter : 'quran',
-      sourceType: activeTab === 'files' ? 'file' : 'structured',
-      curriculumScope: 'academy_private',
+      sourceType: statusFilter === 'files' ? 'file' : 'structured',
+      curriculumScope: activeTab === 'general' ? 'academy_general' : 'academy_private',
       existingFileName: '',
       file: null,
     });
-  }, [isStudentView, categoryFilter, activeTab]);
+  }, [isStudentView, categoryFilter, statusFilter, activeTab]);
 
   const openRenameCurriculumModal = useCallback(
     (curriculum) => {
@@ -479,11 +476,8 @@ export default function CurriculumManagement({
     if ((searchQuery || '').trim() !== '') {
       return t('curriculum.noSearchResults', 'لم يتم العثور على عناصر تطابق البحث.');
     }
-    if (activeTab === 'files') {
-      return t('curriculum.noFileCurricula', 'لا توجد ملفات أو كتب مرفوعة بعد.');
-    }
     if (activeTab === 'general') {
-      return t('curriculum.noGeneralCurricula', 'لا توجد مراجع عامة متاحة حالياً.');
+      return t('curriculum.noGeneralCurricula', 'لا توجد مصادر عامة للمطالعة حالياً.');
     }
     if (statusFilter === 'files') {
       return t('curriculum.noFileCurricula', 'لا توجد مناهج مرفقة كملفات.');
@@ -515,7 +509,7 @@ export default function CurriculumManagement({
               )
             : t(
                 'curriculum.pageSubtitle',
-                'إدارة المناهج والكتب والمستويات بوضوح وسهولة'
+                'إدارة مناهج الأكاديمية والاختبارات ومصادر المطالعة بوضوح'
               )
         }
         icon={BookOpen}
@@ -632,10 +626,8 @@ export default function CurriculumManagement({
         onResetFilters={resetFilters}
         onRefresh={() => loadAllCurricula(selectedCurriculumId, { silent: true })}
         countUnitText={
-          activeTab === 'files'
-            ? t('curriculum.fileUnit', 'ملف')
-            : activeTab === 'general'
-            ? t('curriculum.referenceUnit', 'مرجع')
+          activeTab === 'general'
+            ? t('curriculum.referenceUnit', 'مصدر')
             : t('curriculum.unit', 'منهج')
         }
         isLoading={loading}
@@ -643,56 +635,40 @@ export default function CurriculumManagement({
         t={t}
       >
         <div className="space-y-4">
-          {/* تبويبات الفصل الرئيسية (مناهج الأكاديمية / المكتبة والملفات / المراجع العامة) */}
-          <div className="flex items-center gap-1 bg-semantic-surfaceInput/60 p-1 rounded-2xl border border-semantic-borderCard">
-  <button
-    type="button"
-    onClick={() => setActiveTab('curricula')}
-    className={`flex-1 min-w-0 px-2 py-2 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-      activeTab === 'curricula'
-        ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm border border-semantic-borderCard'
-        : 'text-semantic-textSecondary hover:text-semantic-textPrimary border border-transparent'
-    }`}
-  >
-    <Layers className="w-3.5 h-3.5 shrink-0" />
-    <span className="truncate">{t('curriculum.tabs.curricula', 'مناهج الأكاديمية')}</span>
-    <span className="text-[10px] px-1 py-0.5 rounded bg-semantic-surfaceInput text-semantic-textPrimary shrink-0">
-      {tabCounts.curricula}
-    </span>
-  </button>
+          {/* تبويبان فقط: مناهج الأكاديمية | مصادر عامة */}
+          <div className="grid grid-cols-2 gap-2 bg-semantic-surfaceInput/60 p-1.5 rounded-2xl border border-semantic-borderCard">
+            <button
+              type="button"
+              onClick={() => setActiveTab('curricula')}
+              className={`px-3 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer min-w-0 whitespace-nowrap ${
+                activeTab === 'curricula'
+                  ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm border border-semantic-borderCard'
+                  : 'text-semantic-textSecondary hover:text-semantic-textPrimary border border-transparent'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('curriculum.tabs.curricula', 'مناهج الأكاديمية')}</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-semantic-surfaceInput text-semantic-textPrimary shrink-0">
+                {tabCounts.curricula}
+              </span>
+            </button>
 
-  <button
-    type="button"
-    onClick={() => setActiveTab('files')}
-    className={`flex-1 min-w-0 px-2 py-2 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-      activeTab === 'files'
-        ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm border border-semantic-borderCard'
-        : 'text-semantic-textSecondary hover:text-semantic-textPrimary border border-transparent'
-    }`}
-  >
-    <FolderOpen className="w-3.5 h-3.5 shrink-0" />
-    <span className="truncate">{t('curriculum.tabs.files', 'المكتبة والملفات')}</span>
-    <span className="text-[10px] px-1 py-0.5 rounded bg-semantic-surfaceInput text-semantic-textPrimary shrink-0">
-      {tabCounts.files}
-    </span>
-  </button>
-
-  <button
-    type="button"
-    onClick={() => setActiveTab('general')}
-    className={`flex-1 min-w-0 px-2 py-2 rounded-xl text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
-      activeTab === 'general'
-        ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm border border-semantic-borderCard'
-        : 'text-semantic-textSecondary hover:text-semantic-textPrimary border border-transparent'
-    }`}
-  >
-    <Library className="w-3.5 h-3.5 shrink-0" />
-    <span className="truncate">{t('curriculum.tabs.general', 'المراجع العامة')}</span>
-    <span className="text-[10px] px-1 py-0.5 rounded bg-semantic-surfaceInput text-semantic-textPrimary shrink-0">
-      {tabCounts.general}
-    </span>
-  </button>
-</div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('general')}
+              className={`px-3 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer min-w-0 whitespace-nowrap ${
+                activeTab === 'general'
+                  ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm border border-semantic-borderCard'
+                  : 'text-semantic-textSecondary hover:text-semantic-textPrimary border border-transparent'
+              }`}
+            >
+              <Library className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('curriculum.tabs.general', 'مصادر عامة')}</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-semantic-surfaceInput text-semantic-textPrimary shrink-0">
+                {tabCounts.general}
+              </span>
+            </button>
+          </div>
 
           {feedback.text && (
             <div
@@ -771,17 +747,23 @@ export default function CurriculumManagement({
                               {curriculum.displayTitle}
                             </h3>
                             <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
-                              <span
-                                className={`px-2 py-0.5 rounded-lg font-semibold ${
-                                  isInactive
-                                    ? 'bg-semantic-warning/15 text-semantic-warning'
-                                    : 'bg-semantic-success/15 text-semantic-success'
-                                }`}
-                              >
-                                {isInactive
-                                  ? t('curriculum.inactiveBadge', 'متوقف')
-                                  : t('curriculum.activeBadge', 'نشط')}
-                              </span>
+                              {isReadOnlyGeneralTab ? (
+                                <span className="px-2 py-0.5 rounded-lg bg-semantic-surfaceInput text-semantic-textSecondary font-semibold">
+                                  {t('curriculum.readOnlyBadge', 'للمطالعة فقط')}
+                                </span>
+                              ) : (
+                                <span
+                                  className={`px-2 py-0.5 rounded-lg font-semibold ${
+                                    isInactive
+                                      ? 'bg-semantic-warning/15 text-semantic-warning'
+                                      : 'bg-semantic-success/15 text-semantic-success'
+                                  }`}
+                                >
+                                  {isInactive
+                                    ? t('curriculum.inactiveBadge', 'متوقف')
+                                    : t('curriculum.activeBadge', 'نشط')}
+                                </span>
+                              )}
                               <span className="px-2 py-0.5 rounded-lg bg-semantic-surfaceInput text-semantic-textSecondary">
                                 {isFile
                                   ? t('curriculum.sourceTypes.file', 'ملف جاهز')
@@ -800,7 +782,7 @@ export default function CurriculumManagement({
                         />
                       </div>
 
-                      {(activeTab === 'files' || isReadOnlyGeneralTab) && curriculum.file && (
+                      {isReadOnlyGeneralTab && curriculum.file && (
                         <div
                           className="flex items-center justify-between gap-2 border-t border-semantic-borderInput/40 pt-2.5"
                           onClick={(e) => e.stopPropagation()}
@@ -881,7 +863,7 @@ export default function CurriculumManagement({
                   {(activeCurriculum.source_type !== 'file' || levels.length > 0) && (
                     <CurriculumStructure
                       levels={levels}
-                      progressByItemId={progressByItemId}
+                      progressByItemId={isReadOnlyGeneralTab ? {} : progressByItemId}
                       isStudentView={isStudentView || isReadOnlyGeneralTab}
                       onAddLevel={
                         isStudentView || isReadOnlyGeneralTab ? undefined : openAddLevelModal
@@ -913,7 +895,11 @@ export default function CurriculumManagement({
                           ? undefined
                           : (item, level) => setQuestionsTarget({ item, level })
                       }
-                      onTakeQuiz={(item, level) => setQuizTarget({ item, level })}
+                      onTakeQuiz={
+                        isReadOnlyGeneralTab
+                          ? undefined
+                          : (item, level) => setQuizTarget({ item, level })
+                      }
                       dir={isRtl ? 'rtl' : 'ltr'}
                     />
                   )}
