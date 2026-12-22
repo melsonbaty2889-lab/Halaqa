@@ -644,61 +644,55 @@ export default function CurriculumManagement({
       >
         <div className="space-y-4">
           {/* تبويبات الفصل الرئيسية (مناهج الأكاديمية / المكتبة والملفات / المراجع العامة) */}
-          <div className="grid grid-cols-3 gap-1.5 bg-semantic-surfaceInput/60 p-1.5 rounded-2xl border border-semantic-borderCard">
-            <button
-              type="button"
-              onClick={() => setActiveTab('curricula')}
-              className={`px-2.5 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer min-w-0 ${
-                activeTab === 'curricula'
-                  ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm border border-semantic-borderCard'
-                  : 'text-semantic-textSecondary hover:text-semantic-textPrimary border border-transparent'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">
-                {t('curriculum.tabs.curricula', 'مناهج الأكاديمية')}
-              </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-semantic-surfaceInput text-semantic-textPrimary">
-                {tabCounts.curricula}
-              </span>
-            </button>
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 bg-semantic-surfaceInput/60 p-1.5 rounded-2xl border border-semantic-borderCard">
+  <button
+    type="button"
+    onClick={() => setActiveTab('curricula')}
+    className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+      activeTab === 'curricula'
+        ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm border border-semantic-borderCard'
+        : 'text-semantic-textSecondary hover:text-semantic-textPrimary border border-transparent'
+    }`}
+  >
+    <Layers className="w-3.5 h-3.5 shrink-0" />
+    <span>{t('curriculum.tabs.curricula', 'مناهج الأكاديمية')}</span>
+    <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-semantic-surfaceInput text-semantic-textPrimary">
+      {tabCounts.curricula}
+    </span>
+  </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab('files')}
-              className={`px-2.5 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer min-w-0 ${
-                activeTab === 'files'
-                  ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm border border-semantic-borderCard'
-                  : 'text-semantic-textSecondary hover:text-semantic-textPrimary border border-transparent'
-              }`}
-            >
-              <FolderOpen className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">
-                {t('curriculum.tabs.files', 'المكتبة والملفات')}
-              </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-semantic-surfaceInput text-semantic-textPrimary">
-                {tabCounts.files}
-              </span>
-            </button>
+  <button
+    type="button"
+    onClick={() => setActiveTab('files')}
+    className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+      activeTab === 'files'
+        ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm border border-semantic-borderCard'
+        : 'text-semantic-textSecondary hover:text-semantic-textPrimary border border-transparent'
+    }`}
+  >
+    <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+    <span>{t('curriculum.tabs.files', 'المكتبة والملفات')}</span>
+    <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-semantic-surfaceInput text-semantic-textPrimary">
+      {tabCounts.files}
+    </span>
+  </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab('general')}
-              className={`px-2.5 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer min-w-0 ${
-                activeTab === 'general'
-                  ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm border border-semantic-borderCard'
-                  : 'text-semantic-textSecondary hover:text-semantic-textPrimary border border-transparent'
-              }`}
-            >
-              <Library className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">
-                {t('curriculum.tabs.general', 'المراجع العامة')}
-              </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-semantic-surfaceInput text-semantic-textPrimary">
-                {tabCounts.general}
-              </span>
-            </button>
-          </div>
+  <button
+    type="button"
+    onClick={() => setActiveTab('general')}
+    className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0 whitespace-nowrap ${
+      activeTab === 'general'
+        ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm border border-semantic-borderCard'
+        : 'text-semantic-textSecondary hover:text-semantic-textPrimary border border-transparent'
+    }`}
+  >
+    <Library className="w-3.5 h-3.5 shrink-0" />
+    <span>{t('curriculum.tabs.general', 'المراجع العامة')}</span>
+    <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-semantic-surfaceInput text-semantic-textPrimary">
+      {tabCounts.general}
+    </span>
+  </button>
+</div>
 
           {feedback.text && (
             <div
