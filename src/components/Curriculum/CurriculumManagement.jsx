@@ -519,10 +519,10 @@ export default function CurriculumManagement({
         onActionButtonClick={isStudentView ? undefined : openCreateCurriculumModal}
         statsGrid={
           activeTab === 'curricula' ? (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 w-full">
               <div
                 onClick={() => setStatusFilter('all')}
-                className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all min-w-0 ${
                   statusFilter === 'all'
                     ? 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary'
                     : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
@@ -533,7 +533,7 @@ export default function CurriculumManagement({
                     statusFilter === 'all' ? 'bg-semantic-actionPrimary' : 'bg-transparent'
                   }`}
                 />
-                <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium">
+                <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium truncate">
                   {t('curriculum.stats.totalCurricula', 'إجمالي المناهج')}
                 </p>
                 <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
@@ -543,7 +543,7 @@ export default function CurriculumManagement({
 
               <div
                 onClick={() => setStatusFilter('files')}
-                className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all min-w-0 ${
                   statusFilter === 'files'
                     ? 'border-semantic-success ring-1 ring-semantic-success'
                     : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
@@ -554,7 +554,7 @@ export default function CurriculumManagement({
                     statusFilter === 'files' ? 'bg-semantic-success' : 'bg-transparent'
                   }`}
                 />
-                <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium">
+                <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium truncate">
                   {t('curriculum.stats.fileBooks', 'ملفات وكتب')}
                 </p>
                 <p className="text-base sm:text-xl font-bold text-semantic-success mt-1">
@@ -564,7 +564,7 @@ export default function CurriculumManagement({
 
               <div
                 onClick={() => setStatusFilter('active')}
-                className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all min-w-0 ${
                   statusFilter === 'active'
                     ? 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary'
                     : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
@@ -575,7 +575,7 @@ export default function CurriculumManagement({
                     statusFilter === 'active' ? 'bg-semantic-actionPrimary' : 'bg-transparent'
                   }`}
                 />
-                <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium">
+                <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium truncate">
                   {t('curriculum.stats.active', 'المناهج النشطة')}
                 </p>
                 <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
@@ -585,7 +585,7 @@ export default function CurriculumManagement({
 
               <div
                 onClick={() => setStatusFilter('inactive')}
-                className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all min-w-0 ${
                   statusFilter === 'inactive'
                     ? 'border-semantic-warning ring-1 ring-semantic-warning'
                     : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
@@ -596,7 +596,7 @@ export default function CurriculumManagement({
                     statusFilter === 'inactive' ? 'bg-semantic-warning' : 'bg-transparent'
                   }`}
                 />
-                <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium">
+                <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium truncate">
                   {t('curriculum.stats.inactive', 'المتوقفة')}
                 </p>
                 <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">
@@ -610,7 +610,7 @@ export default function CurriculumManagement({
         onSearchChange={setSearchQuery}
         searchPlaceholder={t('curriculum.searchPlaceholder', 'ابحث باسم المنهج أو الملف...')}
         filtersChildren={
-          <div className="relative z-30">
+          <div className="relative z-30 min-w-0">
             <Select
               value={categoryFilter}
               onChange={(val) => setCategoryFilter(val || 'all')}
@@ -634,20 +634,20 @@ export default function CurriculumManagement({
         isRtl={isRtl}
         t={t}
       >
-        <div className="space-y-4">
+        <div className="space-y-4 w-full max-w-full overflow-x-clip">
           {/* تبويبان فقط: مناهج الأكاديمية | مصادر عامة */}
-          <div className="grid grid-cols-2 gap-2 bg-semantic-surfaceInput/60 p-1.5 rounded-2xl border border-semantic-borderCard">
+          <div className="grid grid-cols-2 gap-1.5 w-full bg-semantic-surfaceInput/60 p-1.5 rounded-2xl border border-semantic-borderCard">
             <button
               type="button"
               onClick={() => setActiveTab('curricula')}
-              className={`px-3 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer min-w-0 whitespace-nowrap ${
+              className={`px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-all cursor-pointer min-w-0 ${
                 activeTab === 'curricula'
                   ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm border border-semantic-borderCard'
                   : 'text-semantic-textSecondary hover:text-semantic-textPrimary border border-transparent'
               }`}
             >
               <Layers className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('curriculum.tabs.curricula', 'مناهج الأكاديمية')}</span>
+              <span className="truncate">{t('curriculum.tabs.curricula', 'مناهج الأكاديمية')}</span>
               <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-semantic-surfaceInput text-semantic-textPrimary shrink-0">
                 {tabCounts.curricula}
               </span>
@@ -656,19 +656,31 @@ export default function CurriculumManagement({
             <button
               type="button"
               onClick={() => setActiveTab('general')}
-              className={`px-3 py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer min-w-0 whitespace-nowrap ${
+              className={`px-2 py-2.5 rounded-xl text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 transition-all cursor-pointer min-w-0 ${
                 activeTab === 'general'
                   ? 'bg-semantic-surfaceCard text-semantic-actionPrimary shadow-sm border border-semantic-borderCard'
                   : 'text-semantic-textSecondary hover:text-semantic-textPrimary border border-transparent'
               }`}
             >
               <Library className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('curriculum.tabs.general', 'مصادر عامة')}</span>
+              <span className="truncate">{t('curriculum.tabs.general', 'مصادر عامة')}</span>
               <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-semantic-surfaceInput text-semantic-textPrimary shrink-0">
                 {tabCounts.general}
               </span>
             </button>
           </div>
+
+          {isReadOnlyGeneralTab && (
+            <div className="px-3.5 py-2.5 rounded-xl bg-semantic-surfaceInput/60 border border-semantic-borderCard text-[11px] sm:text-xs text-semantic-textSecondary flex items-center gap-2">
+              <Library className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
+              <span>
+                {t(
+                  'curriculum.generalBanner',
+                  'مصادر عامة للمطالعة والاستزادة فقط — لا تُدرج في الاختبارات أو سجل التقدم.'
+                )}
+              </span>
+            </div>
+          )}
 
           {feedback.text && (
             <div
@@ -699,23 +711,50 @@ export default function CurriculumManagement({
           {filteredCurricula.length === 0 ? (
             <div className="text-center py-12 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard space-y-3 px-4">
               <BookOpen className="w-12 h-12 text-semantic-textSecondary opacity-60 mx-auto" />
-              <p className="text-semantic-textSecondary font-medium text-sm">
+              <p className="text-semantic-textSecondary font-bold text-sm">
                 {getEmptyStateMessage()}
               </p>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className={`${UI.btnSecondary} px-4 py-2 text-xs inline-flex items-center gap-1.5`}
-                >
-                  <FilterX className="w-3.5 h-3.5" />
-                  <span>{t('common.reset_filters', 'إلغاء الفلاتر')}</span>
-                </button>
-              )}
+              <p className="text-semantic-textMuted text-xs max-w-md mx-auto leading-relaxed">
+                {hasActiveFilters
+                  ? t(
+                      'curriculum.emptyFilterHint',
+                      'جرّب تغيير التصنيف أو مسح كلمة البحث للوصول لباقي العناصر.'
+                    )
+                  : isReadOnlyGeneralTab
+                  ? t(
+                      'curriculum.emptyGeneralHint',
+                      'هذا القسم مخصص للمطالعة والاطلاع فقط دون اختبارات أو تعديل.'
+                    )
+                  : t(
+                      'curriculum.emptyCurriculaHint',
+                      'ابدأ بإضافة منهج بمستويات ودروس أو رفع ملف جاهز (PDF / Word) لتشغيل الحلقات.'
+                    )}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className={`${UI.btnSecondary} px-4 py-2 text-xs inline-flex items-center gap-1.5`}
+                  >
+                    <FilterX className="w-3.5 h-3.5" />
+                    <span>{t('common.reset_filters', 'إلغاء الفلاتر')}</span>
+                  </button>
+                )}
+                {!hasActiveFilters && !isStudentView && !isReadOnlyGeneralTab && (
+                  <button
+                    type="button"
+                    onClick={openCreateCurriculumModal}
+                    className={`${UI.btnPrimary} px-4 py-2 text-xs inline-flex items-center gap-1.5`}
+                  >
+                    <span>{t('curriculum.picker.create', 'منهج جديد')}</span>
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch relative z-0">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full min-w-0 items-stretch relative z-0">
                 {filteredCurricula.map((curriculum) => {
                   const isSelected = curriculum.id === selectedCurriculumId;
                   const isInactive = curriculum.is_active === false;
@@ -725,7 +764,7 @@ export default function CurriculumManagement({
                     <div
                       key={curriculum.id}
                       onClick={() => handleSelectCurriculumCard(curriculum)}
-                      className={`h-full border rounded-2xl p-3 sm:p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                      className={`h-full min-w-0 overflow-hidden border rounded-2xl p-3 sm:p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                         isSelected
                           ? 'bg-semantic-surfaceCard border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary shadow-md'
                           : isInactive
@@ -733,7 +772,7 @@ export default function CurriculumManagement({
                           : 'bg-semantic-surfaceCard border-semantic-borderCard hover:border-semantic-actionPrimary/50 shadow-sm'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
                         <div className="flex items-center gap-2.5 min-w-0 flex-1">
                           <div className="w-9 h-9 rounded-xl bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary flex items-center justify-center shrink-0">
                             {isFile ? (
@@ -784,7 +823,7 @@ export default function CurriculumManagement({
 
                       {isReadOnlyGeneralTab && curriculum.file && (
                         <div
-                          className="flex items-center justify-between gap-2 border-t border-semantic-borderInput/40 pt-2.5"
+                          className="flex items-center justify-between gap-2 border-t border-semantic-borderInput/40 pt-2.5 min-w-0"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <span className="text-[11px] text-semantic-textMuted truncate min-w-0">
@@ -804,14 +843,14 @@ export default function CurriculumManagement({
 
                       {!isStudentView && !isReadOnlyGeneralTab && (
                         <div
-                          className="grid grid-cols-3 gap-1.5 border-t border-semantic-borderInput/40 pt-2.5"
+                          className="grid grid-cols-3 gap-1 w-full min-w-0 border-t border-semantic-borderInput/40 pt-2.5"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
                             type="button"
                             onClick={() => openRenameCurriculumModal(curriculum)}
                             disabled={saving}
-                            className={`${UI.btnSecondary} px-1.5 py-1.5 text-[11px] inline-flex items-center justify-center gap-1 min-w-0 whitespace-nowrap`}
+                            className={`${UI.btnSecondary} px-1 py-1.5 text-[11px] inline-flex items-center justify-center gap-1 min-w-0`}
                           >
                             <Pencil className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">
@@ -823,7 +862,7 @@ export default function CurriculumManagement({
                             type="button"
                             onClick={() => handleToggleActiveCurriculum(curriculum)}
                             disabled={saving}
-                            className={`${UI.btnSecondary} px-1.5 py-1.5 text-[11px] inline-flex items-center justify-center gap-1 min-w-0 whitespace-nowrap`}
+                            className={`${UI.btnSecondary} px-1 py-1.5 text-[11px] inline-flex items-center justify-center gap-1 min-w-0`}
                           >
                             <Power className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">
@@ -837,7 +876,7 @@ export default function CurriculumManagement({
                             type="button"
                             onClick={() => setCurriculumToDelete(curriculum)}
                             disabled={saving}
-                            className="px-1.5 py-1.5 rounded-xl border border-semantic-danger/30 bg-semantic-dangerBg text-semantic-danger hover:opacity-90 text-[11px] font-bold inline-flex items-center justify-center gap-1 min-w-0 whitespace-nowrap cursor-pointer"
+                            className="px-1 py-1.5 rounded-xl border border-semantic-danger/30 bg-semantic-dangerBg text-semantic-danger hover:opacity-90 text-[11px] font-bold inline-flex items-center justify-center gap-1 min-w-0 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">{t('common.delete', 'حذف')}</span>
@@ -850,58 +889,69 @@ export default function CurriculumManagement({
               </div>
 
               {selectedMatchesFilter && activeCurriculum && (
-                <div className="space-y-4 pt-1">
-                  {activeCurriculum.file && (
-                    <CurriculumFileCard
-                      curriculum={activeCurriculum}
-                      openingFile={openingFile}
-                      onOpenFile={() => handleOpenCurriculumFile(activeCurriculum)}
-                      dir={isRtl ? 'rtl' : 'ltr'}
-                    />
-                  )}
+                <div className="space-y-4 pt-1 min-w-0">
+                  {activeCurriculum.source_type === 'file' && levels.length === 0 ? (
+                    activeCurriculum.file && (
+                      <CurriculumFileCard
+                        curriculum={activeCurriculum}
+                        openingFile={openingFile}
+                        onOpenFile={() => handleOpenCurriculumFile(activeCurriculum)}
+                        dir={isRtl ? 'rtl' : 'ltr'}
+                      />
+                    )
+                  ) : (
+                    <>
+                      <CurriculumStructure
+                        levels={levels}
+                        progressByItemId={isReadOnlyGeneralTab ? {} : progressByItemId}
+                        isStudentView={isStudentView || isReadOnlyGeneralTab}
+                        onAddLevel={
+                          isStudentView || isReadOnlyGeneralTab ? undefined : openAddLevelModal
+                        }
+                        onRenameLevel={
+                          isStudentView || isReadOnlyGeneralTab ? undefined : openRenameLevelModal
+                        }
+                        onDeleteLevel={
+                          isStudentView || isReadOnlyGeneralTab ? undefined : deleteLevel
+                        }
+                        onReorderLevel={
+                          isStudentView || isReadOnlyGeneralTab ? undefined : reorderLevel
+                        }
+                        onAddItem={
+                          isStudentView || isReadOnlyGeneralTab ? undefined : openAddItemModal
+                        }
+                        onEditItem={
+                          isStudentView || isReadOnlyGeneralTab ? undefined : openEditItemModal
+                        }
+                        onDeleteItem={
+                          isStudentView || isReadOnlyGeneralTab ? undefined : deleteItem
+                        }
+                        onReorderItem={
+                          isStudentView || isReadOnlyGeneralTab ? undefined : reorderItem
+                        }
+                        onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
+                        onManageQuestions={
+                          isStudentView || isReadOnlyGeneralTab
+                            ? undefined
+                            : (item, level) => setQuestionsTarget({ item, level })
+                        }
+                        onTakeQuiz={
+                          isReadOnlyGeneralTab
+                            ? undefined
+                            : (item, level) => setQuizTarget({ item, level })
+                        }
+                        dir={isRtl ? 'rtl' : 'ltr'}
+                      />
 
-                  {(activeCurriculum.source_type !== 'file' || levels.length > 0) && (
-                    <CurriculumStructure
-                      levels={levels}
-                      progressByItemId={isReadOnlyGeneralTab ? {} : progressByItemId}
-                      isStudentView={isStudentView || isReadOnlyGeneralTab}
-                      onAddLevel={
-                        isStudentView || isReadOnlyGeneralTab ? undefined : openAddLevelModal
-                      }
-                      onRenameLevel={
-                        isStudentView || isReadOnlyGeneralTab ? undefined : openRenameLevelModal
-                      }
-                      onDeleteLevel={
-                        isStudentView || isReadOnlyGeneralTab ? undefined : deleteLevel
-                      }
-                      onReorderLevel={
-                        isStudentView || isReadOnlyGeneralTab ? undefined : reorderLevel
-                      }
-                      onAddItem={
-                        isStudentView || isReadOnlyGeneralTab ? undefined : openAddItemModal
-                      }
-                      onEditItem={
-                        isStudentView || isReadOnlyGeneralTab ? undefined : openEditItemModal
-                      }
-                      onDeleteItem={
-                        isStudentView || isReadOnlyGeneralTab ? undefined : deleteItem
-                      }
-                      onReorderItem={
-                        isStudentView || isReadOnlyGeneralTab ? undefined : reorderItem
-                      }
-                      onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
-                      onManageQuestions={
-                        isStudentView || isReadOnlyGeneralTab
-                          ? undefined
-                          : (item, level) => setQuestionsTarget({ item, level })
-                      }
-                      onTakeQuiz={
-                        isReadOnlyGeneralTab
-                          ? undefined
-                          : (item, level) => setQuizTarget({ item, level })
-                      }
-                      dir={isRtl ? 'rtl' : 'ltr'}
-                    />
+                      {activeCurriculum.file && (
+                        <CurriculumFileCard
+                          curriculum={activeCurriculum}
+                          openingFile={openingFile}
+                          onOpenFile={() => handleOpenCurriculumFile(activeCurriculum)}
+                          dir={isRtl ? 'rtl' : 'ltr'}
+                        />
+                      )}
+                    </>
                   )}
                 </div>
               )}
