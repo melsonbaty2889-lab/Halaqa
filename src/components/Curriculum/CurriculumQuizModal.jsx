@@ -118,7 +118,15 @@ export default function CurriculumQuizModal({
   const answeredCount = questions.filter((q) => Boolean(answers[q.id])).length;
   const completionPercent =
     questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0;
-  const visibleError = localError || error;
+  const rawErrorText =
+    typeof localError === 'string'
+      ? localError
+      : typeof error === 'string'
+      ? error
+      : error?.message || '';
+  const visibleError = rawErrorText
+    ? t(`curriculum.questions.errors.${rawErrorText}`, rawErrorText)
+    : '';
 
   return (
     <Modal
@@ -261,7 +269,7 @@ export default function CurriculumQuizModal({
             {visibleError && (
               <div className="p-2.5 rounded-xl bg-semantic-dangerBg border border-semantic-danger/30 text-xs font-semibold text-semantic-danger flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{t(`curriculum.questions.errors.${visibleError}`, visibleError)}</span>
+                <span>{visibleError}</span>
               </div>
             )}
 
