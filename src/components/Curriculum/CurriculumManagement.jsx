@@ -485,43 +485,43 @@ export default function CurriculumManagement({
         }
         onActionButtonClick={isStudentView ? undefined : openCreateCurriculumModal}
         statsGrid={
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-3 sm:p-4 text-center relative overflow-hidden shadow-sm">
               <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-actionPrimary" />
-              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+              <p className="text-[11px] sm:text-xs text-semantic-textSecondary font-medium leading-snug">
                 {t('curriculum.stats.totalCurricula', 'إجمالي المناهج')}
               </p>
-              <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
+              <p className="text-xl sm:text-2xl font-bold text-semantic-textPrimary mt-1.5">
                 {stats.totalCurricula}
               </p>
             </div>
 
-            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
+            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-3 sm:p-4 text-center relative overflow-hidden shadow-sm">
               <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-success" />
-              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+              <p className="text-[11px] sm:text-xs text-semantic-textSecondary font-medium leading-snug">
                 {t('curriculum.stats.fileBooks', 'ملفات وكتب')}
               </p>
-              <p className="text-base sm:text-xl font-bold text-semantic-success mt-1">
+              <p className="text-xl sm:text-2xl font-bold text-semantic-success mt-1.5">
                 {stats.fileCurricula}
               </p>
             </div>
 
-            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
+            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-3 sm:p-4 text-center relative overflow-hidden shadow-sm">
               <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-warning" />
-              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+              <p className="text-[11px] sm:text-xs text-semantic-textSecondary font-medium leading-snug">
                 {t('curriculum.stats.levelsSelected', 'مستويات المنهج الحالي')}
               </p>
-              <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">
+              <p className="text-xl sm:text-2xl font-bold text-semantic-warning mt-1.5">
                 {hasMatchingCurricula ? stats.totalLevels : 0}
               </p>
             </div>
 
-            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm">
+            <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-3 sm:p-4 text-center relative overflow-hidden shadow-sm">
               <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-actionPrimary" />
-              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+              <p className="text-[11px] sm:text-xs text-semantic-textSecondary font-medium leading-snug">
                 {t('curriculum.stats.itemsSelected', 'دروس المنهج الحالي')}
               </p>
-              <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
+              <p className="text-xl sm:text-2xl font-bold text-semantic-textPrimary mt-1.5">
                 {hasMatchingCurricula ? stats.totalItems : 0}
               </p>
             </div>
