@@ -146,6 +146,28 @@ const extractStoragePath = (fileUrl?: string | null): string | null => {
   return null;
 };
 
+const applyReorderOffsetAndFinal = async (
+  table: 'curriculum_levels' | 'curriculum_items',
+  idsInOrder: string[],
+  offset = REORDER_OFFSET
+) => {
+  for (let i = 0; i < idsInOrder.length; i += 1) {
+    const { error } = await supabase
+      .from(table)
+      .update({ order_index: offset + i + 1 })
+      .eq('id', idsInOrder[i]);
+    if (error) throw error;
+  }
+
+  for (let i = 0; i < idsInOrder.length; i += 1) {
+    const { error } = await supabase
+      .from(table)
+      .update({ order_index: i + 1 })
+      .eq('id', idsInOrder[i]);
+    if (error) throw error;
+  }
+};
+
 export default function useCurriculumManagement({
   academyId,
   currentLang = 'ar',
@@ -280,25 +302,33 @@ export default function useCurriculumManagement({
 
       if (!silent) setLoading(true);
       try {
-        const { data: curriculaRows, error } = await supabase
-          .from('curricula')
-          .select(`
-            id,
-            academy_id,
-            title,
-            category,
-            is_active,
-            created_at,
-            file_id,
-            source_type,
-            curriculum_scope
-          `)
-          .eq('academy_id', academyId)
-          .order('created_at', { ascending: true });
+        const curriculaQueryKey = ['curricula', academyId, 'management'];
 
-        if (error) throw error;
+        const rawList = await queryClient.fetchQuery({
+          queryKey: curriculaQueryKey,
+          staleTime: 15_000,
+          queryFn: async () => {
+            const { data: curriculaRows, error } = await supabase
+              .from('curricula')
+              .select(`
+                id,
+                academy_id,
+                title,
+                category,
+                is_active,
+                created_at,
+                file_id,
+                source_type,
+                curriculum_scope
+              `)
+              .eq('academy_id', academyId)
+              .order('created_at', { ascending: true });
 
-        const rawList = Array.isArray(curriculaRows) ? curriculaRows : [];
+            if (error) throw error;
+            return Array.isArray(curriculaRows) ? curriculaRows : [];
+          },
+        });
+
         const fileIds = Array.from(
           new Set(rawList.map((c: any) => c.file_id).filter(Boolean))
         );
@@ -352,7 +382,7 @@ export default function useCurriculumManagement({
         if (!silent) setLoading(false);
       }
     },
-    [academyId, normalizedLang, fetchCurriculumDetails, showError, translate]
+    [academyId, queryClient, normalizedLang, fetchCurriculumDetails, showError, translate]
   );
 
   useEffect(() => {
@@ -450,10 +480,10 @@ export default function useCurriculumManagement({
   );
 
   const invalidateCurriculaCache = useCallback(() => {
-    if (academyId) {
-      queryClient.invalidateQueries({ queryKey: ['curricula', academyId] });
-      queryClient.invalidateQueries({ queryKey: ['curricula'] });
-    }
+    if (!academyId) return;
+    queryClient.removeQueries({ queryKey: ['curricula', academyId, 'management'] });
+    queryClient.invalidateQueries({ queryKey: ['curricula', academyId] });
+    queryClient.invalidateQueries({ queryKey: ['curricula'] });
   }, [academyId, queryClient]);
 
   const uploadCurriculumFile = useCallback(
@@ -744,7 +774,17 @@ export default function useCurriculumManagement({
         setSaving(false);
       }
     },
-    [academyId, saving, clearFeedback, curricula, invalidateCurriculaCache, loadAllCurricula, showSuccess, showError, translate]
+    [
+      academyId,
+      saving,
+      clearFeedback,
+      curricula,
+      invalidateCurriculaCache,
+      loadAllCurricula,
+      showSuccess,
+      showError,
+      translate,
+    ]
   );
 
   const saveLevel = useCallback(
