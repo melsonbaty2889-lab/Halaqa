@@ -11,7 +11,6 @@ import {
   CURRICULUM_CATEGORY_OPTIONS,
   mapOptionsWithTranslation,
 } from '@/constants/curriculumOptions';
-import CurriculumFileCard from './CurriculumFileCard';
 import CurriculumStructure from './CurriculumStructure';
 import CurriculumModals, { EMPTY_ITEM_FORM } from './CurriculumModals';
 import CurriculumQuestionsModal from './CurriculumQuestionsModal';
@@ -286,7 +285,10 @@ export default function CurriculumManagement({
     async (curriculum) => {
       const payload = await openCurriculumFile(curriculum);
       if (payload?.file_url) {
-        setPreviewDoc(payload);
+        setPreviewDoc({
+          ...payload,
+          file_size: curriculum?.file?.file_size ?? payload.file_size,
+        });
       }
     },
     [openCurriculumFile]
@@ -295,12 +297,13 @@ export default function CurriculumManagement({
   const handleSelectCurriculumCard = useCallback(
     async (curriculum) => {
       if (!curriculum?.id) return;
+      const wasAlreadySelected = curriculum.id === selectedCurriculumId;
       await selectCurriculum(curriculum.id);
-      if (curriculum.source_type === 'file' && curriculum.file) {
+      if (wasAlreadySelected && curriculum.source_type === 'file' && curriculum.file) {
         await handleOpenCurriculumFile(curriculum);
       }
     },
-    [selectCurriculum, handleOpenCurriculumFile]
+    [selectedCurriculumId, selectCurriculum, handleOpenCurriculumFile]
   );
 
   const openCreateCurriculumModal = useCallback(() => {
@@ -761,6 +764,10 @@ export default function CurriculumManagement({
                   const isSelected = curriculum.id === selectedCurriculumId;
                   const isInactive = curriculum.is_active === false;
                   const isFile = curriculum.source_type === 'file';
+                  const categoryLabel = t(
+                    `curriculum.categories.${curriculum.category || 'quran'}`,
+                    curriculum.category || 'quran'
+                  );
 
                   return (
                     <div
@@ -788,11 +795,10 @@ export default function CurriculumManagement({
                               {curriculum.displayTitle}
                             </h3>
                             <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
-                              {isReadOnlyGeneralTab ? (
-                                <span className="px-2 py-0.5 rounded-lg bg-semantic-surfaceInput text-semantic-textSecondary font-semibold">
-                                  {t('curriculum.readOnlyBadge', 'للمطالعة فقط')}
-                                </span>
-                              ) : (
+                              <span className="px-2 py-0.5 rounded-lg bg-semantic-surfaceInput text-semantic-textSecondary font-semibold">
+                                {categoryLabel}
+                              </span>
+                              {!isReadOnlyGeneralTab && (
                                 <span
                                   className={`px-2 py-0.5 rounded-lg font-semibold ${
                                     isInactive
@@ -805,11 +811,6 @@ export default function CurriculumManagement({
                                     : t('curriculum.activeBadge', 'نشط')}
                                 </span>
                               )}
-                              <span className="px-2 py-0.5 rounded-lg bg-semantic-surfaceInput text-semantic-textSecondary">
-                                {isFile
-                                  ? t('curriculum.sourceTypes.file', 'ملف جاهز')
-                                  : t('curriculum.sourceTypes.structured', 'مستويات ودروس')}
-                              </span>
                             </div>
                           </div>
                         </div>
@@ -822,6 +823,24 @@ export default function CurriculumManagement({
                           }`}
                         />
                       </div>
+
+                      {isSelected && isFile && curriculum.file && (
+                        <div
+                          className="flex items-center justify-end border-t border-semantic-borderInput/40 pt-2.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCurriculumFile(curriculum)}
+                            disabled={openingFile}
+                            className={`${UI.btnPrimary} w-auto px-3.5 py-1.5 text-xs whitespace-nowrap`}
+                          >
+                            {openingFile
+                              ? t('curriculum.file.opening', 'جاري التحضير...')
+                              : t('curriculum.file.browse', 'تصفح المنهج')}
+                          </button>
+                        </div>
+                      )}
 
                       {!isStudentView && !isReadOnlyGeneralTab && (
                         <div
@@ -870,73 +889,53 @@ export default function CurriculumManagement({
                 })}
               </div>
 
-              {selectedMatchesFilter && activeCurriculum && (
-                <div className="space-y-4 pt-1 min-w-0">
-                  {activeCurriculum.source_type === 'file' && levels.length === 0 ? (
-                    activeCurriculum.file && (
-                      <CurriculumFileCard
-                        curriculum={activeCurriculum}
-                        openingFile={openingFile}
-                        onOpenFile={() => handleOpenCurriculumFile(activeCurriculum)}
-                        dir={isRtl ? 'rtl' : 'ltr'}
-                      />
-                    )
-                  ) : (
-                    <>
-                      <CurriculumStructure
-                        levels={levels}
-                        progressByItemId={isReadOnlyGeneralTab ? {} : progressByItemId}
-                        isStudentView={isStudentView || isReadOnlyGeneralTab}
-                        onAddLevel={
-                          isStudentView || isReadOnlyGeneralTab ? undefined : openAddLevelModal
-                        }
-                        onRenameLevel={
-                          isStudentView || isReadOnlyGeneralTab ? undefined : openRenameLevelModal
-                        }
-                        onDeleteLevel={
-                          isStudentView || isReadOnlyGeneralTab ? undefined : deleteLevel
-                        }
-                        onReorderLevel={
-                          isStudentView || isReadOnlyGeneralTab ? undefined : reorderLevel
-                        }
-                        onAddItem={
-                          isStudentView || isReadOnlyGeneralTab ? undefined : openAddItemModal
-                        }
-                        onEditItem={
-                          isStudentView || isReadOnlyGeneralTab ? undefined : openEditItemModal
-                        }
-                        onDeleteItem={
-                          isStudentView || isReadOnlyGeneralTab ? undefined : deleteItem
-                        }
-                        onReorderItem={
-                          isStudentView || isReadOnlyGeneralTab ? undefined : reorderItem
-                        }
-                        onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
-                        onManageQuestions={
-                          isStudentView || isReadOnlyGeneralTab
-                            ? undefined
-                            : (item, level) => setQuestionsTarget({ item, level })
-                        }
-                        onTakeQuiz={
-                          isReadOnlyGeneralTab
-                            ? undefined
-                            : (item, level) => setQuizTarget({ item, level })
-                        }
-                        dir={isRtl ? 'rtl' : 'ltr'}
-                      />
-
-                      {activeCurriculum.file && (
-                        <CurriculumFileCard
-                          curriculum={activeCurriculum}
-                          openingFile={openingFile}
-                          onOpenFile={() => handleOpenCurriculumFile(activeCurriculum)}
-                          dir={isRtl ? 'rtl' : 'ltr'}
-                        />
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
+              {selectedMatchesFilter &&
+                activeCurriculum &&
+                (activeCurriculum.source_type !== 'file' || levels.length > 0) && (
+                  <div className="space-y-4 pt-1 min-w-0">
+                    <CurriculumStructure
+                      levels={levels}
+                      progressByItemId={isReadOnlyGeneralTab ? {} : progressByItemId}
+                      isStudentView={isStudentView || isReadOnlyGeneralTab}
+                      onAddLevel={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : openAddLevelModal
+                      }
+                      onRenameLevel={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : openRenameLevelModal
+                      }
+                      onDeleteLevel={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : deleteLevel
+                      }
+                      onReorderLevel={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : reorderLevel
+                      }
+                      onAddItem={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : openAddItemModal
+                      }
+                      onEditItem={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : openEditItemModal
+                      }
+                      onDeleteItem={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : deleteItem
+                      }
+                      onReorderItem={
+                        isStudentView || isReadOnlyGeneralTab ? undefined : reorderItem
+                      }
+                      onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
+                      onManageQuestions={
+                        isStudentView || isReadOnlyGeneralTab
+                          ? undefined
+                          : (item, level) => setQuestionsTarget({ item, level })
+                      }
+                      onTakeQuiz={
+                        isReadOnlyGeneralTab
+                          ? undefined
+                          : (item, level) => setQuizTarget({ item, level })
+                      }
+                      dir={isRtl ? 'rtl' : 'ltr'}
+                    />
+                  </div>
+                )}
             </>
           )}
         </div>
