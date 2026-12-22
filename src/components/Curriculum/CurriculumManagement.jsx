@@ -199,6 +199,20 @@ export default function CurriculumManagement({
 
   const [selectedItemInfo, setSelectedItemInfo] = useState(null);
 
+  // إخفاء رسالة التنبيه تلقائيًا بعد 5 ثواني
+  useEffect(() => {
+    if (!feedback?.text) return;
+    const timer = setTimeout(() => {
+      clearFeedback();
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [feedback?.text, feedback?.type, clearFeedback]);
+
+  // مسح الرسالة القديمة عند تغيير الفلاتر أو المنهج المحدد
+  useEffect(() => {
+    clearFeedback();
+  }, [statusFilter, categoryFilter, scopeFilter, selectedCurriculumId, clearFeedback]);
+
   const stats = useMemo(() => {
     const safeList = Array.isArray(curricula) ? curricula.filter(Boolean) : [];
     const total = safeList.length;
@@ -658,8 +672,7 @@ export default function CurriculumManagement({
             </div>
           ) : (
             <>
-              {/* شبكة كروت المناهج على غرار كروت الحلقات */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 relative z-0">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch relative z-0">
                 {filteredCurricula.map((curriculum) => {
                   const isSelected = curriculum.id === selectedCurriculumId;
                   const isInactive = curriculum.is_active === false;
@@ -724,27 +737,29 @@ export default function CurriculumManagement({
 
                       {!isStudentView && (
                         <div
-                          className="flex flex-wrap items-center justify-end gap-1.5 border-t border-semantic-borderInput/40 pt-2.5"
+                          className="grid grid-cols-3 gap-1.5 border-t border-semantic-borderInput/40 pt-2.5"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
                             type="button"
                             onClick={() => openRenameCurriculumModal(curriculum)}
                             disabled={saving}
-                            className={`${UI.btnSecondary} px-2.5 py-1.5 text-xs inline-flex items-center gap-1`}
+                            className={`${UI.btnSecondary} px-2 py-1.5 text-[11px] sm:text-xs inline-flex items-center justify-center gap-1 min-w-0`}
                           >
-                            <Pencil className="w-3.5 h-3.5" />
-                            <span>{t('curriculum.picker.rename', 'تعديل')}</span>
+                            <Pencil className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">
+                              {t('curriculum.picker.renameShort', 'تعديل')}
+                            </span>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => handleToggleActiveCurriculum(curriculum)}
                             disabled={saving}
-                            className={`${UI.btnSecondary} px-2.5 py-1.5 text-xs inline-flex items-center gap-1`}
+                            className={`${UI.btnSecondary} px-2 py-1.5 text-[11px] sm:text-xs inline-flex items-center justify-center gap-1 min-w-0`}
                           >
-                            <Power className="w-3.5 h-3.5" />
-                            <span>
+                            <Power className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">
                               {isInactive
                                 ? t('curriculum.picker.activate', 'تفعيل')
                                 : t('curriculum.picker.deactivate', 'إيقاف')}
@@ -755,10 +770,10 @@ export default function CurriculumManagement({
                             type="button"
                             onClick={() => setCurriculumToDelete(curriculum)}
                             disabled={saving}
-                            className="px-2.5 py-1.5 rounded-xl border border-semantic-danger/30 bg-semantic-dangerBg text-semantic-danger hover:opacity-90 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                            className="px-2 py-1.5 rounded-xl border border-semantic-danger/30 bg-semantic-dangerBg text-semantic-danger hover:opacity-90 text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 min-w-0 cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>{t('common.delete', 'حذف')}</span>
+                            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{t('common.delete', 'حذف')}</span>
                           </button>
                         </div>
                       )}
@@ -767,7 +782,6 @@ export default function CurriculumManagement({
                 })}
               </div>
 
-              {/* تفاصيل المنهج المحدد: الملف المرفق + المستويات والدروس */}
               {selectedMatchesFilter && activeCurriculum && (
                 <div className="space-y-4 pt-1">
                   {activeCurriculum.file && (
