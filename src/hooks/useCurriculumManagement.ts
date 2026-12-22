@@ -261,16 +261,18 @@ export default function useCurriculumManagement({
   );
 
   const loadAllCurricula = useCallback(
-    async (preferredCurriculumId = '') => {
+    async (preferredCurriculumId = '', options?: { silent?: boolean }) => {
+      const silent = Boolean(options?.silent);
+
       if (!academyId) {
         setCurricula([]);
         setSelectedCurriculumId('');
         setLevels([]);
-        setLoading(false);
+        if (!silent) setLoading(false);
         return;
       }
 
-      setLoading(true);
+      if (!silent) setLoading(true);
       try {
         const { data: curriculaRows, error } = await supabase
           .from('curricula')
@@ -339,7 +341,7 @@ export default function useCurriculumManagement({
           translate('curriculum.errors.loadFailed', 'تعذر تحميل بيانات المناهج والمستويات.')
         );
       } finally {
-        setLoading(false);
+        if (!silent) setLoading(false);
       }
     },
     [academyId, normalizedLang, selectedCurriculumId, fetchCurriculumDetails, showError, translate]
@@ -353,7 +355,6 @@ export default function useCurriculumManagement({
     async (nextId: string) => {
       setSelectedCurriculumId(nextId);
       clearFeedback();
-      setLoading(true);
       try {
         await fetchCurriculumDetails(nextId);
       } catch (err: any) {
@@ -361,8 +362,6 @@ export default function useCurriculumManagement({
         showError(
           translate('curriculum.errors.loadFailed', 'تعذر تحميل مستويات المنهج المختار.')
         );
-      } finally {
-        setLoading(false);
       }
     },
     [clearFeedback, fetchCurriculumDetails, showError, translate]
@@ -531,7 +530,7 @@ export default function useCurriculumManagement({
           if (error) throw error;
 
           invalidateCurriculaCache();
-          await loadAllCurricula(created.id);
+          await loadAllCurricula(created.id, { silent: true });
           setDataVersion((v) => v + 1);
           showSuccess(
             translate('curriculum.messages.curriculumCreated', 'تم إنشاء المنهج بنجاح.')
@@ -580,7 +579,7 @@ export default function useCurriculumManagement({
           }
 
           invalidateCurriculaCache();
-          await loadAllCurricula(activeCurriculum.id);
+          await loadAllCurricula(activeCurriculum.id, { silent: true });
           setDataVersion((v) => v + 1);
           showSuccess(
             translate('curriculum.messages.curriculumRenamed', 'تم تحديث بيانات المنهج بنجاح.')
@@ -637,8 +636,10 @@ export default function useCurriculumManagement({
 
         if (error) throw error;
 
+        setCurricula((prev) =>
+          prev.map((c) => (c.id === curriculum.id ? { ...c, is_active: nextActive } : c))
+        );
         invalidateCurriculaCache();
-        await loadAllCurricula(curriculum.id);
         setDataVersion((v) => v + 1);
         showSuccess(
           nextActive
@@ -656,7 +657,7 @@ export default function useCurriculumManagement({
         setSaving(false);
       }
     },
-    [academyId, saving, clearFeedback, invalidateCurriculaCache, loadAllCurricula, showSuccess, showError, translate]
+    [academyId, saving, clearFeedback, invalidateCurriculaCache, showSuccess, showError, translate]
   );
 
   const deleteCurriculum = useCallback(
@@ -706,7 +707,7 @@ export default function useCurriculumManagement({
         const nextPreferredId = remaining[0]?.id || '';
 
         invalidateCurriculaCache();
-        await loadAllCurricula(nextPreferredId);
+        await loadAllCurricula(nextPreferredId, { silent: true });
         setDataVersion((v) => v + 1);
         showSuccess(
           translate('curriculum.messages.curriculumDeleted', 'تم حذف المنهج بنجاح.')
