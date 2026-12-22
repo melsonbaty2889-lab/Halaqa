@@ -121,8 +121,7 @@ export default function CurriculumStructure({
     <>
       <Card
         dir={dir}
-        className="w-full font-cairo text-semantic-textPrimary"
-        style={{ padding: 16 }}
+        className="w-full font-cairo text-semantic-textPrimary p-3.5 sm:p-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-semantic-borderCard pb-3 mb-4">
           <div className="flex items-center gap-2 min-w-0">
@@ -203,7 +202,7 @@ export default function CurriculumStructure({
                           <Layers className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <span className="block text-sm font-bold text-semantic-textPrimary truncate">
+                          <span className="block text-sm font-bold text-semantic-textPrimary break-words">
                             {levelTitle}
                           </span>
                           {level.passing_score !== undefined && level.passing_score !== null && (
@@ -241,7 +240,7 @@ export default function CurriculumStructure({
                     </div>
 
                     {hasLevelActions && (
-                      <div className="flex items-center justify-between gap-1.5 flex-wrap pt-2 border-t border-semantic-borderCard">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-semantic-borderCard">
                         {allowAddItem ? (
                           <Btn
                             type="button"
@@ -249,7 +248,7 @@ export default function CurriculumStructure({
                             size="sm"
                             onClick={() => onAddItem(level)}
                             startIcon={<FilePlus2 className="w-3.5 h-3.5 shrink-0" />}
-                            className="whitespace-nowrap"
+                            className="whitespace-nowrap w-full sm:w-auto justify-center"
                             style={ICON_BTN_STYLE}
                           >
                             {t('curriculum.items.add', 'إضافة عنصر')}
@@ -258,7 +257,7 @@ export default function CurriculumStructure({
                           <span />
                         )}
 
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="flex items-center justify-end gap-1.5 flex-wrap">
                           {allowReorderLevel && (
                             <>
                               <Btn
@@ -467,7 +466,7 @@ export default function CurriculumStructure({
                                   </div>
                                 )}
 
-                                <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-semantic-borderCard flex-wrap">
+                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-semantic-borderCard">
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     {allowManageQuestions && (
                                       <Btn
@@ -502,7 +501,7 @@ export default function CurriculumStructure({
                                     )}
                                   </div>
 
-                                  <div className="flex items-center gap-1 flex-wrap">
+                                  <div className="flex items-center justify-end gap-1 flex-wrap">
                                     {allowReorderItem && (
                                       <>
                                         <Btn
