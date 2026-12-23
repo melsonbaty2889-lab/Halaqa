@@ -349,12 +349,54 @@ export default function useCurriculumManagement({
           }, {});
         }
 
+        const curriculumIds = rawList.map((c: any) => c.id).filter(Boolean);
+        const levelsCountByCurriculumId: Record<string, number> = {};
+        const itemsCountByCurriculumId: Record<string, number> = {};
+
+        if (curriculumIds.length > 0) {
+          const { data: levelsRows, error: levelsError } = await supabase
+            .from('curriculum_levels')
+            .select('id, curriculum_id')
+            .in('curriculum_id', curriculumIds);
+
+          if (levelsError) throw levelsError;
+
+          const levelToCurriculumId: Record<string, string> = {};
+          const levelIds: string[] = [];
+
+          (levelsRows || []).forEach((lvl: any) => {
+            if (!lvl?.id || !lvl?.curriculum_id) return;
+            levelToCurriculumId[lvl.id] = lvl.curriculum_id;
+            levelIds.push(lvl.id);
+            levelsCountByCurriculumId[lvl.curriculum_id] =
+              (levelsCountByCurriculumId[lvl.curriculum_id] || 0) + 1;
+          });
+
+          if (levelIds.length > 0) {
+            const { data: itemsRows, error: itemsError } = await supabase
+              .from('curriculum_items')
+              .select('id, level_id')
+              .in('level_id', levelIds);
+
+            if (itemsError) throw itemsError;
+
+            (itemsRows || []).forEach((item: any) => {
+              const currId = levelToCurriculumId[item.level_id];
+              if (!currId) return;
+              itemsCountByCurriculumId[currId] =
+                (itemsCountByCurriculumId[currId] || 0) + 1;
+            });
+          }
+        }
+
         const list = rawList.map((c: any) => ({
           ...c,
           is_active: c.is_active !== false,
           source_type: c.source_type || 'structured',
           curriculum_scope: c.curriculum_scope || 'academy_private',
           file: c.file_id ? filesById[c.file_id] || null : null,
+          levelsCount: levelsCountByCurriculumId[c.id] || 0,
+          itemsCount: itemsCountByCurriculumId[c.id] || 0,
           displayTitle:
             toSafeText(c.title, normalizedLang) ||
             translate('curriculum.untitled', 'منهج بدون عنوان'),
