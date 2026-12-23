@@ -270,6 +270,28 @@ export default function useCurriculumManagement({
         }, {});
       }
 
+      let studentsCountByLevelId: Record<string, number> = {};
+      if (levelIds.length > 0 && academyId) {
+        const { data: studentsRows, error: studentsError } = await supabase
+          .from('students')
+          .select('id, curriculum_level_id')
+          .eq('academy_id', academyId)
+          .eq('is_archived', false)
+          .in('curriculum_level_id', levelIds);
+
+        if (studentsError) throw studentsError;
+
+        studentsCountByLevelId = (studentsRows || []).reduce(
+          (acc: Record<string, number>, row: any) => {
+            if (row?.curriculum_level_id) {
+              acc[row.curriculum_level_id] = (acc[row.curriculum_level_id] || 0) + 1;
+            }
+            return acc;
+          },
+          {}
+        );
+      }
+
       const formatted = levelsList.map((lvl: any) => {
         const lvlItems = itemsByLevelId[lvl.id] || [];
         return {
@@ -278,13 +300,14 @@ export default function useCurriculumManagement({
             toSafeText(lvl.title, normalizedLang) ||
             translate('curriculum.levels.untitled', 'مستوى بدون عنوان'),
           items_count: lvlItems.length,
+          students_count: studentsCountByLevelId[lvl.id] || 0,
           items: lvlItems,
         };
       });
 
       setLevels(formatted);
     },
-    [normalizedLang, translate]
+    [academyId, normalizedLang, translate]
   );
 
   const loadAllCurricula = useCallback(
@@ -389,6 +412,24 @@ export default function useCurriculumManagement({
           }
         }
 
+        const halaqasCountByCurriculumId: Record<string, number> = {};
+        if (curriculumIds.length > 0) {
+          const { data: halaqasRows, error: halaqasError } = await supabase
+            .from('halaqas')
+            .select('id, curriculum_id')
+            .eq('academy_id', academyId)
+            .eq('is_archived', false)
+            .in('curriculum_id', curriculumIds);
+
+          if (halaqasError) throw halaqasError;
+
+          (halaqasRows || []).forEach((h: any) => {
+            if (!h?.curriculum_id) return;
+            halaqasCountByCurriculumId[h.curriculum_id] =
+              (halaqasCountByCurriculumId[h.curriculum_id] || 0) + 1;
+          });
+        }
+
         const list = rawList.map((c: any) => ({
           ...c,
           is_active: c.is_active !== false,
@@ -397,6 +438,7 @@ export default function useCurriculumManagement({
           file: c.file_id ? filesById[c.file_id] || null : null,
           levelsCount: levelsCountByCurriculumId[c.id] || 0,
           itemsCount: itemsCountByCurriculumId[c.id] || 0,
+          halaqasCount: halaqasCountByCurriculumId[c.id] || 0,
           displayTitle:
             toSafeText(c.title, normalizedLang) ||
             translate('curriculum.untitled', 'منهج بدون عنوان'),
