@@ -42,6 +42,7 @@ export default function CurriculumQuestionsModal({
   item,
   academyId,
   isRtl = true,
+  onChanged,
 }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
@@ -299,6 +300,7 @@ export default function CurriculumQuestionsModal({
       return;
     }
     setStatusNotice(t('common.deleted', 'تم الحذف بنجاح'));
+    onChanged?.();
   };
 
   const handleSubmit = async (e) => {
@@ -335,6 +337,7 @@ export default function CurriculumQuestionsModal({
           ? t('common.updated', 'تم التحديث بنجاح')
           : t('common.saved', 'تم الحفظ بنجاح')
       );
+      onChanged?.();
     }
   };
 
