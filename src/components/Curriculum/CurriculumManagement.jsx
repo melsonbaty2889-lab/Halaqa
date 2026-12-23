@@ -1029,6 +1029,12 @@ export default function CurriculumManagement({
                               {t('curriculum.card.items', 'عناصر')}
                             </span>
                             {!isReadOnlyGeneralTab && (
+                              <span className="px-2 py-0.5 rounded-lg bg-semantic-surfaceInput text-semantic-textSecondary font-semibold">
+                                {curriculum.halaqasCount ?? 0}{' '}
+                                {t('curriculum.card.halaqas', 'حلقات')}
+                              </span>
+                            )}
+                            {!isReadOnlyGeneralTab && (
                               <span
                                 className={`px-2 py-0.5 rounded-lg font-semibold ${
                                   isInactive
