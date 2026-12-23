@@ -233,7 +233,7 @@ export default function useCurriculumManagement({
       const levelsList = Array.isArray(levelsRows) ? levelsRows : [];
       const levelIds = levelsList.map((l) => l.id);
 
-      let itemsByLevelId: Record<string, any[]> = {};
+      let rawItemsByLevelId: Record<string, any[]> = {};
       if (levelIds.length > 0) {
         const { data: itemsRows, error: itemsError } = await supabase
           .from('curriculum_items')
@@ -258,17 +258,50 @@ export default function useCurriculumManagement({
 
         if (itemsError) throw itemsError;
 
-        itemsByLevelId = (itemsRows || []).reduce((acc: Record<string, any[]>, row: any) => {
+        rawItemsByLevelId = (itemsRows || []).reduce((acc: Record<string, any[]>, row: any) => {
           if (!acc[row.level_id]) acc[row.level_id] = [];
-          acc[row.level_id].push({
-            ...row,
-            displayTitle:
-              toSafeText(row.title, normalizedLang) ||
-              translate('curriculum.items.untitled', 'عنصر بدون عنوان'),
-          });
+          acc[row.level_id].push(row);
           return acc;
         }, {});
       }
+
+      const itemIds = Object.values(rawItemsByLevelId)
+        .flat()
+        .map((it: any) => it?.id)
+        .filter(Boolean);
+
+      let questionsCountByItemId: Record<string, number> = {};
+      if (itemIds.length > 0) {
+        const { data: questionsRows, error: questionsError } = await supabase
+          .from('curriculum_questions')
+          .select('id, curriculum_item_id')
+          .eq('is_active', true)
+          .in('curriculum_item_id', itemIds);
+
+        if (questionsError) throw questionsError;
+
+        questionsCountByItemId = (questionsRows || []).reduce(
+          (acc: Record<string, number>, row: any) => {
+            if (row?.curriculum_item_id) {
+              acc[row.curriculum_item_id] =
+                (acc[row.curriculum_item_id] || 0) + 1;
+            }
+            return acc;
+          },
+          {}
+        );
+      }
+
+      const itemsByLevelId: Record<string, any[]> = {};
+      Object.entries(rawItemsByLevelId).forEach(([lvlId, rows]) => {
+        itemsByLevelId[lvlId] = rows.map((row: any) => ({
+          ...row,
+          questions_count: questionsCountByItemId[row.id] || 0,
+          displayTitle:
+            toSafeText(row.title, normalizedLang) ||
+            translate('curriculum.items.untitled', 'عنصر بدون عنوان'),
+        }));
+      });
 
       let studentsCountByLevelId: Record<string, number> = {};
       if (levelIds.length > 0 && academyId) {
