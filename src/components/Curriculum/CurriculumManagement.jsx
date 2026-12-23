@@ -48,6 +48,7 @@ export default function CurriculumManagement({
       : rtlLanguages.some((lng) => currentLang.startsWith(lng));
 
   const [resolvedStudentId, setResolvedStudentId] = useState(studentIdProp || null);
+  const [selectableStudents, setSelectableStudents] = useState([]);
   const [progressByItemId, setProgressByItemId] = useState({});
 
   useEffect(() => {
@@ -94,6 +95,129 @@ export default function CurriculumManagement({
       cancelled = true;
     };
   }, [academyId, studentIdProp]);
+
+  useEffect(() => {
+    if (isStudentView || !academyId) {
+      setSelectableStudents([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadSelectableStudents() {
+      try {
+        const { data: authData } = await supabase.auth.getUser();
+        const user = authData?.user;
+        if (!user || cancelled) {
+          if (!cancelled) setSelectableStudents([]);
+          return;
+        }
+
+        let userRole = '';
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        if (profile?.role) {
+          userRole = String(profile.role).toLowerCase().trim();
+        }
+
+        let teacherHalaqaIds = [];
+        let isTeacherRecord = false;
+
+        if (userRole === 'teacher') {
+          const emailFilter = user.email ? `,email.eq.${user.email}` : '';
+          const { data: teacherRec } = await supabase
+            .from('teachers')
+            .select('id')
+            .or(`user_id.eq.${user.id}${emailFilter}`)
+            .maybeSingle();
+
+          if (teacherRec?.id) {
+            isTeacherRecord = true;
+            const { data: teacherHalaqas } = await supabase
+              .from('halaqas')
+              .select('id')
+              .eq('teacher_id', teacherRec.id);
+
+            teacherHalaqaIds = (teacherHalaqas || []).map((h) => h.id).filter(Boolean);
+          }
+        }
+
+        if (userRole === 'teacher' && isTeacherRecord && teacherHalaqaIds.length === 0) {
+          if (!cancelled) setSelectableStudents([]);
+          return;
+        }
+
+        let query = supabase
+          .from('students')
+          .select(
+            `
+            id,
+            name,
+            halaqa_id,
+            curriculum_level_id,
+            curriculum_levels (
+              id,
+              title
+            )
+          `
+          )
+          .eq('academy_id', academyId)
+          .eq('is_archived', false);
+
+        if (userRole === 'teacher' && isTeacherRecord) {
+          query = query.in('halaqa_id', teacherHalaqaIds);
+        }
+
+        const { data, error } = await query;
+        if (error) throw error;
+
+        const noLevelLabel = t('curriculum.quizPicker.noLevel', 'بدون مستوى');
+        const mapped = (data || []).map((s) => {
+          const levelObj = Array.isArray(s.curriculum_levels)
+            ? s.curriculum_levels[0]
+            : s.curriculum_levels;
+          const levelTitle = levelObj?.title
+            ? toSafeText(levelObj.title, currentLang)
+            : '';
+          const studentName = toSafeText(s.name, currentLang) || s.id;
+          const levelId = s.curriculum_level_id || levelObj?.id || null;
+
+          return {
+            id: s.id,
+            name: studentName,
+            levelId,
+            levelLabel: levelTitle || noLevelLabel,
+          };
+        });
+
+        if (!cancelled) {
+          setSelectableStudents(mapped);
+        }
+      } catch {
+        if (!cancelled) setSelectableStudents([]);
+      }
+    }
+
+    loadSelectableStudents();
+    return () => {
+      cancelled = true;
+    };
+  }, [isStudentView, academyId, currentLang, t]);
+
+  const sortStudentsForItemLevel = useCallback((list, itemLevelId) => {
+    const safeList = Array.isArray(list) ? list : [];
+    if (!itemLevelId) return safeList;
+    return [...safeList].sort((a, b) => {
+      const aMatch = a.levelId === itemLevelId ? 0 : 1;
+      const bMatch = b.levelId === itemLevelId ? 0 : 1;
+      if (aMatch !== bMatch) return aMatch - bMatch;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'ar');
+    });
+  }, []);
 
   const fetchStudentItemProgress = useCallback(async () => {
     if (!resolvedStudentId) {
