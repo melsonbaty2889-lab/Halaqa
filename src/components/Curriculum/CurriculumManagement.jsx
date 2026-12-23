@@ -36,6 +36,7 @@ export default function CurriculumManagement({
   academyId,
   studentId: studentIdProp = null,
   parentStudentIds = [],
+  students = [],
   isStudentView = false,
   isReadOnly = false,
   isRtl: isRtlProp,
@@ -53,6 +54,12 @@ export default function CurriculumManagement({
   const isEffectiveReadOnly = Boolean(isStudentView || isReadOnly);
   const canManageCurriculum = !isEffectiveReadOnly;
 
+  const normalizedParentStudentIds = useMemo(
+    () => (Array.isArray(parentStudentIds) ? parentStudentIds.filter(Boolean) : []),
+    [parentStudentIds]
+  );
+
+  const [selectedParentChildId, setSelectedParentChildId] = useState('');
   const [resolvedStudentId, setResolvedStudentId] = useState(studentIdProp || null);
   const [selectedPickerStudentId, setSelectedPickerStudentId] = useState('');
   const [selectableStudents, setSelectableStudents] = useState([]);
@@ -62,16 +69,43 @@ export default function CurriculumManagement({
   const [isDetailView, setIsDetailView] = useState(false);
 
   useEffect(() => {
+    if (!isReadOnly) {
+      setSelectedParentChildId('');
+      return;
+    }
+    setSelectedParentChildId((prev) =>
+      prev && normalizedParentStudentIds.includes(prev)
+        ? prev
+        : normalizedParentStudentIds[0] || ''
+    );
+  }, [isReadOnly, normalizedParentStudentIds]);
+
+  const parentChildOptions = useMemo(() => {
+    if (!isReadOnly || normalizedParentStudentIds.length <= 1) return [];
+    const studentsById = new Map(
+      (Array.isArray(students) ? students : [])
+        .filter((s) => s && s.id)
+        .map((s) => [s.id, s])
+    );
+
+    return normalizedParentStudentIds.map((childId) => {
+      const st = studentsById.get(childId);
+      const label =
+        (st?.name ? toSafeText(st.name, currentLang) : '') ||
+        st?.student_code ||
+        childId;
+      return { value: childId, label };
+    });
+  }, [isReadOnly, normalizedParentStudentIds, students, currentLang]);
+
+  useEffect(() => {
     if (studentIdProp) {
       setResolvedStudentId(studentIdProp);
       return;
     }
 
     if (isReadOnly) {
-      const firstChildId = Array.isArray(parentStudentIds)
-        ? parentStudentIds.find(Boolean) || null
-        : null;
-      setResolvedStudentId(firstChildId);
+      setResolvedStudentId(selectedParentChildId || normalizedParentStudentIds[0] || null);
       return;
     }
 
@@ -117,7 +151,15 @@ export default function CurriculumManagement({
     return () => {
       cancelled = true;
     };
-  }, [academyId, studentIdProp, parentStudentIds, isReadOnly, isStudentView, selectedPickerStudentId]);
+  }, [
+    academyId,
+    studentIdProp,
+    selectedParentChildId,
+    normalizedParentStudentIds,
+    isReadOnly,
+    isStudentView,
+    selectedPickerStudentId,
+  ]);
 
   useEffect(() => {
     if (isEffectiveReadOnly || !academyId) {
@@ -776,6 +818,24 @@ export default function CurriculumManagement({
         t={t}
       >
         <div className="space-y-4 w-full max-w-full overflow-x-clip">
+          {isReadOnly && parentChildOptions.length > 1 && (
+            <div className="p-3 rounded-2xl bg-semantic-surfaceCard border border-semantic-borderCard flex flex-col sm:flex-row sm:items-center gap-2">
+              <span className="text-xs font-bold text-semantic-textSecondary shrink-0">
+                {t('curriculum.parent.child', 'الطفل')}
+              </span>
+              <div className="flex-1 min-w-0 sm:max-w-xs">
+                <Select
+                  value={selectedParentChildId}
+                  onChange={(val) => setSelectedParentChildId(val || '')}
+                  options={parentChildOptions}
+                  searchable={false}
+                  dir={isRtl ? 'rtl' : 'ltr'}
+                  t={t}
+                />
+              </div>
+            </div>
+          )}
+
           {showStudentPicker && (
             <div className="p-3 rounded-2xl bg-semantic-surfaceCard border border-semantic-borderCard space-y-1.5">
               <div className="flex flex-col sm:flex-row sm:items-center gap-2">
@@ -1184,6 +1244,7 @@ export default function CurriculumManagement({
           item={questionsTarget?.item || null}
           academyId={academyId}
           isRtl={isRtl}
+          onChanged={() => loadAllCurricula(selectedCurriculumId, { silent: true })}
         />
       )}
 
