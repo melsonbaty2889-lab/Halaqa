@@ -323,6 +323,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
   const [halaqas, setHalaqas] = useState([]);
   const [completedExamsCount, setCompletedExamsCount] = useState(0);
   const [loadingData, setLoadingData] = useState(true);
+  const [parentRecordId, setParentRecordId] = useState(null);
 
   const [currency, setCurrency] = useState(academy?.currency || (isPlatformAdmin ? "EGP" : "USD"));
   const [timezone, setTimezone] = useState(academy?.timezone || (isPlatformAdmin ? "Africa/Cairo" : "UTC"));
@@ -441,6 +442,24 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
       setLoadingData(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (normalizedRole !== ROLES.PARENT || !academyId || !session?.user?.id) {
+      setParentRecordId(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from('parents')
+        .select('id')
+        .eq('profile_id', session.user.id)
+        .eq('academy_id', academyId)
+        .maybeSingle();
+      if (!cancelled) setParentRecordId(data?.id || null);
+    })();
+    return () => { cancelled = true; };
+  }, [normalizedRole, academyId, session?.user?.id]);
 
   useEffect(() => {
     if (academy) {
@@ -822,12 +841,13 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
       case 'curricula-islamic-studies':
       case 'curricula_islamic_studies': {
         const isParentRole = normalizedRole === ROLES.PARENT;
-        const parentStudentIds = isParentRole && Array.isArray(students)
-          ? students
-              .filter((s) => s && s.parent_id === session?.user?.id)
-              .map((s) => s.id)
-              .filter(Boolean)
-          : [];
+        const parentStudentIds =
+          isParentRole && parentRecordId && Array.isArray(students)
+            ? students
+                .filter((s) => s && s.parent_id === parentRecordId)
+                .map((s) => s.id)
+                .filter(Boolean)
+            : [];
 
         return isTeacher || isStudentRole || isParentRole ? (
           <Curriculum
