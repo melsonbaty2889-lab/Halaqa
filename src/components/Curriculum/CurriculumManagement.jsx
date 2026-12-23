@@ -29,6 +29,7 @@ import {
   FilterX,
   ChevronLeft,
   ChevronRight,
+  GraduationCap,
 } from 'lucide-react';
 
 export default function CurriculumManagement({
@@ -48,12 +49,20 @@ export default function CurriculumManagement({
       : rtlLanguages.some((lng) => currentLang.startsWith(lng));
 
   const [resolvedStudentId, setResolvedStudentId] = useState(studentIdProp || null);
+  const [selectedPickerStudentId, setSelectedPickerStudentId] = useState('');
   const [selectableStudents, setSelectableStudents] = useState([]);
   const [progressByItemId, setProgressByItemId] = useState({});
+  const [missingStudentWarning, setMissingStudentWarning] = useState('');
+  const [levelMismatchQuiz, setLevelMismatchQuiz] = useState(null);
 
   useEffect(() => {
     if (studentIdProp) {
       setResolvedStudentId(studentIdProp);
+      return;
+    }
+
+    if (!isStudentView) {
+      setResolvedStudentId(selectedPickerStudentId || null);
       return;
     }
 
@@ -94,11 +103,12 @@ export default function CurriculumManagement({
     return () => {
       cancelled = true;
     };
-  }, [academyId, studentIdProp]);
+  }, [academyId, studentIdProp, isStudentView, selectedPickerStudentId]);
 
   useEffect(() => {
     if (isStudentView || !academyId) {
       setSelectableStudents([]);
+      setSelectedPickerStudentId('');
       return;
     }
 
@@ -196,6 +206,9 @@ export default function CurriculumManagement({
 
         if (!cancelled) {
           setSelectableStudents(mapped);
+          setSelectedPickerStudentId((prev) =>
+            prev && mapped.some((m) => m.id === prev) ? prev : ''
+          );
         }
       } catch {
         if (!cancelled) setSelectableStudents([]);
@@ -324,6 +337,53 @@ export default function CurriculumManagement({
   useEffect(() => {
     clearFeedback();
   }, [activeTab, statusFilter, categoryFilter, clearFeedback]);
+
+  const activeQuizItemLevelId = quizTarget?.item?.level_id || quizTarget?.level?.id || null;
+
+  const studentPickerOptions = useMemo(() => {
+    const sorted = sortStudentsForItemLevel(selectableStudents, activeQuizItemLevelId);
+    return sorted.map((s) => ({
+      value: s.id,
+      label: `${s.name} - ${s.levelLabel}`,
+    }));
+  }, [selectableStudents, activeQuizItemLevelId, sortStudentsForItemLevel]);
+
+  const handleTakeQuizRequest = useCallback(
+    (item, level) => {
+      if (isStudentView) {
+        setQuizTarget({ item, level });
+        return;
+      }
+
+      if (!selectedPickerStudentId) {
+        setMissingStudentWarning(
+          t(
+            'curriculum.quizPicker.selectStudentFirst',
+            'اختر الطالب الأول قبل ما تبدأ الاختبار.'
+          )
+        );
+        return;
+      }
+
+      setMissingStudentWarning('');
+      const pickedStudent = selectableStudents.find(
+        (s) => s.id === selectedPickerStudentId
+      );
+      const itemLevelId = item?.level_id || level?.id || null;
+
+      if (
+        pickedStudent &&
+        itemLevelId &&
+        pickedStudent.levelId !== itemLevelId
+      ) {
+        setLevelMismatchQuiz({ item, level });
+        return;
+      }
+
+      setQuizTarget({ item, level });
+    },
+    [isStudentView, selectedPickerStudentId, selectableStudents, t]
+  );
 
   const tabCounts = useMemo(() => {
     const safeList = Array.isArray(curricula) ? curricula.filter(Boolean) : [];
@@ -609,6 +669,7 @@ export default function CurriculumManagement({
     Boolean(activeCurriculum) &&
     filteredCurricula.some((c) => c.id === activeCurriculum.id);
   const isReadOnlyGeneralTab = activeTab === 'general';
+  const showStudentPicker = !isStudentView && selectableStudents.length > 0;
 
   const statCards = [
     {
@@ -723,6 +784,36 @@ export default function CurriculumManagement({
         t={t}
       >
         <div className="space-y-4 w-full max-w-full overflow-x-clip">
+          {showStudentPicker && (
+            <div className="p-3 rounded-2xl bg-semantic-surfaceCard border border-semantic-borderCard space-y-1.5">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-semantic-textSecondary shrink-0">
+                  <GraduationCap className="w-4 h-4 text-semantic-actionPrimary" />
+                  <span>{t('curriculum.quizPicker.label', 'الطالب للاختبار')}</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <Select
+                    value={selectedPickerStudentId}
+                    onChange={(val) => {
+                      setSelectedPickerStudentId(val || '');
+                      setMissingStudentWarning('');
+                    }}
+                    options={studentPickerOptions}
+                    placeholder={t('curriculum.quizPicker.placeholder', 'اختر طالباً...')}
+                    searchable
+                    dir={isRtl ? 'rtl' : 'ltr'}
+                    t={t}
+                  />
+                </div>
+              </div>
+              {missingStudentWarning && (
+                <p className="text-xs font-semibold text-semantic-danger m-0">
+                  {missingStudentWarning}
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-1.5 w-full bg-semantic-surfaceInput/60 p-1.5 rounded-2xl border border-semantic-borderCard">
             <button
               type="button"
@@ -993,11 +1084,7 @@ export default function CurriculumManagement({
                           ? undefined
                           : (item, level) => setQuestionsTarget({ item, level })
                       }
-                      onTakeQuiz={
-                        isReadOnlyGeneralTab
-                          ? undefined
-                          : (item, level) => setQuizTarget({ item, level })
-                      }
+                      onTakeQuiz={isReadOnlyGeneralTab ? undefined : handleTakeQuizRequest}
                       dir={isRtl ? 'rtl' : 'ltr'}
                     />
                   </div>
@@ -1006,6 +1093,29 @@ export default function CurriculumManagement({
           )}
         </div>
       </PageLayout>
+
+      <ConfirmModal
+        isOpen={Boolean(levelMismatchQuiz?.item?.id)}
+        onClose={() => setLevelMismatchQuiz(null)}
+        onConfirm={() => {
+          const pending = levelMismatchQuiz;
+          setLevelMismatchQuiz(null);
+          if (pending) {
+            setQuizTarget(pending);
+          }
+        }}
+        variant="warning"
+        title={t('curriculum.quizPicker.levelMismatchTitle', 'تنبيه مستوى الاختبار')}
+        message={t(
+          'curriculum.quizPicker.levelMismatchMessage',
+          'الطالب في مستوى مختلف عن مستوى العنصر. تبدأ الاختبار برضه؟'
+        )}
+        confirmText={t('curriculum.quizPicker.startQuiz', 'بدء')}
+        cancelText={t('curriculum.quizPicker.back', 'رجوع')}
+        t={t}
+        lang={currentLang}
+        isArabic={isRtl}
+      />
 
       <DocumentPreviewModal
         previewDoc={previewDoc}
