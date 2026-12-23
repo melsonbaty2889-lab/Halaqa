@@ -630,6 +630,7 @@
       "passingScore": "درجة النجاح (%)",
       "passingScoreLabel": "درجة النجاح",
       "studentEmptyItems": "لا توجد عناصر مضافة في هذا المستوى بعد.",
+      "studentsCount": "الطلاب",
       "toggleItems": "عرض عناصر المستوى",
       "untitled": "مستوى بدون عنوان"
     },
