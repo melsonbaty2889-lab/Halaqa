@@ -481,7 +481,8 @@ export default function CurriculumStructure({
                                         className="whitespace-nowrap"
                                         style={ITEM_ICON_BTN_STYLE}
                                       >
-                                        {t('curriculum.questions.manageBtn', 'الأسئلة')}
+                                        {t('curriculum.questions.manageBtn', 'الأسئلة')} (
+                                        {item.questions_count ?? 0})
                                       </Btn>
                                     )}
 
