@@ -125,7 +125,7 @@ export default function useCurriculumQuestions({
   const fetchQuestionCorrectAnswer = useCallback(async (questionId) => {
     if (!questionId) return { ok: false, answer: '', reason: 'missing_id' };
     try {
-      const { data, error: ansErr } = await supabase.rpc('get_question_correct_test', {
+      const { data, error: ansErr } = await supabase.rpc('get_question_correct_answer', {
         p_question_id: questionId,
       });
       if (ansErr) return { ok: false, answer: '', reason: ansErr.message || 'rpc_failed' };
