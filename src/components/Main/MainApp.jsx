@@ -820,12 +820,22 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
       case 'curriculum':
       case 'curricula':
       case 'curricula-islamic-studies':
-      case 'curricula_islamic_studies':
-        return isTeacher || isStudentRole ? (
+      case 'curricula_islamic_studies': {
+        const isParentRole = normalizedRole === ROLES.PARENT;
+        const parentStudentIds = isParentRole && Array.isArray(students)
+          ? students
+              .filter((s) => s && s.parent_id === session?.user?.id)
+              .map((s) => s.id)
+              .filter(Boolean)
+          : [];
+
+        return isTeacher || isStudentRole || isParentRole ? (
           <Curriculum
             academyId={academyId}
-            studentId={currentStudentId}
+            studentId={isStudentRole ? currentStudentId : null}
+            parentStudentIds={parentStudentIds}
             isStudentView={isStudentRole}
+            isReadOnly={isParentRole}
             students={students}
             halaqas={halaqas}
             isRtl={isRtl}
@@ -840,6 +850,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             countryCode={countryCode}
           />
         );
+      }
       case 'certificates':
         return isTeacher || isStudentRole ? (
           <CertificatesPage />
