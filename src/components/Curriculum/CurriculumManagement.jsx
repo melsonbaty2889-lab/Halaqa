@@ -1020,6 +1020,14 @@ export default function CurriculumManagement({
                             <span className="px-2 py-0.5 rounded-lg bg-semantic-surfaceInput text-semantic-textSecondary font-semibold">
                               {categoryLabel}
                             </span>
+                            <span className="px-2 py-0.5 rounded-lg bg-semantic-surfaceInput text-semantic-textSecondary font-semibold">
+                              {curriculum.levelsCount ?? 0}{' '}
+                              {t('curriculum.card.levels', 'مستويات')}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-lg bg-semantic-surfaceInput text-semantic-textSecondary font-semibold">
+                              {curriculum.itemsCount ?? 0}{' '}
+                              {t('curriculum.card.items', 'عناصر')}
+                            </span>
                             {!isReadOnlyGeneralTab && (
                               <span
                                 className={`px-2 py-0.5 rounded-lg font-semibold ${
