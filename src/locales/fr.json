@@ -711,7 +711,14 @@
       "title": "اختبار وأسئلة العنصر"
     },
     "quizPicker": {
-      "noLevel": "بدون مستوى"
+      "back": "رجوع",
+      "label": "الطالب للاختبار",
+      "levelMismatchMessage": "الطالب في مستوى مختلف عن مستوى العنصر. تبدأ الاختبار برضه؟",
+      "levelMismatchTitle": "تنبيه مستوى الاختبار",
+      "noLevel": "بدون مستوى",
+      "placeholder": "اختر طالباً...",
+      "selectStudentFirst": "اختر الطالب الأول قبل ما تبدأ الاختبار.",
+      "startQuiz": "بدء"
     },
     "readOnlyBadge": "للمطالعة فقط",
     "referenceUnit": "مرجع",
