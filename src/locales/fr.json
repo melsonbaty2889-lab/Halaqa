@@ -710,6 +710,9 @@
       "submitFailed": "تعذر حفظ الإجابات حالياً، يرجى المحاولة مرة أخرى.",
       "title": "اختبار وأسئلة العنصر"
     },
+    "quizPicker": {
+      "noLevel": "بدون مستوى"
+    },
     "readOnlyBadge": "للمطالعة فقط",
     "referenceUnit": "مرجع",
     "scopes": {
