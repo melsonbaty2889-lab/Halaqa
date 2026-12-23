@@ -308,7 +308,6 @@ export default function CurriculumManagement({
 
   const [activeTab, setActiveTab] = useState('curricula');
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [previewDoc, setPreviewDoc] = useState(null);
   const [questionsTarget, setQuestionsTarget] = useState(null);
@@ -351,7 +350,7 @@ export default function CurriculumManagement({
   useEffect(() => {
     clearFeedback();
     setIsDetailView(false);
-  }, [activeTab, statusFilter, categoryFilter, clearFeedback]);
+  }, [activeTab, categoryFilter, clearFeedback]);
 
   const activeQuizItemLevelId = quizTarget?.item?.level_id || quizTarget?.level?.id || null;
 
@@ -431,20 +430,12 @@ export default function CurriculumManagement({
         const q = (searchQuery || '').toString().toLowerCase().trim();
         const titleStr = (c.displayTitle || '').toString().toLowerCase();
         const matchesSearch = !q || titleStr.includes(q);
-
-        let matchesStatus = true;
-        if (activeTab === 'curricula') {
-          if (statusFilter === 'files') matchesStatus = c.source_type === 'file';
-          if (statusFilter === 'active') matchesStatus = c.is_active !== false;
-          if (statusFilter === 'inactive') matchesStatus = c.is_active === false;
-        }
-
         const matchesCategory =
           categoryFilter === 'all' || (c.category || 'quran') === categoryFilter;
 
-        return matchesSearch && matchesStatus && matchesCategory;
+        return matchesSearch && matchesCategory;
       }),
-    [tabScopedCurricula, activeTab, searchQuery, statusFilter, categoryFilter]
+    [tabScopedCurricula, searchQuery, categoryFilter]
   );
 
   const categoryOptions = useMemo(
@@ -456,13 +447,10 @@ export default function CurriculumManagement({
   );
 
   const hasActiveFilters =
-    Boolean((searchQuery || '').trim()) ||
-    (activeTab === 'curricula' && statusFilter !== 'all') ||
-    categoryFilter !== 'all';
+    Boolean((searchQuery || '').trim()) || categoryFilter !== 'all';
 
   const resetFilters = useCallback(() => {
     setSearchQuery('');
-    setStatusFilter('all');
     setCategoryFilter('all');
     setIsDetailView(false);
   }, []);
@@ -501,12 +489,12 @@ export default function CurriculumManagement({
       mode: 'create',
       title: '',
       category: categoryFilter !== 'all' ? categoryFilter : 'quran',
-      sourceType: statusFilter === 'files' ? 'file' : 'structured',
+      sourceType: 'structured',
       curriculumScope: activeTab === 'general' ? 'academy_general' : 'academy_private',
       existingFileName: '',
       file: null,
     });
-  }, [canManageCurriculum, categoryFilter, statusFilter, activeTab]);
+  }, [canManageCurriculum, categoryFilter, activeTab]);
 
   const openRenameCurriculumModal = useCallback(
     (curriculum) => {
@@ -670,17 +658,11 @@ export default function CurriculumManagement({
     if ((searchQuery || '').trim() !== '') {
       return t('curriculum.noSearchResults', 'لم يتم العثور على عناصر تطابق البحث.');
     }
+    if (categoryFilter !== 'all') {
+      return t('curriculum.noCategoryResults', 'لا توجد عناصر تطابق التصنيف المحدد.');
+    }
     if (activeTab === 'general') {
       return t('curriculum.noGeneralCurricula', 'لا توجد مصادر عامة للمطالعة حالياً.');
-    }
-    if (statusFilter === 'files') {
-      return t('curriculum.noFileCurricula', 'لا توجد مناهج مرفقة كملفات.');
-    }
-    if (statusFilter === 'active') {
-      return t('curriculum.noActiveCurricula', 'لا توجد مناهج نشطة حالياً.');
-    }
-    if (statusFilter === 'inactive') {
-      return t('curriculum.noInactiveCurricula', 'لا توجد مناهج متوقفة حالياً.');
     }
     return t('curriculum.picker.empty', 'لا توجد مناهج مضافة بعد.');
   };
@@ -703,7 +685,6 @@ export default function CurriculumManagement({
       key: 'all',
       label: t('curriculum.stats.totalCurricula', 'إجمالي المناهج'),
       value: stats.total,
-      activeClass: 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary',
       barClass: 'bg-semantic-actionPrimary',
       valueClass: 'text-semantic-textPrimary',
     },
@@ -711,7 +692,6 @@ export default function CurriculumManagement({
       key: 'files',
       label: t('curriculum.stats.fileBooks', 'ملفات وكتب'),
       value: stats.files,
-      activeClass: 'border-semantic-success ring-1 ring-semantic-success',
       barClass: 'bg-semantic-success',
       valueClass: 'text-semantic-success',
     },
@@ -719,7 +699,6 @@ export default function CurriculumManagement({
       key: 'active',
       label: t('curriculum.stats.active', 'المناهج النشطة'),
       value: stats.active,
-      activeClass: 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary',
       barClass: 'bg-semantic-actionPrimary',
       valueClass: 'text-semantic-textPrimary',
     },
@@ -727,7 +706,6 @@ export default function CurriculumManagement({
       key: 'inactive',
       label: t('curriculum.stats.inactive', 'المتوقفة'),
       value: stats.inactive,
-      activeClass: 'border-semantic-warning ring-1 ring-semantic-warning',
       barClass: 'bg-semantic-warning',
       valueClass: 'text-semantic-warning',
     },
@@ -764,17 +742,10 @@ export default function CurriculumManagement({
               {statCards.map((card) => (
                 <div
                   key={card.key}
-                  onClick={() => setStatusFilter(card.key)}
-                  className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all min-w-0 ${
-                    statusFilter === card.key
-                      ? card.activeClass
-                      : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
-                  }`}
+                  className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm min-w-0"
                 >
                   <div
-                    className={`absolute top-0 start-0 end-0 h-1 transition-colors ${
-                      statusFilter === card.key ? card.barClass : 'bg-transparent'
-                    }`}
+                    className={`absolute top-0 start-0 end-0 h-1 ${card.barClass}`}
                   />
                   <p className="text-[10px] sm:text-xs text-semantic-textSecondary font-medium truncate">
                     {card.label}
@@ -790,17 +761,6 @@ export default function CurriculumManagement({
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder={t('curriculum.searchPlaceholder', 'ابحث باسم المنهج أو الملف...')}
-        filtersChildren={
-          <div className="relative z-30 min-w-0">
-            <Select
-              value={categoryFilter}
-              onChange={(val) => setCategoryFilter(val || 'all')}
-              options={categoryOptions}
-              placeholder={t('curriculum.categories.all', 'جميع التصنيفات')}
-              searchable={false}
-            />
-          </div>
-        }
         totalCount={stats.total}
         filteredCount={filteredCurricula.length}
         hasActiveFilters={hasActiveFilters}
@@ -879,6 +839,23 @@ export default function CurriculumManagement({
               </span>
             </button>
           </div>
+
+          {!showDetailsScreen && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <span className="text-xs font-bold text-semantic-textSecondary">
+                {t('curriculum.categoryFilterLabel', 'التصنيف')}
+              </span>
+              <div className="relative z-30 w-full sm:w-56 min-w-0">
+                <Select
+                  value={categoryFilter}
+                  onChange={(val) => setCategoryFilter(val || 'all')}
+                  options={categoryOptions}
+                  placeholder={t('curriculum.categories.all', 'جميع التصنيفات')}
+                  searchable={false}
+                />
+              </div>
+            </div>
+          )}
 
           {isReadOnlyGeneralTab && (
             <div className="px-3.5 py-2.5 rounded-xl bg-semantic-surfaceInput/60 border border-semantic-borderCard text-[11px] sm:text-xs text-semantic-textSecondary flex items-center gap-2">
