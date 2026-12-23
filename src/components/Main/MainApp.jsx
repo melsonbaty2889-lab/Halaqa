@@ -448,17 +448,51 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
       setParentRecordId(null);
       return;
     }
+
     let cancelled = false;
+
     (async () => {
-      const { data } = await supabase
-        .from('parents')
-        .select('id')
-        .eq('profile_id', session.user.id)
-        .eq('academy_id', academyId)
-        .maybeSingle();
-      if (!cancelled) setParentRecordId(data?.id || null);
+      try {
+        const { data, error } = await supabase
+          .from('parents')
+          .select('id')
+          .eq('profile_id', session.user.id)
+          .eq('academy_id', academyId)
+          .maybeSingle();
+
+        if (cancelled) return;
+        if (error) {
+          console.error('Error fetching parent record:', error);
+        }
+
+        if (data?.id) {
+          setParentRecordId(data.id);
+          return;
+        }
+
+        const { data: linkedId, error: rpcError } = await supabase.rpc(
+          'claim_parent_record'
+        );
+
+        if (cancelled) return;
+        if (rpcError) {
+          console.error('Error claiming parent record:', rpcError);
+          setParentRecordId(null);
+          return;
+        }
+
+        setParentRecordId(linkedId || null);
+      } catch (err) {
+        if (!cancelled) {
+          console.error('Unexpected error resolving parent record:', err);
+          setParentRecordId(null);
+        }
+      }
     })();
-    return () => { cancelled = true; };
+
+    return () => {
+      cancelled = true;
+    };
   }, [normalizedRole, academyId, session?.user?.id]);
 
   useEffect(() => {
