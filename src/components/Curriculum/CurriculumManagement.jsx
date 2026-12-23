@@ -59,6 +59,7 @@ export default function CurriculumManagement({
   const [progressByItemId, setProgressByItemId] = useState({});
   const [missingStudentWarning, setMissingStudentWarning] = useState('');
   const [levelMismatchQuiz, setLevelMismatchQuiz] = useState(null);
+  const [isDetailView, setIsDetailView] = useState(false);
 
   useEffect(() => {
     if (studentIdProp) {
@@ -349,6 +350,7 @@ export default function CurriculumManagement({
 
   useEffect(() => {
     clearFeedback();
+    setIsDetailView(false);
   }, [activeTab, statusFilter, categoryFilter, clearFeedback]);
 
   const activeQuizItemLevelId = quizTarget?.item?.level_id || quizTarget?.level?.id || null;
@@ -462,6 +464,7 @@ export default function CurriculumManagement({
     setSearchQuery('');
     setStatusFilter('all');
     setCategoryFilter('all');
+    setIsDetailView(false);
   }, []);
 
   const handleOpenCurriculumFile = useCallback(
@@ -484,7 +487,9 @@ export default function CurriculumManagement({
       await selectCurriculum(curriculum.id);
       if (wasAlreadySelected && curriculum.source_type === 'file' && curriculum.file) {
         await handleOpenCurriculumFile(curriculum);
+        return;
       }
+      setIsDetailView(true);
     },
     [selectedCurriculumId, selectCurriculum, handleOpenCurriculumFile]
   );
@@ -554,6 +559,7 @@ export default function CurriculumManagement({
     const ok = await deleteCurriculum(target);
     if (ok) {
       setCurriculumToDelete(null);
+      setIsDetailView(false);
     }
   }, [canManageCurriculum, curriculumToDelete, activeCurriculum, saving, deleteCurriculum]);
 
@@ -686,6 +692,11 @@ export default function CurriculumManagement({
   const isReadOnlyGeneralTab = activeTab === 'general';
   const showStudentPicker = !isEffectiveReadOnly && selectableStudents.length > 0;
   const structureReadOnly = isEffectiveReadOnly || isReadOnlyGeneralTab;
+  const showDetailsScreen =
+    isDetailView &&
+    selectedMatchesFilter &&
+    activeCurriculum &&
+    (activeCurriculum.source_type !== 'file' || levels.length > 0);
 
   const statCards = [
     {
@@ -935,170 +946,193 @@ export default function CurriculumManagement({
                 )}
               </div>
             </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full min-w-0 items-stretch relative z-0">
-                {filteredCurricula.map((curriculum) => {
-                  const isSelected = curriculum.id === selectedCurriculumId;
-                  const isInactive = curriculum.is_active === false;
-                  const isFile = curriculum.source_type === 'file';
-                  const categoryLabel = t(
-                    `curriculum.categories.${curriculum.category || 'quran'}`,
-                    curriculum.category || 'quran'
-                  );
+          ) : showDetailsScreen ? (
+            <div className="space-y-4 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-semantic-surfaceCard border border-semantic-borderCard">
+                <div className="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsDetailView(false)}
+                    className={`${UI.btnSecondary} px-3 py-1.5 text-xs inline-flex items-center gap-1.5 shrink-0`}
+                  >
+                    <ArrowIcon className="w-4 h-4 shrink-0" />
+                    <span>{t('curriculum.backToList', 'العودة إلى المناهج')}</span>
+                  </button>
+                  <h3 className="font-extrabold text-sm sm:text-base text-semantic-textPrimary truncate m-0">
+                    {activeCurriculum.displayTitle}
+                  </h3>
+                </div>
 
-                  return (
-                    <div
-                      key={curriculum.id}
-                      onClick={() => handleSelectCurriculumCard(curriculum)}
-                      className={`h-full min-w-0 overflow-hidden border rounded-2xl p-3 sm:p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                        isSelected
-                          ? 'bg-semantic-surfaceCard border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary shadow-md'
-                          : isInactive
-                          ? 'bg-semantic-surfaceInput/30 border-semantic-borderCard/50 opacity-75 hover:opacity-100'
-                          : 'bg-semantic-surfaceCard border-semantic-borderCard hover:border-semantic-actionPrimary/50 shadow-sm'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2 min-w-0">
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <div className="w-9 h-9 rounded-xl bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary flex items-center justify-center shrink-0">
-                            {isFile ? (
-                              <FileText className="w-4 h-4" />
-                            ) : (
-                              <Layers className="w-4 h-4" />
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <h3 className="font-extrabold text-sm sm:text-base text-semantic-textPrimary truncate m-0">
-                              {curriculum.displayTitle}
-                            </h3>
-                            <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
-                              <span className="px-2 py-0.5 rounded-lg bg-semantic-surfaceInput text-semantic-textSecondary font-semibold">
-                                {categoryLabel}
-                              </span>
-                              {!isReadOnlyGeneralTab && (
-                                <span
-                                  className={`px-2 py-0.5 rounded-lg font-semibold ${
-                                    isInactive
-                                      ? 'bg-semantic-warning/15 text-semantic-warning'
-                                      : 'bg-semantic-success/15 text-semantic-success'
-                                  }`}
-                                >
-                                  {isInactive
-                                    ? t('curriculum.inactiveBadge', 'متوقف')
-                                    : t('curriculum.activeBadge', 'نشط')}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <ArrowIcon
-                          className={`w-4 h-4 shrink-0 mt-1 transition-colors ${
-                            isSelected
-                              ? 'text-semantic-actionPrimary'
-                              : 'text-semantic-textSecondary'
-                          }`}
-                        />
-                      </div>
-
-                      {isSelected && isFile && curriculum.file && (
-                        <div
-                          className="flex items-center justify-end border-t border-semantic-borderInput/40 pt-2.5"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleOpenCurriculumFile(curriculum)}
-                            disabled={openingFile}
-                            className={`${UI.btnPrimary} w-auto px-3.5 py-1.5 text-xs whitespace-nowrap`}
-                          >
-                            {openingFile
-                              ? t('curriculum.file.opening', 'جاري التحضير...')
-                              : t('curriculum.file.browse', 'تصفح المنهج')}
-                          </button>
-                        </div>
-                      )}
-
-                      {canManageCurriculum && !isReadOnlyGeneralTab && (
-                        <div
-                          className="grid grid-cols-3 gap-1 w-full min-w-0 border-t border-semantic-borderInput/40 pt-2.5"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => openRenameCurriculumModal(curriculum)}
-                            disabled={saving}
-                            className={`${UI.btnSecondary} px-1 py-1.5 text-[11px] inline-flex items-center justify-center gap-1 min-w-0`}
-                          >
-                            <Pencil className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate">
-                              {t('curriculum.picker.renameShort', 'تعديل')}
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleToggleActiveCurriculum(curriculum)}
-                            disabled={saving}
-                            className={`${UI.btnSecondary} px-1 py-1.5 text-[11px] inline-flex items-center justify-center gap-1 min-w-0`}
-                          >
-                            <Power className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate">
-                              {isInactive
-                                ? t('curriculum.picker.activate', 'تفعيل')
-                                : t('curriculum.picker.deactivate', 'إيقاف')}
-                            </span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setCurriculumToDelete(curriculum)}
-                            disabled={saving}
-                            className="px-1 py-1.5 rounded-xl border border-semantic-danger/30 bg-semantic-dangerBg text-semantic-danger hover:opacity-90 text-[11px] font-bold inline-flex items-center justify-center gap-1 min-w-0 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                            <span className="truncate">{t('common.delete', 'حذف')}</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                {activeCurriculum.source_type === 'file' && activeCurriculum.file && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCurriculumFile(activeCurriculum)}
+                    disabled={openingFile}
+                    className={`${UI.btnPrimary} w-auto px-3.5 py-1.5 text-xs whitespace-nowrap`}
+                  >
+                    {openingFile
+                      ? t('curriculum.file.opening', 'جاري التحضير...')
+                      : t('curriculum.file.browse', 'تصفح المنهج')}
+                  </button>
+                )}
               </div>
 
-              {selectedMatchesFilter &&
-                activeCurriculum &&
-                (activeCurriculum.source_type !== 'file' || levels.length > 0) && (
-                  <div className="space-y-4 pt-1 min-w-0">
-                    <CurriculumStructure
-                      levels={levels}
-                      progressByItemId={isReadOnlyGeneralTab ? {} : progressByItemId}
-                      isStudentView={structureReadOnly}
-                      onAddLevel={structureReadOnly ? undefined : openAddLevelModal}
-                      onRenameLevel={structureReadOnly ? undefined : openRenameLevelModal}
-                      onDeleteLevel={structureReadOnly ? undefined : deleteLevel}
-                      onReorderLevel={structureReadOnly ? undefined : reorderLevel}
-                      onAddItem={structureReadOnly ? undefined : openAddItemModal}
-                      onEditItem={structureReadOnly ? undefined : openEditItemModal}
-                      onDeleteItem={structureReadOnly ? undefined : deleteItem}
-                      onReorderItem={structureReadOnly ? undefined : reorderItem}
-                      onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
-                      onManageQuestions={
-                        structureReadOnly
-                          ? undefined
-                          : (item, level) => setQuestionsTarget({ item, level })
-                      }
-                      onTakeQuiz={
-                        isReadOnlyGeneralTab || isReadOnly
-                          ? undefined
-                          : handleTakeQuizRequest
-                      }
-                      dir={isRtl ? 'rtl' : 'ltr'}
-                    />
+              <CurriculumStructure
+                levels={levels}
+                progressByItemId={isReadOnlyGeneralTab ? {} : progressByItemId}
+                isStudentView={structureReadOnly}
+                onAddLevel={structureReadOnly ? undefined : openAddLevelModal}
+                onRenameLevel={structureReadOnly ? undefined : openRenameLevelModal}
+                onDeleteLevel={structureReadOnly ? undefined : deleteLevel}
+                onReorderLevel={structureReadOnly ? undefined : reorderLevel}
+                onAddItem={structureReadOnly ? undefined : openAddItemModal}
+                onEditItem={structureReadOnly ? undefined : openEditItemModal}
+                onDeleteItem={structureReadOnly ? undefined : deleteItem}
+                onReorderItem={structureReadOnly ? undefined : reorderItem}
+                onSelectItem={(item, level) => setSelectedItemInfo({ item, level })}
+                onManageQuestions={
+                  structureReadOnly
+                    ? undefined
+                    : (item, level) => setQuestionsTarget({ item, level })
+                }
+                onTakeQuiz={
+                  isReadOnlyGeneralTab || isReadOnly
+                    ? undefined
+                    : handleTakeQuizRequest
+                }
+                dir={isRtl ? 'rtl' : 'ltr'}
+              />
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full min-w-0 items-stretch relative z-0">
+              {filteredCurricula.map((curriculum) => {
+                const isSelected = curriculum.id === selectedCurriculumId;
+                const isInactive = curriculum.is_active === false;
+                const isFile = curriculum.source_type === 'file';
+                const categoryLabel = t(
+                  `curriculum.categories.${curriculum.category || 'quran'}`,
+                  curriculum.category || 'quran'
+                );
+
+                return (
+                  <div
+                    key={curriculum.id}
+                    onClick={() => handleSelectCurriculumCard(curriculum)}
+                    className={`h-full min-w-0 overflow-hidden border rounded-2xl p-3 sm:p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                      isSelected
+                        ? 'bg-semantic-surfaceCard border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary shadow-md'
+                        : isInactive
+                        ? 'bg-semantic-surfaceInput/30 border-semantic-borderCard/50 opacity-75 hover:opacity-100'
+                        : 'bg-semantic-surfaceCard border-semantic-borderCard hover:border-semantic-actionPrimary/50 shadow-sm'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div className="w-9 h-9 rounded-xl bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary flex items-center justify-center shrink-0">
+                          {isFile ? (
+                            <FileText className="w-4 h-4" />
+                          ) : (
+                            <Layers className="w-4 h-4" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-extrabold text-sm sm:text-base text-semantic-textPrimary truncate m-0">
+                            {curriculum.displayTitle}
+                          </h3>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
+                            <span className="px-2 py-0.5 rounded-lg bg-semantic-surfaceInput text-semantic-textSecondary font-semibold">
+                              {categoryLabel}
+                            </span>
+                            {!isReadOnlyGeneralTab && (
+                              <span
+                                className={`px-2 py-0.5 rounded-lg font-semibold ${
+                                  isInactive
+                                    ? 'bg-semantic-warning/15 text-semantic-warning'
+                                    : 'bg-semantic-success/15 text-semantic-success'
+                                }`}
+                              >
+                                {isInactive
+                                  ? t('curriculum.inactiveBadge', 'متوقف')
+                                  : t('curriculum.activeBadge', 'نشط')}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <ArrowIcon
+                        className={`w-4 h-4 shrink-0 mt-1 transition-colors ${
+                          isSelected
+                            ? 'text-semantic-actionPrimary'
+                            : 'text-semantic-textSecondary'
+                        }`}
+                      />
+                    </div>
+
+                    {isSelected && isFile && curriculum.file && (
+                      <div
+                        className="flex items-center justify-end border-t border-semantic-borderInput/40 pt-2.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleOpenCurriculumFile(curriculum)}
+                          disabled={openingFile}
+                          className={`${UI.btnPrimary} w-auto px-3.5 py-1.5 text-xs whitespace-nowrap`}
+                        >
+                          {openingFile
+                            ? t('curriculum.file.opening', 'جاري التحضير...')
+                            : t('curriculum.file.browse', 'تصفح المنهج')}
+                        </button>
+                      </div>
+                    )}
+
+                    {canManageCurriculum && !isReadOnlyGeneralTab && (
+                      <div
+                        className="grid grid-cols-3 gap-1 w-full min-w-0 border-t border-semantic-borderInput/40 pt-2.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openRenameCurriculumModal(curriculum)}
+                          disabled={saving}
+                          className={`${UI.btnSecondary} px-1 py-1.5 text-[11px] inline-flex items-center justify-center gap-1 min-w-0`}
+                        >
+                          <Pencil className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">
+                            {t('curriculum.picker.renameShort', 'تعديل')}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleActiveCurriculum(curriculum)}
+                          disabled={saving}
+                          className={`${UI.btnSecondary} px-1 py-1.5 text-[11px] inline-flex items-center justify-center gap-1 min-w-0`}
+                        >
+                          <Power className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">
+                            {isInactive
+                              ? t('curriculum.picker.activate', 'تفعيل')
+                              : t('curriculum.picker.deactivate', 'إيقاف')}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setCurriculumToDelete(curriculum)}
+                          disabled={saving}
+                          className="px-1 py-1.5 rounded-xl border border-semantic-danger/30 bg-semantic-dangerBg text-semantic-danger hover:opacity-90 text-[11px] font-bold inline-flex items-center justify-center gap-1 min-w-0 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">{t('common.delete', 'حذف')}</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
-                )}
-            </>
+                );
+              })}
+            </div>
           )}
         </div>
       </PageLayout>
