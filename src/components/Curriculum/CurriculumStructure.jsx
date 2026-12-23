@@ -205,12 +205,13 @@ export default function CurriculumStructure({
                           <span className="block text-sm font-bold text-semantic-textPrimary break-words">
                             {levelTitle}
                           </span>
-                          {level.passing_score !== undefined && level.passing_score !== null && (
-                            <span className="block text-xs text-semantic-textSecondary mt-0.5">
-                              {t('curriculum.levels.passingScoreLabel', 'درجة النجاح')}:{' '}
-                              {level.passing_score}%
-                            </span>
-                          )}
+                          <span className="block text-xs text-semantic-textSecondary mt-0.5">
+                            {t('curriculum.levels.studentsCount', 'الطلاب')}:{' '}
+                            {level.students_count ?? 0}
+                            {level.passing_score !== undefined && level.passing_score !== null
+                              ? ` • ${t('curriculum.levels.passingScoreLabel', 'درجة النجاح')}: ${level.passing_score}%`
+                              : ''}
+                          </span>
                         </div>
                       </div>
 
