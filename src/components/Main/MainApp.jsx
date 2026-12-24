@@ -288,6 +288,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
   const [activeTab, setActiveTab] = useState(() => routeTab || readTabForContext(tabStorageKey, normalizedRole));
 
   const [selectedHalaqaId, setSelectedHalaqaId] = useState(null);
+  const [selectedGamificationStudentId, setSelectedGamificationStudentId] = useState(null);
   const prevContextKeyRef = useRef(tabStorageKey);
   const prevRouteTabRef = useRef(routeTab);
 
@@ -295,6 +296,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
     if (prevContextKeyRef.current !== tabStorageKey) {
       prevContextKeyRef.current = tabStorageKey;
       setSelectedHalaqaId(null);
+      setSelectedGamificationStudentId(null);
       setActiveTab(routeTab || readTabForContext(tabStorageKey, normalizedRole));
     }
   }, [tabStorageKey, normalizedRole, routeTab, readTabForContext]);
@@ -569,14 +571,35 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
     fetchStudentBadges,
   } = useBadgesAndStreaks(academyId);
 
+  const isStaffGamificationViewer =
+    checkIsAdmin(normalizedRole) ||
+    isSuperAdmin(normalizedRole) ||
+    normalizedRole === ROLES.MANAGER ||
+    normalizedRole === ROLES.TEACHER;
+
   const gamificationStudentId = useMemo(() => {
     if (isStudentRole) return currentStudentId;
     if (normalizedRole === ROLES.PARENT && Array.isArray(students)) {
       const child = students.find((s) => s?.parent_id === parentRecordId);
       return child?.id || null;
     }
+    if (isStaffGamificationViewer && Array.isArray(students) && students.length > 0) {
+      if (selectedGamificationStudentId) {
+        const exists = students.some((s) => s?.id === selectedGamificationStudentId);
+        if (exists) return selectedGamificationStudentId;
+      }
+      return students[0]?.id || null;
+    }
     return null;
-  }, [isStudentRole, currentStudentId, normalizedRole, students, parentRecordId]);
+  }, [
+    isStudentRole,
+    currentStudentId,
+    normalizedRole,
+    students,
+    parentRecordId,
+    isStaffGamificationViewer,
+    selectedGamificationStudentId,
+  ]);
 
   const refreshGamification = useCallback(() => {
     if (academyId) {
