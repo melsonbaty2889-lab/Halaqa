@@ -12,21 +12,15 @@ export default function SidebarWidget({
   isRtl,
   preferredCalendar = 'gregorian',
   showUpgradeButton = false,
-  t
+  t: propT
 }) {
-  const { i18n } = useTranslation();
+  const { t: i18nT, i18n } = useTranslation();
+  const t = propT || i18nT;
 
   const currentLang = useMemo(() => {
     const rawLang = i18n.language || (isRtl ? 'ar' : 'en');
     return rawLang.split('-')[0].toLowerCase();
   }, [i18n.language, isRtl]);
-
-  const translate = (key, fallback) => {
-    if (typeof t === 'function') {
-      return t(key, { defaultValue: fallback });
-    }
-    return fallback;
-  };
 
   const isHijriPreferred = useMemo(() => {
     if (!preferredCalendar) return false;
@@ -62,7 +56,7 @@ export default function SidebarWidget({
       {/* التوقيت */}
       <div
         className="flex items-center gap-1.5 text-[11.5px] font-bold shrink-0 text-brandEmerald-light"
-        title={translate('common.currentTime', 'الوقت الحالي')}
+        title={t('common.currentTime', 'الوقت الحالي')}
       >
         <Clock size={13} className="shrink-0 text-brandEmerald-light" aria-hidden="true" />
         <span dir="auto">{formattedTime}</span>
@@ -92,11 +86,11 @@ export default function SidebarWidget({
             if (typeof setActiveTab === 'function') setActiveTab('subscriptions');
             if (isMobile && typeof setSidebarOpen === 'function') setSidebarOpen(false);
           }}
-          aria-label={translate('common.upgradeAccount', 'ترقية الحساب')}
-          className="px-2.5 py-1 bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover text-semantic-textPrimary border-0 rounded-lg font-bold text-[11px] cursor-pointer flex items-center gap-1 shrink-0 shadow-[0_2px_8px_var(--color-action-primary-glow)] hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-semantic-actionPrimary/50 transition-all duration-150"
+          aria-label={t('common.upgradeAccount', 'ترقية الحساب')}
+          className="px-2.5 py-1 bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover text-semantic-textPrimary border-0 rounded-lg font-bold text-[11px] cursor-pointer flex items-center gap-1 shrink-0 shadow-main hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-semantic-actionPrimary/50 transition-all duration-150"
         >
           <Zap size={11} className="fill-current shrink-0 text-semantic-textPrimary" aria-hidden="true" />
-          <span>{translate('common.upgrade', 'ترقية')}</span>
+          <span>{t('common.upgrade', 'ترقية')}</span>
         </button>
       )}
     </div>
