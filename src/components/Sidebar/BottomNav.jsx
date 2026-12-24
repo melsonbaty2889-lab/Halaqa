@@ -7,12 +7,13 @@ import {
   Users,
   BookOpen,
   Sparkles,
+  Award,
   Menu
 } from 'lucide-react';
 import { colors as C } from '@/theme/colors';
 import { ROLES, sanitizeRole, isAdmin, isSuperAdmin } from '@/constants/roles';
 
-const BottomNav = ({ userPlan, userRole, setActiveTab, setSidebarOpen }) => {
+const BottomNav = ({ userPlan, userRole, isTrial: isTrialProp, setActiveTab, setSidebarOpen }) => {
   const { t, i18n } = useTranslation();
   const { slug } = useParams();
   const isRtl = i18n.dir ? i18n.dir() === 'rtl' : true;
@@ -24,14 +25,16 @@ const BottomNav = ({ userPlan, userRole, setActiveTab, setSidebarOpen }) => {
     return fallback || key;
   }, [t]);
 
-  const cleanRole = sanitizeRole(userRole) || ROLES.ADMIN;
-  const hasStaffOrAdminAccess =
+  const cleanRole = sanitizeRole(userRole) || ROLES.STUDENT;
+  const isAdminOrStaff =
     isAdmin(cleanRole) ||
     isSuperAdmin(cleanRole) ||
     cleanRole === ROLES.MANAGER ||
     cleanRole === ROLES.TEACHER;
+  const isStudent = cleanRole === ROLES.STUDENT;
+  const isParent = cleanRole === ROLES.PARENT;
 
-  const isTrial = userPlan === 'trial' || userPlan === 'تجريبي';
+  const isTrial = Boolean(isTrialProp) || userPlan === 'trial' || userPlan === 'تجريبي';
 
   const getPath = useCallback((tabId) => {
     const cleanTab = String(tabId || '').replace(/^\/+/, '');
@@ -42,17 +45,14 @@ const BottomNav = ({ userPlan, userRole, setActiveTab, setSidebarOpen }) => {
   }, [slug]);
 
   const navItems = useMemo(() => {
-    const items = [
-      {
-        id: 'dashboard',
-        label: safeT('bottomNav.home', 'الرئيسية'),
-        icon: LayoutDashboard,
-        path: getPath('dashboard')
-      }
-    ];
-
-    if (hasStaffOrAdminAccess) {
-      items.push(
+    if (isAdminOrStaff) {
+      const items = [
+        {
+          id: 'dashboard',
+          label: safeT('bottomNav.home', 'الرئيسية'),
+          icon: LayoutDashboard,
+          path: getPath('dashboard')
+        },
         {
           id: 'students',
           label: safeT('bottomNav.students', 'الطلاب'),
@@ -65,27 +65,100 @@ const BottomNav = ({ userPlan, userRole, setActiveTab, setSidebarOpen }) => {
           icon: BookOpen,
           path: getPath('halaqas')
         }
-      );
-    }
+      ];
 
-    if (isTrial) {
+      if (isTrial && (isAdmin(cleanRole) || isSuperAdmin(cleanRole))) {
+        items.push({
+          id: 'upgrade',
+          label: safeT('bottomNav.upgrade', 'الترقية'),
+          icon: Sparkles,
+          path: getPath('upgrade')
+        });
+      }
+
       items.push({
-        id: 'upgrade',
-        label: safeT('bottomNav.upgrade', 'الترقية'),
-        icon: Sparkles,
-        path: getPath('upgrade')
+        id: 'more',
+        label: safeT('bottomNav.more', 'المزيد'),
+        icon: Menu,
+        path: 'more'
       });
+
+      return items;
     }
 
-    items.push({
-      id: 'more',
-      label: safeT('bottomNav.more', 'المزيد'),
-      icon: Menu,
-      path: 'more'
-    });
+    if (isStudent) {
+      return [
+        {
+          id: 'interactive_quran',
+          label: safeT('bottomNav.quran', 'المصحف'),
+          icon: BookOpen,
+          path: getPath('interactive_quran')
+        },
+        {
+          id: 'curriculum',
+          label: safeT('bottomNav.curriculum', 'المنهج'),
+          icon: LayoutDashboard,
+          path: getPath('curriculum')
+        },
+        {
+          id: 'badges',
+          label: safeT('bottomNav.badges', 'الأوسمة'),
+          icon: Award,
+          path: getPath('badges')
+        },
+        {
+          id: 'more',
+          label: safeT('bottomNav.more', 'المزيد'),
+          icon: Menu,
+          path: 'more'
+        }
+      ];
+    }
 
-    return items;
-  }, [safeT, getPath, hasStaffOrAdminAccess, isTrial]);
+    if (isParent) {
+      return [
+        {
+          id: 'parents',
+          label: safeT('bottomNav.myChildren', 'أبنائي'),
+          icon: Users,
+          path: getPath('parents')
+        },
+        {
+          id: 'curriculum',
+          label: safeT('bottomNav.curriculum', 'المنهج'),
+          icon: BookOpen,
+          path: getPath('curriculum')
+        },
+        {
+          id: 'badges',
+          label: safeT('bottomNav.badges', 'الأوسمة'),
+          icon: Award,
+          path: getPath('badges')
+        },
+        {
+          id: 'more',
+          label: safeT('bottomNav.more', 'المزيد'),
+          icon: Menu,
+          path: 'more'
+        }
+      ];
+    }
+
+    return [
+      {
+        id: 'interactive_quran',
+        label: safeT('bottomNav.quran', 'المصحف'),
+        icon: BookOpen,
+        path: getPath('interactive_quran')
+      },
+      {
+        id: 'more',
+        label: safeT('bottomNav.more', 'المزيد'),
+        icon: Menu,
+        path: 'more'
+      }
+    ];
+  }, [safeT, getPath, isAdminOrStaff, isStudent, isParent, isTrial, cleanRole]);
 
   const handleItemClick = (e, item) => {
     if (item.id === 'more') {
