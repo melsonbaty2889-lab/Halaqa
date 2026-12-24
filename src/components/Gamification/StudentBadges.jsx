@@ -11,12 +11,29 @@ const BADGE_CONFIGS = [
   { id: 'qaidaMaster', key: 'qaidaMaster', icon: Award }
 ];
 
+const normalizeBadgeKey = (badge) =>
+  String(
+    badge?.key ||
+      badge?.badge_key ||
+      badge?.code ||
+      badge?.badge_code ||
+      badge?.badge_id ||
+      badge?.id ||
+      ''
+  ).toLowerCase();
+
 export default function StudentBadges({ badges = [], streakDays = 0 }) {
   const { t, i18n } = useTranslation();
   const [selectedBadge, setSelectedBadge] = useState(null);
   const isRTL = i18n.dir() === 'rtl';
 
-  const unlockedKeys = new Set(badges.map(b => b.key || b.id));
+  const safeBadges = Array.isArray(badges) ? badges : [];
+  const unlockedKeys = new Set(safeBadges.map(normalizeBadgeKey).filter(Boolean));
+
+  const unlockedCount = BADGE_CONFIGS.filter(
+    (item) => unlockedKeys.has(item.key.toLowerCase()) || unlockedKeys.has(item.id.toLowerCase())
+  ).length;
+  const displayCount = Math.max(unlockedCount, safeBadges.length);
 
   const handleBadgeClick = (badge, isUnlocked) => {
     setSelectedBadge({ ...badge, isUnlocked });
@@ -31,7 +48,7 @@ export default function StudentBadges({ badges = [], streakDays = 0 }) {
   };
 
   const questTarget = 7;
-  const questProgress = Math.min(100, Math.round((streakDays / questTarget) * 100));
+  const questProgress = Math.min(100, Math.round((Number(streakDays || 0) / questTarget) * 100));
 
   return (
     <div className="space-y-4" style={{ direction: isRTL ? 'rtl' : 'ltr' }}>
@@ -85,13 +102,15 @@ export default function StudentBadges({ badges = [], streakDays = 0 }) {
             </h3>
           </div>
           <span className="text-xs font-bold border border-semantic-borderCard px-3 py-1 rounded-full bg-semantic-surfaceInput text-semantic-actionPrimary">
-            {badges.length} / {BADGE_CONFIGS.length}
+            {displayCount} / {BADGE_CONFIGS.length}
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {BADGE_CONFIGS.map((badgeItem) => {
-            const isUnlocked = unlockedKeys.has(badgeItem.key) || unlockedKeys.has(badgeItem.id);
+            const isUnlocked =
+              unlockedKeys.has(badgeItem.key.toLowerCase()) ||
+              unlockedKeys.has(badgeItem.id.toLowerCase());
             const Icon = badgeItem.icon;
             const title = t(`gamification.badges.${badgeItem.key}.title`, badgeItem.id);
             const desc = t(`gamification.badges.${badgeItem.key}.desc`, '');
