@@ -328,6 +328,68 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
   const [loadingData, setLoadingData] = useState(true);
   const [parentRecordId, setParentRecordId] = useState(null);
 
+  const [resolvedIsTrial, setResolvedIsTrial] = useState(
+    typeof isTrialProp === 'boolean' ? isTrialProp : false
+  );
+
+  useEffect(() => {
+    if (typeof isTrialProp === 'boolean') {
+      setResolvedIsTrial(isTrialProp);
+      return;
+    }
+
+    if (!academyId) {
+      setResolvedIsTrial(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('subscriptions')
+          .select('status, plan_duration, trial_ends_at, expires_at')
+          .eq('academy_id', academyId)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (cancelled) return;
+
+        if (error || !data) {
+          setResolvedIsTrial(false);
+          return;
+        }
+
+        const now = Date.now();
+        const expiresAtMs = data.expires_at ? new Date(data.expires_at).getTime() : null;
+        const trialEndsAtMs = data.trial_ends_at ? new Date(data.trial_ends_at).getTime() : null;
+
+        const isActivePaid =
+          data.status === 'active' &&
+          data.plan_duration !== 'trial' &&
+          (!expiresAtMs || expiresAtMs > now);
+
+        const isInTrial =
+          !isActivePaid &&
+          (data.status === 'trialing' ||
+            data.plan_duration === 'trial' ||
+            (trialEndsAtMs && trialEndsAtMs > now));
+
+        setResolvedIsTrial(Boolean(isInTrial));
+      } catch {
+        if (!cancelled) {
+          setResolvedIsTrial(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [academyId, isTrialProp]);
+
   const [currency, setCurrency] = useState(academy?.currency || (isPlatformAdmin ? "EGP" : "USD"));
   const [timezone, setTimezone] = useState(academy?.timezone || (isPlatformAdmin ? "Africa/Cairo" : "UTC"));
   const [countryCode, setCountryCode] = useState(academy?.country_code || (isPlatformAdmin ? "EG" : "US"));
@@ -1146,7 +1208,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
         t={t}
         userRole={normalizedRole}
         trialDaysLeft={trialDaysLeft}
-        isTrial={isTrial}
+        isTrial={resolvedIsTrial}
         accountActivated={isAcademyActive}
         numberFormatter={numberFormatter}
         timezone={timezone}
@@ -1212,7 +1274,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
       </div>
       <BottomNav
         userRole={normalizedRole}
-        isTrial={isTrial}
+        isTrial={resolvedIsTrial}
         activeTab={activeTab}
         setActiveTab={handleTabChange}
         setSidebarOpen={setSidebarOpen}
