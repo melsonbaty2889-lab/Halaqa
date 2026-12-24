@@ -18,6 +18,7 @@ export default function AcademySelector({
   statusBadge = null,
   effectiveDaysLeft = 0,
   subscription = null,
+  canViewSubscriptionInfo = false,
   onSwitchAcademy = () => {},
   onOpenCreateAcademy = null,
   onClose = null,
@@ -53,16 +54,15 @@ export default function AcademySelector({
   const hasMultipleAcademies = safeAcademiesList.length > 1;
   const canOpenDropdown = hasMultipleAcademies || Boolean(onOpenCreateAcademy);
 
-  // 🛡️ استخراج تاريخ الانتهاء الصحيح بأمان تام
   const expiryDate = useMemo(() => {
+    if (!canViewSubscriptionInfo) return null;
     const safeSub = subscription || currentAcademy?.saas_subscription || {};
     if (safeSub && safeSub.status === 'active') {
       return safeSub.expires_at || null;
     }
     return safeSub?.trial_ends_at || currentAcademy?.trial_ends_at || null;
-  }, [subscription, currentAcademy]);
+  }, [canViewSubscriptionInfo, subscription, currentAcademy]);
 
-  // تنسيق تاريخ الانتهاء باستخدام دالة formatGregorianDate
   const formattedExpiryDate = useMemo(() => {
     if (!expiryDate) return null;
     try {
@@ -82,14 +82,13 @@ export default function AcademySelector({
         onClick={() => canOpenDropdown && setDropdownOpen(!dropdownOpen)}
         aria-label={activeName || t('sidebar.academyLogo', 'شعار الأكاديمية')}
         className={`w-full flex items-center justify-between p-3 min-h-[72px] rounded-2xl bg-semantic-surfaceCard border transition-all duration-200 select-none group focus:outline-none ${
-          dropdownOpen 
-            ? 'border-semantic-success ring-1 ring-semantic-success/20 shadow-[0_0_15px_var(--color-shadow-glow)]' 
+          dropdownOpen
+            ? 'border-semantic-success ring-1 ring-semantic-success/20 shadow-main'
             : 'border-semantic-borderCard hover:border-semantic-borderHover'
         } ${canOpenDropdown ? 'cursor-pointer' : 'cursor-default'}`}
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
-          {/* إطار الشعار */}
-          <div className="w-12 h-12 rounded-xl shrink-0 flex items-center justify-center overflow-hidden p-1 bg-semantic-surfaceInput border border-semantic-borderCard transition-transform duration-200 group-hover:scale-105 shadow-sm">
+          <div className="w-12 h-12 rounded-xl shrink-0 flex items-center justify-center overflow-hidden p-1 bg-semantic-surfaceInput border border-semantic-borderCard transition-transform duration-200 group-hover:scale-105 shadow-main">
             {activeLogo ? (
               <img
                 src={activeLogo}
@@ -111,32 +110,31 @@ export default function AcademySelector({
               {activeName || t('sidebar.unnamedAcademy', 'أكاديمية بدون اسم')}
             </h2>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {/* شارة الحالة الديناميكية */}
-              {statusBadge && (
-                <span 
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold tracking-wide"
-                  style={statusBadge.style}
-                >
-                  {statusBadge.text}
-                </span>
-              )}
-
-              {/* عداد الأيام المتبقية بأرقام موحدة */}
-              {typeof effectiveDaysLeft === 'number' && effectiveDaysLeft > 0 && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded-md border border-amber-400/20">
-                  <Clock size={10} />
-                  <span>
-                    {t('sidebar.daysLeft', 'متبقي {{days}} يوم', { 
-                      days: formatDigits(effectiveDaysLeft) 
-                    })}
+            {canViewSubscriptionInfo && (statusBadge || (typeof effectiveDaysLeft === 'number' && effectiveDaysLeft > 0)) && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {statusBadge && (
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold tracking-wide"
+                    style={statusBadge.style}
+                  >
+                    {statusBadge.text}
                   </span>
-                </span>
-              )}
-            </div>
+                )}
 
-            {/* تاريخ الانتهاء الموحد */}
-            {formattedExpiryDate && (
+                {typeof effectiveDaysLeft === 'number' && effectiveDaysLeft > 0 && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-semantic-warning bg-semantic-warningBg px-1.5 py-0.5 rounded-md border border-semantic-warning/30">
+                    <Clock size={10} />
+                    <span>
+                      {t('sidebar.daysLeft', 'متبقي {{days}} يوم', {
+                        days: formatDigits(effectiveDaysLeft)
+                      })}
+                    </span>
+                  </span>
+                )}
+              </div>
+            )}
+
+            {canViewSubscriptionInfo && formattedExpiryDate && (
               <span className="text-[10px] text-semantic-textMuted leading-none mt-0.5">
                 {t('sidebar.expiresOn', 'ينتهي في:')} {formattedExpiryDate}
               </span>
