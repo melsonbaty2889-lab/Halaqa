@@ -561,11 +561,13 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
   }, [isStudentRole, session?.user?.id, students]);
 
   const {
+    academyBadges,
     topAchievers,
     studentStreak,
     studentBadges,
     loading: loadingGamification,
     error: gamificationError,
+    fetchAcademyBadges,
     fetchTopAchievers,
     fetchStudentStreak,
     fetchStudentBadges,
@@ -603,13 +605,21 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
 
   const refreshGamification = useCallback(() => {
     if (academyId) {
+      fetchAcademyBadges();
       fetchTopAchievers(10);
     }
     if (gamificationStudentId) {
       fetchStudentStreak(gamificationStudentId);
       fetchStudentBadges(gamificationStudentId);
     }
-  }, [academyId, gamificationStudentId, fetchTopAchievers, fetchStudentStreak, fetchStudentBadges]);
+  }, [
+    academyId,
+    gamificationStudentId,
+    fetchAcademyBadges,
+    fetchTopAchievers,
+    fetchStudentStreak,
+    fetchStudentBadges,
+  ]);
 
   useEffect(() => {
     refreshGamification();
@@ -687,6 +697,21 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
     };
   }, [isPlatformAdmin, isImpersonatingAcademy, academy?.name, currentLang, normalizedRole, isAcademyActive, academyId, students, halaqas, completedExamsCount, t]);
 
+  const renderGamificationSection = (initialTab) => (
+    <GamificationStreaks
+      academyId={academyId}
+      isRtl={isRtl}
+      initialTab={initialTab}
+      badges={studentBadges}
+      catalogBadges={academyBadges}
+      quest={gamificationQuest}
+      leaderboard={formattedLeaderboard}
+      isLoading={loadingGamification}
+      error={gamificationError}
+      onRetry={refreshGamification}
+    />
+  );
+
   const renderActiveTabContent = () => {
     const isAdmin = checkIsAdmin(normalizedRole) || isSuperAdmin(normalizedRole);
     const isManagerRole = normalizedRole === ROLES.MANAGER;
@@ -710,47 +735,11 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
       case 'gamification-streaks':
       case 'achievements':
       case 'rewards':
-        return (
-          <GamificationStreaks
-            academyId={academyId}
-            isRtl={isRtl}
-            initialTab="leaderboard"
-            badges={studentBadges}
-            quest={gamificationQuest}
-            leaderboard={formattedLeaderboard}
-            isLoading={loadingGamification}
-            error={gamificationError}
-            onRetry={refreshGamification}
-          />
-        );
+        return renderGamificationSection('leaderboard');
       case 'streaks':
-        return (
-          <GamificationStreaks
-            academyId={academyId}
-            isRtl={isRtl}
-            initialTab="streaks"
-            badges={studentBadges}
-            quest={gamificationQuest}
-            leaderboard={formattedLeaderboard}
-            isLoading={loadingGamification}
-            error={gamificationError}
-            onRetry={refreshGamification}
-          />
-        );
+        return renderGamificationSection('streaks');
       case 'badges':
-        return (
-          <GamificationStreaks
-            academyId={academyId}
-            isRtl={isRtl}
-            initialTab="badges"
-            badges={studentBadges}
-            quest={gamificationQuest}
-            leaderboard={formattedLeaderboard}
-            isLoading={loadingGamification}
-            error={gamificationError}
-            onRetry={refreshGamification}
-          />
-        );
+        return renderGamificationSection('badges');
       case 'dashboard':
         return isStaffOrAdmin
           ? <Dashboard session={session} userRole={normalizedRole} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
