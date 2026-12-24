@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspens
 import { useTranslation } from 'react-i18next';
 import { AlertOctagon, MessageCircle, LogOut, ArrowRight, ArrowLeft, ShieldCheck } from 'lucide-react';
 import useIsMobile from '@/hooks/useIsMobile';
+import useBadgesAndStreaks, { getLocalizedName } from '@/hooks/useBadgesAndStreaks';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
 import { useHalaqas } from '@/hooks/useHalaqas';
@@ -557,6 +558,62 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
     return matched?.id || null;
   }, [isStudentRole, session?.user?.id, students]);
 
+  const {
+    topAchievers,
+    studentStreak,
+    studentBadges,
+    loading: loadingGamification,
+    error: gamificationError,
+    fetchTopAchievers,
+    fetchStudentStreak,
+    fetchStudentBadges,
+  } = useBadgesAndStreaks(academyId);
+
+  const gamificationStudentId = useMemo(() => {
+    if (isStudentRole) return currentStudentId;
+    if (normalizedRole === ROLES.PARENT && Array.isArray(students)) {
+      const child = students.find((s) => s?.parent_id === parentRecordId);
+      return child?.id || null;
+    }
+    return null;
+  }, [isStudentRole, currentStudentId, normalizedRole, students, parentRecordId]);
+
+  const refreshGamification = useCallback(() => {
+    if (academyId) {
+      fetchTopAchievers(10);
+    }
+    if (gamificationStudentId) {
+      fetchStudentStreak(gamificationStudentId);
+      fetchStudentBadges(gamificationStudentId);
+    }
+  }, [academyId, gamificationStudentId, fetchTopAchievers, fetchStudentStreak, fetchStudentBadges]);
+
+  useEffect(() => {
+    refreshGamification();
+  }, [refreshGamification]);
+
+  const formattedLeaderboard = useMemo(
+    () =>
+      (topAchievers || []).map((row) => ({
+        ...row,
+        full_name:
+          row.full_name ||
+          getLocalizedName(row.student_name, resolveNeutralLocale(currentLang)) ||
+          t('gamification.student', 'طالب'),
+      })),
+    [topAchievers, currentLang, t]
+  );
+
+  const gamificationQuest = useMemo(
+    () => ({
+      description: t('gamification.defaultQuest', 'الالتزام بالتحفيظ طوال الأسبوع'),
+      current: studentStreak?.current_streak || 0,
+      target: 7,
+      rewardPoints: 50,
+    }),
+    [studentStreak?.current_streak, t]
+  );
+
   if (!loadingData && !isPlatformAdmin && academyId && isAcademyActive === false) {
     return (
       <BlockedView
@@ -630,11 +687,47 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
       case 'gamification-streaks':
       case 'achievements':
       case 'rewards':
-        return <GamificationStreaks academyId={academyId} isRtl={isRtl} initialTab="leaderboard" />;
+        return (
+          <GamificationStreaks
+            academyId={academyId}
+            isRtl={isRtl}
+            initialTab="leaderboard"
+            badges={studentBadges}
+            quest={gamificationQuest}
+            leaderboard={formattedLeaderboard}
+            isLoading={loadingGamification}
+            error={gamificationError}
+            onRetry={refreshGamification}
+          />
+        );
       case 'streaks':
-        return <GamificationStreaks academyId={academyId} isRtl={isRtl} initialTab="streaks" />;
+        return (
+          <GamificationStreaks
+            academyId={academyId}
+            isRtl={isRtl}
+            initialTab="streaks"
+            badges={studentBadges}
+            quest={gamificationQuest}
+            leaderboard={formattedLeaderboard}
+            isLoading={loadingGamification}
+            error={gamificationError}
+            onRetry={refreshGamification}
+          />
+        );
       case 'badges':
-        return <GamificationStreaks academyId={academyId} isRtl={isRtl} initialTab="badges" />;
+        return (
+          <GamificationStreaks
+            academyId={academyId}
+            isRtl={isRtl}
+            initialTab="badges"
+            badges={studentBadges}
+            quest={gamificationQuest}
+            leaderboard={formattedLeaderboard}
+            isLoading={loadingGamification}
+            error={gamificationError}
+            onRetry={refreshGamification}
+          />
+        );
       case 'dashboard':
         return isStaffOrAdmin
           ? <Dashboard session={session} userRole={normalizedRole} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
