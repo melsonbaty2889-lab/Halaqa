@@ -226,7 +226,7 @@ export default function GamificationStreaks({
 
           {/* 3. الشارات والأوسمة */}
           {activeTab === 'badges' && (
-            <StudentBadges badges={badges} />
+            <StudentBadges badges={badges} streakDays={currentQuest.current || 0} />
           )}
         </div>
       </PageLayout>
