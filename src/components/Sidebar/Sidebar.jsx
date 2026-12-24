@@ -2,11 +2,10 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { formatHijriDate } from '@/utils/dateUtils';
 import { useAcademy } from '@/context/AcademyContext';
 import { useSubscription } from '@/hooks/useSubscription';
 import { getMenuSections } from '@/constants/sidebarMenu';
-import { ROLES, sanitizeRole, isSuperAdmin } from '@/constants/roles';
+import { ROLES, sanitizeRole, isSuperAdmin, isAdmin } from '@/constants/roles';
 
 import AcademySelector from './AcademySelector';
 import SidebarWidget from './SidebarWidget';
@@ -57,6 +56,10 @@ export default function Sidebar({
 
   const isPlatformSuperAdmin = useMemo(() => {
     return isSuperAdmin(cleanUserRole);
+  }, [cleanUserRole]);
+
+  const isAcademyOwnerOrAdmin = useMemo(() => {
+    return isAdmin(cleanUserRole) || cleanUserRole === ROLES.MANAGER;
   }, [cleanUserRole]);
 
   const menuSections = useMemo(() => {
@@ -185,8 +188,21 @@ export default function Sidebar({
     return daysRemaining ?? trialDaysLeft ?? 0;
   }, [daysRemaining, trialDaysLeft]);
 
+  const isSubscriptionActive = useMemo(() => {
+    const subStatus = subscription?.status || currentAcademy?.saas_subscription?.status;
+    const expiresAt = subscription?.expires_at || currentAcademy?.expires_at;
+    const isNotExpired = !expiresAt || new Date(expiresAt).getTime() > Date.now();
+    return subStatus === 'active' && isNotExpired;
+  }, [subscription, currentAcademy]);
+
+  const showUpgradeButton = useMemo(() => {
+    if (!currentAcademy || isPlatformSuperAdmin || !isAcademyOwnerOrAdmin) return false;
+    if (currentAcademy.is_active === false) return true;
+    return !isSubscriptionActive;
+  }, [currentAcademy, isPlatformSuperAdmin, isAcademyOwnerOrAdmin, isSubscriptionActive]);
+
   const statusBadge = useMemo(() => {
-    if (!currentAcademy) return null;
+    if (!currentAcademy || (!isPlatformSuperAdmin && !isAcademyOwnerOrAdmin)) return null;
 
     if (currentAcademy.is_active === false) {
       return {
@@ -237,7 +253,7 @@ export default function Sidebar({
         border: '1px solid rgba(245, 158, 11, 0.3)'
       }
     };
-  }, [currentAcademy, subscription, isTrial, effectiveDaysLeft, safeT]);
+  }, [currentAcademy, isPlatformSuperAdmin, isAcademyOwnerOrAdmin, subscription, isTrial, effectiveDaysLeft, safeT]);
 
   const normalizeArabic = useCallback((str) => {
     if (!str) return '';
@@ -352,9 +368,8 @@ export default function Sidebar({
             isMobile={isMobile}
             setSidebarOpen={setSidebarOpen}
             isRtl={isRtl}
-            effectiveDaysLeft={effectiveDaysLeft}
             preferredCalendar={currentAcademy?.calendar_type}
-            isSuperAdmin={isPlatformSuperAdmin}
+            showUpgradeButton={showUpgradeButton}
             t={t}
           />
 
