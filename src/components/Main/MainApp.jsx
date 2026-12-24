@@ -1211,6 +1211,8 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
         </main>
       </div>
       <BottomNav
+        userRole={normalizedRole}
+        isTrial={isTrial}
         activeTab={activeTab}
         setActiveTab={handleTabChange}
         setSidebarOpen={setSidebarOpen}
