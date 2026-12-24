@@ -10,9 +10,8 @@ export default function SidebarWidget({
   isMobile,
   setSidebarOpen,
   isRtl,
-  effectiveDaysLeft,
   preferredCalendar = 'gregorian',
-  isSuperAdmin = false,
+  showUpgradeButton = false,
   t
 }) {
   const { i18n } = useTranslation();
@@ -55,8 +54,6 @@ export default function SidebarWidget({
     };
   }, [academyTime, currentLang, isHijriPreferred]);
 
-  const isLifetime = effectiveDaysLeft === Infinity;
-
   return (
     <div
       className="p-2.5 rounded-xl mb-3 flex items-center justify-between gap-2 shadow-sm backdrop-blur-md select-none bg-semantic-surfaceCard border border-semantic-borderCard transition-colors duration-200"
@@ -87,8 +84,8 @@ export default function SidebarWidget({
         </span>
       </div>
 
-      {/* زر الترقية */}
-      {!isLifetime && !isSuperAdmin && (
+      {/* زر الترقية - لصاحب الأكاديمية فقط في التجربة أو عند انتهاء الاشتراك */}
+      {showUpgradeButton && (
         <button
           type="button"
           onClick={() => {
