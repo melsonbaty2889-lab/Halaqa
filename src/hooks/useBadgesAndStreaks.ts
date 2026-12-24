@@ -64,6 +64,7 @@ export interface TopAchiever {
 }
 
 const DEFAULT_FETCH_TIMEOUT_MS = 15000;
+const SUPPORTED_LANGUAGES: SupportedLanguage[] = ['ar', 'en', 'fr', 'tr', 'ur', 'id'];
 
 async function runWithTimeout<T>(
   operation: (signal: AbortSignal) => PromiseLike<T>,
@@ -102,18 +103,25 @@ export function getLocalizedName(
   if (!name) return '';
   if (typeof name === 'string') return name;
 
-  return name[currentLang] || name.ar || name.en || Object.values(name).find(Boolean) || '';
+  const order = [currentLang, ...SUPPORTED_LANGUAGES.filter((l) => l !== currentLang)];
+  for (const key of order) {
+    if (name[key]) return name[key]!;
+  }
+  return Object.values(name).find(Boolean) || '';
 }
 
 // ── Main Hook ───────────────────────────────────────────────────
 
 export function useBadgesAndStreaks(academyId?: string | null) {
+  const [academyBadges, setAcademyBadges] = useState<Badge[]>([]);
   const [topAchievers, setTopAchievers] = useState<TopAchiever[]>([]);
   const [studentStreak, setStudentStreak] = useState<StudentStreak | null>(null);
   const [studentBadges, setStudentBadges] = useState<StudentBadge[]>([]);
+  const [loadingAcademyBadges, setLoadingAcademyBadges] = useState<boolean>(false);
   const [loadingAchievers, setLoadingAchievers] = useState<boolean>(false);
   const [loadingStreak, setLoadingStreak] = useState<boolean>(false);
   const [loadingBadges, setLoadingBadges] = useState<boolean>(false);
+  const [errorAcademyBadges, setErrorAcademyBadges] = useState<string | null>(null);
   const [errorAchievers, setErrorAchievers] = useState<string | null>(null);
   const [errorStreak, setErrorStreak] = useState<string | null>(null);
   const [errorBadges, setErrorBadges] = useState<string | null>(null);
@@ -123,6 +131,42 @@ export function useBadgesAndStreaks(academyId?: string | null) {
     academyId !== 'undefined' &&
     typeof academyId === 'string' &&
     academyId.trim() !== ''
+  );
+
+  // 0. جلب كتالوج أوسمة الأكاديمية النشطة حسب academy_id
+  const fetchAcademyBadges = useCallback(
+    async (timeoutMs = DEFAULT_FETCH_TIMEOUT_MS) => {
+      if (!isValidAcademyId) {
+        setAcademyBadges([]);
+        return;
+      }
+      setLoadingAcademyBadges(true);
+      setErrorAcademyBadges(null);
+
+      try {
+        const { data, error } = await runWithTimeout(
+          (signal) =>
+            supabase
+              .from('badges')
+              .select('*')
+              .eq('academy_id', academyId!)
+              .eq('is_active', true)
+              .order('points_rewarded', { ascending: true })
+              .abortSignal(signal),
+          timeoutMs
+        );
+
+        if (error) throw error;
+        setAcademyBadges((data as Badge[]) || []);
+      } catch (err: any) {
+        console.error('Error fetching academy badges:', err);
+        setAcademyBadges([]);
+        setErrorAcademyBadges(err?.message || 'تعذر جلب أوسمة الأكاديمية.');
+      } finally {
+        setLoadingAcademyBadges(false);
+      }
+    },
+    [academyId, isValidAcademyId]
   );
 
   // 1. جلب قائمة الأوائل والمتصدرين من الـ View
@@ -161,20 +205,26 @@ export function useBadgesAndStreaks(academyId?: string | null) {
   // 2. جلب سلسلة المواظبة (Streak) للطالب
   const fetchStudentStreak = useCallback(
     async (studentId: string, timeoutMs = DEFAULT_FETCH_TIMEOUT_MS) => {
-      if (!studentId) return;
+      if (!studentId) {
+        setStudentStreak(null);
+        return;
+      }
       setLoadingStreak(true);
       setErrorStreak(null);
 
       try {
+        let query = supabase
+          .from('student_streaks')
+          .select('*')
+          .eq('student_id', studentId)
+          .eq('is_archived', false);
+
+        if (isValidAcademyId) {
+          query = query.eq('academy_id', academyId!);
+        }
+
         const { data, error } = await runWithTimeout(
-          (signal) =>
-            supabase
-              .from('student_streaks')
-              .select('*')
-              .eq('student_id', studentId)
-              .eq('is_archived', false)
-              .abortSignal(signal)
-              .maybeSingle(),
+          (signal) => query.abortSignal(signal).maybeSingle(),
           timeoutMs
         );
 
@@ -188,25 +238,31 @@ export function useBadgesAndStreaks(academyId?: string | null) {
         setLoadingStreak(false);
       }
     },
-    []
+    [academyId, isValidAcademyId]
   );
 
   // 3. جلب الأوسمة المكتسبة للطالب من v_student_badges_details
   const fetchStudentBadges = useCallback(
     async (studentId: string, timeoutMs = DEFAULT_FETCH_TIMEOUT_MS) => {
-      if (!studentId) return;
+      if (!studentId) {
+        setStudentBadges([]);
+        return;
+      }
       setLoadingBadges(true);
       setErrorBadges(null);
 
       try {
+        let query = supabase
+          .from('v_student_badges_details')
+          .select('*')
+          .eq('student_id', studentId);
+
+        if (isValidAcademyId) {
+          query = query.eq('academy_id', academyId!);
+        }
+
         const { data, error } = await runWithTimeout(
-          (signal) =>
-            supabase
-              .from('v_student_badges_details')
-              .select('*')
-              .eq('student_id', studentId)
-              .order('unlocked_at', { ascending: false })
-              .abortSignal(signal),
+          (signal) => query.order('unlocked_at', { ascending: false }).abortSignal(signal),
           timeoutMs
         );
 
@@ -244,21 +300,25 @@ export function useBadgesAndStreaks(academyId?: string | null) {
         setLoadingBadges(false);
       }
     },
-    []
+    [academyId, isValidAcademyId]
   );
 
   return {
+    academyBadges,
     topAchievers,
     studentStreak,
     studentBadges,
+    loadingAcademyBadges,
     loadingAchievers,
     loadingStreak,
     loadingBadges,
-    loading: loadingAchievers || loadingStreak || loadingBadges,
+    loading: loadingAcademyBadges || loadingAchievers || loadingStreak || loadingBadges,
+    errorAcademyBadges,
     errorAchievers,
     errorStreak,
     errorBadges,
-    error: errorAchievers || errorStreak || errorBadges,
+    error: errorAcademyBadges || errorAchievers || errorStreak || errorBadges,
+    fetchAcademyBadges,
     fetchTopAchievers,
     fetchStudentStreak,
     fetchStudentBadges,
