@@ -24,7 +24,7 @@ export default function Sidebar({
   setSidebarOpen,
   isMobile,
   isRtl,
-  t,
+  t: propT,
   trialDaysLeft = 0,
   academyTime,
   userRole = ROLES.ADMIN
@@ -33,7 +33,8 @@ export default function Sidebar({
   const { slug } = useParams();
 
   const { academy: contextAcademy, academiesList, setAcademy } = useAcademy();
-  const { i18n } = useTranslation();
+  const { t: i18nT, i18n } = useTranslation();
+  const t = propT || i18nT;
 
   const currentLang = i18n.language || (isRtl ? 'ar' : 'en');
   const isRtlMode = i18n.dir ? i18n.dir(currentLang) === 'rtl' : ['ar', 'ur'].includes(currentLang);
@@ -162,7 +163,7 @@ export default function Sidebar({
   const rawAcademyName = getText(currentAcademy?.name);
   const currentAcademyName = typeof rawAcademyName === 'string' && rawAcademyName.trim() !== ''
     ? rawAcademyName.trim()
-    : safeT('sidebar.unnamedAcademy', 'أكاديمية بدون اسم');
+    : t('sidebar.unnamedAcademy', 'أكاديمية بدون اسم');
 
   const academyLogo = useMemo(() => {
     const rawLogo = currentAcademy?.logo_url || propAcademy?.logo_url;
@@ -206,11 +207,11 @@ export default function Sidebar({
 
     if (currentAcademy.is_active === false) {
       return {
-        text: safeT('sidebar.badgeBlocked', 'معطل'),
+        text: t('sidebar.badgeBlocked', 'معطل'),
         style: {
           background: 'var(--color-danger-bg)',
           color: 'var(--color-danger)',
-          border: '1px solid rgba(239, 68, 68, 0.3)'
+          border: '1px solid var(--color-danger)'
         }
       };
     }
@@ -221,8 +222,8 @@ export default function Sidebar({
     if (subStatus === 'active') {
       const isYearly = planDuration === 'yearly';
       const label = isYearly
-        ? safeT('sidebar.badgeYearly', 'اشتراك سنوي')
-        : safeT('sidebar.badgeMonthly', 'اشتراك شهري');
+        ? t('sidebar.badgeYearly', 'اشتراك سنوي')
+        : t('sidebar.badgeMonthly', 'اشتراك شهري');
 
       return {
         text: label,
@@ -236,24 +237,24 @@ export default function Sidebar({
 
     if (isTrial && effectiveDaysLeft > 0) {
       return {
-        text: safeT('sidebar.badgeTrial', 'تجريبي'),
+        text: t('sidebar.badgeTrial', 'تجريبي'),
         style: {
-          background: 'rgba(59, 130, 246, 0.15)',
-          color: '#60a5fa',
-          border: '1px solid rgba(59, 130, 246, 0.3)'
+          background: 'var(--color-surface-secondary)',
+          color: 'var(--color-info)',
+          border: '1px solid var(--color-info)'
         }
       };
     }
 
     return {
-      text: safeT('sidebar.badgeExpired', 'منتهي'),
+      text: t('sidebar.badgeExpired', 'منتهي'),
       style: {
-        background: 'rgba(245, 158, 11, 0.15)',
-        color: '#fbbf24',
-        border: '1px solid rgba(245, 158, 11, 0.3)'
+        background: 'var(--color-warning-bg)',
+        color: 'var(--color-warning)',
+        border: '1px solid var(--color-warning)'
       }
     };
-  }, [currentAcademy, isPlatformSuperAdmin, isAcademyOwnerOrAdmin, subscription, isTrial, effectiveDaysLeft, safeT]);
+  }, [currentAcademy, isPlatformSuperAdmin, isAcademyOwnerOrAdmin, subscription, isTrial, effectiveDaysLeft, t]);
 
   const normalizeArabic = useCallback((str) => {
     if (!str) return '';
@@ -311,28 +312,13 @@ export default function Sidebar({
         <div
           onClick={() => setSidebarOpen(false)}
           onTouchMove={(e) => e.preventDefault()}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.6)',
-            backdropFilter: 'blur(4px)',
-            WebkitBackdropFilter: 'blur(4px)',
-            zIndex: 999
-          }}
+          className="fixed inset-0 bg-semantic-bgPage/80 backdrop-blur-sm z-40"
         />
       )}
 
       <aside style={sidebarStyles} dir={currentDir}>
-        <div style={{
-          padding: isMobile ? '0.5rem 0.625rem' : '0.75rem 0.875rem',
-          borderBottom: '1px solid var(--color-border-card)',
-          flexShrink: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '0.5rem'
-        }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="px-3 py-2.5 border-b border-semantic-borderCard shrink-0 flex items-center justify-between gap-2">
+          <div className="flex-1 min-w-0">
             <AcademySelector
               academiesList={academiesList}
               currentAcademy={currentAcademy}
@@ -353,15 +339,7 @@ export default function Sidebar({
           </div>
         </div>
 
-        <div
-          style={{
-            padding: isMobile ? '0.5rem' : '0.75rem',
-            flex: 1,
-            overflowY: 'auto',
-            WebkitOverflowScrolling: 'touch',
-            overscrollBehaviorY: 'contain'
-          }}
-        >
+        <div className="p-2.5 sm:p-3 flex-1 overflow-y-auto overscroll-y-contain">
           <SidebarWidget
             academyTime={academyTime}
             setActiveTab={setActiveTab}
@@ -394,13 +372,10 @@ export default function Sidebar({
           />
         </div>
 
-        <div style={{
-          padding: isMobile ? '0.5rem 0.625rem' : '0.625rem 0.75rem',
-          paddingBottom: 'calc(0.875rem + env(safe-area-inset-bottom, 0px))',
-          borderTop: '1px solid var(--color-border-card)',
-          flexShrink: 0,
-          backgroundColor: 'var(--color-surface-card)'
-        }}>
+        <div
+          className="px-3 py-2.5 border-t border-semantic-borderCard shrink-0 bg-semantic-surfaceCard"
+          style={{ paddingBottom: 'calc(0.875rem + env(safe-area-inset-bottom, 0px))' }}
+        >
           <SidebarFooter isRtl={isRtlMode} t={safeT} />
         </div>
       </aside>
