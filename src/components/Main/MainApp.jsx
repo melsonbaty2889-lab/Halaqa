@@ -213,7 +213,7 @@ const LogsAndAuditHub = ({ session, userRole, isRtl, initialSubTab = 'audit' }) 
   );
 };
 
-export default function MainApp({ session, userRole, routeTab = null, trialDaysLeft, isTrial = true, isActivated, onLogout }) {
+export default function MainApp({ session, userRole, routeTab = null, trialDaysLeft, isTrial: isTrialProp, isActivated, onLogout }) {
   const { t, i18n } = useTranslation();
   const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : true;
   const currentLang = i18n?.language || 'ar';
