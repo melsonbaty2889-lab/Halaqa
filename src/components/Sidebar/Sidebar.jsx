@@ -316,7 +316,7 @@ export default function Sidebar({
         />
       )}
 
-      <aside style={sidebarStyles} dir={currentDir}>
+            <aside style={sidebarStyles} dir={currentDir}>
         <div className="px-3 py-2.5 border-b border-semantic-borderCard shrink-0 flex items-center justify-between gap-2">
           <div className="flex-1 min-w-0">
             <AcademySelector
@@ -331,6 +331,7 @@ export default function Sidebar({
               statusBadge={statusBadge}
               effectiveDaysLeft={effectiveDaysLeft}
               subscription={subscription}
+              canViewSubscriptionInfo={isPlatformSuperAdmin || isAcademyOwnerOrAdmin}
               onSwitchAcademy={handleSwitch}
               onOpenCreateAcademy={onOpenCreateAcademy}
               onClose={isMobile ? () => setSidebarOpen(false) : undefined}
