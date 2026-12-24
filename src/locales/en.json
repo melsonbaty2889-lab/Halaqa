@@ -996,6 +996,7 @@
   },
   "gamification": {
     "acquired": "مكتسب",
+    "acquiredBadge": "وسام مكتسب",
     "badgesTitle": "شارات التميز والإتقان",
     "chartSubtitle": "إجمالي الصفحات المقروءة وأيام الذروة",
     "chartTitle": "مخطط الإنجاز الأسبوعي",
