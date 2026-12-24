@@ -299,9 +299,13 @@
   },
   "bottomNav": {
     "accessibilityLabel": "شريط التنقل السفلي",
+    "badges": "الأوسمة",
+    "curriculum": "المنهج",
     "halaqat": "الحلقات",
     "home": "الرئيسية",
     "more": "المزيد",
+    "myChildren": "أبنائي",
+    "quran": "المصحف",
     "students": "الطلاب",
     "upgrade": "الترقية"
   },
