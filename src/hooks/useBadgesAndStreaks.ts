@@ -17,12 +17,12 @@ export interface MultiLangName {
 
 export interface Badge {
   id: string;
-  academy_id: string;
+  academy_id?: string | null;
   title?: string;
   description?: string;
   titles?: MultiLangName | string;
   descriptions?: MultiLangName | string;
-  icon_url?: string;
+  icon_url?: string | null;
   points_rewarded?: number;
   is_active: boolean;
 }
@@ -32,8 +32,13 @@ export interface StudentBadge {
   student_id: string;
   badge_id: string;
   unlocked_at?: string;
-  academy_id?: string;
-  reason?: string;
+  academy_id?: string | null;
+  reason?: string | null;
+  badge_titles?: MultiLangName | string;
+  badge_descriptions?: MultiLangName | string;
+  badge_icon_url?: string | null;
+  badge_points_rewarded?: number;
+  badge_is_active?: boolean;
   badge?: Badge;
 }
 
@@ -45,6 +50,7 @@ export interface StudentStreak {
   longest_streak: number;
   last_activity_date?: string;
   total_active_days?: number;
+  is_archived?: boolean;
 }
 
 export interface TopAchiever {
@@ -166,6 +172,7 @@ export function useBadgesAndStreaks(academyId?: string | null) {
               .from('student_streaks')
               .select('*')
               .eq('student_id', studentId)
+              .eq('is_archived', false)
               .abortSignal(signal)
               .maybeSingle(),
           timeoutMs
@@ -184,7 +191,7 @@ export function useBadgesAndStreaks(academyId?: string | null) {
     []
   );
 
-  // 3. جلب الأوسمة المكتسبة للطالب
+  // 3. جلب الأوسمة المكتسبة للطالب من v_student_badges_details
   const fetchStudentBadges = useCallback(
     async (studentId: string, timeoutMs = DEFAULT_FETCH_TIMEOUT_MS) => {
       if (!studentId) return;
@@ -195,15 +202,40 @@ export function useBadgesAndStreaks(academyId?: string | null) {
         const { data, error } = await runWithTimeout(
           (signal) =>
             supabase
-              .from('student_badges')
-              .select('*, badge:badges(*)')
+              .from('v_student_badges_details')
+              .select('*')
               .eq('student_id', studentId)
+              .order('unlocked_at', { ascending: false })
               .abortSignal(signal),
           timeoutMs
         );
 
         if (error) throw error;
-        setStudentBadges((data as StudentBadge[]) || []);
+
+        const normalized: StudentBadge[] = ((data as any[]) || []).map((row) => ({
+          id: row.id,
+          student_id: row.student_id,
+          badge_id: row.badge_id,
+          unlocked_at: row.unlocked_at,
+          academy_id: row.academy_id,
+          reason: row.reason,
+          badge_titles: row.badge_titles,
+          badge_descriptions: row.badge_descriptions,
+          badge_icon_url: row.badge_icon_url,
+          badge_points_rewarded: row.badge_points_rewarded,
+          badge_is_active: row.badge_is_active,
+          badge: {
+            id: row.badge_id,
+            academy_id: row.academy_id,
+            titles: row.badge_titles,
+            descriptions: row.badge_descriptions,
+            icon_url: row.badge_icon_url,
+            points_rewarded: row.badge_points_rewarded,
+            is_active: row.badge_is_active ?? true,
+          },
+        }));
+
+        setStudentBadges(normalized);
       } catch (err: any) {
         console.error('Error fetching student badges:', err);
         setStudentBadges([]);
