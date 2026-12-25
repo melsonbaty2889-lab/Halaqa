@@ -1591,6 +1591,8 @@
     },
     "editTitle": "تعديل بيانات المعلم / الكادر",
     "errors": {
+      "academyRequired": "معرف الأكاديمية غير متوفر",
+      "missingRecordId": "تعذر تحديد سجل المعلم",
       "nameRequired": "يرجى إدخال اسم الكادر كاملاً"
     },
     "fields": {
