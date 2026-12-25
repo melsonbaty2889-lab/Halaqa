@@ -318,6 +318,7 @@ export default function AddStaffModal({
         }
 
         let teacherId = initialTeacher?.id || null;
+        let isExistingConflict = false;
 
         if (!isEditMode) {
           const { data: rpcData, error: rpcError } = await supabase.rpc(
@@ -337,6 +338,40 @@ export default function AddStaffModal({
           if (!teacherId) {
             throw new Error(t('staff.errors.missingRecordId', 'تعذر تحديد سجل المعلم'));
           }
+
+          isExistingConflict =
+            rpcData?.action === 'linked_or_updated' || rpcData?.action === 'already_linked';
+
+          if (isExistingConflict) {
+            const { data: existingRow } = await supabase
+              .from('teachers')
+              .select('name')
+              .eq('id', teacherId)
+              .maybeSingle();
+
+            const existingName = existingRow?.name || '';
+            const fallbackMsg = existingName
+              ? `رقم الهاتف أو البريد مسجل بالفعل لكادر آخر باسم: ${existingName}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد.`
+              : 'رقم الهاتف أو البريد مسجل بالفعل لكادر آخر في هذه الأكاديمية';
+
+            const translatedMsg = existingName
+              ? t('staff.errors.duplicateWithName', {
+                  name: existingName,
+                  defaultValue: fallbackMsg
+                })
+              : t('staff.errors.duplicate', {
+                  defaultValue: fallbackMsg
+                });
+
+            const safeMsg =
+              !translatedMsg ||
+              translatedMsg === 'staff.errors.duplicateWithName' ||
+              translatedMsg === 'staff.errors.duplicate'
+                ? fallbackMsg
+                : translatedMsg.replace(/\{\{\s*name\s*\}\}/g, existingName);
+
+            throw new Error(safeMsg);
+          }
         }
 
         const { error: updateError } = await supabase
@@ -346,7 +381,7 @@ export default function AddStaffModal({
 
         if (updateError) throw updateError;
 
-        if (effectiveAcademyId && teacherId) {
+        if (effectiveAcademyId && teacherId && !isExistingConflict) {
           const { error: relError } = await supabase
             .from('academy_teachers')
             .upsert(
