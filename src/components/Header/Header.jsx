@@ -35,13 +35,11 @@ export default function Header({
   const isAr = currentLanguage.startsWith('ar');
   const activeRtl = isRtl !== undefined ? isRtl : isAr;
 
-  // جلب بيانات الأكاديمية المسجلة حالياً مع حماية كاملة ضد القيم الفارغة
   const academyContext = useAcademy() || {};
   const { academy = null, currentAcademy = null } = academyContext;
   const activeAcademy = academy || currentAcademy;
   const academyId = activeAcademy?.id || null;
 
-  // استخراج اسم الأكاديمية بأمان تام
   const academyName = useMemo(() => {
     if (!activeAcademy) return t('app.name', 'Smart Halaqa Pro');
     if (typeof activeAcademy.name === 'object' && activeAcademy.name !== null) {
@@ -60,10 +58,8 @@ export default function Header({
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   
-  // حالة التنبيه المخصص (Toast)
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
 
-  // بيانات المستخدم المسجل والدور
   const [currentUserId, setCurrentUserId] = useState(null);
   const [currentUserName, setCurrentUserName] = useState('');
   const [currentUserEmail, setCurrentUserEmail] = useState('');
@@ -78,7 +74,6 @@ export default function Header({
     }
   }, [userRole]);
 
-  // استدعاء هوك الإشعارات الموحد بأمان
   const { 
     notifications: rawNotifications = [], 
     unreadCount = 0, 
@@ -129,7 +124,6 @@ export default function Header({
     }
   };
 
-  // جلب معلومات المستخدم والدور من Supabase Auth والبروفايل مع معالجة آمنة
   useEffect(() => {
     let isSubscribed = true;
 
@@ -189,39 +183,39 @@ export default function Header({
     };
   }, [currentLanguage, userRole]);
 
-  // تحديث البروفايل
   const handleSaveProfile = async ({ name, email, currentPassword, newPassword, phone, gender }) => {
     if (!supabase?.auth) throw new Error(t('profile.errors.noAuth', 'غير مصرح'));
 
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error(t('profile.errors.userNotFound', 'المستخدم غير موجود'));
 
-    const actualEmail = user.email || currentUserEmail;
-    const isEmailChanged = email && email.trim().toLowerCase() !== actualEmail.trim().toLowerCase();
+    const actualEmail = (user.email || currentUserEmail || '').trim().toLowerCase();
+    const nextEmail = (email || '').trim().toLowerCase();
+    const isEmailChanged = Boolean(nextEmail && nextEmail !== actualEmail);
     const isPasswordChanged = Boolean(newPassword && newPassword.trim() !== '');
 
     if (isEmailChanged || isPasswordChanged) {
       if (!currentPassword || !currentPassword.trim()) {
         throw new Error(t('profile.errors.currentPasswordRequired', 'كلمة المرور الحالية مطلوبة لتأكيد التغيير'));
       }
+
+      const { error: reauthError } = await supabase.auth.signInWithPassword({
+        email: actualEmail,
+        password: currentPassword.trim(),
+      });
+      if (reauthError) {
+        throw new Error(t('profile.errors.invalidCurrentPassword', 'كلمة المرور الحالية غير صحيحة'));
+      }
     }
 
     if (isPasswordChanged) {
       const { error: pwdError } = await supabase.auth.updateUser({
         password: newPassword.trim(),
-        current_password: currentPassword.trim()
       });
-
       if (pwdError) {
         let errorMsg = pwdError.message;
         if (pwdError.message.includes('Password should be')) {
           errorMsg = t('profile.errors.passwordLength', 'كلمة المرور يجب أن تكون 6 أحرف على الأقل');
-        } else if (
-          pwdError.message.includes('Current password') ||
-          pwdError.message.includes('invalid') ||
-          pwdError.message.includes('incorrect')
-        ) {
-          errorMsg = t('profile.errors.invalidCurrentPassword', 'كلمة المرور الحالية غير صحيحة');
         }
         throw new Error(errorMsg);
       }
@@ -229,9 +223,8 @@ export default function Header({
 
     if (isEmailChanged) {
       const { error: emailError } = await supabase.auth.updateUser({
-        email: email.trim()
+        email: nextEmail,
       });
-
       if (emailError) {
         let errorMsg = emailError.message;
         if (emailError.message.includes('already registered') || emailError.message.includes('already exists')) {
@@ -241,21 +234,11 @@ export default function Header({
       }
     }
 
-    if (name || phone !== undefined || gender !== undefined) {
-      await supabase.auth.updateUser({
-        data: {
-          ...(name && { full_name: name, name: name }),
-          ...(phone !== undefined && { phone: phone }),
-          ...(gender !== undefined && { gender: gender })
-        }
-      });
-    }
-
     const profileUpdateData = {
-      updated_at: new Date().toISOString()
+      updated_at: new Date().toISOString(),
     };
-    
-    if (name) {
+
+    if (name && name.trim()) {
       const { data: existingProfile } = await supabase
         .from('profiles')
         .select('full_name')
@@ -280,24 +263,45 @@ export default function Header({
       profileUpdateData.full_name = currentFullNameObj;
     }
 
-    if (phone !== undefined) profileUpdateData.phone = phone;
-    if (gender !== undefined) profileUpdateData.gender = gender;
-    if (isEmailChanged) profileUpdateData.email = email.trim();
+    if (phone !== undefined) profileUpdateData.phone = phone || null;
+    if (gender !== undefined) profileUpdateData.gender = gender || null;
+    if (isEmailChanged) profileUpdateData.email = nextEmail;
 
-    const { error: profileError } = await supabase
+    const { data: updatedProfile, error: profileError } = await supabase
       .from('profiles')
       .update(profileUpdateData)
-      .eq('id', user.id);
+      .eq('id', user.id)
+      .select('id')
+      .maybeSingle();
 
     if (profileError) {
       console.error('Error updating profiles table:', profileError);
-      throw new Error(t('profile.errors.generalSaveError', 'حدث خطأ أثناء حفظ التغييرات في قاعدة البيانات'));
+      throw new Error(
+        `${t('profile.errors.generalSaveError', 'حدث خطأ أثناء حفظ التغييرات في قاعدة البيانات')}: ${profileError.message}`
+      );
     }
 
-    if (name) setCurrentUserName(name);
-    if (isEmailChanged) setCurrentUserEmail(email);
-    if (phone !== undefined) setCurrentUserPhone(phone);
-    if (gender !== undefined) setCurrentUserGender(gender);
+    if (!updatedProfile) {
+      throw new Error(t('profile.errors.noRowsUpdated', 'لم يتم تحديث أي سجل في قاعدة البيانات (تحقق من الصلاحيات)'));
+    }
+
+    if (name || phone !== undefined || gender !== undefined) {
+      const { error: metaError } = await supabase.auth.updateUser({
+        data: {
+          ...(name && { full_name: name.trim(), name: name.trim() }),
+          ...(phone !== undefined && { phone: phone || '' }),
+          ...(gender !== undefined && { gender: gender || '' }),
+        },
+      });
+      if (metaError) {
+        console.warn('Metadata update warning:', metaError);
+      }
+    }
+
+    if (name) setCurrentUserName(name.trim());
+    if (isEmailChanged) setCurrentUserEmail(nextEmail);
+    if (phone !== undefined) setCurrentUserPhone(phone || '');
+    if (gender !== undefined) setCurrentUserGender(gender || '');
 
     const successMsg = isEmailChanged
       ? t('profile.successEmailPending', 'تم تحديث البيانات، وتم إرسال رابط تأكيد للبريد الجديد')
@@ -377,7 +381,6 @@ export default function Header({
       className="sticky top-0 z-50 min-h-[56px] px-3.5 py-2.5 bg-[var(--surface-card)] border-b border-[var(--border-card)] flex items-center justify-between gap-2.5 shadow-xl w-full transition-all" 
       dir={activeRtl ? 'rtl' : 'ltr'}
     >
-      {/* القسم الأيمن: زر القائمة واسم الأكاديمية */}
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
         <button
           type="button"
@@ -399,10 +402,7 @@ export default function Header({
         </div>
       </div>
 
-      {/* القسم الأيسر: الإشعارات والبروفايل */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        
-        {/* زر قائمة الإشعارات */}
         <div ref={notifRef}>
           <NotificationMenu
             notifications={formattedNotifications}
@@ -421,7 +421,6 @@ export default function Header({
           />
         </div>
 
-        {/* زر قائمة البروفايل */}
         <div ref={profileRef}>
           <ProfileMenu
             showMenu={showProfileMenu}
@@ -437,7 +436,6 @@ export default function Header({
             activeRtl={activeRtl}
           />
         </div>
-
       </div>
 
       <EditProfileModal
