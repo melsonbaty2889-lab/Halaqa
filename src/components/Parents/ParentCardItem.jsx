@@ -20,6 +20,7 @@ export default function ParentCardItem({
   onClick,
   onEdit,
   onToggleActive,
+  readOnly = false,
   isRtl: propIsRtl
 }) {
   const { t, i18n } = useTranslation();
@@ -130,7 +131,7 @@ export default function ParentCardItem({
             {badgeLabel}
           </span>
 
-          {onToggleActive && (
+          {!readOnly && onToggleActive && (
             <button
               type="button"
               onClick={(e) => {
@@ -146,7 +147,7 @@ export default function ParentCardItem({
             </button>
           )}
 
-          {onEdit && (
+          {!readOnly && onEdit && (
             <button
               type="button"
               onClick={(e) => {
