@@ -1,8 +1,20 @@
 /* src/components/Parents/ParentsManagement.jsx */
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Users, Link2 } from 'lucide-react';
+import {
+  Users,
+  Link2,
+  UserPlus,
+  Trash2,
+  ShieldCheck,
+  Phone,
+  Mail,
+  X
+} from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { useAcademy } from '@/context/AcademyContext';
 import { useParents } from '@/hooks/useParents';
+import { ROLES, sanitizeRole, isSuperAdmin, isAdmin } from '@/constants/roles';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
 import { UI } from '@/theme/styles';
@@ -11,8 +23,28 @@ import ParentCardItem from './ParentCardItem';
 import ParentModal from './ParentModal';
 import ParentStudentLink from './ParentStudentLink';
 
-export default function ParentsManagement({ academyId, students = [], isRtl: propIsRtl }) {
+const RELATIONSHIP_OPTIONS_DEFAULT = [
+  { value: 'father', labelAr: 'أب' },
+  { value: 'mother', labelAr: 'أم' },
+  { value: 'guardian', labelAr: 'ولي أمر' },
+  { value: 'grandfather', labelAr: 'جد' },
+  { value: 'grandmother', labelAr: 'جدة' },
+  { value: 'uncle', labelAr: 'عم / خال' },
+  { value: 'aunt', labelAr: 'عمة / خالة' },
+  { value: 'brother', labelAr: 'أخ' },
+  { value: 'sister', labelAr: 'أخت' },
+  { value: 'other', labelAr: 'آخر' },
+];
+
+export default function ParentsManagement({
+  academyId,
+  students = [],
+  isRtl: propIsRtl,
+  userRole: propUserRole,
+  session: propSession,
+}) {
   const { t, i18n } = useTranslation();
+  const { userRole: ctxUserRole, user: ctxUser } = useAcademy();
 
   const currentLang = String(i18n?.language || 'ar').toLowerCase();
   const isRtl =
@@ -22,6 +54,25 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
       ? i18n.dir() === 'rtl'
       : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
 
+  const dir = isRtl ? 'rtl' : 'ltr';
+
+  const cleanRole = useMemo(() => {
+    const raw = propUserRole || ctxUserRole || ROLES.ADMIN;
+    return sanitizeRole(raw) || ROLES.ADMIN;
+  }, [propUserRole, ctxUserRole]);
+
+  const isStaffOrAdmin = useMemo(() => {
+    return (
+      isSuperAdmin(cleanRole) ||
+      isAdmin(cleanRole) ||
+      cleanRole === ROLES.MANAGER
+    );
+  }, [cleanRole]);
+
+  const isParentRole = cleanRole === ROLES.PARENT;
+  const currentUserId = propSession?.user?.id || ctxUser?.id || null;
+  const currentUserEmail = (propSession?.user?.email || ctxUser?.email || '').trim().toLowerCase();
+
   const [viewMode, setViewMode] = useState('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -30,17 +81,98 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [parentToEdit, setParentToEdit] = useState(null);
 
+  // حالة ولي الأمر الثانوي لوضع PARENT
+  const [studentGuardiansMap, setStudentGuardiansMap] = useState(new Map());
+  const [loadingGuardians, setLoadingGuardians] = useState(false);
+  const [secondaryModalStudent, setSecondaryModalStudent] = useState(null);
+  const [secondaryForm, setSecondaryForm] = useState({
+    name: '',
+    phone: '',
+    email: '',
+    relationship_type: 'mother',
+    can_view_reports: true,
+    can_receive_notifications: true,
+    can_pickup_student: false,
+    can_pay: false,
+  });
+  const [feedback, setFeedback] = useState(null);
+
   const {
     parents,
     loading,
     refetch,
     toggleParentActive,
+    addSecondaryGuardian,
+    removeSecondaryGuardian,
+    isAddingSecondary,
+    isRemovingSecondary,
     academyId: resolvedAcademyId,
   } = useParents({ academyId });
 
+  const effectiveAcademyId = resolvedAcademyId || academyId;
+
+  const fetchStudentGuardians = useCallback(async () => {
+    const studentIds = (Array.isArray(students) ? students : [])
+      .map((s) => s?.id)
+      .filter(Boolean);
+
+    if (!isParentRole || studentIds.length === 0) {
+      setStudentGuardiansMap(new Map());
+      return;
+    }
+
+    setLoadingGuardians(true);
+    try {
+      const { data: links, error } = await supabase
+        .from('student_guardians')
+        .select(
+          'id, student_id, parent_id, relationship_type, is_primary, can_pay, can_view_reports, can_receive_notifications, can_pickup_student'
+        )
+        .in('student_id', studentIds);
+
+      if (error) throw error;
+
+      const parentIds = Array.from(
+        new Set((links || []).map((l) => l.parent_id).filter(Boolean))
+      );
+
+      let parentsById = new Map();
+      if (parentIds.length > 0) {
+        const { data: parentRows } = await supabase
+          .from('parents')
+          .select('id, name, phone, email, profile_id, is_active')
+          .in('id', parentIds);
+
+        parentsById = new Map((parentRows || []).map((p) => [p.id, p]));
+      }
+
+      const map = new Map();
+      (links || []).forEach((link) => {
+        if (!map.has(link.student_id)) map.set(link.student_id, []);
+        map.get(link.student_id).push({
+          ...link,
+          parent: parentsById.get(link.parent_id) || null,
+        });
+      });
+
+      setStudentGuardiansMap(map);
+    } catch (err) {
+      console.error('خطأ في جلب أولياء الأمور للطلاب:', err);
+    } finally {
+      setLoadingGuardians(false);
+    }
+  }, [isParentRole, students]);
+
+  useEffect(() => {
+    fetchStudentGuardians();
+  }, [fetchStudentGuardians]);
+
   const handleRefresh = useCallback(async () => {
     await refetch();
-  }, [refetch]);
+    if (isParentRole) {
+      await fetchStudentGuardians();
+    }
+  }, [refetch, isParentRole, fetchStudentGuardians]);
 
   const handleOpenAdd = () => {
     setParentToEdit(null);
@@ -59,6 +191,128 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
     if (!result?.success) {
       console.error('خطأ في تحديث حالة ولي الأمر:', result?.error);
     }
+  };
+
+  // حساب بيانات ولي الأمر الحالي وأبنائه (لو الدور PARENT)
+  const currentParentRecord = useMemo(() => {
+    if (!isParentRole) return null;
+    const list = Array.isArray(parents) ? parents : [];
+    return (
+      list.find(
+        (p) =>
+          (currentUserId && p.profile_id === currentUserId) ||
+          (currentUserEmail && (p.email || '').trim().toLowerCase() === currentUserEmail)
+      ) || null
+    );
+  }, [isParentRole, parents, currentUserId, currentUserEmail]);
+
+  const parentChildrenData = useMemo(() => {
+    if (!isParentRole) return [];
+    const list = Array.isArray(students) ? students : [];
+
+    return list
+      .map((student) => {
+        const links = studentGuardiansMap.get(student.id) || [];
+        const myLink = links.find(
+          (l) =>
+            (currentParentRecord && l.parent_id === currentParentRecord.id) ||
+            (currentUserId && l.parent?.profile_id === currentUserId)
+        );
+        const isLinkedByStudentCol =
+          currentParentRecord && student.parent_id === currentParentRecord.id;
+
+        if (!myLink && !isLinkedByStudentCol) return null;
+
+        const isPrimaryGuardian = Boolean(myLink?.is_primary) || (!myLink && isLinkedByStudentCol);
+        const secondaryGuardians = links.filter((l) => !l.is_primary);
+        const canAddSecondary = isPrimaryGuardian && links.length < 2;
+
+        return {
+          student,
+          myLink,
+          isPrimaryGuardian,
+          linksCount: links.length,
+          secondaryGuardians,
+          canAddSecondary,
+        };
+      })
+      .filter(Boolean);
+  }, [isParentRole, students, studentGuardiansMap, currentParentRecord, currentUserId]);
+
+  const openSecondaryModal = (student) => {
+    setFeedback(null);
+    setSecondaryModalStudent(student);
+    setSecondaryForm({
+      name: '',
+      phone: '',
+      email: '',
+      relationship_type: 'mother',
+      can_view_reports: true,
+      can_receive_notifications: true,
+      can_pickup_student: false,
+      can_pay: false,
+    });
+  };
+
+  const handleSaveSecondaryGuardian = async (e) => {
+    e.preventDefault();
+    if (!secondaryModalStudent?.id) return;
+
+    if (!secondaryForm.name.trim() || !secondaryForm.phone.trim()) {
+      setFeedback({
+        type: 'error',
+        text: t('parents.secondary_required_fields', 'يرجى إدخال اسم ورقم هاتف ولي الأمر الثانوي.'),
+      });
+      return;
+    }
+
+    const res = await addSecondaryGuardian({
+      studentId: secondaryModalStudent.id,
+      name: secondaryForm.name.trim(),
+      phone: secondaryForm.phone.trim(),
+      email: secondaryForm.email.trim() || null,
+      relationship_type: secondaryForm.relationship_type,
+      can_view_reports: secondaryForm.can_view_reports,
+      can_receive_notifications: secondaryForm.can_receive_notifications,
+      can_pickup_student: secondaryForm.can_pickup_student,
+      can_pay: secondaryForm.can_pay,
+    });
+
+    if (!res?.success) {
+      const msg =
+        res?.error === 'MAX_GUARDIANS_REACHED'
+          ? t('parents.max_guardians_reached', 'الحد الأقصى هو وليّي أمر فقط لكل طالب.')
+          : res?.error === 'GUARDIAN_ALREADY_LINKED'
+          ? t('parents.guardian_already_linked', 'هذا الشخص مرتبط بالطالب بالفعل.')
+          : res?.error || t('parents.secondary_add_error', 'تعذر إضافة ولي الأمر الثانوي.');
+
+      setFeedback({ type: 'error', text: msg });
+      return;
+    }
+
+    setFeedback({
+      type: 'success',
+      text: t('parents.secondary_add_success', 'تمت إضافة ولي الأمر الثانوي بنجاح.'),
+    });
+    setSecondaryModalStudent(null);
+    await handleRefresh();
+  };
+
+  const handleRemoveSecondary = async (studentId, guardianParentId) => {
+    setFeedback(null);
+    const res = await removeSecondaryGuardian(studentId, guardianParentId);
+    if (!res?.success) {
+      setFeedback({
+        type: 'error',
+        text: res?.error || t('parents.secondary_remove_error', 'تعذر إزالة ولي الأمر الثانوي.'),
+      });
+      return;
+    }
+    setFeedback({
+      type: 'success',
+      text: t('parents.secondary_remove_success', 'تمت إزالة ولي الأمر الثانوي.'),
+    });
+    await handleRefresh();
   };
 
   const childrenCountByParentId = useMemo(() => {
@@ -156,8 +410,325 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
     { label: t('students.sort_name', 'ترتيب أبجدي'), value: 'name' },
   ];
 
-  const dir = isRtl ? 'rtl' : 'ltr';
+  const relationshipOptions = RELATIONSHIP_OPTIONS_DEFAULT.map((opt) => ({
+    value: opt.value,
+    label: t(`parents.rel_${opt.value}`, opt.labelAr),
+  }));
 
+  // 1) عرض ولي الأمر (PARENT) — أبناؤه فقط + إدارة ولي الأمر الثانوي للأساسي فقط
+  if (!isStaffOrAdmin) {
+    return (
+      <div dir={dir} className="font-cairo space-y-4 text-semantic-textPrimary">
+        <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 shadow-main">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-semantic-successBg text-semantic-success border border-semantic-successBorder flex items-center justify-center shrink-0">
+              <Users className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-lg font-bold text-semantic-textPrimary m-0 truncate">
+                {t('parents.my_children_title', 'أبنائي وأولياء الأمور')}
+              </h1>
+              <p className="text-xs text-semantic-textSecondary m-0">
+                {t(
+                  'parents.my_children_subtitle',
+                  'متابعة بيانات أبنائك وإدارة ولي الأمر الثانوي المرتبط بهم'
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {feedback && (
+          <div
+            className={`p-3 rounded-xl text-xs font-bold border ${
+              feedback.type === 'success'
+                ? 'bg-semantic-successBg border-semantic-successBorder text-semantic-success'
+                : 'bg-semantic-dangerBg border-semantic-danger/40 text-semantic-danger'
+            }`}
+          >
+            {feedback.text}
+          </div>
+        )}
+
+        {currentParentRecord && (
+          <ParentCardItem
+            parent={currentParentRecord}
+            childrenCount={parentChildrenData.length}
+            readOnly
+            isRtl={isRtl}
+          />
+        )}
+
+        {loading || loadingGuardians ? (
+          <div className="text-center py-10 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard text-xs text-semantic-textSecondary">
+            {t('common.loading', 'جاري التحميل...')}
+          </div>
+        ) : parentChildrenData.length === 0 ? (
+          <div className="text-center py-12 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard space-y-2">
+            <Users className="w-10 h-10 text-semantic-textMuted mx-auto" />
+            <p className="text-semantic-textPrimary font-medium text-sm">
+              {t('parents.no_linked_children', 'لا يوجد أبناء مرتبطون بحسابك حالياً.')}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3">
+            {parentChildrenData.map(
+              ({
+                student,
+                isPrimaryGuardian,
+                secondaryGuardians,
+                canAddSecondary,
+              }) => {
+                const studentName =
+                  typeof student?.name === 'object'
+                    ? student.name[currentLang] || student.name.ar || student.name.en || ''
+                    : student?.name || '';
+
+                return (
+                  <div
+                    key={student.id}
+                    className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 space-y-3"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <h3 className="text-sm sm:text-base font-bold text-semantic-textPrimary m-0">
+                          {studentName}
+                        </h3>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                            isPrimaryGuardian
+                              ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
+                              : 'bg-semantic-surfaceInput text-semantic-textSecondary border-semantic-borderInput'
+                          }`}
+                        >
+                          {isPrimaryGuardian
+                            ? t('parents.primary_guardian', 'ولي أمر أساسي')
+                            : t('parents.secondary_guardian_read_only', 'ولي أمر ثانوي (للقراءة)')}
+                        </span>
+                      </div>
+
+                      {canAddSecondary && (
+                        <button
+                          type="button"
+                          onClick={() => openSecondaryModal(student)}
+                          disabled={isAddingSecondary}
+                          className={`${UI.btnPrimary} w-auto px-3.5 py-2 text-xs font-bold`}
+                        >
+                          <UserPlus className="w-4 h-4" />
+                          <span>{t('parents.add_secondary_guardian', 'إضافة ولي أمر ثانوي')}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="border-t border-semantic-borderCard pt-3 space-y-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-semantic-textSecondary">
+                        <ShieldCheck className="w-4 h-4 text-semantic-success" />
+                        <span>{t('parents.secondary_guardians_list', 'أولياء الأمور الثانويون')}</span>
+                      </div>
+
+                      {secondaryGuardians.length === 0 ? (
+                        <p className="text-xs text-semantic-textMuted m-0">
+                          {t('parents.no_secondary_guardian', 'لا يوجد ولي أمر ثانوي مرتبط بهذا الطالب.')}
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {secondaryGuardians.map((sec) => (
+                            <div
+                              key={sec.id}
+                              className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-semantic-surfaceInput border border-semantic-borderInput"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-semantic-textPrimary m-0 truncate">
+                                  {sec.parent?.name || t('parents.unnamed', 'ولي أمر بدون اسم')}
+                                </p>
+                                <div className="flex items-center gap-3 text-[11px] text-semantic-textSecondary mt-1 flex-wrap">
+                                  {sec.parent?.phone && (
+                                    <span className="inline-flex items-center gap-1" dir="ltr">
+                                      <Phone className="w-3 h-3 text-semantic-actionPrimary" />
+                                      {sec.parent.phone}
+                                    </span>
+                                  )}
+                                  {sec.parent?.email && (
+                                    <span className="inline-flex items-center gap-1">
+                                      <Mail className="w-3 h-3 text-semantic-textMuted" />
+                                      {sec.parent.email}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {isPrimaryGuardian && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveSecondary(student.id, sec.parent_id)}
+                                  disabled={isRemovingSecondary}
+                                  className="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-semantic-dangerBg text-semantic-danger border border-semantic-danger/40 hover:opacity-90 flex items-center gap-1 shrink-0 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>{t('common.remove', 'إزالة')}</span>
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+            )}
+          </div>
+        )}
+
+        {/* نافذة إضافة ولي أمر ثانوي */}
+        {secondaryModalStudent && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-semantic-bgPage/80 backdrop-blur-sm">
+            <div className="w-full max-w-md bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 shadow-main space-y-4">
+              <div className="flex items-center justify-between border-b border-semantic-borderCard pb-3">
+                <h2 className="text-sm sm:text-base font-bold text-semantic-textPrimary m-0">
+                  {t('parents.add_secondary_guardian', 'إضافة ولي أمر ثانوي')}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setSecondaryModalStudent(null)}
+                  className="p-1.5 rounded-lg text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer"
+                  aria-label={t('common.close', 'إغلاق')}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveSecondaryGuardian} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-semantic-textSecondary mb-1">
+                    {t('common.name', 'الاسم')}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={secondaryForm.name}
+                    onChange={(e) => setSecondaryForm((p) => ({ ...p, name: e.target.value }))}
+                    className={UI.input}
+                    placeholder={t('parents.secondary_name_placeholder', 'اسم ولي الأمر الثانوي')}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-semantic-textSecondary mb-1">
+                    {t('common.phone', 'رقم الهاتف')}
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    dir="ltr"
+                    value={secondaryForm.phone}
+                    onChange={(e) => setSecondaryForm((p) => ({ ...p, phone: e.target.value }))}
+                    className={UI.input}
+                    placeholder="+20..."
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-semantic-textSecondary mb-1">
+                    {t('common.email', 'البريد الإلكتروني (اختياري)')}
+                  </label>
+                  <input
+                    type="email"
+                    dir="ltr"
+                    value={secondaryForm.email}
+                    onChange={(e) => setSecondaryForm((p) => ({ ...p, email: e.target.value }))}
+                    className={UI.input}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-semantic-textSecondary mb-1">
+                    {t('parents.relationship_type', 'صلة القرابة')}
+                  </label>
+                  <Select
+                    title={t('parents.relationship_type', 'صلة القرابة')}
+                    dir={dir}
+                    value={secondaryForm.relationship_type}
+                    onChange={(val) =>
+                      setSecondaryForm((p) => ({ ...p, relationship_type: val || 'mother' }))
+                    }
+                    options={relationshipOptions}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-1 text-xs text-semantic-textSecondary">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={secondaryForm.can_view_reports}
+                      onChange={(e) =>
+                        setSecondaryForm((p) => ({ ...p, can_view_reports: e.target.checked }))
+                      }
+                    />
+                    <span>{t('parents.can_view_reports', 'عرض التقارير')}</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={secondaryForm.can_receive_notifications}
+                      onChange={(e) =>
+                        setSecondaryForm((p) => ({
+                          ...p,
+                          can_receive_notifications: e.target.checked,
+                        }))
+                      }
+                    />
+                    <span>{t('parents.can_receive_notifications', 'استلام الإشعارات')}</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={secondaryForm.can_pickup_student}
+                      onChange={(e) =>
+                        setSecondaryForm((p) => ({ ...p, can_pickup_student: e.target.checked }))
+                      }
+                    />
+                    <span>{t('parents.can_pickup_student', 'استلام الطالب')}</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={secondaryForm.can_pay}
+                      onChange={(e) =>
+                        setSecondaryForm((p) => ({ ...p, can_pay: e.target.checked }))
+                      }
+                    />
+                    <span>{t('parents.can_pay', 'سداد الرسوم')}</span>
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-2 pt-2">
+                  <button
+                    type="submit"
+                    disabled={isAddingSecondary}
+                    className={UI.btnPrimary}
+                  >
+                    {isAddingSecondary
+                      ? t('common.saving', 'جاري الحفظ...')
+                      : t('common.save', 'حفظ')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSecondaryModalStudent(null)}
+                    className={UI.btnSecondary}
+                  >
+                    {t('common.cancel', 'إلغاء')}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // 2) عرض الإدارة (ADMIN / MANAGER / SUPER_ADMIN) — دون تغيير
   if (viewMode === 'link') {
     return (
       <div dir={dir} className="font-cairo space-y-4 text-semantic-textPrimary">
@@ -186,7 +757,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
         </div>
 
         <ParentStudentLink
-          academyId={resolvedAcademyId || academyId}
+          academyId={effectiveAcademyId}
           students={students}
           isRtl={isRtl}
           onLinksSaved={handleRefresh}
@@ -354,7 +925,7 @@ export default function ParentsManagement({ academyId, students = [], isRtl: pro
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         parentToEdit={parentToEdit}
-        academyId={resolvedAcademyId || academyId}
+        academyId={effectiveAcademyId}
         onSaved={handleRefresh}
         isRtl={isRtl}
       />
