@@ -97,17 +97,28 @@ export default function ParentModal({
           existingName = existingRow?.name || '';
         }
 
-        const msg = existingName
-          ? t(
-              'parents.duplicate_phone_with_name',
-              `رقم الهاتف مسجل بالفعل لولي أمر آخر باسم: ${existingName}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد.`
-            )
-          : t(
-              'parents.duplicate_phone',
-              'رقم الهاتف مسجل بالفعل لولي أمر آخر في هذه الأكاديمية'
-            );
+        const fallbackMsg = existingName
+          ? `رقم الهاتف مسجل بالفعل لولي أمر آخر باسم: ${existingName}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد.`
+          : 'رقم الهاتف مسجل بالفعل لولي أمر آخر في هذه الأكاديمية';
 
-        setErrorMsg(msg);
+        const translatedMsg = existingName
+          ? t('parents.duplicate_phone_with_name', {
+              name: existingName,
+              defaultValue: fallbackMsg
+            })
+          : t('parents.duplicate_phone', {
+              defaultValue: fallbackMsg
+            });
+
+        const safeMsg =
+          !translatedMsg ||
+          translatedMsg === 'parents.duplicate_phone_with_name' ||
+          translatedMsg === 'duplicate_phone_with_name' ||
+          translatedMsg === 'parents.duplicate_phone'
+            ? fallbackMsg
+            : translatedMsg.replace(/\{\{\s*name\s*\}\}/g, existingName);
+
+        setErrorMsg(safeMsg);
         return;
       }
 
