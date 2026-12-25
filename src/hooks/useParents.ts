@@ -17,6 +17,30 @@ export interface ParentOperationResult<T = any> {
   error?: string;
 }
 
+export interface SecondaryGuardianInput {
+  studentId: string;
+  name: string;
+  phone: string;
+  email?: string | null;
+  country_code?: string | null;
+  preferred_language?: string;
+  relationship_type?:
+    | 'father'
+    | 'mother'
+    | 'guardian'
+    | 'grandfather'
+    | 'grandmother'
+    | 'uncle'
+    | 'aunt'
+    | 'brother'
+    | 'sister'
+    | 'other';
+  can_pay?: boolean;
+  can_view_reports?: boolean;
+  can_receive_notifications?: boolean;
+  can_pickup_student?: boolean;
+}
+
 const isValidAcademyId = (id?: string | null): id is string =>
   Boolean(
     id &&
@@ -105,7 +129,9 @@ export const useParents = (optionsOrAcademyId?: UseParentsOptions | string | nul
         const parentIds = list.map((p) => p.id).filter(Boolean);
         const { data: guardianLinks } = await supabase
           .from('student_guardians')
-          .select('parent_id, student_id, relationship_type, is_primary')
+          .select(
+            'id, parent_id, student_id, relationship_type, is_primary, can_pay, can_view_reports, can_receive_notifications, can_pickup_student'
+          )
           .in('parent_id', parentIds);
 
         const linksByParent = new Map<string, any[]>();
@@ -216,6 +242,90 @@ export const useParents = (optionsOrAcademyId?: UseParentsOptions | string | nul
     },
   });
 
+  const addSecondaryGuardianMutation = useMutation({
+    mutationFn: async (input: SecondaryGuardianInput) => {
+      const targetAcademyId = resolveAcademyId(academyId);
+      if (!isValidAcademyId(targetAcademyId)) {
+        throw new Error('Academy ID is missing or invalid');
+      }
+      if (!input.studentId) {
+        throw new Error('Student ID is required');
+      }
+
+      // 1) التحقق من الحد الأقصى (2 أولياء أمر للطالب)
+      const { data: existingLinks, error: countError } = await supabase
+        .from('student_guardians')
+        .select('id, parent_id, is_primary')
+        .eq('student_id', input.studentId);
+
+      if (countError) throw countError;
+      if ((existingLinks || []).length >= 2) {
+        throw new Error('MAX_GUARDIANS_REACHED');
+      }
+
+      // 2) إنشاء أو جلب ولي الأمر الثانوي داخل نفس الأكاديمية
+      const secondaryParent = await upsertParentMutation.mutateAsync({
+        name: input.name,
+        phone: input.phone,
+        email: input.email || null,
+        country_code: input.country_code || null,
+        preferred_language: input.preferred_language || 'ar',
+        is_active: true,
+      });
+
+      const alreadyLinked = (existingLinks || []).some(
+        (l: any) => l.parent_id === secondaryParent.id
+      );
+      if (alreadyLinked) {
+        throw new Error('GUARDIAN_ALREADY_LINKED');
+      }
+
+      // 3) ربطه كولي أمر ثانوي (is_primary: false)
+      const { data: linkData, error: linkError } = await supabase
+        .from('student_guardians')
+        .insert([
+          {
+            student_id: input.studentId,
+            parent_id: secondaryParent.id,
+            relationship_type: input.relationship_type || 'mother',
+            is_primary: false,
+            can_pay: Boolean(input.can_pay),
+            can_view_reports: input.can_view_reports !== false,
+            can_receive_notifications: input.can_receive_notifications !== false,
+            can_pickup_student: Boolean(input.can_pickup_student),
+          },
+        ])
+        .select()
+        .single();
+
+      if (linkError) throw linkError;
+      return { parent: secondaryParent, link: linkData };
+    },
+    onSuccess: () => {
+      if (hasAcademy) {
+        queryClient.invalidateQueries({ queryKey: ['parents', academyId] });
+      }
+    },
+  });
+
+  const removeSecondaryGuardianMutation = useMutation({
+    mutationFn: async ({ studentId, parentId }: { studentId: string; parentId: string }) => {
+      const { error } = await supabase
+        .from('student_guardians')
+        .delete()
+        .eq('student_id', studentId)
+        .eq('parent_id', parentId)
+        .eq('is_primary', false);
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      if (hasAcademy) {
+        queryClient.invalidateQueries({ queryKey: ['parents', academyId] });
+      }
+    },
+  });
+
   const toggleActiveMutation = useMutation({
     mutationFn: async ({ parentId, isActive }: { parentId: string; isActive: boolean }) => {
       const { data, error } = await supabase
@@ -269,6 +379,30 @@ export const useParents = (optionsOrAcademyId?: UseParentsOptions | string | nul
     [upsertParentMutation]
   );
 
+  const addSecondaryGuardian = useCallback(
+    async (input: SecondaryGuardianInput): Promise<ParentOperationResult> => {
+      try {
+        const result = await addSecondaryGuardianMutation.mutateAsync(input);
+        return { success: true, data: result };
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'فشلت عملية إضافة ولي الأمر الثانوي' };
+      }
+    },
+    [addSecondaryGuardianMutation]
+  );
+
+  const removeSecondaryGuardian = useCallback(
+    async (studentId: string, parentId: string): Promise<ParentOperationResult> => {
+      try {
+        await removeSecondaryGuardianMutation.mutateAsync({ studentId, parentId });
+        return { success: true };
+      } catch (err: any) {
+        return { success: false, error: err?.message || 'فشلت عملية إزالة ولي الأمر الثانوي' };
+      }
+    },
+    [removeSecondaryGuardianMutation]
+  );
+
   const toggleParentActive = useCallback(
     async (parentId: string, isActive: boolean): Promise<ParentOperationResult<Parent>> => {
       try {
@@ -305,9 +439,13 @@ export const useParents = (optionsOrAcademyId?: UseParentsOptions | string | nul
     setFilters,
     refetch: handleRefetch,
     upsertParent,
+    addSecondaryGuardian,
+    removeSecondaryGuardian,
     toggleParentActive,
     deleteParent,
     isUpserting: upsertParentMutation.isPending,
+    isAddingSecondary: addSecondaryGuardianMutation.isPending,
+    isRemovingSecondary: removeSecondaryGuardianMutation.isPending,
     isTogglingActive: toggleActiveMutation.isPending,
     isDeleting: deleteMutation.isPending,
     academyId: hasAcademy ? academyId : null,
