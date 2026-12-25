@@ -60,36 +60,46 @@ export default function ParentModal({
       setLoading(true);
       setErrorMsg('');
 
-      const payload = {
-        name: cleanName,
-        phone: cleanPhone,
-        email: cleanEmail || null
-      };
-
       const targetAcademyId = academyId || parentToEdit?.academy_id || null;
-      if (targetAcademyId) {
-        payload.academy_id = targetAcademyId;
+      if (!targetAcademyId) {
+        throw new Error(t('parents.missing_academy', 'معرف الأكاديمية غير متوفر'));
       }
 
-      let result;
-      if (parentToEdit?.id) {
-        result = await supabase
+      const { data: rpcData, error: rpcError } = await supabase.rpc(
+        'admin_upsert_role_member',
+        {
+          p_academy_id: targetAcademyId,
+          p_role: 'parent',
+          p_name: cleanName,
+          p_email: cleanEmail || null,
+          p_phone: cleanPhone,
+          p_user_id: parentToEdit?.profile_id || null
+        }
+      );
+
+      if (rpcError) throw rpcError;
+
+      const recordId = rpcData?.record_id || parentToEdit?.id;
+      let savedData = rpcData;
+
+      if (recordId) {
+        const { data: updatedRow, error: updateError } = await supabase
           .from('parents')
-          .update(payload)
-          .eq('id', parentToEdit.id)
+          .update({
+            name: cleanName,
+            phone: cleanPhone,
+            email: cleanEmail || null
+          })
+          .eq('id', recordId)
           .select()
           .single();
-      } else {
-        result = await supabase
-          .from('parents')
-          .insert([payload])
-          .select()
-          .single();
+
+        if (!updateError && updatedRow) {
+          savedData = updatedRow;
+        }
       }
 
-      if (result.error) throw result.error;
-
-      if (onSaved) onSaved(result.data);
+      if (onSaved) onSaved(savedData);
       onClose();
     } catch (err) {
       console.error('خطأ في حفظ بيانات ولي الأمر:', err);
