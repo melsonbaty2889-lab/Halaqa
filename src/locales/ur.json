@@ -1178,6 +1178,7 @@
     "links_saved_success": "تم تحديث روابط الأبناء بنجاح!",
     "loading_links": "جاري تحميل الروابط...",
     "max_guardians_reached": "الحد الأقصى هو وليّي أمر فقط لكل طالب.",
+    "missing_academy": "معرف الأكاديمية غير متوفر",
     "my_children_subtitle": "متابعة بيانات أبنائك وإدارة ولي الأمر الثانوي المرتبط بهم",
     "my_children_title": "أبنائي وأولياء الأمور",
     "name_placeholder": "اسم ولي الأمر",
