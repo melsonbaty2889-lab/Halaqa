@@ -1502,8 +1502,8 @@
     "editTitle": "تعديل بيانات المعلم / الكادر",
     "errors": {
       "academyRequired": "معرف الأكاديمية غير متوفر",
-      "duplicate": "fallbackMsg",
-      "duplicateWithName": "fallbackMsg",
+      "duplicate": "رقم الهاتف أو البريد مسجل بالفعل لكادر آخر في هذه الأكاديمية",
+      "duplicateWithName": "رقم الهاتف أو البريد مسجل بالفعل لكادر آخر باسم: {{name}}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد."
       "missingRecordId": "تعذر تحديد سجل المعلم",
       "nameRequired": "يرجى إدخال اسم الكادر كاملاً"
     },
