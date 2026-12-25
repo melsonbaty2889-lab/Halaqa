@@ -170,18 +170,56 @@ export default function ParentStudentLink({
       setSaving(true);
       setStatusMsg(null);
 
-      const { error: delErr } = await supabase
-        .from('student_guardians')
-        .delete()
-        .eq('parent_id', selectedParentId);
+      const removedIds = initialLinkedIds.filter((id) => !selectedStudentIds.includes(id));
+      const addedIds = selectedStudentIds.filter((id) => !initialLinkedIds.includes(id));
+      const keptIds = selectedStudentIds.filter((id) => initialLinkedIds.includes(id));
 
-      if (delErr) throw delErr;
+      // 1) حذف الروابط الملغاة فقط (دون المساس بباقي أولياء الأمور)
+      if (removedIds.length > 0) {
+        const { error: delErr } = await supabase
+          .from('student_guardians')
+          .delete()
+          .eq('parent_id', selectedParentId)
+          .in('student_id', removedIds);
 
-      if (selectedStudentIds.length > 0) {
-        const guardiansData = selectedStudentIds.map((studentId) => ({
+        if (delErr) throw delErr;
+
+        await supabase
+          .from('students')
+          .update({ parent_id: null })
+          .in('id', removedIds)
+          .eq('parent_id', selectedParentId);
+      }
+
+      // 2) تحديث صلة القرابة للروابط المستمرة دون تغيير is_primary
+      if (keptIds.length > 0) {
+        const { error: updKeepErr } = await supabase
+          .from('student_guardians')
+          .update({ relationship_type: relationshipType })
+          .eq('parent_id', selectedParentId)
+          .in('student_id', keptIds);
+
+        if (updKeepErr) throw updKeepErr;
+      }
+
+      // 3) إضافة الروابط الجديدة مع ضبط is_primary تلقائياً إن لم يوجد ولي أساسي
+      if (addedIds.length > 0) {
+        const { data: existingLinks } = await supabase
+          .from('student_guardians')
+          .select('student_id, parent_id, is_primary')
+          .in('student_id', addedIds);
+
+        const primaryExistsForStudent = new Set(
+          (existingLinks || [])
+            .filter((l) => l.is_primary && l.parent_id !== selectedParentId)
+            .map((l) => l.student_id)
+        );
+
+        const guardiansData = addedIds.map((studentId) => ({
           student_id: studentId,
           parent_id: selectedParentId,
-          relationship_type: relationshipType
+          relationship_type: relationshipType,
+          is_primary: !primaryExistsForStudent.has(studentId)
         }));
 
         const { error: linkErr } = await supabase
@@ -190,21 +228,18 @@ export default function ParentStudentLink({
 
         if (linkErr) throw linkErr;
 
-        const { error: updErr } = await supabase
-          .from('students')
-          .update({ parent_id: selectedParentId })
-          .in('id', selectedStudentIds);
+        const primaryAddedIds = guardiansData
+          .filter((g) => g.is_primary)
+          .map((g) => g.student_id);
 
-        if (updErr) throw updErr;
-      }
+        if (primaryAddedIds.length > 0) {
+          const { error: updErr } = await supabase
+            .from('students')
+            .update({ parent_id: selectedParentId })
+            .in('id', primaryAddedIds);
 
-      const removedIds = initialLinkedIds.filter((id) => !selectedStudentIds.includes(id));
-      if (removedIds.length > 0) {
-        await supabase
-          .from('students')
-          .update({ parent_id: null })
-          .in('id', removedIds)
-          .eq('parent_id', selectedParentId);
+          if (updErr) throw updErr;
+        }
       }
 
       setInitialLinkedIds(selectedStudentIds);
