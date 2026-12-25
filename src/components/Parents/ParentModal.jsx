@@ -65,6 +65,8 @@ export default function ParentModal({
         throw new Error(t('parents.missing_academy', 'معرف الأكاديمية غير متوفر'));
       }
 
+      const isEditMode = Boolean(parentToEdit?.id);
+
       const { data: rpcData, error: rpcError } = await supabase.rpc(
         'admin_upsert_role_member',
         {
@@ -80,6 +82,35 @@ export default function ParentModal({
       if (rpcError) throw rpcError;
 
       const recordId = rpcData?.record_id || parentToEdit?.id;
+      const isExistingConflict =
+        !isEditMode &&
+        (rpcData?.action === 'linked_or_updated' || rpcData?.action === 'already_linked');
+
+      if (isExistingConflict) {
+        let existingName = '';
+        if (recordId) {
+          const { data: existingRow } = await supabase
+            .from('parents')
+            .select('name')
+            .eq('id', recordId)
+            .maybeSingle();
+          existingName = existingRow?.name || '';
+        }
+
+        const msg = existingName
+          ? t(
+              'parents.duplicate_phone_with_name',
+              `رقم الهاتف مسجل بالفعل لولي أمر آخر باسم: ${existingName}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد.`
+            )
+          : t(
+              'parents.duplicate_phone',
+              'رقم الهاتف مسجل بالفعل لولي أمر آخر في هذه الأكاديمية'
+            );
+
+        setErrorMsg(msg);
+        return;
+      }
+
       let savedData = rpcData;
 
       if (recordId) {
@@ -94,7 +125,8 @@ export default function ParentModal({
           .select()
           .single();
 
-        if (!updateError && updatedRow) {
+        if (updateError) throw updateError;
+        if (updatedRow) {
           savedData = updatedRow;
         }
       }
