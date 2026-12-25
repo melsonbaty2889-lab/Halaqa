@@ -1157,6 +1157,7 @@
     "choose_parent": "اختر ولي الأمر:",
     "choose_parent_title": "اختر ولي الأمر",
     "duplicate_phone": "رقم الهاتف مسجل بالفعل لولي أمر آخر في هذه الأكاديمية",
+    "duplicate_phone_with_name": "",
     "edit_title": "تعديل بيانات ولي الأمر",
     "email_optional": "البريد الإلكتروني (اختياري)",
     "email_placeholder": "example@mail.com",
