@@ -206,7 +206,7 @@ export default function ParentModal({
               dir="ltr"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder={t('parents.phone_placeholder', '010xxxxxxxx')}
+              placeholder={t('common.phone_placeholder', 'xxxxxxxxxx')}
               required
               className="w-full ps-9 pe-3 py-2.5 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-xs text-semantic-textPrimary text-start focus:outline-none focus:border-semantic-actionPrimary"
             />
