@@ -1588,6 +1588,8 @@
     "editTitle": "تعديل بيانات المعلم / الكادر",
     "errors": {
       "academyRequired": "معرف الأكاديمية غير متوفر",
+      "duplicate": "fallbackMsg",
+      "duplicateWithName": "fallbackMsg",
       "missingRecordId": "تعذر تحديد سجل المعلم",
       "nameRequired": "يرجى إدخال اسم الكادر كاملاً"
     },
