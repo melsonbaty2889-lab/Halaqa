@@ -227,8 +227,11 @@ export default function ParentsManagement({
 
         if (!myLink && !isLinkedByStudentCol) return null;
 
-        const isPrimaryGuardian = Boolean(myLink?.is_primary) || (!myLink && isLinkedByStudentCol);
-        const secondaryGuardians = links.filter((l) => !l.is_primary);
+        const isPrimaryGuardian =
+          Boolean(myLink?.is_primary) || (!myLink && isLinkedByStudentCol);
+        const secondaryGuardians = links.filter(
+          (l) => !l.is_primary && l.parent_id !== currentParentRecord?.id
+        );
         const canAddSecondary = isPrimaryGuardian && links.length < 2;
 
         return {
