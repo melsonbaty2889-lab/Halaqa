@@ -328,33 +328,36 @@ export const useStudentForm = ({
         showParentFields && formData.parent_id ? formData.parent_id : null;
 
       if (showParentFields && !resolvedParentId && fullPhone) {
-        const { data: existingParent } = await supabase
-          .from('parents')
-          .select('id')
-          .eq('academy_id', targetAcademyId)
-          .eq('phone', fullPhone)
-          .maybeSingle();
+        const parentNameForRpc =
+          formData.parent_name.trim() ||
+          cleanedName.ar ||
+          cleanedName.en ||
+          translate('students.default_parent_name', 'ولي أمر');
 
-        if (existingParent?.id) {
-          resolvedParentId = existingParent.id;
-        } else if (formData.parent_name.trim()) {
-          const { data: createdParent, error: parentErr } = await supabase
-            .from('parents')
-            .insert([
-              {
-                academy_id: targetAcademyId,
-                name: formData.parent_name.trim(),
-                phone: fullPhone,
-                country_code: formData.parent_phone_country || null,
-                is_active: true,
-              },
-            ])
-            .select('id')
-            .single();
-
-          if (!parentErr && createdParent?.id) {
-            resolvedParentId = createdParent.id;
+        const { data: parentRpc, error: parentRpcErr } = await supabase.rpc(
+          'admin_upsert_role_member',
+          {
+            p_academy_id: targetAcademyId,
+            p_role: 'parent',
+            p_name: parentNameForRpc,
+            p_email: null,
+            p_phone: fullPhone,
+            p_user_id: null,
           }
+        );
+
+        if (parentRpcErr) throw parentRpcErr;
+
+        const parentRecordId = parentRpc?.record_id || null;
+        if (parentRecordId) {
+          resolvedParentId = parentRecordId;
+          await supabase
+            .from('parents')
+            .update({
+              country_code: formData.parent_phone_country || null,
+              is_active: true,
+            })
+            .eq('id', parentRecordId);
         }
       }
 
@@ -413,28 +416,43 @@ export const useStudentForm = ({
         updated_at: new Date().toISOString(),
       };
 
-      if (studentToEdit?.id) {
-        const { data, error } = await supabase
-          .from('students')
-          .update(payload)
-          .eq('id', studentToEdit.id)
-          .select()
-          .single();
+      const displayName =
+        cleanedName.ar ||
+        cleanedName.en ||
+        Object.values(cleanedName)[0] ||
+        translate('students.default_name', 'طالب');
 
-        if (error) throw error;
-        return data;
+      let studentRecordId = studentToEdit?.id || null;
+
+      if (!studentRecordId) {
+        const { data: studentRpc, error: studentRpcErr } = await supabase.rpc(
+          'admin_upsert_role_member',
+          {
+            p_academy_id: targetAcademyId,
+            p_role: 'student',
+            p_name: displayName,
+            p_email: null,
+            p_phone: fullPhone,
+            p_gender: formData.gender || null,
+            p_user_id: null,
+            p_student_id: null,
+          }
+        );
+
+        if (studentRpcErr) throw studentRpcErr;
+        studentRecordId = studentRpc?.record_id || null;
+        if (!studentRecordId) {
+          throw new Error(translate('common.save_error', 'تعذر تحديد سجل الطالب'));
+        }
       }
 
       const { data, error } = await supabase
         .from('students')
-        .insert([
-          {
-            ...payload,
-            status: 'active',
-            is_archived: false,
-            created_at: new Date().toISOString(),
-          },
-        ])
+        .update({
+          ...payload,
+          ...(!studentToEdit?.id ? { status: 'active', is_archived: false } : {}),
+        })
+        .eq('id', studentRecordId)
         .select()
         .single();
 
