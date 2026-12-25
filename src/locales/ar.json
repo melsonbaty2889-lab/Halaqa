@@ -1288,6 +1288,7 @@
       "invalidCurrentPassword": "كلمة المرور الحالية غير صحيحة",
       "nameRequired": "الاسم مطلوب",
       "noAuth": "غير مصرح",
+      "noRowsUpdated": "لم يتم تحديث أي سجل في قاعدة البيانات (تحقق من الصلاحيات)",
       "passwordLength": "كلمة المرور يجب أن تكون 6 أحرف على الأقل",
       "passwordMismatch": "كلمات المرور غير متطابقة",
       "userNotFound": "المستخدم غير موجود"
