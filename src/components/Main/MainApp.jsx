@@ -1117,6 +1117,8 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             academyId={academyId}
             students={students}
             isRtl={isRtl}
+            userRole={normalizedRole}
+            session={session}
           />
         ) : (
           <InteractiveQuran
