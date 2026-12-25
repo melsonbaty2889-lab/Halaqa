@@ -17,13 +17,15 @@ export interface ParentOperationResult<T = any> {
   error?: string;
 }
 
-export interface SecondaryGuardianInput {
-  studentId: string;
+export interface SecondaryGuardianCandidate {
+  id: string;
   name: string;
   phone: string;
-  email?: string | null;
-  country_code?: string | null;
-  preferred_language?: string;
+}
+
+export interface SecondaryGuardianInput {
+  studentId: string;
+  secondaryParentId: string;
   relationship_type?:
     | 'father'
     | 'mother'
@@ -244,62 +246,22 @@ export const useParents = (optionsOrAcademyId?: UseParentsOptions | string | nul
 
   const addSecondaryGuardianMutation = useMutation({
     mutationFn: async (input: SecondaryGuardianInput) => {
-      const targetAcademyId = resolveAcademyId(academyId);
-      if (!isValidAcademyId(targetAcademyId)) {
-        throw new Error('Academy ID is missing or invalid');
-      }
-      if (!input.studentId) {
-        throw new Error('Student ID is required');
+      if (!input.studentId || !input.secondaryParentId) {
+        throw new Error('Student ID and secondary parent ID are required');
       }
 
-      // 1) التحقق من الحد الأقصى (2 أولياء أمر للطالب)
-      const { data: existingLinks, error: countError } = await supabase
-        .from('student_guardians')
-        .select('id, parent_id, is_primary')
-        .eq('student_id', input.studentId);
-
-      if (countError) throw countError;
-      if ((existingLinks || []).length >= 2) {
-        throw new Error('MAX_GUARDIANS_REACHED');
-      }
-
-      // 2) إنشاء أو جلب ولي الأمر الثانوي داخل نفس الأكاديمية
-      const secondaryParent = await upsertParentMutation.mutateAsync({
-        name: input.name,
-        phone: input.phone,
-        email: input.email || null,
-        country_code: input.country_code || null,
-        preferred_language: input.preferred_language || 'ar',
-        is_active: true,
+      const { data, error } = await supabase.rpc('link_secondary_guardian', {
+        p_student_id: input.studentId,
+        p_secondary_parent_id: input.secondaryParentId,
+        p_relationship_type: input.relationship_type || 'mother',
+        p_can_view_reports: input.can_view_reports !== false,
+        p_can_receive_notifications: input.can_receive_notifications !== false,
+        p_can_pay: Boolean(input.can_pay),
+        p_can_pickup_student: Boolean(input.can_pickup_student),
       });
 
-      const alreadyLinked = (existingLinks || []).some(
-        (l: any) => l.parent_id === secondaryParent.id
-      );
-      if (alreadyLinked) {
-        throw new Error('GUARDIAN_ALREADY_LINKED');
-      }
-
-      // 3) ربطه كولي أمر ثانوي (is_primary: false)
-      const { data: linkData, error: linkError } = await supabase
-        .from('student_guardians')
-        .insert([
-          {
-            student_id: input.studentId,
-            parent_id: secondaryParent.id,
-            relationship_type: input.relationship_type || 'mother',
-            is_primary: false,
-            can_pay: Boolean(input.can_pay),
-            can_view_reports: input.can_view_reports !== false,
-            can_receive_notifications: input.can_receive_notifications !== false,
-            can_pickup_student: Boolean(input.can_pickup_student),
-          },
-        ])
-        .select()
-        .single();
-
-      if (linkError) throw linkError;
-      return { parent: secondaryParent, link: linkData };
+      if (error) throw error;
+      return data;
     },
     onSuccess: () => {
       if (hasAcademy) {
@@ -360,6 +322,33 @@ export const useParents = (optionsOrAcademyId?: UseParentsOptions | string | nul
     },
   });
 
+  const searchSecondaryGuardianCandidates = useCallback(
+    async (
+      studentId: string,
+      phone: string
+    ): Promise<ParentOperationResult<SecondaryGuardianCandidate[]>> => {
+      try {
+        if (!studentId || !phone.trim()) {
+          return { success: true, data: [] };
+        }
+
+        const { data, error } = await supabase.rpc('search_secondary_guardian_by_phone', {
+          p_student_id: studentId,
+          p_phone: phone.trim(),
+        });
+
+        if (error) throw error;
+        return { success: true, data: (data as SecondaryGuardianCandidate[]) || [] };
+      } catch (err: any) {
+        return {
+          success: false,
+          error: err?.message || 'تعذر البحث عن ولي الأمر الثانوي برقم الهاتف',
+        };
+      }
+    },
+    []
+  );
+
   const upsertParent = useCallback(
     async (parentData: {
       name: string | Record<string, string>;
@@ -385,7 +374,7 @@ export const useParents = (optionsOrAcademyId?: UseParentsOptions | string | nul
         const result = await addSecondaryGuardianMutation.mutateAsync(input);
         return { success: true, data: result };
       } catch (err: any) {
-        return { success: false, error: err?.message || 'فشلت عملية إضافة ولي الأمر الثانوي' };
+        return { success: false, error: err?.message || 'فشلت عملية ربط ولي الأمر الثانوي' };
       }
     },
     [addSecondaryGuardianMutation]
@@ -439,6 +428,7 @@ export const useParents = (optionsOrAcademyId?: UseParentsOptions | string | nul
     setFilters,
     refetch: handleRefetch,
     upsertParent,
+    searchSecondaryGuardianCandidates,
     addSecondaryGuardian,
     removeSecondaryGuardian,
     toggleParentActive,
