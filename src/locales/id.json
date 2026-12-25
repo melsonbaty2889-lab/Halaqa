@@ -496,6 +496,7 @@
     "pause": "إيقاف",
     "paused": "موقوف",
     "phone": "رقم الهاتف",
+    "phone_placeholder": "xxxxxxxxxx",
     "play": "تشغيل",
     "preparing_dashboard": "جاري تجهيز لوحة التحكم...",
     "processing": "جاري المعالجة...",
