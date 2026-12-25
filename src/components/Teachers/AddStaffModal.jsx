@@ -312,31 +312,48 @@ export default function AddStaffModal({
           }
         };
 
-        if (isEditMode) {
-          const { error: updateError } = await supabase
-            .from('teachers')
-            .update(payload)
-            .eq('id', initialTeacher.id);
+        const effectiveAcademyId = academyId || initialTeacher?.academy_id || null;
+        if (!effectiveAcademyId && !isEditMode) {
+          throw new Error(t('staff.errors.academyRequired', 'معرف الأكاديمية غير متوفر'));
+        }
 
-          if (updateError) throw updateError;
-        } else {
-          const { data: teacherData, error: teacherError } = await supabase
-            .from('teachers')
-            .insert([{ ...payload, academy_id: academyId || null }])
-            .select()
-            .single();
+        let teacherId = initialTeacher?.id || null;
 
-          if (teacherError) throw teacherError;
+        if (!isEditMode) {
+          const { data: rpcData, error: rpcError } = await supabase.rpc(
+            'admin_upsert_role_member',
+            {
+              p_academy_id: effectiveAcademyId,
+              p_role: 'teacher',
+              p_name: formData.name.trim(),
+              p_email: formData.email.trim() || null,
+              p_phone: fullPhoneNumber,
+              p_user_id: initialTeacher?.user_id || null
+            }
+          );
 
-          if (teacherData && academyId) {
-            const { error: relError } = await supabase
-              .from('academy_teachers')
-              .upsert(
-                [{ academy_id: academyId, teacher_id: teacherData.id, is_active: true }],
-                { onConflict: 'academy_id,teacher_id' }
-              );
-            if (relError) throw relError;
+          if (rpcError) throw rpcError;
+          teacherId = rpcData?.record_id;
+          if (!teacherId) {
+            throw new Error(t('staff.errors.missingRecordId', 'تعذر تحديد سجل المعلم'));
           }
+        }
+
+        const { error: updateError } = await supabase
+          .from('teachers')
+          .update(payload)
+          .eq('id', teacherId);
+
+        if (updateError) throw updateError;
+
+        if (effectiveAcademyId && teacherId) {
+          const { error: relError } = await supabase
+            .from('academy_teachers')
+            .upsert(
+              [{ academy_id: effectiveAcademyId, teacher_id: teacherId, is_active: true }],
+              { onConflict: 'academy_id,teacher_id' }
+            );
+          if (relError) throw relError;
         }
       }
 
