@@ -9,6 +9,8 @@ import {
   ShieldCheck,
   Phone,
   Mail,
+  Search,
+  Check,
   X
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -81,14 +83,16 @@ export default function ParentsManagement({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [parentToEdit, setParentToEdit] = useState(null);
 
-  // حالة ولي الأمر الثانوي لوضع PARENT
+  // حالة ولي الأمر الثانوي لوضع PARENT (بحث بالهاتف -> اختيار -> ربط)
   const [studentGuardiansMap, setStudentGuardiansMap] = useState(new Map());
   const [loadingGuardians, setLoadingGuardians] = useState(false);
   const [secondaryModalStudent, setSecondaryModalStudent] = useState(null);
+  const [phoneSearch, setPhoneSearch] = useState('');
+  const [searchingCandidates, setSearchingCandidates] = useState(false);
+  const [searchPerformed, setSearchPerformed] = useState(false);
+  const [candidates, setCandidates] = useState([]);
+  const [selectedCandidateId, setSelectedCandidateId] = useState('');
   const [secondaryForm, setSecondaryForm] = useState({
-    name: '',
-    phone: '',
-    email: '',
     relationship_type: 'mother',
     can_view_reports: true,
     can_receive_notifications: true,
@@ -102,6 +106,7 @@ export default function ParentsManagement({
     loading,
     refetch,
     toggleParentActive,
+    searchSecondaryGuardianCandidates,
     addSecondaryGuardian,
     removeSecondaryGuardian,
     isAddingSecondary,
@@ -193,7 +198,6 @@ export default function ParentsManagement({
     }
   };
 
-  // حساب بيانات ولي الأمر الحالي وأبنائه (لو الدور PARENT)
   const currentParentRecord = useMemo(() => {
     if (!isParentRole) return null;
     const list = Array.isArray(parents) ? parents : [];
@@ -242,10 +246,11 @@ export default function ParentsManagement({
   const openSecondaryModal = (student) => {
     setFeedback(null);
     setSecondaryModalStudent(student);
+    setPhoneSearch('');
+    setCandidates([]);
+    setSelectedCandidateId('');
+    setSearchPerformed(false);
     setSecondaryForm({
-      name: '',
-      phone: '',
-      email: '',
       relationship_type: 'mother',
       can_view_reports: true,
       can_receive_notifications: true,
@@ -254,23 +259,58 @@ export default function ParentsManagement({
     });
   };
 
+  const handleSearchCandidate = async (e) => {
+    e?.preventDefault?.();
+    if (!secondaryModalStudent?.id) return;
+
+    const cleanPhone = phoneSearch.trim();
+    if (!cleanPhone) {
+      setFeedback({
+        type: 'error',
+        text: t('parents.secondary_phone_required', 'يرجى إدخال رقم هاتف ولي الأمر الثانوي للبحث.'),
+      });
+      return;
+    }
+
+    setFeedback(null);
+    setSearchingCandidates(true);
+    setSearchPerformed(true);
+    setSelectedCandidateId('');
+
+    const res = await searchSecondaryGuardianCandidates(secondaryModalStudent.id, cleanPhone);
+    setSearchingCandidates(false);
+
+    if (!res?.success) {
+      setCandidates([]);
+      setFeedback({
+        type: 'error',
+        text: res?.error || t('parents.secondary_search_error', 'تعذر البحث عن الحساب.'),
+      });
+      return;
+    }
+
+    const list = Array.isArray(res.data) ? res.data : [];
+    setCandidates(list);
+    if (list.length === 1) {
+      setSelectedCandidateId(list[0].id);
+    }
+  };
+
   const handleSaveSecondaryGuardian = async (e) => {
     e.preventDefault();
     if (!secondaryModalStudent?.id) return;
 
-    if (!secondaryForm.name.trim() || !secondaryForm.phone.trim()) {
+    if (!selectedCandidateId) {
       setFeedback({
         type: 'error',
-        text: t('parents.secondary_required_fields', 'يرجى إدخال اسم ورقم هاتف ولي الأمر الثانوي.'),
+        text: t('parents.secondary_select_required', 'يرجى البحث واختيار حساب ولي الأمر الثانوي أولاً.'),
       });
       return;
     }
 
     const res = await addSecondaryGuardian({
       studentId: secondaryModalStudent.id,
-      name: secondaryForm.name.trim(),
-      phone: secondaryForm.phone.trim(),
-      email: secondaryForm.email.trim() || null,
+      secondaryParentId: selectedCandidateId,
       relationship_type: secondaryForm.relationship_type,
       can_view_reports: secondaryForm.can_view_reports,
       can_receive_notifications: secondaryForm.can_receive_notifications,
@@ -279,12 +319,12 @@ export default function ParentsManagement({
     });
 
     if (!res?.success) {
-      const msg =
-        res?.error === 'MAX_GUARDIANS_REACHED'
-          ? t('parents.max_guardians_reached', 'الحد الأقصى هو وليّي أمر فقط لكل طالب.')
-          : res?.error === 'GUARDIAN_ALREADY_LINKED'
-          ? t('parents.guardian_already_linked', 'هذا الشخص مرتبط بالطالب بالفعل.')
-          : res?.error || t('parents.secondary_add_error', 'تعذر إضافة ولي الأمر الثانوي.');
+      const rawErr = res?.error || '';
+      const msg = rawErr.includes('Maximum of 2')
+        ? t('parents.max_guardians_reached', 'الحد الأقصى هو وليّي أمر فقط لكل طالب.')
+        : rawErr.includes('Only primary')
+        ? t('parents.primary_only_error', 'يمكن لولي الأمر الأساسي فقط ربط ولي أمر ثانوي.')
+        : rawErr || t('parents.secondary_add_error', 'تعذر ربط ولي الأمر الثانوي.');
 
       setFeedback({ type: 'error', text: msg });
       return;
@@ -292,7 +332,7 @@ export default function ParentsManagement({
 
     setFeedback({
       type: 'success',
-      text: t('parents.secondary_add_success', 'تمت إضافة ولي الأمر الثانوي بنجاح.'),
+      text: t('parents.secondary_add_success', 'تم ربط ولي الأمر الثانوي بنجاح.'),
     });
     setSecondaryModalStudent(null);
     await handleRefresh();
@@ -415,7 +455,7 @@ export default function ParentsManagement({
     label: t(`parents.rel_${opt.value}`, opt.labelAr),
   }));
 
-  // 1) عرض ولي الأمر (PARENT) — أبناؤه فقط + إدارة ولي الأمر الثانوي للأساسي فقط
+  // 1) عرض ولي الأمر (PARENT)
   if (!isStaffOrAdmin) {
     return (
       <div dir={dir} className="font-cairo space-y-4 text-semantic-textPrimary">
@@ -431,7 +471,7 @@ export default function ParentsManagement({
               <p className="text-xs text-semantic-textSecondary m-0">
                 {t(
                   'parents.my_children_subtitle',
-                  'متابعة بيانات أبنائك وإدارة ولي الأمر الثانوي المرتبط بهم'
+                  'متابعة بيانات أبنائك وربط ولي أمر ثانوي مسجل برقم الهاتف'
                 )}
               </p>
             </div>
@@ -580,7 +620,7 @@ export default function ParentsManagement({
           </div>
         )}
 
-        {/* نافذة إضافة ولي أمر ثانوي */}
+        {/* نافذة البحث برقم الهاتف وربط ولي أمر ثانوي */}
         {secondaryModalStudent && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-semantic-bgPage/80 backdrop-blur-sm">
             <div className="w-full max-w-md bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 shadow-main space-y-4">
@@ -598,49 +638,70 @@ export default function ParentsManagement({
                 </button>
               </div>
 
-              <form onSubmit={handleSaveSecondaryGuardian} className="space-y-3">
-                <div>
-                  <label className="block text-xs font-bold text-semantic-textSecondary mb-1">
-                    {t('common.name', 'الاسم')}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={secondaryForm.name}
-                    onChange={(e) => setSecondaryForm((p) => ({ ...p, name: e.target.value }))}
-                    className={UI.input}
-                    placeholder={t('parents.secondary_name_placeholder', 'اسم ولي الأمر الثانوي')}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-semantic-textSecondary mb-1">
-                    {t('common.phone', 'رقم الهاتف')}
-                  </label>
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-semantic-textSecondary">
+                  {t('parents.secondary_search_phone_label', 'ابحث برقم هاتف حساب ولي الأمر المسجل')}
+                </label>
+                <div className="flex items-center gap-2">
                   <input
                     type="tel"
-                    required
                     dir="ltr"
-                    value={secondaryForm.phone}
-                    onChange={(e) => setSecondaryForm((p) => ({ ...p, phone: e.target.value }))}
+                    value={phoneSearch}
+                    onChange={(e) => setPhoneSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSearchCandidate(e);
+                    }}
                     className={UI.input}
                     placeholder="+20..."
                   />
+                  <button
+                    type="button"
+                    onClick={handleSearchCandidate}
+                    disabled={searchingCandidates}
+                    className={`${UI.btnSecondary} w-auto px-3.5 py-2.5 text-xs font-bold shrink-0`}
+                  >
+                    <Search className="w-4 h-4" />
+                    <span>{searchingCandidates ? t('common.searching', 'بحث...') : t('common.search', 'بحث')}</span>
+                  </button>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-semantic-textSecondary mb-1">
-                    {t('common.email', 'البريد الإلكتروني (اختياري)')}
-                  </label>
-                  <input
-                    type="email"
-                    dir="ltr"
-                    value={secondaryForm.email}
-                    onChange={(e) => setSecondaryForm((p) => ({ ...p, email: e.target.value }))}
-                    className={UI.input}
-                  />
-                </div>
+                {searchPerformed && (
+                  <div className="space-y-1.5 pt-1">
+                    {candidates.length === 0 ? (
+                      <p className="text-[11px] text-semantic-textMuted m-0">
+                        {t(
+                          'parents.secondary_not_found',
+                          'لا يوجد حساب ولي أمر مسجل بهذا الرقم في الأكاديمية. يجب أن يسجل ولي الأمر الثانوي أولاً.'
+                        )}
+                      </p>
+                    ) : (
+                      candidates.map((cand) => {
+                        const isSelected = selectedCandidateId === cand.id;
+                        return (
+                          <button
+                            key={cand.id}
+                            type="button"
+                            onClick={() => setSelectedCandidateId(cand.id)}
+                            className={`w-full p-2.5 rounded-xl border text-start flex items-center justify-between gap-2 transition cursor-pointer ${
+                              isSelected
+                                ? 'bg-semantic-actionPrimary/15 border-semantic-actionPrimary text-semantic-textPrimary'
+                                : 'bg-semantic-surfaceInput border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold m-0 truncate">{cand.name}</p>
+                              <p className="text-[11px] font-mono m-0" dir="ltr">{cand.phone}</p>
+                            </div>
+                            {isSelected && <Check className="w-4 h-4 text-semantic-actionPrimary shrink-0" />}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
 
+              <form onSubmit={handleSaveSecondaryGuardian} className="space-y-3">
                 <div>
                   <label className="block text-xs font-bold text-semantic-textSecondary mb-1">
                     {t('parents.relationship_type', 'صلة القرابة')}
@@ -705,12 +766,12 @@ export default function ParentsManagement({
                 <div className="flex items-center gap-2 pt-2">
                   <button
                     type="submit"
-                    disabled={isAddingSecondary}
+                    disabled={isAddingSecondary || !selectedCandidateId}
                     className={UI.btnPrimary}
                   >
                     {isAddingSecondary
                       ? t('common.saving', 'جاري الحفظ...')
-                      : t('common.save', 'حفظ')}
+                      : t('parents.link_secondary_btn', 'ربط كولي أمر ثانوي')}
                   </button>
                   <button
                     type="button"
@@ -728,7 +789,7 @@ export default function ParentsManagement({
     );
   }
 
-  // 2) عرض الإدارة (ADMIN / MANAGER / SUPER_ADMIN) — دون تغيير
+  // 2) عرض الإدارة (ADMIN / MANAGER / SUPER_ADMIN)
   if (viewMode === 'link') {
     return (
       <div dir={dir} className="font-cairo space-y-4 text-semantic-textPrimary">
