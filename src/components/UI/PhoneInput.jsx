@@ -10,7 +10,7 @@ export default function PhoneInput({
   onPhoneChange = () => {},
   error = '',
   label = '',
-  placeholder = '1234567890',
+  placeholder,
   inputName = 'phone',
   lang = 'ar',
   activeRtl,
@@ -26,6 +26,9 @@ export default function PhoneInput({
         : isArabic !== undefined
           ? isArabic
           : lang === 'ar' || lang === 'ur';
+
+  const resolvedPlaceholder =
+    placeholder || t('common.phone_placeholder', 'xxxxxxxxxx');
 
   useEffect(() => {
     if (!countryCode) {
@@ -65,7 +68,7 @@ export default function PhoneInput({
             value={phone}
             onChange={onPhoneChange}
             error={error}
-            placeholder={placeholder}
+            placeholder={resolvedPlaceholder}
             activeRtl={false}
             className="text-left font-mono"
             dir="ltr"
@@ -74,4 +77,4 @@ export default function PhoneInput({
       </div>
     </div>
   );
-          }
+}
