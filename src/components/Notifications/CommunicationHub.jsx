@@ -13,7 +13,12 @@ import { Select } from '@/components/UI/Select';
 import { UI } from '@/theme/styles';
 import { getSupportedLanguages } from '@/constants/languages';
 import { handleDatabaseError } from '@/utils/errorHandler';
-import { AVAILABLE_VARIABLES, PRESET_TEMPLATES, getVariableLabel, getPresetTemplateContent } from '@/data/reportTemplates';
+import {
+  AVAILABLE_VARIABLES,
+  PRESET_TEMPLATES,
+  getVariableLabel,
+  getPresetTemplateContent
+} from '@/data/reportTemplates';
 import LivePreview from './LivePreview';
 
 const SUPPORTED_LANGUAGES = new Set(['ar', 'en', 'fr', 'tr', 'ur', 'id']);
@@ -349,8 +354,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                   </div>
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
                     {(PRESET_TEMPLATES || []).map((preset, idx) => {
-                      const presetTitle = isRtl ? (preset.nameAr || preset.title) : (preset.nameEn || preset.title);
-                      const presetBody = isRtl ? (preset.textAr || preset.body) : (preset.textEn || preset.body);
+                      const { title: presetTitle, body: presetBody } = getPresetTemplateContent(preset, currentLang);
                       return (
                         <button
                           key={preset.id || idx}
@@ -490,7 +494,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                             onClick={() => setTemplateBody(prev => `${prev}${prev ? ' ' : ''}${varCode}`)}
                             className="shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-mono bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary hover:bg-semantic-actionPrimary/10 transition-colors cursor-pointer"
                           >
-                            + {isRtl ? v.labelAr : v.labelEn}
+                            + {getVariableLabel(v, currentLang)}
                           </button>
                         );
                       })}
