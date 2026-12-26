@@ -1133,20 +1133,44 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
       case 'documents':
       case 'student-documents':
       case 'documents-files':
-        return (
+        return isStaffOrAdmin ? (
           <StudentDocuments
             academyId={academyId}
             students={students}
             teachers={teachers}
             isRtl={isRtl}
           />
+        ) : (
+          <InteractiveQuran
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={normalizedRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
         );
       case 'communication':
-        return <CommunicationsAndReportsHub academyId={academyId} isRtl={isRtl} students={students} countryCode={countryCode} />;
       case 'communications-reports':
       case 'notifications_reports':
       case 'reports':
-        return <CommunicationsAndReportsHub academyId={academyId} isRtl={isRtl} students={students} countryCode={countryCode} />;
+        return isStaffOrAdmin ? (
+          <CommunicationsAndReportsHub
+            academyId={academyId}
+            isRtl={isRtl}
+            students={students}
+            countryCode={countryCode}
+          />
+        ) : (
+          <InteractiveQuran
+            academyId={academyId}
+            students={students}
+            session={session}
+            userRole={normalizedRole}
+            isRtl={isRtl}
+            countryCode={countryCode}
+          />
+        );
       case 'referrals':
       case 'affiliate-rewards':
         return isStaffOrAdmin ? (
