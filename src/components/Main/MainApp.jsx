@@ -131,49 +131,6 @@ const Curriculum = safeLazy(() => import('@/components/Curriculum/CurriculumMana
 const CertificatesPage = safeLazy(() => import('@/components/Certificates/CertificatesPage.jsx'));
 const StudentDocuments = safeLazy(() => import('@/components/Student/StudentDocuments.jsx'));
 
-const CommunicationsAndReportsHub = ({ academyId, isRtl, students, countryCode, initialSubTab = 'communications' }) => {
-  const { t } = useTranslation();
-  const [activeSubTab, setActiveSubTab] = useState(initialSubTab);
-
-  useEffect(() => {
-    setActiveSubTab(initialSubTab);
-  }, [initialSubTab]);
-
-  return (
-    <div className="space-y-6 font-cairo">
-      <div className="flex flex-wrap gap-2 p-1 rounded-xl border border-semantic-borderCard w-fit backdrop-blur-md bg-semantic-surfaceCard/60">
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('communications')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer ${
-            activeSubTab === 'communications'
-              ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
-              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-          }`}
-        >
-          {t('hub.communications', 'مركز التواصل والإشعارات')}
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('reports')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer ${
-            activeSubTab === 'reports'
-              ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
-              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-          }`}
-        >
-          {t('hub.reports', 'التقارير الذكية')}
-        </button>
-      </div>
-      {activeSubTab === 'communications' ? (
-        <CommunicationHub academyId={academyId} isRtl={isRtl} />
-      ) : (
-        <Reports students={students} academyId={academyId} countryCode={countryCode} />
-      )}
-    </div>
-  );
-};
-
 const LogsAndAuditHub = ({ session, userRole, isRtl, initialSubTab = 'audit' }) => {
   const { t } = useTranslation();
   const [activeSubTab, setActiveSubTab] = useState(initialSubTab);
@@ -1160,13 +1117,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
       case 'communications-reports':
       case 'notifications_reports':
         return isStaffOrAdmin ? (
-          <CommunicationsAndReportsHub
-            academyId={academyId}
-            isRtl={isRtl}
-            students={students}
-            countryCode={countryCode}
-            initialSubTab="communications"
-          />
+          <CommunicationHub academyId={academyId} isRtl={isRtl} />
         ) : (
           <InteractiveQuran
             academyId={academyId}
@@ -1179,13 +1130,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
         );
       case 'reports':
         return isStaffOrAdmin ? (
-          <CommunicationsAndReportsHub
-            academyId={academyId}
-            isRtl={isRtl}
-            students={students}
-            countryCode={countryCode}
-            initialSubTab="reports"
-          />
+          <Reports students={students} academyId={academyId} countryCode={countryCode} />
         ) : (
           <InteractiveQuran
             academyId={academyId}
