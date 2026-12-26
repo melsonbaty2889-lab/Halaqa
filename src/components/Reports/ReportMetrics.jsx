@@ -11,90 +11,79 @@ export default function ReportMetrics({
   onBulkSend = null
 }) {
   const { t, i18n } = useTranslation();
-  const currentLang = i18n.language || 'ar';
-  const isArabic = currentLang.startsWith('ar');
+  const currentLang = i18n?.language || 'ar';
+  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : currentLang.startsWith('ar');
 
-  // تقريب نسبة الإنجاز وتأمينها بين 0 و 100
   const roundedPercentage = Math.min(100, Math.max(0, Math.round(completionPercentage || 0)));
 
   return (
-    <div className="flex flex-col gap-3 mb-4">
-      {/* البطاقات الرئيسية للإحصائيات */}
+    <div className="flex flex-col gap-3 mb-4 font-cairo" dir={isRtl ? 'rtl' : 'ltr'}>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        
-        {/* إجمالي الطلاب */}
-        <Card className="p-3 text-center bg-slate-900/90 border-slate-800 rounded-xl relative overflow-hidden shadow-sm">
+        <Card className="p-3 text-center card-surface rounded-xl relative overflow-hidden">
           <div className="flex items-center justify-center gap-1.5 mb-1">
-            <Users className="w-3.5 h-3.5 text-slate-400" />
-            <span className="text-[11px] text-slate-400 font-semibold">
-              {t('reports.metrics.total', { defaultValue: isArabic ? 'الإجمالي' : 'Total' })}
+            <Users className="w-3.5 h-3.5 text-semantic-textSecondary" />
+            <span className="text-[11px] text-semantic-textSecondary font-semibold">
+              {t('reports.metrics.total', 'الإجمالي')}
             </span>
           </div>
-          <span className="text-lg font-bold text-slate-100">
+          <span className="text-lg font-bold text-semantic-textPrimary">
             {totalCount}
           </span>
         </Card>
 
-        {/* نسبة الإنجاز مع شريط تقدم مصغر */}
-        <Card className="p-3 text-center bg-slate-900/90 border-slate-800 rounded-xl relative overflow-hidden shadow-sm">
+        <Card className="p-3 text-center card-surface rounded-xl relative overflow-hidden">
           <div className="flex items-center justify-center gap-1.5 mb-1">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="text-[11px] text-slate-400 font-semibold">
-              {t('reports.metrics.completion', { defaultValue: isArabic ? 'نسبة الإنجاز' : 'Completion' })}
+            <CheckCircle2 className="w-3.5 h-3.5 text-semantic-success" />
+            <span className="text-[11px] text-semantic-textSecondary font-semibold">
+              {t('reports.metrics.completion', 'نسبة الإنجاز')}
             </span>
           </div>
-          <span className="text-lg font-bold text-emerald-400">
+          <span className="text-lg font-bold text-semantic-success">
             {roundedPercentage}%
           </span>
-          {/* شريط التقدم المرئي */}
-          <div className="w-full bg-slate-800 h-1 rounded-full mt-1.5 overflow-hidden">
-            <div 
-              className="bg-emerald-500 h-full transition-all duration-500" 
+          <div className="w-full bg-semantic-surfaceInput h-1 rounded-full mt-1.5 overflow-hidden">
+            <div
+              className="bg-semantic-success h-full transition-all duration-500"
               style={{ width: `${roundedPercentage}%` }}
             />
           </div>
         </Card>
 
-        {/* المتبقي */}
-        <Card className="p-3 text-center bg-slate-900/90 border-slate-800 rounded-xl relative overflow-hidden shadow-sm">
+        <Card className="p-3 text-center card-surface rounded-xl relative overflow-hidden">
           <div className="flex items-center justify-center gap-1.5 mb-1">
-            <Clock className="w-3.5 h-3.5 text-amber-400" />
-            <span className="text-[11px] text-slate-400 font-semibold">
-              {t('reports.metrics.remaining', { defaultValue: isArabic ? 'المتبقي' : 'Remaining' })}
+            <Clock className="w-3.5 h-3.5 text-semantic-warning" />
+            <span className="text-[11px] text-semantic-textSecondary font-semibold">
+              {t('reports.metrics.remaining', 'المتبقي')}
             </span>
           </div>
-          <span className="text-lg font-bold text-amber-400">
+          <span className="text-lg font-bold text-semantic-warning">
             {remainingCount}
           </span>
         </Card>
 
-        {/* غير مرسل */}
-        <Card className="p-3 text-center bg-slate-900/90 border-slate-800 rounded-xl relative overflow-hidden shadow-sm">
+        <Card className="p-3 text-center card-surface rounded-xl relative overflow-hidden">
           <div className="flex items-center justify-center gap-1.5 mb-1">
-            <AlertCircle className="w-3.5 h-3.5 text-red-400" />
-            <span className="text-[11px] text-slate-400 font-semibold">
-              {t('reports.metrics.unsent', { defaultValue: isArabic ? 'غير مرسل' : 'Unsent' })}
+            <AlertCircle className="w-3.5 h-3.5 text-semantic-danger" />
+            <span className="text-[11px] text-semantic-textSecondary font-semibold">
+              {t('reports.metrics.unsent', 'غير مرسل')}
             </span>
           </div>
-          <span className="text-lg font-bold text-red-400">
+          <span className="text-lg font-bold text-semantic-danger">
             {unsentCount}
           </span>
         </Card>
       </div>
 
-      {/* زر الإرسال الجماعي التتابعي */}
       {unsentCount > 0 && onBulkSend && (
         <Btn
           variant="primary"
           onClick={onBulkSend}
-          className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 border-none text-white font-bold text-sm flex items-center justify-center gap-2 rounded-xl shadow-lg shadow-emerald-950/30 transition-all cursor-pointer active:scale-[0.99]"
+          className="w-full py-2.5 bg-semantic-success hover:bg-brandEmerald-dark border-0 text-semantic-textPrimary font-bold text-sm flex items-center justify-center gap-2 rounded-xl shadow-main transition-all cursor-pointer active:scale-[0.99]"
         >
-          <Send className="w-4 h-4" />
+          <Send className="w-4 h-4 shrink-0" />
           <span>
-            {t('reports.metrics.send_next', { 
-              defaultValue: isArabic 
-                ? `إرسال التالي تلقائياً (${unsentCount} متبقي)` 
-                : `Send Next Automatically (${unsentCount} remaining)` 
+            {t('reports.metrics.send_next', 'إرسال التالي تلقائياً ({{count}} متبقي)', {
+              count: unsentCount
             })}
           </span>
         </Btn>
