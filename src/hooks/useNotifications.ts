@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useTranslation } from 'react-i18next';
+import {
+  SUPPORTED_NOTIFICATION_LOCALES,
+  normalizeNotificationLocale,
+} from '@/constants/notificationConstants';
 
 export interface NotificationItem {
   id: string;
@@ -31,13 +35,35 @@ export function useNotifications(userId?: string | null, academyId?: string | nu
     };
   }, []);
 
-  // Helper لفك نص الترجمة من حقل jsonb
-  const formatText = useCallback((data: any) => {
-    if (!data) return '';
-    if (typeof data === 'string') return data;
-    const lang = i18n.language || 'ar';
-    return data[lang] || data.ar || data.en || '';
-  }, [i18n.language]);
+  // فك نص الترجمة من حقل jsonb مع دعم اللغات المعتمدة للأكاديميات
+  const formatText = useCallback(
+    (data: any) => {
+      if (!data) return '';
+      if (typeof data === 'string') return data;
+      if (typeof data !== 'object') return String(data);
+
+      const activeLocale = normalizeNotificationLocale(i18n.language, 'ar');
+      const fallbackOrder = [
+        activeLocale,
+        i18n.language,
+        'ar',
+        'en',
+        ...SUPPORTED_NOTIFICATION_LOCALES,
+      ];
+
+      for (const key of fallbackOrder) {
+        if (key && typeof data[key] === 'string' && data[key].trim() !== '') {
+          return data[key];
+        }
+      }
+
+      const firstString = Object.values(data).find(
+        (val) => typeof val === 'string' && val.trim() !== ''
+      );
+      return typeof firstString === 'string' ? firstString : '';
+    },
+    [i18n.language]
+  );
 
   // جلب الإشعارات الخاصة بالمستخدم
   const fetchNotifications = useCallback(async () => {
@@ -82,11 +108,12 @@ export function useNotifications(userId?: string | null, academyId?: string | nu
   const markAsRead = useCallback(async (notificationId: string) => {
     let previousNotifs: NotificationItem[] = [];
 
-    // Optimistic Update
     setNotifications((prev) => {
       previousNotifs = prev;
       return prev.map((item) =>
-        item.id === notificationId ? { ...item, is_read: true, read_at: new Date().toISOString() } : item
+        item.id === notificationId
+          ? { ...item, is_read: true, read_at: new Date().toISOString() }
+          : item
       );
     });
     setUnreadCount((prev) => Math.max(0, prev - 1));
@@ -101,7 +128,6 @@ export function useNotifications(userId?: string | null, academyId?: string | nu
       if (error) throw error;
     } catch (err) {
       console.error('Error marking notification as read:', err);
-      // Revert upon error
       if (isMounted.current && previousNotifs.length > 0) {
         setNotifications(previousNotifs);
         setUnreadCount(previousNotifs.filter((n) => !n.is_read).length);
@@ -116,7 +142,6 @@ export function useNotifications(userId?: string | null, academyId?: string | nu
     let previousNotifs: NotificationItem[] = [];
     const now = new Date().toISOString();
 
-    // Optimistic Update
     setNotifications((prev) => {
       previousNotifs = prev;
       return prev.map((item) => ({ ...item, is_read: true, read_at: now }));
@@ -145,7 +170,7 @@ export function useNotifications(userId?: string | null, academyId?: string | nu
     }
   }, [userId, academyId]);
 
-  // الاشتراك بالبث المباشر (Realtime) لطلب الإشعارات الجديدة وتحديث الأحداث
+  // الاشتراك بالبث المباشر (Realtime)
   useEffect(() => {
     fetchNotifications();
 
@@ -186,13 +211,15 @@ export function useNotifications(userId?: string | null, academyId?: string | nu
           (payload) => {
             const updatedNotif = payload.new as NotificationItem;
             setNotifications((prev) => {
-              const updatedList = prev.map((item) => (item.id === updatedNotif.id ? updatedNotif : item));
+              const updatedList = prev.map((item) =>
+                item.id === updatedNotif.id ? updatedNotif : item
+              );
               setUnreadCount(updatedList.filter((n) => !n.is_read).length);
               return updatedList;
             });
           }
         )
-        .subscribe(); // ✅ الترتيب صحيح بوضع subscribe في النهاية
+        .subscribe();
     } catch (err) {
       console.error('Error subscribing to notifications channel:', err);
     }
