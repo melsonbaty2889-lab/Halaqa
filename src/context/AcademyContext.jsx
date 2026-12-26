@@ -6,6 +6,70 @@ import { ROLES, sanitizeRole, isSuperAdmin } from '@/constants/roles';
 
 const AcademyContext = createContext(null);
 
+const OFFLINE_ROLE_KEY = 'cached_user_role';
+const OFFLINE_PROFILE_KEY = 'cached_profile_summary';
+
+const isOfflineError = (err) => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  const msg = String(err?.message || err || '').toLowerCase();
+  return (
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('network request failed') ||
+    msg.includes('load failed') ||
+    msg.includes('err_internet_disconnected')
+  );
+};
+
+const readCachedRole = () => {
+  if (typeof window === 'undefined') return null;
+  try {
+    return sanitizeRole(localStorage.getItem(OFFLINE_ROLE_KEY));
+  } catch {
+    return null;
+  }
+};
+
+const writeCachedRole = (role) => {
+  if (typeof window === 'undefined') return;
+  try {
+    const clean = sanitizeRole(role);
+    if (clean) localStorage.setItem(OFFLINE_ROLE_KEY, clean);
+    else localStorage.removeItem(OFFLINE_ROLE_KEY);
+  } catch {
+    // Ignored
+  }
+};
+
+const readCachedProfile = () => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(OFFLINE_PROFILE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeCachedProfile = (prof) => {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!prof) return;
+    localStorage.setItem(
+      OFFLINE_PROFILE_KEY,
+      JSON.stringify({
+        id: prof.id,
+        role: prof.role,
+        academy_id: prof.academy_id,
+        full_name: prof.full_name,
+        email: prof.email,
+      })
+    );
+  } catch {
+    // Ignored
+  }
+};
+
 const hasAuthCallbackParams = () => {
   if (typeof window === 'undefined') return false;
   const search = window.location.search || '';
@@ -134,7 +198,7 @@ async function ensureTeacherRecordExists(currentUser, activeProfile, academyId) 
 export const AcademyProvider = ({ children }) => {
   const { i18n } = useTranslation();
   const [user, setUser] = useState(null);
-  const [profile, setProfile] = useState(null);
+  const [profile, setProfile] = useState(() => readCachedProfile());
 
   const cachedAcademyId =
     typeof window !== 'undefined'
@@ -143,7 +207,7 @@ export const AcademyProvider = ({ children }) => {
 
   const [academy, setAcademy] = useState(() => (cachedAcademyId ? { id: cachedAcademyId } : null));
   const [academiesList, setAcademiesList] = useState([]);
-  const [userRole, setUserRole] = useState(null);
+  const [userRole, setUserRole] = useState(() => readCachedRole());
   const [appState, setAppState] = useState('LOADING');
   const [isImpersonatingAcademy, setIsImpersonatingAcademy] = useState(false);
 
@@ -195,12 +259,16 @@ export const AcademyProvider = ({ children }) => {
     [academy, i18n?.language]
   );
 
-  const clearAuthState = useCallback(() => {
+  const clearAuthState = useCallback((preserveOfflineCache = false) => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('current_academy_slug');
       localStorage.removeItem('active_academy_id');
       localStorage.removeItem('academy_id');
       localStorage.removeItem('pending_role_selection');
+      if (!preserveOfflineCache) {
+        localStorage.removeItem(OFFLINE_ROLE_KEY);
+        localStorage.removeItem(OFFLINE_PROFILE_KEY);
+      }
       try {
         Object.keys(localStorage).forEach((key) => {
           if (key === 'smart_halaqa_tab' || key.startsWith('smart_halaqa_tab:')) {
@@ -221,10 +289,12 @@ export const AcademyProvider = ({ children }) => {
     }
     if (isMounted.current) {
       setUser(null);
-      setProfile(null);
+      if (!preserveOfflineCache) {
+        setProfile(null);
+        setUserRole(null);
+      }
       setAcademy(null);
       setAcademiesList([]);
-      setUserRole(null);
       setIsImpersonatingAcademy(false);
       setAppState('UNAUTHENTICATED');
     }
@@ -234,7 +304,16 @@ export const AcademyProvider = ({ children }) => {
     async (currentUser) => {
       if (!currentUser) {
         if (!hasAuthCallbackParams()) {
-          clearAuthState();
+          const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+          const cachedRole = readCachedRole();
+          if (offlineNow && cachedRole) {
+            if (isMounted.current) {
+              setUserRole(cachedRole);
+              setAppState(isSuperAdmin(cachedRole) ? 'SUPER_ADMIN' : 'FULLY_ACTIVE');
+            }
+            return;
+          }
+          clearAuthState(!offlineNow);
         }
         return;
       }
@@ -258,12 +337,27 @@ export const AcademyProvider = ({ children }) => {
 
         if (profError || !activeProfile) {
           console.error('🚨 تعذر جلب البروفايل:', profError);
+
+          if (isOfflineError(profError)) {
+            const cachedProfile = readCachedProfile();
+            const cachedRole = readCachedRole() || metaRole;
+            if (cachedRole) {
+              if (isMounted.current) {
+                if (cachedProfile) setProfile(cachedProfile);
+                setUserRole(cachedRole);
+                setAppState(isSuperAdmin(cachedRole) ? 'SUPER_ADMIN' : 'FULLY_ACTIVE');
+              }
+              return;
+            }
+          }
+
           if (metaRole && isSuperAdmin(metaRole)) {
             if (typeof window !== 'undefined') {
               localStorage.removeItem('pending_role_selection');
               localStorage.removeItem('active_academy_id');
               localStorage.removeItem('academy_id');
             }
+            writeCachedRole(ROLES.SUPER_ADMIN);
             if (isMounted.current) {
               setUserRole(ROLES.SUPER_ADMIN);
               setAcademy(null);
@@ -273,13 +367,15 @@ export const AcademyProvider = ({ children }) => {
             return;
           }
           if (isMounted.current) {
-            setUserRole(metaRole || null);
+            setUserRole(metaRole || readCachedRole() || null);
             setAppState('ROLE_SELECTION');
           }
           return;
         }
 
         const sanitizedProfileRole = sanitizeRole(activeProfile.role) || metaRole;
+        writeCachedProfile(activeProfile);
+        if (sanitizedProfileRole) writeCachedRole(sanitizedProfileRole);
 
         if (isSuperAdmin(sanitizedProfileRole)) {
           if (typeof window !== 'undefined') {
@@ -344,6 +440,7 @@ export const AcademyProvider = ({ children }) => {
                 .eq('id', currentUser.id);
 
               activeProfile.academy_id = targetAcademy.id;
+              writeCachedProfile(activeProfile);
               if (isMounted.current) setProfile({ ...activeProfile });
             }
           }
@@ -386,8 +483,16 @@ export const AcademyProvider = ({ children }) => {
         }
       } catch (e) {
         console.error('🚨 خطأ أثناء معالجة الصلاحيات:', e);
+        if (isOfflineError(e)) {
+          const cachedRole = readCachedRole();
+          if (isMounted.current && cachedRole) {
+            setUserRole(cachedRole);
+            setAppState(isSuperAdmin(cachedRole) ? 'SUPER_ADMIN' : 'FULLY_ACTIVE');
+            return;
+          }
+        }
         if (!hasAuthCallbackParams()) {
-          clearAuthState();
+          clearAuthState(true);
         }
       } finally {
         isFetchingRef.current = false;
@@ -407,8 +512,16 @@ export const AcademyProvider = ({ children }) => {
       await fetchUserStatus(data?.user || null);
     } catch (err) {
       console.error('🚨 خطأ أثناء تحديث الحالة:', err);
+      if (isOfflineError(err)) {
+        const cachedRole = readCachedRole();
+        if (isMounted.current && cachedRole) {
+          setUserRole(cachedRole);
+          setAppState(isSuperAdmin(cachedRole) ? 'SUPER_ADMIN' : 'FULLY_ACTIVE');
+          return;
+        }
+      }
       if (!hasAuthCallbackParams()) {
-        clearAuthState();
+        clearAuthState(true);
       }
     }
   }, [fetchUserStatus, clearAuthState]);
@@ -424,18 +537,37 @@ export const AcademyProvider = ({ children }) => {
         const initUser = data?.session?.user;
         if (initUser && Array.isArray(initUser.identities) && initUser.identities.length === 0) {
           await supabase.auth.signOut();
-          clearAuthState();
+          clearAuthState(false);
           return;
         }
 
         if (initUser) {
           await fetchUserStatus(initUser);
         } else if (!hasAuthCallbackParams()) {
-          clearAuthState();
+          const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+          const cachedRole = readCachedRole();
+          if (offlineNow && cachedRole) {
+            if (isMounted.current) {
+              setUserRole(cachedRole);
+              setAppState(isSuperAdmin(cachedRole) ? 'SUPER_ADMIN' : 'FULLY_ACTIVE');
+            }
+            return;
+          }
+          clearAuthState(!offlineNow);
         }
       } catch (err) {
         console.error('🚨 خطأ إقلاع المصادقة:', err);
-        if (isSubscribed && !hasAuthCallbackParams()) clearAuthState();
+        if (isSubscribed && !hasAuthCallbackParams()) {
+          if (isOfflineError(err)) {
+            const cachedRole = readCachedRole();
+            if (cachedRole) {
+              setUserRole(cachedRole);
+              setAppState(isSuperAdmin(cachedRole) ? 'SUPER_ADMIN' : 'FULLY_ACTIVE');
+              return;
+            }
+          }
+          clearAuthState(true);
+        }
       }
     }
 
@@ -457,7 +589,7 @@ export const AcademyProvider = ({ children }) => {
         if (isExistingUserFromSignUp) {
           await supabase.auth.signOut();
           if (isSubscribed) {
-            clearAuthState();
+            clearAuthState(false);
           }
           return;
         }
@@ -465,8 +597,17 @@ export const AcademyProvider = ({ children }) => {
         if (isSubscribed) {
           if (currentUser) {
             fetchUserStatus(currentUser);
-          } else if (event === 'SIGNED_OUT' || !hasAuthCallbackParams()) {
-            clearAuthState();
+          } else if (event === 'SIGNED_OUT') {
+            clearAuthState(false);
+          } else if (!hasAuthCallbackParams()) {
+            const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+            const cachedRole = readCachedRole();
+            if (offlineNow && cachedRole) {
+              setUserRole(cachedRole);
+              setAppState(isSuperAdmin(cachedRole) ? 'SUPER_ADMIN' : 'FULLY_ACTIVE');
+            } else {
+              clearAuthState(true);
+            }
           }
         }
       });
@@ -475,7 +616,15 @@ export const AcademyProvider = ({ children }) => {
 
     const safetyTimer = setTimeout(() => {
       if (isMounted.current && !hasAuthCallbackParams()) {
-        setAppState((prev) => (prev === 'LOADING' ? 'UNAUTHENTICATED' : prev));
+        setAppState((prev) => {
+          if (prev !== 'LOADING') return prev;
+          const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+          const cachedRole = readCachedRole();
+          if (offlineNow && cachedRole) {
+            return isSuperAdmin(cachedRole) ? 'SUPER_ADMIN' : 'FULLY_ACTIVE';
+          }
+          return 'UNAUTHENTICATED';
+        });
       }
     }, 4500);
 
@@ -521,7 +670,7 @@ export const AcademyProvider = ({ children }) => {
 
   const logout = async () => {
     try {
-      clearAuthState();
+      clearAuthState(false);
       await supabase.auth.signOut();
     } catch (error) {
       console.error('🚨 خطأ أثناء تسجيل الخروج:', error);
