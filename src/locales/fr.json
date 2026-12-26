@@ -1923,6 +1923,40 @@
     "unarchive": "إلغاء الأرشفة",
     "unit": "فرد"
   },
+  "templates": {
+    "billing": {
+      "footer": "",
+      "header": "تذكير بالالتزامات المالية"
+    },
+    "defaults": {
+      "participant": "المستفيد",
+      "statusUnspecified": "غير محدد"
+    },
+    "fields": {
+      "amount": "القيمة",
+      "date": "التاريخ",
+      "evaluation": "التقييم",
+      "group": "المجموعة",
+      "institution": "الجهة",
+      "milestone": "البند المنجز",
+      "notes": "ملاحظات",
+      "participant": "الاسم",
+      "period": "الفترة / الاستحقاق",
+      "primaryTopic": "المحور الأساسي",
+      "program": "البرنامج",
+      "reviewTopic": "المراجعة",
+      "status": "الحالة"
+    },
+    "gradeWithScale": "{{grade}} / {{max}}",
+    "milestone": {
+      "footer": "",
+      "header": "إشعار إنجاز"
+    },
+    "report": {
+      "footer": "",
+      "header": "إشعار متابعة"
+    }
+  },
   "termsModal": {
     "acceptBtn": "موافقة ومتابعة",
     "agreeCheckbox": "قرأت جميع الشروط وأوافق على الالتزام بها",
