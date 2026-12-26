@@ -1,20 +1,19 @@
 // src/constants/sidebarMenu.js
-import { 
-  BarChart3, 
-  GraduationCap, 
-  CheckCircle2, 
-  BookOpen, 
-  Award, 
-  CreditCard, 
-  SlidersHorizontal, 
-  Send, 
+import {
+  BarChart3,
+  GraduationCap,
+  CheckCircle2,
+  BookOpen,
+  Award,
+  CreditCard,
+  SlidersHorizontal,
+  Send,
   BookMarked,
   Library,
   HeartHandshake,
   Users,
   Flame,
   ShieldCheck,
-  FolderOpen,
   FileBarChart,
   Gift
 } from "lucide-react";
@@ -38,29 +37,29 @@ export const getMenuSections = (t, userRole = ROLES.ADMIN) => {
       id: 'main-operations',
       title: tr(t, 'menu.sections.main_operations', 'العمليات والتشغيل اليومي'),
       items: [
-        { 
-          id: 'dashboard', 
-          label: tr(t, 'menu.items.dashboard', 'لوحة التحكم'), 
-          icon: BarChart3, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN] 
+        {
+          id: 'dashboard',
+          label: tr(t, 'menu.items.dashboard', 'لوحة التحكم'),
+          icon: BarChart3,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN]
         },
-        { 
-          id: 'attendance', 
-          label: tr(t, 'menu.items.attendance', 'التسميع والحضور'), 
-          icon: CheckCircle2, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER] 
+        {
+          id: 'attendance',
+          label: tr(t, 'menu.items.attendance', 'التسميع والحضور'),
+          icon: CheckCircle2,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER]
         },
-        { 
-          id: 'interactive_quran', 
-          label: tr(t, 'menu.items.interactive_quran', 'المصحف'), 
-          icon: BookMarked, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] 
+        {
+          id: 'interactive_quran',
+          label: tr(t, 'menu.items.interactive_quran', 'المصحف'),
+          icon: BookMarked,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT]
         },
-        { 
-          id: 'communication', 
-          label: tr(t, 'menu.items.communication', 'مركز التواصل والإشعارات'), 
-          icon: Send, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN] 
+        {
+          id: 'communication',
+          label: tr(t, 'menu.items.communication', 'مركز التواصل والإشعارات'),
+          icon: Send,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN]
         }
       ]
     },
@@ -68,29 +67,29 @@ export const getMenuSections = (t, userRole = ROLES.ADMIN) => {
       id: 'halaqas-people',
       title: tr(t, 'menu.sections.academic_people', 'الشؤون الأكاديمية والأفراد'),
       items: [
-        { 
-          id: 'halaqas', 
-          label: tr(t, 'menu.items.halaqas', 'إدارة الحلقات والفصول'), 
-          icon: BookOpen, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER] 
+        {
+          id: 'halaqas',
+          label: tr(t, 'menu.items.halaqas', 'إدارة الحلقات والفصول'),
+          icon: BookOpen,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER]
         },
-        { 
-          id: 'students', 
-          label: tr(t, 'menu.items.students', 'شؤون الطلاب'), 
-          icon: GraduationCap, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER] 
+        {
+          id: 'students',
+          label: tr(t, 'menu.items.students', 'شؤون الطلاب'),
+          icon: GraduationCap,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER]
         },
-        { 
-          id: 'parents', 
-          label: tr(t, 'menu.items.parents', 'سجلات أولياء الأمور'), 
-          icon: HeartHandshake, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.PARENT] 
+        {
+          id: 'parents',
+          label: tr(t, 'menu.items.parents', 'سجلات أولياء الأمور'),
+          icon: HeartHandshake,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.PARENT]
         },
-        { 
-          id: 'teachers', 
-          label: tr(t, 'menu.items.teachers', 'الكادر التعليمي والإداري'), 
-          icon: Users, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN] 
+        {
+          id: 'teachers',
+          label: tr(t, 'menu.items.teachers', 'الكادر التعليمي والإداري'),
+          icon: Users,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN]
         }
       ]
     },
@@ -98,29 +97,23 @@ export const getMenuSections = (t, userRole = ROLES.ADMIN) => {
       id: 'curriculum-progress',
       title: tr(t, 'menu.sections.curriculum_development', 'المناهج والتطوير التعليمي'),
       items: [
-        { 
-          id: 'curricula', 
-          label: tr(t, 'menu.items.curricula', 'المناهج والخطط الدراسية'), 
-          icon: Library, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] 
+        {
+          id: 'curricula',
+          label: tr(t, 'menu.items.curricula', 'المناهج والخطط الدراسية'),
+          icon: Library,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT]
         },
-        { 
-          id: 'exams', 
-          label: tr(t, 'menu.items.exams', 'الاختبارات والشهادات'), 
-          icon: Award, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT] 
+        {
+          id: 'exams',
+          label: tr(t, 'menu.items.exams', 'الاختبارات والشهادات'),
+          icon: Award,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT]
         },
-        { 
-          id: 'gamification', 
-          label: tr(t, 'menu.items.gamification', 'نظام التحفيز والأوسمة'), 
-          icon: Flame, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] 
-        },
-        { 
-          id: 'documents', 
-          label: tr(t, 'menu.items.documents', 'المكتبة والمستندات'), 
-          icon: FolderOpen, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] 
+        {
+          id: 'gamification',
+          label: tr(t, 'menu.items.gamification', 'نظام التحفيز والأوسمة'),
+          icon: Flame,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT]
         }
       ]
     },
@@ -128,35 +121,35 @@ export const getMenuSections = (t, userRole = ROLES.ADMIN) => {
       id: 'management-finance',
       title: tr(t, 'menu.sections.governance_finance', 'الحوكمة والمالية'),
       items: [
-        { 
-          id: 'reports', 
-          label: tr(t, 'menu.items.reports', 'التقارير والتحليلات'), 
-          icon: FileBarChart, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN] 
+        {
+          id: 'reports',
+          label: tr(t, 'menu.items.reports', 'التقارير والتحليلات'),
+          icon: FileBarChart,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN]
         },
-        { 
-          id: 'finance', 
-          label: tr(t, 'menu.items.finance', 'المالية والاشتراكات'), 
-          icon: CreditCard, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN] 
+        {
+          id: 'finance',
+          label: tr(t, 'menu.items.finance', 'المالية والاشتراكات'),
+          icon: CreditCard,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN]
         },
-        { 
-          id: 'referrals', 
-          label: tr(t, 'menu.items.referrals', 'الإحالات والمكافآت'), 
-          icon: Gift, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN] 
+        {
+          id: 'referrals',
+          label: tr(t, 'menu.items.referrals', 'الإحالات والمكافآت'),
+          icon: Gift,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN]
         },
-        { 
-          id: 'audit_logs', 
-          label: tr(t, 'menu.items.audit_logs', 'سجل النشاطات والأمان'), 
-          icon: ShieldCheck, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN] 
+        {
+          id: 'audit_logs',
+          label: tr(t, 'menu.items.audit_logs', 'سجل النشاطات والأمان'),
+          icon: ShieldCheck,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN]
         },
-        { 
-          id: 'settings', 
-          label: tr(t, 'menu.items.settings', 'إعدادات المنظومة'), 
-          icon: SlidersHorizontal, 
-          roles: [ROLES.ADMIN, ROLES.SUPER_ADMIN] 
+        {
+          id: 'settings',
+          label: tr(t, 'menu.items.settings', 'إعدادات المنظومة'),
+          icon: SlidersHorizontal,
+          roles: [ROLES.ADMIN, ROLES.SUPER_ADMIN]
         }
       ]
     }
