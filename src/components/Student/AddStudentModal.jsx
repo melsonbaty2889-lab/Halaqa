@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X, UserPlus, Edit3, Shield, BookOpen, User, AlertCircle, CreditCard } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -50,6 +51,7 @@ const AddStudentModal = ({
 
   const [academyCountry, setAcademyCountry] = useState('');
   const [paymentPlans, setPaymentPlans] = useState([]);
+  const [loadingPlans, setLoadingPlans] = useState(false);
   const [curriculumLevels, setCurriculumLevels] = useState([]);
   const [loadingLevels, setLoadingLevels] = useState(false);
   const [contactMode, setContactMode] = useState('student');
@@ -113,7 +115,7 @@ const AddStudentModal = ({
   });
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || typeof document === 'undefined') return;
 
     const prevBodyOverflow = document.body.style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
@@ -123,12 +125,20 @@ const AddStudentModal = ({
     document.documentElement.style.overflow = 'hidden';
     document.body.style.overscrollBehavior = 'none';
 
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+
     return () => {
+      window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = prevBodyOverflow;
       document.documentElement.style.overflow = prevHtmlOverflow;
       document.body.style.overscrollBehavior = prevBodyOverscroll;
     };
-  }, [isOpen]);
+  }, [isOpen, isSubmitting, onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -139,7 +149,8 @@ const AddStudentModal = ({
         studentToEdit?.parents?.phone
     );
     setContactMode(hasExistingParent ? 'parent' : 'student');
-  }, [isOpen, studentToEdit]);
+    setShowParentFields(hasExistingParent);
+  }, [isOpen, studentToEdit, setShowParentFields]);
 
   const handleContactModeChange = (mode) => {
     setContactMode(mode);
@@ -156,6 +167,7 @@ const AddStudentModal = ({
         return;
       }
 
+      setLoadingPlans(true);
       try {
         const { data, error } = await supabase
           .from('payment_plans')
@@ -174,6 +186,8 @@ const AddStudentModal = ({
         }
       } catch (err) {
         console.error('Error fetching academy payment plans:', err);
+      } finally {
+        if (active) setLoadingPlans(false);
       }
     };
 
@@ -294,12 +308,21 @@ const AddStudentModal = ({
     [t]
   );
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
-  return (
+  const handleBackdropClick = (e) => {
+    if (e.target === e.currentTarget && !isSubmitting) {
+      onClose?.();
+    }
+  };
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 pb-20 sm:p-4 bg-black/80 backdrop-blur-sm overscroll-none animate-in fade-in duration-200"
+      onClick={handleBackdropClick}
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-3 pb-20 sm:p-4 bg-black/80 backdrop-blur-sm overscroll-none animate-in fade-in duration-200"
       dir={isRtl ? 'rtl' : 'ltr'}
+      role="dialog"
+      aria-modal="true"
     >
       <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl w-full max-w-2xl max-h-[calc(100dvh-6rem)] sm:max-h-[90vh] flex flex-col shadow-2xl relative text-semantic-textPrimary">
         {/* Header */}
@@ -322,7 +345,10 @@ const AddStudentModal = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-semantic-textSecondary hover:text-semantic-textPrimary rounded-lg hover:bg-semantic-surfaceInput transition-colors shrink-0 cursor-pointer"
+            disabled={isSubmitting}
+            aria-label={t('common.close', 'إغلاق')}
+            title={t('common.close', 'إغلاق')}
+            className="p-1.5 text-semantic-textSecondary hover:text-semantic-textPrimary rounded-lg hover:bg-semantic-surfaceInput transition-colors shrink-0 cursor-pointer disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>
@@ -505,8 +531,13 @@ const AddStudentModal = ({
                     })
                   }
                   placeholder="1 - 30"
-                  className="w-full px-3 py-2 bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl text-semantic-textPrimary text-sm focus:outline-none focus:border-semantic-actionPrimary transition-colors"
+                  className={`w-full px-3 py-2 bg-semantic-surfaceInput border ${
+                    errors.current_juz ? 'border-semantic-error' : 'border-semantic-borderInput'
+                  } rounded-xl text-semantic-textPrimary text-sm focus:outline-none focus:border-semantic-actionPrimary transition-colors`}
                 />
+                {errors.current_juz && (
+                  <p className="text-semantic-error text-xs mt-1">{errors.current_juz}</p>
+                )}
               </div>
 
               <div>
@@ -526,7 +557,7 @@ const AddStudentModal = ({
           </div>
 
           {/* 3. الاشتراك وخطة السعر */}
-          <div className="space-y-4 pt-4 border-t border-semantic-borderCard relative z-15">
+          <div className="space-y-4 pt-4 border-t border-semantic-borderCard relative z-10">
             <h3 className="text-xs font-semibold text-semantic-actionPrimary uppercase tracking-wider flex items-center gap-1.5">
               <CreditCard className="w-4 h-4" />
               <span>{t('students.subscription_and_plan', 'الاشتراك وخطة السعر')}</span>
@@ -536,10 +567,15 @@ const AddStudentModal = ({
               <div>
                 <Select
                   label={t('students.select_plan', 'خطة الاشتراك')}
-                  placeholder={t('students.ph_select_plan', 'اختر خطة الأكاديمية...')}
+                  placeholder={
+                    loadingPlans
+                      ? t('loading', 'جاري التحميل...')
+                      : t('students.ph_select_plan', 'اختر خطة الأكاديمية...')
+                  }
                   value={formData.plan_id || ''}
                   onChange={handlePlanChange}
                   options={planOptions}
+                  disabled={loadingPlans}
                 />
               </div>
 
@@ -605,8 +641,8 @@ const AddStudentModal = ({
             </div>
 
             {contactMode === 'student' && (
-              <div className="space-y-4 bg-semantic-surfaceInput/40 p-4 rounded-xl border border-semantic-borderCard animate-in fade-in duration-150">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-4 bg-semantic-surfaceInput/40 p-4 rounded-xl border border-semantic-borderCard">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
                   <div>
                     <PhoneInput
                       label={t('students.student_phone', 'هاتف الطالب')}
@@ -622,17 +658,17 @@ const AddStudentModal = ({
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      {formData.parent_phone && (
+                    {formData.parent_phone && (
+                      <div className="flex justify-end mb-1">
                         <button
                           type="button"
                           onClick={handleCopyPhoneToWhatsapp}
-                          className="text-[11px] text-semantic-actionPrimary hover:underline transition-all cursor-pointer mr-auto"
+                          className="text-[11px] text-semantic-actionPrimary hover:underline transition-all cursor-pointer"
                         >
                           {t('common.same_as_phone', 'نفس الهاتف')}
                         </button>
-                      )}
-                    </div>
+                      </div>
+                    )}
                     <PhoneInput
                       label={t('students.student_whatsapp', 'واتساب الطالب')}
                       countryCode={formData.parent_whatsapp_country}
@@ -649,8 +685,8 @@ const AddStudentModal = ({
               </div>
             )}
 
-            {contactMode === 'parent' && showParentFields && (
-              <div className="space-y-4 bg-semantic-surfaceInput/40 p-4 rounded-xl border border-semantic-borderCard animate-in fade-in duration-150">
+            {contactMode === 'parent' && (showParentFields || true) && (
+              <div className="space-y-4 bg-semantic-surfaceInput/40 p-4 rounded-xl border border-semantic-borderCard">
                 <div>
                   <label className="block text-xs font-medium text-semantic-textSecondary mb-1.5">
                     {t('students.parent_name', 'اسم ولي الأمر أو المسؤول')}
@@ -664,7 +700,7 @@ const AddStudentModal = ({
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
                   <div>
                     <PhoneInput
                       label={t('students.parent_phone', 'هاتف ولي الأمر')}
@@ -680,17 +716,17 @@ const AddStudentModal = ({
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between mb-1">
-                      {formData.parent_phone && (
+                    {formData.parent_phone && (
+                      <div className="flex justify-end mb-1">
                         <button
                           type="button"
                           onClick={handleCopyPhoneToWhatsapp}
-                          className="text-[11px] text-semantic-actionPrimary hover:underline transition-all cursor-pointer mr-auto"
+                          className="text-[11px] text-semantic-actionPrimary hover:underline transition-all cursor-pointer"
                         >
                           {t('common.same_as_phone', 'نفس الهاتف')}
                         </button>
-                      )}
-                    </div>
+                      </div>
+                    )}
                     <PhoneInput
                       label={t('students.parent_whatsapp', 'واتساب ولي الأمر')}
                       countryCode={formData.parent_whatsapp_country}
@@ -728,7 +764,8 @@ const AddStudentModal = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-semantic-textSecondary hover:text-semantic-textPrimary transition-colors cursor-pointer"
+            disabled={isSubmitting}
+            className="px-4 py-2 text-sm font-medium text-semantic-textSecondary hover:text-semantic-textPrimary transition-colors cursor-pointer disabled:opacity-50"
           >
             {t('common.cancel', 'إلغاء')}
           </button>
@@ -746,7 +783,8 @@ const AddStudentModal = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
