@@ -1,7 +1,7 @@
 // src/utils/textUtils.js
 import { formatGregorianDate } from './dateUtils';
-
-const RTL_LANGS = ['ar', 'ur'];
+import { resolveLocalizedText } from './formatters';
+import { getNotificationDirection } from '@/constants/notificationConstants';
 
 /**
  * تحديد ما إذا كانت اللغة الحالية تكتب من اليمين إلى اليسار
@@ -10,8 +10,7 @@ export const isRtlLanguage = (lang = 'ar', i18nInstance = null) => {
   if (i18nInstance && typeof i18nInstance.dir === 'function') {
     return i18nInstance.dir() === 'rtl';
   }
-  const baseLang = String(lang || 'ar').split('-')[0].toLowerCase();
-  return RTL_LANGS.includes(baseLang);
+  return getNotificationDirection(lang) === 'rtl';
 };
 
 /**
@@ -24,26 +23,10 @@ export const getText = (t, key, fallback, options) => {
 };
 
 /**
- * تحويل القيم النصية أو كائنات اللغات (ar/en/fr/tr/ur/id) إلى نص آمن
+ * تحويل القيم النصية أو كائنات اللغات إلى نص آمن عبر المرجع الموحد
  */
 export const toSafeText = (val, lang = 'ar') => {
-  if (val === null || val === undefined) return '';
-  if (typeof val === 'string' || typeof val === 'number') return String(val);
-  if (typeof val === 'object') {
-    const base = String(lang || 'ar').split('-')[0].toLowerCase();
-    const picked =
-      val[base] ||
-      val.ar ||
-      val.en ||
-      val.fr ||
-      val.tr ||
-      val.ur ||
-      val.id ||
-      Object.values(val)[0];
-    if (typeof picked === 'string' || typeof picked === 'number') return String(picked);
-    return '';
-  }
-  return '';
+  return resolveLocalizedText(val, lang, '');
 };
 
 /**
