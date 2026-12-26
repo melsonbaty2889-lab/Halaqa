@@ -1,8 +1,10 @@
 import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/lib/supabase';
-
-// ── Interfaces ──────────────────────────────────────────────────
+import {
+  SUPPORTED_NOTIFICATION_LOCALES,
+  normalizeNotificationLocale,
+} from '@/constants/notificationConstants';
 
 export interface SendReportPayload {
   studentName: string;
@@ -30,10 +32,10 @@ export interface UseWhatsAppReturn {
   buildWhatsAppLink: (phone: string, message: string) => string;
 }
 
-// Helper لفك تشفير اسم الطالب واستخراج اللغة المناسبة
+// فك اسم الطالب واستخراج اللغة الأنسب مع دعم اللغات المعتمدة
 const extractName = (nameData: any, lang: string = 'ar'): string => {
   if (!nameData) return '';
-  
+
   let parsed = nameData;
   if (typeof nameData === 'string') {
     try {
@@ -44,29 +46,28 @@ const extractName = (nameData: any, lang: string = 'ar'): string => {
   }
 
   if (typeof parsed === 'object' && parsed !== null) {
-    return (
-      parsed[lang] ||
-      parsed.ar ||
-      parsed.en ||
-      parsed.tr ||
-      parsed.fr ||
-      parsed.ur ||
-      parsed.id ||
-      Object.values(parsed).find((val) => typeof val === 'string' && val.trim() !== '') ||
-      ''
+    const activeLocale = normalizeNotificationLocale(lang, 'ar');
+    const order = [activeLocale, lang, 'ar', 'en', ...SUPPORTED_NOTIFICATION_LOCALES];
+
+    for (const key of order) {
+      if (key && typeof parsed[key] === 'string' && parsed[key].trim() !== '') {
+        return parsed[key];
+      }
+    }
+
+    const firstVal = Object.values(parsed).find(
+      (val) => typeof val === 'string' && val.trim() !== ''
     );
+    return typeof firstVal === 'string' ? firstVal : '';
   }
 
   return String(nameData);
 };
 
-// ── Main Hook ───────────────────────────────────────────────────
-
 export function useWhatsApp(): UseWhatsAppReturn {
   const { t, i18n } = useTranslation();
   const [sending, setSending] = useState<boolean>(false);
 
-  // 1. تنظيف وتنسيق رقم الهاتف بالصيغة الدولية
   const formatPhoneNumber = useCallback((phone: string, defaultCountryCode: string = '20'): string => {
     if (!phone) return '';
     let cleaned = phone.replace(/\D/g, '');
@@ -82,7 +83,6 @@ export function useWhatsApp(): UseWhatsAppReturn {
     return cleaned;
   }, []);
 
-  // 2. بناء رابط الواتساب Direct Link
   const buildWhatsAppLink = useCallback(
     (phone: string, message: string): string => {
       const formattedPhone = formatPhoneNumber(phone);
@@ -92,7 +92,6 @@ export function useWhatsApp(): UseWhatsAppReturn {
     [formatPhoneNumber]
   );
 
-  // 3. صياغة قالب التقرير اليومي بأسلوب بسيط ونظيف يدعم التدويل
   const generateReportMessage = useCallback(
     (payload: SendReportPayload): string => {
       const {
@@ -141,7 +140,6 @@ export function useWhatsApp(): UseWhatsAppReturn {
     [t]
   );
 
-  // 4. فتح الواتساب للإرسال مع معالجة حظر النوافذ
   const sendCustomMessage = useCallback(
     (phone: string, message: string, targetWindow?: Window | null) => {
       if (!phone || !message) {
@@ -167,7 +165,6 @@ export function useWhatsApp(): UseWhatsAppReturn {
     [buildWhatsAppLink]
   );
 
-  // 5. إرسال التقرير بحمولة جاهزة
   const sendDailyReport = useCallback(
     (payload: SendReportPayload) => {
       if (!payload.phone) return;
@@ -177,7 +174,6 @@ export function useWhatsApp(): UseWhatsAppReturn {
     [generateReportMessage, sendCustomMessage]
   );
 
-  // 6. جلب بيانات الطالب وإرسال التقرير لتفادي حظر الـ Popup
   const sendReportByStudentId = useCallback(
     async (
       studentId: string,
@@ -185,9 +181,7 @@ export function useWhatsApp(): UseWhatsAppReturn {
     ) => {
       if (!studentId) return;
 
-      // فتح نافذة فارغة مبدئياً أثناء انتظار الاستعلام لمنع Popup Blocker
       const newWindow = window.open('about:blank', '_blank');
-
       setSending(true);
 
       try {
