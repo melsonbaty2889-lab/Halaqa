@@ -7,17 +7,59 @@ const isArabic = (lang = 'ar') => String(lang || 'ar').toLowerCase().startsWith(
 // ==========================================
 // 1. تنسيق الأسماء وتعدد اللغات
 // ==========================================
-export const formatName = (name, lang = 'ar', fallback = 'غير محدد') => {
-  if (!name) return fallback;
+export const resolveLocalizedText = (value, locale = 'ar', fallback = '') => {
+  if (value === null || value === undefined) return fallback;
 
-  let resultName = fallback;
-  if (typeof name === 'string') {
-    resultName = name;
-  } else if (typeof name === 'object') {
-    resultName = name[lang] || name['ar'] || name['en'] || Object.values(name)[0] || fallback;
+  let parsed = value;
+  if (typeof parsed === 'string') {
+    const trimmed = parsed.trim();
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      try {
+        parsed = JSON.parse(trimmed);
+      } catch {
+        return trimmed.replace(/\s+/g, ' ');
+      }
+    } else {
+      return trimmed.replace(/\s+/g, ' ');
+    }
   }
 
-  return String(resultName).trim().replace(/\s+/g, ' ');
+  if (typeof parsed === 'number') return String(parsed);
+
+  if (typeof parsed === 'object') {
+    if (locale && typeof parsed[locale] === 'string' && parsed[locale].trim()) {
+      return parsed[locale].trim().replace(/\s+/g, ' ');
+    }
+
+    if (locale) {
+      const baseLocale = String(locale).split(/[-_]/)[0].toLowerCase();
+      const matchedKey = Object.keys(parsed).find(
+        (key) =>
+          key.split(/[-_]/)[0].toLowerCase() === baseLocale &&
+          typeof parsed[key] === 'string' &&
+          parsed[key].trim()
+      );
+      if (matchedKey) return parsed[matchedKey].trim().replace(/\s+/g, ' ');
+    }
+
+    for (const fallbackKey of ['ar', 'en']) {
+      if (typeof parsed[fallbackKey] === 'string' && parsed[fallbackKey].trim()) {
+        return parsed[fallbackKey].trim().replace(/\s+/g, ' ');
+      }
+    }
+
+    const firstEntry = Object.values(parsed).find(
+      (entry) => typeof entry === 'string' && entry.trim()
+    );
+    if (firstEntry) return firstEntry.trim().replace(/\s+/g, ' ');
+  }
+
+  return fallback;
+};
+
+export const formatName = (name, lang = 'ar', fallback = 'غير محدد') => {
+  if (!name) return fallback;
+  return resolveLocalizedText(name, lang, fallback) || fallback;
 };
 
 export const formatShortName = (name, lang = 'ar') => {
