@@ -13,7 +13,7 @@ import { Select } from '@/components/UI/Select';
 import { UI } from '@/theme/styles';
 import { getSupportedLanguages } from '@/constants/languages';
 import { handleDatabaseError } from '@/utils/errorHandler';
-import { AVAILABLE_VARIABLES, PRESET_TEMPLATES } from '@/data/reportTemplates';
+import { AVAILABLE_VARIABLES, PRESET_TEMPLATES, getVariableLabel, getPresetTemplateContent } from '@/data/reportTemplates';
 import LivePreview from './LivePreview';
 
 const SUPPORTED_LANGUAGES = new Set(['ar', 'en', 'fr', 'tr', 'ur', 'id']);
