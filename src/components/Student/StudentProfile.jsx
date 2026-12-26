@@ -20,7 +20,16 @@ const getHalaqaName = (h, isRtl) => {
   return h.name_ar || h.name_en || h.name || '';
 };
 
-const StudentProfile = ({ student, academyId, halaqas = [], onBack, onEdit, onDelete, onArchive }) => {
+const StudentProfile = ({
+  student,
+  academyId,
+  halaqas = [],
+  canManage = true,
+  onBack,
+  onEdit,
+  onDelete,
+  onArchive,
+}) => {
   const { t, i18n } = useTranslation();
   const currentLang = i18n.language || 'ar';
   const isRtl = i18n.dir ? i18n.dir() === 'rtl' : true;
@@ -126,60 +135,61 @@ const StudentProfile = ({ student, academyId, halaqas = [], onBack, onEdit, onDe
             </button>
           )}
 
-          <div className="flex items-center gap-2 flex-wrap">
-            {onEdit && (
-              <button
-                type="button"
-                onClick={() => onEdit(student)}
-                className="px-3 py-2 bg-semantic-warning/10 hover:bg-semantic-warning/20 text-semantic-warning border border-semantic-warning/20 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
-              >
-                <Edit className="w-4 h-4" />
-                <span>{t('common.edit', 'تعديل')}</span>
-              </button>
-            )}
+          {canManage && (
+            <div className="flex items-center gap-2 flex-wrap">
+              {onEdit && (
+                <button
+                  type="button"
+                  onClick={() => onEdit(student)}
+                  className="px-3 py-2 bg-semantic-warning/10 hover:bg-semantic-warning/20 text-semantic-warning border border-semantic-warning/20 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                >
+                  <Edit className="w-4 h-4" />
+                  <span>{t('common.edit', 'تعديل')}</span>
+                </button>
+              )}
 
-            {onArchive && (
-              <button
-                type="button"
-                onClick={() => onArchive(student)}
-                className={`px-3 py-2 border rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer ${
-                  isArchived
-                    ? 'bg-semantic-success/10 hover:bg-semantic-success/20 text-semantic-success border-semantic-success/20'
-                    : 'bg-semantic-actionPrimary/10 hover:bg-semantic-actionPrimary/20 text-semantic-actionPrimary border-semantic-actionPrimary/20'
-                }`}
-              >
-                {isArchived ? (
-                  <>
-                    <ArchiveRestore className="w-4 h-4" />
-                    <span>{t('students.unarchive', 'إلغاء الأرشفة')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Archive className="w-4 h-4" />
-                    <span>{t('students.archive', 'أرشفة')}</span>
-                  </>
-                )}
-              </button>
-            )}
+              {onArchive && (
+                <button
+                  type="button"
+                  onClick={() => onArchive(student)}
+                  className={`px-3 py-2 border rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer ${
+                    isArchived
+                      ? 'bg-semantic-success/10 hover:bg-semantic-success/20 text-semantic-success border-semantic-success/20'
+                      : 'bg-semantic-actionPrimary/10 hover:bg-semantic-actionPrimary/20 text-semantic-actionPrimary border-semantic-actionPrimary/20'
+                  }`}
+                >
+                  {isArchived ? (
+                    <>
+                      <ArchiveRestore className="w-4 h-4" />
+                      <span>{t('students.unarchive', 'إلغاء الأرشفة')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Archive className="w-4 h-4" />
+                      <span>{t('students.archive', 'أرشفة')}</span>
+                    </>
+                  )}
+                </button>
+              )}
 
-            {onDelete && (
-              <button
-                type="button"
-                onClick={() => onDelete(student.id)}
-                className="px-3 py-2 bg-semantic-error/10 hover:bg-semantic-error/20 text-semantic-error border border-semantic-error/20 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span>{t('common.delete', 'حذف')}</span>
-              </button>
-            )}
-          </div>
+              {onDelete && (
+                <button
+                  type="button"
+                  onClick={() => onDelete(student.id)}
+                  className="px-3 py-2 bg-semantic-error/10 hover:bg-semantic-error/20 text-semantic-error border border-semantic-error/20 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>{t('common.delete', 'حذف')}</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       }
       isRtl={isRtl}
       t={t}
     >
       <div className="space-y-6 text-semantic-textPrimary">
-        {/* التبويبات Tabs */}
         <div className="flex items-center gap-2 border-b border-semantic-borderCard pb-2">
           <button
             type="button"
@@ -206,7 +216,6 @@ const StudentProfile = ({ student, academyId, halaqas = [], onBack, onEdit, onDe
           </button>
         </div>
 
-        {/* محتوى التبويب */}
         {activeTab === 'overview' && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="space-y-6">
