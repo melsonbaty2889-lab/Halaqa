@@ -350,25 +350,30 @@ export default function AddStaffModal({
               .maybeSingle();
 
             const existingName = existingRow?.name || '';
-            const fallbackMsg = existingName
-              ? `رقم الهاتف أو البريد مسجل بالفعل لكادر آخر باسم: ${existingName}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد.`
-              : 'رقم الهاتف أو البريد مسجل بالفعل لكادر آخر في هذه الأكاديمية';
+            const rawMsg = existingName
+              ? t(
+                  'staff.errors.duplicateWithName',
+                  'رقم الهاتف أو البريد مسجل بالفعل لكادر آخر باسم: {{name}}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد.'
+                )
+              : t(
+                  'staff.errors.duplicate',
+                  'رقم الهاتف أو البريد مسجل بالفعل لكادر آخر في هذه الأكاديمية'
+                );
 
-            const translatedMsg = existingName
-  ? t('staff.errors.duplicateWithName', {
-      name: existingName,
-      defaultValue: `رقم الهاتف أو البريد مسجل بالفعل لكادر آخر باسم: ${existingName}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد.`
-    })
-  : t('staff.errors.duplicate', {
-      defaultValue: 'رقم الهاتف أو البريد مسجل بالفعل لكادر آخر في هذه الأكاديمية'
-    });
+            const normalizedRaw = String(rawMsg || '').trim();
+            const isMissingOrLiteralKey =
+              !normalizedRaw ||
+              normalizedRaw === 'staff.errors.duplicateWithName' ||
+              normalizedRaw === 'staff.errors.duplicate' ||
+              normalizedRaw === 'duplicateWithName' ||
+              normalizedRaw === 'duplicate' ||
+              normalizedRaw === 'fallbackMsg';
 
-            const safeMsg =
-              !translatedMsg ||
-              translatedMsg === 'staff.errors.duplicateWithName' ||
-              translatedMsg === 'staff.errors.duplicate'
-                ? fallbackMsg
-                : translatedMsg.replace(/\{\{\s*name\s*\}\}/g, existingName);
+            const safeMsg = isMissingOrLiteralKey
+              ? existingName
+                ? `رقم الهاتف أو البريد مسجل بالفعل لكادر آخر باسم: ${existingName}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد.`
+                : 'رقم الهاتف أو البريد مسجل بالفعل لكادر آخر في هذه الأكاديمية'
+              : normalizedRaw.replace(/\{\{\s*name\s*\}\}/g, existingName);
 
             throw new Error(safeMsg);
           }
