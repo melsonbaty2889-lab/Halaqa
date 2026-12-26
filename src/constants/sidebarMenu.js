@@ -42,13 +42,13 @@ export const getMenuSections = (t, userRole = ROLES.ADMIN) => {
           id: 'dashboard', 
           label: tr(t, 'menu.items.dashboard', 'لوحة التحكم'), 
           icon: BarChart3, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] 
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN] 
         },
         { 
           id: 'attendance', 
           label: tr(t, 'menu.items.attendance', 'التسميع والحضور'), 
           icon: CheckCircle2, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] 
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER] 
         },
         { 
           id: 'interactive_quran', 
@@ -60,7 +60,7 @@ export const getMenuSections = (t, userRole = ROLES.ADMIN) => {
           id: 'communication', 
           label: tr(t, 'menu.items.communication', 'مركز التواصل والإشعارات'), 
           icon: Send, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] 
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN] 
         }
       ]
     },
@@ -84,7 +84,7 @@ export const getMenuSections = (t, userRole = ROLES.ADMIN) => {
           id: 'parents', 
           label: tr(t, 'menu.items.parents', 'سجلات أولياء الأمور'), 
           icon: HeartHandshake, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER] 
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.PARENT] 
         },
         { 
           id: 'teachers', 
@@ -108,7 +108,7 @@ export const getMenuSections = (t, userRole = ROLES.ADMIN) => {
           id: 'exams', 
           label: tr(t, 'menu.items.exams', 'الاختبارات والشهادات'), 
           icon: Award, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT, ROLES.PARENT] 
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER, ROLES.STUDENT] 
         },
         { 
           id: 'gamification', 
@@ -132,13 +132,13 @@ export const getMenuSections = (t, userRole = ROLES.ADMIN) => {
           id: 'reports', 
           label: tr(t, 'menu.items.reports', 'التقارير والتحليلات'), 
           icon: FileBarChart, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER] 
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN] 
         },
         { 
           id: 'finance', 
           label: tr(t, 'menu.items.finance', 'المالية والاشتراكات'), 
           icon: CreditCard, 
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.PARENT, ROLES.STUDENT] 
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN] 
         },
         { 
           id: 'referrals', 
