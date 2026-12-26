@@ -75,6 +75,21 @@ const isValidAcademyIdValue = (id?: string | null): id is string =>
       id.trim() !== ''
   );
 
+const resolveRecordName = (rawName: any, currentLang: string): string => {
+  if (!rawName) return '';
+  if (typeof rawName === 'string') return rawName;
+  if (typeof rawName === 'object') {
+    return (
+      rawName[currentLang] ||
+      rawName.ar ||
+      rawName.en ||
+      Object.values(rawName).find((v) => typeof v === 'string' && v.trim() !== '') ||
+      ''
+    );
+  }
+  return '';
+};
+
 const initialFormState: StudentFormData = {
   name: { ar: '', en: '', tr: '', fr: '', ur: '', id: '' },
   gender: 'male',
@@ -443,6 +458,24 @@ export const useStudentForm = ({
         studentRecordId = studentRpc?.record_id || null;
         if (!studentRecordId) {
           throw new Error(translate('common.save_error', 'تعذر تحديد سجل الطالب'));
+        }
+
+        const isExistingStudentConflict =
+          studentRpc?.action === 'linked_or_updated' || studentRpc?.action === 'already_linked';
+
+        if (isExistingStudentConflict) {
+          const { data: existingStudent } = await supabase
+            .from('students')
+            .select('name')
+            .eq('id', studentRecordId)
+            .maybeSingle();
+
+          const existingName = resolveRecordName(existingStudent?.name, currentLang);
+          const conflictMsg = existingName
+            ? `رقم الهاتف مسجل بالفعل لطالب آخر باسم: ${existingName}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد.`
+            : 'رقم الهاتف مسجل بالفعل لطالب آخر في هذه الأكاديمية';
+
+          throw new Error(conflictMsg);
         }
       }
 
