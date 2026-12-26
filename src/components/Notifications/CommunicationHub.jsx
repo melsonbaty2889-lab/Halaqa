@@ -13,6 +13,8 @@ import { Select } from '@/components/UI/Select';
 import { UI } from '@/theme/styles';
 import { getSupportedLanguages } from '@/constants/languages';
 import { handleDatabaseError } from '@/utils/errorHandler';
+import { resolveLocalizedText } from '@/utils/formatters';
+import { useWhatsApp } from '@/hooks/useWhatsApp';
 import {
   AVAILABLE_VARIABLES,
   PRESET_TEMPLATES,
@@ -60,6 +62,8 @@ export default function CommunicationHub({ academyId, academyName }) {
   const resolvedDirection = i18n?.dir ? i18n.dir() : getNotificationDirection(currentLang);
   const isRtl = resolvedDirection === 'rtl';
 
+  const { sendCustomMessage, sending: sendingWhatsApp } = useWhatsApp();
+
   const [activeTab, setActiveTab] = useState('broadcast');
   const [showMobilePreview, setShowMobilePreview] = useState(false);
 
@@ -67,7 +71,8 @@ export default function CommunicationHub({ academyId, academyName }) {
   const [targetAudience, setTargetAudience] = useState('all');
   const [broadcastTitle, setBroadcastTitle] = useState('');
   const [broadcastBody, setBroadcastBody] = useState('');
-  const [sendingBroadcast] = useState(false);
+  const [isDispatching, setIsDispatching] = useState(false);
+  const [broadcastStatus, setBroadcastStatus] = useState(null);
 
   const [templates, setTemplates] = useState([]);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
@@ -219,6 +224,119 @@ export default function CommunicationHub({ academyId, academyName }) {
     setter(prev => prev.includes(chId) ? prev.filter(c => c !== chId) : [...prev, chId]);
   };
 
+  const currentAcademyDisplayName = useMemo(
+    () => resolveLocalizedText(academyName, currentLang, t('comm.academy_default', 'الأكاديمية')),
+    [academyName, currentLang, t]
+  );
+
+  const handleSendBroadcast = async () => {
+    if (!academyId || !broadcastTitle.trim() || !broadcastBody.trim()) return;
+
+    if (!selectedChannels.length) {
+      setBroadcastStatus({
+        type: 'error',
+        text: t('comm.no_channel_selected', 'اختر قناة إرسال واحدة على الأقل.'),
+      });
+      return;
+    }
+
+    setIsDispatching(true);
+    setBroadcastStatus(null);
+
+    try {
+      const formattedMessage = `*${broadcastTitle.trim()}* — ${currentAcademyDisplayName}\n\n${broadcastBody.trim()}`;
+
+      let recipients = [];
+      if (selectedChannels.includes(NOTIFICATION_CHANNELS.WHATSAPP)) {
+        let query = supabase
+          .from('students')
+          .select('id, name, parent_whatsapp, parent_phone')
+          .eq('academy_id', academyId);
+
+        if (targetAudience === 'present_today' || targetAudience === 'absent_today') {
+          const todayIso = new Date().toISOString().slice(0, 10);
+          const statusFilter = targetAudience === 'present_today' ? 'present' : 'absent';
+          const { data: attendanceRows, error: attError } = await supabase
+            .from('attendance_records')
+            .select('student_id')
+            .eq('academy_id', academyId)
+            .eq('record_date', todayIso)
+            .eq('status', statusFilter);
+
+          if (attError) throw attError;
+          const ids = [...new Set((attendanceRows || []).map((r) => r.student_id).filter(Boolean))];
+          if (ids.length === 0) {
+            setBroadcastStatus({
+              type: 'info',
+              text: t('comm.no_recipients_audience', 'لا يوجد مستفيدون مطابقون للفئة المحددة اليوم.'),
+            });
+            return;
+          }
+          query = query.in('id', ids);
+        }
+
+        const { data: studentsData, error: studentsError } = await query;
+        if (studentsError) throw studentsError;
+
+        recipients = (studentsData || [])
+          .map((s) => ({
+            id: s.id,
+            name: resolveLocalizedText(s.name, currentLang, ''),
+            phone: s.parent_whatsapp || s.parent_phone || '',
+          }))
+          .filter((s) => Boolean(s.phone));
+
+        if (recipients.length === 0) {
+          setBroadcastStatus({
+            type: 'error',
+            text: t('comm.no_whatsapp_phones', 'لا توجد أرقام واتساب مسجلة للفئة المختارة.'),
+          });
+          return;
+        }
+
+        sendCustomMessage(recipients[0].phone, formattedMessage);
+      }
+
+      const logRows = selectedChannels.map((channel) => ({
+        academy_id: academyId,
+        channel_used: channel,
+        trigger_event: NOTIFICATION_TYPES.ANNOUNCEMENT,
+        status: channel === NOTIFICATION_CHANNELS.WHATSAPP ? 'sent' : 'queued',
+        sent_text: formattedMessage,
+        created_at: new Date().toISOString(),
+      }));
+
+      const { error: logError } = await supabase.from('notification_logs').insert(logRows);
+      if (logError) {
+        console.error('Error recording broadcast logs:', logError);
+      }
+
+      setBroadcastStatus({
+        type: 'success',
+        text:
+          recipients.length > 1
+            ? t(
+                'comm.broadcast_opened_first',
+                'تم فتح واتساب لأول مستفيد ({{count}} أرقام مطابقة للفئة).',
+                { count: recipients.length }
+              )
+            : t('comm.broadcast_sent', 'تم تجهيز التعميم وتسجيله في سجل الإرسال.'),
+      });
+
+      if (activeTab === 'logs') {
+        await fetchLogs();
+      }
+    } catch (err) {
+      console.error('Broadcast dispatch error:', err);
+      setBroadcastStatus({
+        type: 'error',
+        text: handleDatabaseError(err, 'insert', currentLang),
+      });
+    } finally {
+      setIsDispatching(false);
+    }
+  };
+
   const previewText = useMemo(() => {
     const body = activeTab === 'broadcast' ? broadcastBody : templateBody;
     if (!body) return t('comm.preview_empty', 'معاينة نص الرسالة ستظهر هنا...');
@@ -233,8 +351,6 @@ export default function CommunicationHub({ academyId, academyName }) {
       .replace(/\{\{score\}\}/g, t('comm.var_score', '[الدرجة]'))
       .replace(/\{\{notes\}\}/g, t('comm.var_notes', '[ملاحظات]'));
   }, [broadcastBody, templateBody, activeTab, currentLang, t]);
-
-  const currentAcademyDisplayName = academyName || t('comm.academy_default', 'الأكاديمية');
 
   const hubTabs = [
     { id: 'broadcast', label: t('comm.tab_broadcast', 'تعميم جماعي'), Icon: Send },
@@ -379,12 +495,35 @@ export default function CommunicationHub({ academyId, academyName }) {
                   className={textareaClass}
                 />
 
+                {broadcastStatus && (
+                  <div
+                    role="status"
+                    className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                      broadcastStatus.type === 'success'
+                        ? 'border-semantic-success/30 bg-semantic-success/10 text-semantic-success'
+                        : broadcastStatus.type === 'info'
+                        ? 'border-semantic-info/30 bg-semantic-info/10 text-semantic-info'
+                        : 'border-semantic-danger/30 bg-semantic-danger/10 text-semantic-danger'
+                    }`}
+                  >
+                    <AlertCircle size={15} className="shrink-0" />
+                    <span>{broadcastStatus.text}</span>
+                  </div>
+                )}
+
                 <Btn
                   variant="primary"
                   size="md"
                   fullWidth
-                  disabled={sendingBroadcast || !broadcastTitle.trim() || !broadcastBody.trim()}
-                  startIcon={sendingBroadcast ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+                  onClick={handleSendBroadcast}
+                  disabled={isDispatching || sendingWhatsApp || !broadcastTitle.trim() || !broadcastBody.trim()}
+                  startIcon={
+                    isDispatching || sendingWhatsApp ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : (
+                      <Send size={15} />
+                    )
+                  }
                 >
                   {t('comm.send_btn', 'إرسال التعميم الآن')}
                 </Btn>
