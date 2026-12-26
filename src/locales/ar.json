@@ -1378,6 +1378,7 @@
     "no_data": "لا توجد نتائج مطابقة لليوم المحدد.",
     "no_notes": "no_notes",
     "no_recitation": "no_recitation",
+    "no_template": "لم يتم تحديد قالب بعد.",
     "not_specified": "not_specified",
     "phone_updated": "تم تحديث رقم الهاتف بنجاح",
     "placeholders": {
@@ -1398,6 +1399,7 @@
     },
     "template_preview": "template_preview",
     "title": "تقارير الحلقة الذكية",
+    "toggle_template": "عرض أو إخفاء القالب",
     "unit": "طالب"
   },
   "resetFilters": "إعادة ضبط الفلاتر",

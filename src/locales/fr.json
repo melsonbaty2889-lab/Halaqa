@@ -1475,6 +1475,7 @@
     "no_data": "",
     "no_notes": "",
     "no_recitation": "",
+    "no_template": "لم يتم تحديد قالب بعد.",
     "not_specified": "",
     "phone_updated": "",
     "placeholders": {
@@ -1495,6 +1496,7 @@
     },
     "template_preview": "",
     "title": "",
+    "toggle_template": "عرض أو إخفاء القالب",
     "unit": ""
   },
   "resetFilters": "إعادة ضبط الفلاتر",
