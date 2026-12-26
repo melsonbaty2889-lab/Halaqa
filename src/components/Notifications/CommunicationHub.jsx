@@ -19,17 +19,18 @@ import {
   getVariableLabel,
   getPresetTemplateContent
 } from '@/data/reportTemplates';
+import {
+  NOTIFICATION_CHANNELS,
+  NOTIFICATION_TYPES,
+  getNotificationDirection,
+  getNotificationTypeLabel,
+  getNotificationTypeOptions,
+  normalizeNotificationLocale,
+} from '@/constants/notificationConstants';
 import LivePreview from './LivePreview';
 
-const SUPPORTED_LANGUAGES = new Set(['ar', 'en', 'fr', 'tr', 'ur', 'id']);
-
-const resolveNeutralLocale = (lang) => {
-  const base = String(lang || 'ar').split('-')[0].toLowerCase();
-  return SUPPORTED_LANGUAGES.has(base) ? base : 'ar';
-};
-
 const formatPreviewDate = (lang) => {
-  const locale = resolveNeutralLocale(lang);
+  const locale = normalizeNotificationLocale(lang, 'ar');
   return new Intl.DateTimeFormat(locale, {
     year: 'numeric',
     month: 'long',
@@ -42,7 +43,7 @@ const formatLogDateTime = (value, lang) => {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  const locale = resolveNeutralLocale(lang);
+  const locale = normalizeNotificationLocale(lang, 'ar');
   return new Intl.DateTimeFormat(locale, {
     year: 'numeric',
     month: 'short',
@@ -56,12 +57,13 @@ const formatLogDateTime = (value, lang) => {
 export default function CommunicationHub({ academyId, academyName }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n.language || 'ar';
-  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : (currentLang.startsWith('ar') || currentLang.startsWith('ur'));
+  const resolvedDirection = i18n?.dir ? i18n.dir() : getNotificationDirection(currentLang);
+  const isRtl = resolvedDirection === 'rtl';
 
   const [activeTab, setActiveTab] = useState('broadcast');
   const [showMobilePreview, setShowMobilePreview] = useState(false);
 
-  const [selectedChannels, setSelectedChannels] = useState(['whatsapp']);
+  const [selectedChannels, setSelectedChannels] = useState([NOTIFICATION_CHANNELS.WHATSAPP]);
   const [targetAudience, setTargetAudience] = useState('all');
   const [broadcastTitle, setBroadcastTitle] = useState('');
   const [broadcastBody, setBroadcastBody] = useState('');
@@ -72,10 +74,10 @@ export default function CommunicationHub({ academyId, academyName }) {
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [templateName, setTemplateName] = useState('');
   const [templateTitle, setTemplateTitle] = useState('');
-  const [templateEvent, setTemplateEvent] = useState('daily_report');
-  const [templateLocale, setTemplateLocale] = useState(currentLang.slice(0, 2));
+  const [templateEvent, setTemplateEvent] = useState(NOTIFICATION_TYPES.RECITATION);
+  const [templateLocale, setTemplateLocale] = useState(normalizeNotificationLocale(currentLang, 'ar'));
   const [templateBody, setTemplateBody] = useState('');
-  const [templateChannels, setTemplateChannels] = useState(['whatsapp']);
+  const [templateChannels, setTemplateChannels] = useState([NOTIFICATION_CHANNELS.WHATSAPP]);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
   const [templateError, setTemplateError] = useState('');
@@ -90,13 +92,10 @@ export default function CommunicationHub({ academyId, academyName }) {
     { value: 'huffaz', label: t('comm.aud_huffaz', 'المتمون للمقرر') },
   ], [t]);
 
-  const triggerEventOptions = useMemo(() => [
-    { value: 'daily_report', label: t('comm.evt_daily', 'تقرير الإنجاز اليومي') },
-    { value: 'exam_reminder', label: t('comm.evt_exam', 'تذكير بموعد اختبار') },
-    { value: 'absence_alert', label: t('comm.evt_absence', 'تنبيه غياب') },
-    { value: 'khatm_congrat', label: t('comm.evt_khatm', 'تهنئة إتمام مرحلة') },
-    { value: 'fee_notice', label: t('comm.evt_fee', 'إشعار اشتراك أو رسوم') },
-  ], [t]);
+  const triggerEventOptions = useMemo(
+    () => getNotificationTypeOptions(t, { locale: currentLang }),
+    [t, currentLang]
+  );
 
   const languageOptions = useMemo(() => {
     const langs = getSupportedLanguages(t) || [];
@@ -114,10 +113,10 @@ export default function CommunicationHub({ academyId, academyName }) {
     setIsCreatingNew(false);
     setTemplateName(tmpl.template_name || '');
     setTemplateTitle(tmpl.title || '');
-    setTemplateEvent(tmpl.trigger_event || 'daily_report');
-    setTemplateLocale(tmpl.locale_code || currentLang.slice(0, 2));
+    setTemplateEvent(tmpl.trigger_event || NOTIFICATION_TYPES.RECITATION);
+    setTemplateLocale(normalizeNotificationLocale(tmpl.locale_code || currentLang, 'ar'));
     setTemplateBody(tmpl.template_body || '');
-    setTemplateChannels(tmpl.channels || ['whatsapp']);
+    setTemplateChannels(tmpl.channels || [NOTIFICATION_CHANNELS.WHATSAPP]);
   }, [currentLang]);
 
   const fetchTemplates = useCallback(async () => {
@@ -171,10 +170,10 @@ export default function CommunicationHub({ academyId, academyName }) {
     setIsCreatingNew(true);
     setTemplateName('');
     setTemplateTitle('');
-    setTemplateEvent('daily_report');
-    setTemplateLocale(currentLang.slice(0, 2));
+    setTemplateEvent(NOTIFICATION_TYPES.RECITATION);
+    setTemplateLocale(normalizeNotificationLocale(currentLang, 'ar'));
     setTemplateBody('');
-    setTemplateChannels(['whatsapp']);
+    setTemplateChannels([NOTIFICATION_CHANNELS.WHATSAPP]);
   };
 
   const handleSaveTemplate = async () => {
@@ -244,9 +243,9 @@ export default function CommunicationHub({ academyId, academyName }) {
   ];
 
   const channelOptions = [
-    { id: 'whatsapp', label: 'WhatsApp', icon: <MessageSquare size={15} className="text-semantic-success shrink-0" /> },
-    { id: 'email', label: 'Email', icon: <Mail size={15} className="text-semantic-actionPrimary shrink-0" /> },
-    { id: 'app', label: t('comm.app_notice', 'إشعار التطبيق'), icon: <Bell size={15} className="text-semantic-textSecondary shrink-0" /> },
+    { id: NOTIFICATION_CHANNELS.WHATSAPP, label: 'WhatsApp', icon: <MessageSquare size={15} className="text-semantic-success shrink-0" /> },
+    { id: NOTIFICATION_CHANNELS.EMAIL, label: 'Email', icon: <Mail size={15} className="text-semantic-actionPrimary shrink-0" /> },
+    { id: NOTIFICATION_CHANNELS.APP, label: t('comm.app_notice', 'إشعار التطبيق'), icon: <Bell size={15} className="text-semantic-textSecondary shrink-0" /> },
   ];
 
   const labelClass = 'block mb-1.5 text-xs font-semibold text-semantic-textSecondary';
@@ -337,7 +336,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                   value={targetAudience}
                   onChange={setTargetAudience}
                   placeholder={t('comm.select_target', 'اختر الفئة')}
-                  dir={isRtl ? 'rtl' : 'ltr'}
+                  dir={resolvedDirection}
                 />
 
                 <Input
@@ -429,7 +428,9 @@ export default function CommunicationHub({ academyId, academyName }) {
                           }`}
                         >
                           <div className="truncate">{tmpl.template_name}</div>
-                          <div className="text-[10px] opacity-70 mt-0.5 truncate">{tmpl.trigger_event}</div>
+                          <div className="text-[10px] opacity-70 mt-0.5 truncate">
+                            {getNotificationTypeLabel(tmpl.trigger_event, t)}
+                          </div>
                         </button>
                       ))}
                     </div>
@@ -465,7 +466,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                       value={templateEvent}
                       onChange={setTemplateEvent}
                       placeholder={t('comm.select_event', 'اختر الحدث')}
-                      dir={isRtl ? 'rtl' : 'ltr'}
+                      dir={resolvedDirection}
                     />
                     <Select
                       label={t('comm.msg_lang', 'لغة الرسالة:')}
@@ -473,7 +474,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                       value={templateLocale}
                       onChange={setTemplateLocale}
                       placeholder={t('comm.select_lang', 'اختر اللغة')}
-                      dir={isRtl ? 'rtl' : 'ltr'}
+                      dir={resolvedDirection}
                     />
                   </div>
 
@@ -581,35 +582,42 @@ export default function CommunicationHub({ academyId, academyName }) {
                 <thead className="bg-semantic-surfaceInput/60">
                   <tr className="border-b border-semantic-borderCard text-[11px] text-semantic-textSecondary">
                     <th className="p-2.5 text-start font-bold whitespace-nowrap">{t('comm.col_channel', 'القناة')}</th>
+                    <th className="p-2.5 text-start font-bold whitespace-nowrap">{t('comm.col_type', 'النوع')}</th>
                     <th className="p-2.5 text-start font-bold whitespace-nowrap">{t('comm.col_status', 'الحالة')}</th>
                     <th className="p-2.5 text-start font-bold whitespace-nowrap">{t('comm.col_text', 'نص الرسالة')}</th>
                     <th className="p-2.5 text-start font-bold whitespace-nowrap">{t('comm.col_date', 'تاريخ الإرسال')}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {logs.map(log => (
-                    <tr
-                      key={log.id}
-                      className="border-b border-semantic-borderCard last:border-0 hover:bg-semantic-surfaceInput/50 transition-colors"
-                    >
-                      <td className="p-2.5 font-mono text-[10px] uppercase text-semantic-success">{log.channel_used}</td>
-                      <td className="p-2.5">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap ${
-                            log.status === 'delivered' || log.status === 'sent'
-                              ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/20'
-                              : 'bg-semantic-danger/10 text-semantic-danger border-semantic-danger/30'
-                          }`}
-                        >
-                          {log.status}
-                        </span>
-                      </td>
-                      <td className="p-2.5 max-w-xs truncate text-semantic-textSecondary">{log.sent_text}</td>
-                      <td className="p-2.5 text-[10px] text-semantic-textSecondary">
-                        {formatLogDateTime(log.created_at, currentLang)}
-                      </td>
-                    </tr>
-                  ))}
+                  {logs.map(log => {
+                    const logType = log.trigger_event || log.notification_type;
+                    return (
+                      <tr
+                        key={log.id}
+                        className="border-b border-semantic-borderCard last:border-0 hover:bg-semantic-surfaceInput/50 transition-colors"
+                      >
+                        <td className="p-2.5 font-mono text-[10px] uppercase text-semantic-success">{log.channel_used}</td>
+                        <td className="p-2.5 whitespace-nowrap text-semantic-textPrimary">
+                          {logType ? getNotificationTypeLabel(logType, t) : '—'}
+                        </td>
+                        <td className="p-2.5">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap ${
+                              log.status === 'delivered' || log.status === 'sent'
+                                ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/20'
+                                : 'bg-semantic-danger/10 text-semantic-danger border-semantic-danger/30'
+                            }`}
+                          >
+                            {log.status}
+                          </span>
+                        </td>
+                        <td className="p-2.5 max-w-xs truncate text-semantic-textSecondary">{log.sent_text}</td>
+                        <td className="p-2.5 text-[10px] text-semantic-textSecondary">
+                          {formatLogDateTime(log.created_at, currentLang)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
