@@ -51,19 +51,17 @@ const formatLogDateTime = (value, lang) => {
 export default function CommunicationHub({ academyId, academyName }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n.language || 'ar';
-  const isRtl = currentLang.startsWith('ar') || currentLang.startsWith('ur');
+  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : (currentLang.startsWith('ar') || currentLang.startsWith('ur'));
 
   const [activeTab, setActiveTab] = useState('broadcast');
   const [showMobilePreview, setShowMobilePreview] = useState(false);
 
-  // حالات الإرسال الجماعي
   const [selectedChannels, setSelectedChannels] = useState(['whatsapp']);
   const [targetAudience, setTargetAudience] = useState('all');
   const [broadcastTitle, setBroadcastTitle] = useState('');
   const [broadcastBody, setBroadcastBody] = useState('');
   const [sendingBroadcast] = useState(false);
 
-  // حالات القوالب
   const [templates, setTemplates] = useState([]);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [isCreatingNew, setIsCreatingNew] = useState(false);
@@ -77,7 +75,6 @@ export default function CommunicationHub({ academyId, academyName }) {
   const [loadingTemplates, setLoadingTemplates] = useState(false);
   const [templateError, setTemplateError] = useState('');
 
-  // حالات السجلات
   const [logs, setLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
 
@@ -242,9 +239,9 @@ export default function CommunicationHub({ academyId, academyName }) {
   ];
 
   const channelOptions = [
-    { id: 'whatsapp', label: 'WhatsApp', icon: <MessageSquare size={15} className="text-semantic-success" /> },
-    { id: 'email', label: 'Email', icon: <Mail size={15} className="text-semantic-actionPrimary" /> },
-    { id: 'app', label: t('comm.app_notice', 'إشعار التطبيق'), icon: <Bell size={15} className="text-semantic-textSecondary" /> },
+    { id: 'whatsapp', label: 'WhatsApp', icon: <MessageSquare size={15} className="text-semantic-success shrink-0" /> },
+    { id: 'email', label: 'Email', icon: <Mail size={15} className="text-semantic-actionPrimary shrink-0" /> },
+    { id: 'app', label: t('comm.app_notice', 'إشعار التطبيق'), icon: <Bell size={15} className="text-semantic-textSecondary shrink-0" /> },
   ];
 
   const labelClass = 'block mb-1.5 text-xs font-semibold text-semantic-textSecondary';
@@ -252,7 +249,7 @@ export default function CommunicationHub({ academyId, academyName }) {
   const sectionTitleClass = 'text-xs font-bold text-semantic-actionPrimary uppercase tracking-wider flex items-center gap-2';
 
   const renderChannelSelector = (activeList, target) => (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
       {channelOptions.map(ch => {
         const active = activeList.includes(ch.id);
         return (
@@ -260,7 +257,7 @@ export default function CommunicationHub({ academyId, academyName }) {
             key={ch.id}
             type="button"
             onClick={() => toggleChannel(ch.id, target)}
-            className={`p-2.5 rounded-xl border text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`min-w-0 p-2.5 rounded-xl border text-xs flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
               active
                 ? 'bg-semantic-success/10 border-semantic-success text-semantic-success font-bold'
                 : 'bg-semantic-surfaceInput border-semantic-borderInput text-semantic-textSecondary hover:border-semantic-borderHover hover:text-semantic-textPrimary'
@@ -283,21 +280,20 @@ export default function CommunicationHub({ academyId, academyName }) {
       isRtl={isRtl}
       t={t}
     >
-      {/* شريط التبويبات + زر المعاينة على الموبايل */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-1 sm:flex-initial gap-1.5 p-1 rounded-xl border border-semantic-borderCard backdrop-blur-md bg-semantic-surfaceCard/60">
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+        <div className="flex w-full sm:w-auto gap-1.5 p-1 rounded-xl border border-semantic-borderCard backdrop-blur-md bg-semantic-surfaceCard/60 overflow-x-auto min-w-0">
           {hubTabs.map(({ id, label, Icon }) => (
             <button
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
-              className={`flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`shrink-0 flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeTab === id
                   ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
                   : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
               }`}
             >
-              <Icon size={14} />
+              <Icon size={14} className="shrink-0" />
               <span>{label}</span>
             </button>
           ))}
@@ -307,7 +303,7 @@ export default function CommunicationHub({ academyId, academyName }) {
           <button
             type="button"
             onClick={() => setShowMobilePreview(prev => !prev)}
-            className="lg:hidden px-3 py-2 rounded-xl text-xs font-bold border border-semantic-borderCard bg-semantic-surfaceCard/70 text-semantic-textPrimary flex items-center gap-1.5 cursor-pointer"
+            className="lg:hidden px-3 py-2 rounded-xl text-xs font-bold border border-semantic-borderCard bg-semantic-surfaceCard/70 text-semantic-textPrimary flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
           >
             {showMobilePreview ? <X size={14} /> : <Eye size={14} />}
             <span>{showMobilePreview ? t('common.close', 'إغلاق') : t('comm.preview', 'معاينة')}</span>
