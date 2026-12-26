@@ -13,14 +13,16 @@ import { getParsedMessage, generateWhatsAppLink } from './ReportHelpers';
 
 export default function Reports({ students = [], academyId }) {
   const { t, i18n } = useTranslation();
-  const currentLang = i18n.language || 'ar';
-  const isRtl = currentLang.startsWith('ar');
+  const currentLang = i18n?.language || 'ar';
+  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : currentLang.startsWith('ar');
 
   const safeString = useCallback((val) => {
     if (val === null || val === undefined) return '';
     if (typeof val === 'string') return val;
     if (typeof val === 'number') return String(val);
-    if (typeof val === 'object') return val[currentLang] || val.ar || val.en || '';
+    if (typeof val === 'object') {
+      return val[currentLang] || val.ar || val.en || Object.values(val)[0] || '';
+    }
     return String(val);
   }, [currentLang]);
 
@@ -52,7 +54,8 @@ export default function Reports({ students = [], academyId }) {
       return new Intl.DateTimeFormat(currentLang, {
         day: 'numeric',
         month: 'short',
-        year: 'numeric'
+        year: 'numeric',
+        numberingSystem: 'latn'
       }).format(new Date(selectedDate));
     } catch {
       return selectedDate;
@@ -88,7 +91,7 @@ export default function Reports({ students = [], academyId }) {
       const logsMap = {};
 
       const safeViewData = Array.isArray(viewData) ? viewData : [];
-      safeViewData.forEach(rec => {
+      safeViewData.forEach((rec) => {
         if (rec && rec.student_id) {
           mappedData[rec.student_id] = rec;
           if (rec.is_sent) logsMap[rec.student_id] = true;
@@ -111,7 +114,7 @@ export default function Reports({ students = [], academyId }) {
   }, [fetchReportsAndTemplate]);
 
   const markAsSentInDB = async (studentId, reportText) => {
-    setSentLogs(prev => ({ ...prev, [studentId]: true }));
+    setSentLogs((prev) => ({ ...prev, [studentId]: true }));
     try {
       await supabase.from('notification_logs').insert([{
         academy_id: academyId,
@@ -153,22 +156,22 @@ export default function Reports({ students = [], academyId }) {
     navigator.clipboard.writeText(text);
     setCopiedId(student.id);
     markAsSentInDB(student.id, text);
-    showToast(t('reports.copied_success', { defaultValue: isRtl ? "تم نسخ التقرير بنجاح" : "Report copied to clipboard" }));
+    showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'));
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const safeStudents = useMemo(() => Array.isArray(students) ? students : [], [students]);
+  const safeStudents = useMemo(() => (Array.isArray(students) ? students : []), [students]);
 
   const filteredStudents = useMemo(() => {
     const cleanSearch = safeString(searchTerm).toLowerCase().trim();
-    return safeStudents.filter(student => {
+    return safeStudents.filter((student) => {
       if (!student) return false;
       const rec = reportsData[student.id];
       const status = rec?.attendance_status || rec?.status || 'present';
 
       let matchesTab = true;
-      if (activeTab === 'present') matchesTab = (status === 'present' || status === 'late');
-      else if (activeTab === 'absent') matchesTab = (status === 'absent' || status === 'excused');
+      if (activeTab === 'present') matchesTab = status === 'present' || status === 'late';
+      else if (activeTab === 'absent') matchesTab = status === 'absent' || status === 'excused';
       else if (activeTab === 'unsent') matchesTab = !sentLogs[student.id];
 
       const studentName = safeString(student?.name || student?.student_name).toLowerCase();
@@ -179,7 +182,7 @@ export default function Reports({ students = [], academyId }) {
   }, [safeStudents, reportsData, activeTab, searchTerm, sentLogs, safeString, localPhoneMap]);
 
   const unsentStudents = useMemo(() => {
-    return safeStudents.filter(student => {
+    return safeStudents.filter((student) => {
       if (!student) return false;
       const phone = localPhoneMap[student.id] || safeString(student?.parent_phone || student?.phone);
       return !sentLogs[student.id] && phone;
@@ -210,29 +213,31 @@ export default function Reports({ students = [], academyId }) {
   const completionPercentage = totalCount > 0 ? Math.round((sentCount / totalCount) * 100) : 0;
   const hasActiveFilters = Boolean(searchTerm.trim()) || activeTab !== 'all';
 
+  const filterTabs = useMemo(() => ([
+    { id: 'all', label: t('reports.tabs.all', 'الكل'), icon: Users },
+    { id: 'unsent', label: t('reports.tabs.unsent', 'غير مرسل'), icon: RotateCcw },
+    { id: 'present', label: t('reports.tabs.present', 'حاضر'), icon: UserCheck },
+    { id: 'absent', label: t('reports.tabs.absent', 'غائب'), icon: UserX }
+  ]), [t]);
+
   return (
-    <div className="min-h-screen p-4 bg-transparent text-semantic-textPrimary">
+    <div className="min-h-screen p-3 sm:p-4 bg-transparent text-semantic-textPrimary font-cairo" dir={isRtl ? 'rtl' : 'ltr'}>
       {toastMessage && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 bg-semantic-success text-semantic-textPrimary font-bold px-4 py-2 rounded-full text-xs shadow-xl z-[9999] animate-bounce">
+        <div className="fixed bottom-5 start-1/2 -translate-x-1/2 bg-semantic-success text-semantic-textPrimary font-bold px-4 py-2 rounded-full text-xs shadow-main z-50">
           {toastMessage}
         </div>
       )}
 
       <PageLayout
-        title={t('reports.title', { defaultValue: isRtl ? "تقارير الحلقة الذكية" : "Smart Halaqa Reports" })}
+        title={t('reports.title', 'تقارير الحلقة الذكية')}
         icon={BookOpen}
         searchQuery={searchTerm}
         onSearchChange={setSearchTerm}
-        searchPlaceholder={t('reports.search_placeholder', { defaultValue: isRtl ? "بحث باسم الطالب..." : "Search..." })}
+        searchPlaceholder={t('reports.search_placeholder', 'بحث باسم الطالب أو رقم ولي الأمر...')}
         filtersChildren={
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-              {[
-                { id: 'all', label: t('reports.tabs.all', { defaultValue: isRtl ? "الكل" : "All" }), icon: Users },
-                { id: 'unsent', label: t('reports.tabs.unsent', { defaultValue: isRtl ? "غير مرسل" : "Unsent" }), icon: RotateCcw },
-                { id: 'present', label: t('reports.tabs.present', { defaultValue: isRtl ? "حاضر" : "Present" }), icon: UserCheck },
-                { id: 'absent', label: t('reports.tabs.absent', { defaultValue: isRtl ? "غائب" : "Absent" }), icon: UserX }
-              ].map(tab => {
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0 max-w-full">
+              {filterTabs.map((tab) => {
                 const IconComponent = tab.icon;
                 const isActive = activeTab === tab.id;
                 return (
@@ -240,24 +245,26 @@ export default function Reports({ students = [], academyId }) {
                     key={tab.id}
                     variant={isActive ? 'primary' : 'outline'}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`px-3 py-1.5 text-xs font-semibold whitespace-nowrap rounded-lg flex items-center gap-1.5 transition-all ${
+                    className={`px-3 py-1.5 text-xs font-semibold whitespace-nowrap rounded-xl flex items-center gap-1.5 transition-all shrink-0 ${
                       isActive
                         ? 'bg-semantic-success text-semantic-textPrimary border-semantic-successBorder'
                         : 'bg-semantic-surfaceCard text-semantic-textSecondary border-semantic-borderCard hover:text-semantic-textPrimary'
                     }`}
                   >
-                    <IconComponent className="w-3.5 h-3.5" />
+                    <IconComponent className="w-3.5 h-3.5 shrink-0" />
                     <span>{tab.label}</span>
                   </Btn>
                 );
               })}
             </div>
 
-            <CustomDatePicker
-              selectedDate={selectedDate}
-              onChange={(newDate) => setSelectedDate(newDate)}
-              variant="compact"
-            />
+            <div className="shrink-0">
+              <CustomDatePicker
+                selectedDate={selectedDate}
+                onChange={(newDate) => setSelectedDate(newDate)}
+                variant="compact"
+              />
+            </div>
           </div>
         }
         totalCount={totalCount}
@@ -268,7 +275,7 @@ export default function Reports({ students = [], academyId }) {
           setActiveTab('all');
         }}
         onRefresh={fetchReportsAndTemplate}
-        countUnitText={t('reports.unit', { defaultValue: isRtl ? 'طالب' : 'student' })}
+        countUnitText={t('reports.unit', 'طالب')}
         isRtl={isRtl}
         t={t}
       >
@@ -291,16 +298,16 @@ export default function Reports({ students = [], academyId }) {
             <div className="flex flex-col items-center justify-center py-12 text-semantic-success">
               <Loader2 className="w-7 h-7 animate-spin mb-2" />
               <span className="text-xs text-semantic-textSecondary">
-                {t('reports.loading', { defaultValue: isRtl ? 'جاري تحميل التقارير...' : 'Loading reports...' })}
+                {t('reports.loading', 'جاري تحميل التقارير...')}
               </span>
             </div>
           ) : filteredStudents.length === 0 ? (
             <Card className="text-center p-8 text-semantic-textSecondary text-xs bg-semantic-surfaceCard border-semantic-borderCard rounded-xl">
-              {t('reports.no_data', { defaultValue: isRtl ? 'لا توجد نتائج مطابقة لليوم المحدد.' : 'No matching records found.' })}
+              {t('reports.no_data', 'لا توجد نتائج مطابقة لليوم المحدد.')}
             </Card>
           ) : (
             <div className="flex flex-col gap-2.5">
-              {filteredStudents.map(student => (
+              {filteredStudents.map((student) => (
                 <div id={`student-card-${student.id}`} key={student.id}>
                   <StudentReportCard
                     student={student}
@@ -314,15 +321,15 @@ export default function Reports({ students = [], academyId }) {
                     safeString={safeString}
                     onCopy={handleCopyToClipboard}
                     onSendWhatsApp={handleSendWhatsApp}
-                    onResetSent={(id) => setSentLogs(p => { const c = { ...p }; delete c[id]; return c; })}
+                    onResetSent={(id) => setSentLogs((p) => { const c = { ...p }; delete c[id]; return c; })}
                     onStartEditPhone={(id, p) => { setEditingPhoneStudentId(id); setTempPhoneValue(p || ''); }}
                     onSavePhone={async (id) => {
                       setSavingPhone(true);
                       try {
                         await supabase.from('students').update({ parent_phone: tempPhoneValue.trim() }).eq('id', id);
-                        setLocalPhoneMap(p => ({ ...p, [id]: tempPhoneValue.trim() }));
+                        setLocalPhoneMap((p) => ({ ...p, [id]: tempPhoneValue.trim() }));
                         setEditingPhoneStudentId(null);
-                        showToast(t('reports.phone_updated', { defaultValue: isRtl ? "تم تحديث رقم الهاتف بنجاح" : "Phone number updated" }));
+                        showToast(t('reports.phone_updated', 'تم تحديث رقم الهاتف بنجاح'));
                       } catch (err) {
                         console.error('Failed to update phone number:', err);
                       } finally {
