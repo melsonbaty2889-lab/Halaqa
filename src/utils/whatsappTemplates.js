@@ -1,365 +1,233 @@
 /**
- * قوالب رسائل الإشعارات والتقارير متعددة اللغات
- * تطبيق سمارت حلقة (Smart Halaqa)
+ * قوالب رسائل نصية محايدة متعددة الأنظمة واللغات
+ * تعتمد على دالة الترجمة t() وتفصل البيانات عن الصياغة.
  */
 
-import { formatName } from './formatters';
+const DEFAULT_TRANSLATOR = (_key, fallback, params) => {
+  const text = typeof fallback === 'string' ? fallback : '';
+  if (!params || typeof params !== 'object') return text;
+  return text.replace(/\{\{(\w+)\}\}/g, (_match, key) =>
+    Object.prototype.hasOwnProperty.call(params, key) ? String(params[key] ?? '') : ''
+  );
+};
 
-const SUPPORTED_LANGS = new Set(['ar', 'en', 'fr', 'tr', 'ur', 'id']);
+const resolveTranslator = (t) => (typeof t === 'function' ? t : DEFAULT_TRANSLATOR);
 
-const resolveTemplateLang = (lang, isRtl = true) => {
-  if (typeof lang === 'string' && lang.trim()) {
-    const normalized = lang.trim().split('-')[0].toLowerCase();
-    if (SUPPORTED_LANGS.has(normalized)) {
-      return normalized;
+/**
+ * استخراج قيمة نصية من نص عادي أو كائن لغات (jsonb) دون تفضيل لغة ثابتة
+ */
+export const resolveLocalizedText = (value, locale, fallback = '') => {
+  if (value === null || value === undefined) return fallback;
+  if (typeof value === 'string' || typeof value === 'number') return String(value);
+
+  if (typeof value === 'object') {
+    if (locale && typeof value[locale] === 'string' && value[locale].trim()) {
+      return value[locale].trim();
     }
+
+    if (locale) {
+      const baseLocale = String(locale).split(/[-_]/)[0].toLowerCase();
+      const matchedKey = Object.keys(value).find(
+        (key) => key.split(/[-_]/)[0].toLowerCase() === baseLocale && typeof value[key] === 'string' && value[key].trim()
+      );
+      if (matchedKey) return value[matchedKey].trim();
+    }
+
+    const firstEntry = Object.values(value).find(
+      (entry) => typeof entry === 'string' && entry.trim()
+    );
+    if (firstEntry) return firstEntry.trim();
   }
-  return isRtl ? 'ar' : 'en';
+
+  return fallback;
 };
 
-const resolveStudentDisplayName = (student, lang, fallback) => {
-  if (!student) return fallback;
-  const rawName = student.name ?? student.full_name ?? '';
-  return formatName(rawName, lang, fallback) || fallback;
+const formatFieldLine = (label, value, useMarkers = false) => {
+  if (value === null || value === undefined || String(value).trim() === '') return null;
+  const prefix = useMarkers ? '- ' : '';
+  return `${prefix}${label}: ${value}`;
 };
 
-const getGradeText = (grade, lang) => {
-  const numGrade = Number(grade);
-  const safeGrade = Number.isFinite(numGrade) ? numGrade : 10;
+const buildGradeSummary = (record, tr) => {
+  if (record.gradeLabel && String(record.gradeLabel).trim()) {
+    return String(record.gradeLabel).trim();
+  }
 
-  const labels = {
-    ar: {
-      excellent: 'ممتاز (10/10) 🌟',
-      veryGood: 'جيد جداً 👍',
-      improve: 'قيد التحسين ⚠️',
-      points: `${safeGrade} درجات`
-    },
-    en: {
-      excellent: 'Excellent (10/10) 🌟',
-      veryGood: 'Very Good 👍',
-      improve: 'Needs Improvement ⚠️',
-      points: `${safeGrade} Points`
-    },
-    fr: {
-      excellent: 'Excellent (10/10) 🌟',
-      veryGood: 'Très bien 👍',
-      improve: 'À améliorer ⚠️',
-      points: `${safeGrade} Points`
-    },
-    tr: {
-      excellent: 'Mükemmel (10/10) 🌟',
-      veryGood: 'Çok İyi 👍',
-      improve: 'Geliştirilmeli ⚠️',
-      points: `${safeGrade} Puan`
-    },
-    ur: {
-      excellent: 'بہترین (10/10) 🌟',
-      veryGood: 'بہت اچھا 👍',
-      improve: 'بہتری کی ضرورت ⚠️',
-      points: `${safeGrade} پوائنٹس`
-    },
-    id: {
-      excellent: 'Sangat Baik (10/10) 🌟',
-      veryGood: 'Baik Sekali 👍',
-      improve: 'Perlu Ditingkatkan ⚠️',
-      points: `${safeGrade} Poin`
-    }
-  };
+  const rawGrade = record.grade ?? record.session_grade;
+  if (rawGrade === null || rawGrade === undefined || rawGrade === '') return null;
 
-  const dict = labels[lang] || labels.en;
-  if (safeGrade >= 10) return dict.excellent;
-  if (safeGrade >= 8) return dict.veryGood;
-  if (safeGrade >= 6) return dict.improve;
-  return dict.points;
+  const numericGrade = Number(rawGrade);
+  const maxGrade = Number(record.maxGrade ?? record.max_grade);
+
+  if (Number.isFinite(numericGrade) && Number.isFinite(maxGrade) && maxGrade > 0) {
+    return tr('templates.gradeWithScale', '{{grade}} / {{max}}', {
+      grade: numericGrade,
+      max: maxGrade,
+    });
+  }
+
+  return String(rawGrade);
 };
 
+/**
+ * قالب تقرير متابعة / حضور عام يناسب مختلف الأنظمة والمناهج
+ */
 export const getAttendanceReportTemplate = (
-  student,
+  participant,
   record = {},
-  selectedDate,
-  isRtl = true,
-  lang = null
+  dateLabel = '',
+  options = {}
 ) => {
-  const targetLang = resolveTemplateLang(lang, isRtl);
-  const fallbackName =
-    targetLang === 'ar'
-      ? 'الطالب'
-      : targetLang === 'ur'
-        ? 'طالب علم'
-        : targetLang === 'fr'
-          ? "L'élève"
-          : targetLang === 'tr'
-            ? 'Öğrenci'
-            : targetLang === 'id'
-              ? 'Siswa'
-              : 'Student';
+  const {
+    t,
+    locale,
+    includeMarkers = false,
+    customFields = [],
+  } = options;
 
-  const studentName = resolveStudentDisplayName(student, targetLang, fallbackName);
-  const currentStatus = record.status || 'present';
-  const isPresent = currentStatus === 'present' || currentStatus === 'late';
-  const gradeLabel = getGradeText(record.session_grade ?? 10, targetLang);
+  const tr = resolveTranslator(t);
+  const nameSource = participant?.name ?? participant?.full_name ?? participant?.title ?? '';
+  const participantName = resolveLocalizedText(
+    nameSource,
+    locale,
+    tr('templates.defaults.participant', 'المستفيد')
+  );
 
-  if (targetLang === 'ar') {
-    const statusMap = {
-      present: 'حاضر 🟢',
-      absent: 'غائب 🔴',
-      late: 'متأخر 🟡',
-      excused: 'معتذر 🔵'
-    };
-    return `السلام عليكم ورحمة الله وبركاته 🌸
-تقرير أداء الطالب/ة: *${studentName}*
-📅 التاريخ: ${selectedDate}
+  const statusValue = resolveLocalizedText(
+    record.statusLabel ?? record.status,
+    locale,
+    tr('templates.defaults.statusUnspecified', 'غير محدد')
+  );
 
-📌 الحضور: ${statusMap[currentStatus] || 'حاضر 🟢'}
-${
-  isPresent
-    ? `📖 الحفظ الجديد: ${record.new_memorization || 'لم يُحدد'}
-🔁 المراجعة والربط: ${record.retention_assignment || 'لم يُحدد'}
-⭐ التقييم: ${gradeLabel}`
-    : ''
-}
-📝 الملاحظات: ${record.notes || 'لا توجد ملاحظات'}
+  const lines = [
+    tr('templates.report.header', 'إشعار متابعة'),
+    formatFieldLine(tr('templates.fields.participant', 'الاسم'), participantName, includeMarkers),
+    formatFieldLine(tr('templates.fields.date', 'التاريخ'), dateLabel, includeMarkers),
+    formatFieldLine(
+      tr('templates.fields.institution', 'الجهة'),
+      resolveLocalizedText(record.institutionName ?? record.academy_name, locale, ''),
+      includeMarkers
+    ),
+    formatFieldLine(
+      tr('templates.fields.group', 'المجموعة'),
+      resolveLocalizedText(record.groupName ?? record.halaqa_name, locale, ''),
+      includeMarkers
+    ),
+    formatFieldLine(
+      tr('templates.fields.program', 'البرنامج'),
+      resolveLocalizedText(record.programName ?? record.curriculum_title, locale, ''),
+      includeMarkers
+    ),
+    formatFieldLine(tr('templates.fields.status', 'الحالة'), statusValue, includeMarkers),
+    formatFieldLine(
+      tr('templates.fields.primaryTopic', 'المحور الأساسي'),
+      resolveLocalizedText(record.primaryTopic ?? record.new_memorization, locale, ''),
+      includeMarkers
+    ),
+    formatFieldLine(
+      tr('templates.fields.reviewTopic', 'المراجعة'),
+      resolveLocalizedText(record.reviewTopic ?? record.retention_assignment, locale, ''),
+      includeMarkers
+    ),
+    formatFieldLine(
+      tr('templates.fields.evaluation', 'التقييم'),
+      buildGradeSummary(record, tr),
+      includeMarkers
+    ),
+  ].filter(Boolean);
 
-شاكرين ومقدرين حسن متابعتكم معنا 🌿`;
+  if (Array.isArray(customFields)) {
+    for (const field of customFields) {
+      if (!field || !field.label) continue;
+      const line = formatFieldLine(
+        resolveLocalizedText(field.label, locale, String(field.label)),
+        resolveLocalizedText(field.value, locale, ''),
+        includeMarkers
+      );
+      if (line) lines.push(line);
+    }
   }
 
-  if (targetLang === 'fr') {
-    const statusMap = {
-      present: 'Présent(e) 🟢',
-      absent: 'Absent(e) 🔴',
-      late: 'En retard 🟡',
-      excused: 'Excusé(e) 🔵'
-    };
-    return `Bonjour 🌸
-Rapport de suivi pour : *${studentName}*
-📅 Date : ${selectedDate}
-
-📌 Présence : ${statusMap[currentStatus] || 'Présent(e) 🟢'}
-${
-  isPresent
-    ? `📖 Nouvelle mémorisation : ${record.new_memorization || 'Non spécifié'}
-🔁 Révision : ${record.retention_assignment || 'Non spécifié'}
-⭐ Évaluation : ${gradeLabel}`
-    : ''
-}
-📝 Remarques : ${record.notes || 'Aucune remarque'}
-
-Merci pour votre suivi régulier 🌿`;
+  const notesText = resolveLocalizedText(record.notes, locale, '');
+  if (notesText) {
+    lines.push(formatFieldLine(tr('templates.fields.notes', 'ملاحظات'), notesText, includeMarkers));
   }
 
-  if (targetLang === 'tr') {
-    const statusMap = {
-      present: 'Katıldı 🟢',
-      absent: 'Katılmadı 🔴',
-      late: 'Geç Kaldı 🟡',
-      excused: 'İzinli 🔵'
-    };
-    return `Merhaba 🌸
-Öğrenci performans raporu: *${studentName}*
-📅 Tarih: ${selectedDate}
-
-📌 Devam durumu: ${statusMap[currentStatus] || 'Katıldı 🟢'}
-${
-  isPresent
-    ? `📖 Yeni ezber: ${record.new_memorization || 'Belirtilmedi'}
-🔁 Tekrar: ${record.retention_assignment || 'Belirtilmedi'}
-⭐ Değerlendirme: ${gradeLabel}`
-    : ''
-}
-📝 Notlar: ${record.notes || 'Not bulunmuyor'}
-
-İlginiz ve desteğiniz için teşekkür ederiz 🌿`;
+  const footerText = tr('templates.report.footer', '');
+  if (footerText) {
+    lines.push('', footerText);
   }
 
-  if (targetLang === 'ur') {
-    const statusMap = {
-      present: 'حاضر 🟢',
-      absent: 'غیر حاضر 🔴',
-      late: 'تاخیر 🟡',
-      excused: 'معذرت 🔵'
-    };
-    return `السلام علیکم 🌸
-طالب علم کی کارکردگی رپورٹ: *${studentName}*
-📅 تاریخ: ${selectedDate}
-
-📌 حاضری: ${statusMap[currentStatus] || 'حاضر 🟢'}
-${
-  isPresent
-    ? `📖 نیا سبق: ${record.new_memorization || 'درج نہیں'}
-🔁 دہرائی: ${record.retention_assignment || 'درج نہیں'}
-⭐ جائزہ: ${gradeLabel}`
-    : ''
-}
-📝 نوٹس: ${record.notes || 'کوئی نوٹس نہیں'}
-
-آپ کے تعاون کا شکریہ 🌿`;
-  }
-
-  if (targetLang === 'id') {
-    const statusMap = {
-      present: 'Hadir 🟢',
-      absent: 'Tidak Hadir 🔴',
-      late: 'Terlambat 🟡',
-      excused: 'Izin 🔵'
-    };
-    return `Assalamu'alaikum 🌸
-Laporan perkembangan siswa: *${studentName}*
-📅 Tanggal: ${selectedDate}
-
-📌 Kehadiran: ${statusMap[currentStatus] || 'Hadir 🟢'}
-${
-  isPresent
-    ? `📖 Hafalan baru: ${record.new_memorization || 'Belum ditentukan'}
-🔁 Muraja'ah: ${record.retention_assignment || 'Belum ditentukan'}
-⭐ Penilaian: ${gradeLabel}`
-    : ''
-}
-📝 Catatan: ${record.notes || 'Tidak ada catatan'}
-
-Terima kasih atas perhatian dan kerja samanya 🌿`;
-  }
-
-  const statusMap = {
-    present: 'Present 🟢',
-    absent: 'Absent 🔴',
-    late: 'Late 🟡',
-    excused: 'Excused 🔵'
-  };
-
-  return `Peace be upon you 🌸
-Performance Report for: *${studentName}*
-📅 Date: ${selectedDate}
-
-📌 Attendance: ${statusMap[currentStatus] || 'Present 🟢'}
-${
-  isPresent
-    ? `📖 New Memorization: ${record.new_memorization || 'Not specified'}
-🔁 Revision: ${record.retention_assignment || 'Not specified'}
-⭐ Daily Grade: ${gradeLabel}`
-    : ''
-}
-📝 Notes: ${record.notes || 'None'}
-
-Thank you for your cooperation and support 🌿`;
+  return lines.join('\n');
 };
 
+/**
+ * قالب تذكير مالي / اشتراك محايد العملة والنظام
+ */
 export const getSubscriptionReminderTemplate = (
-  student,
+  participant,
   amount,
-  periodOrDueDate,
-  isRtl = true,
-  lang = null
+  dueDateOrPeriod = '',
+  options = {}
 ) => {
-  const targetLang = resolveTemplateLang(lang, isRtl);
-  const fallbackName = targetLang === 'ar' ? 'الطالب' : 'Student';
-  const studentName = resolveStudentDisplayName(student, targetLang, fallbackName);
+  const { t, locale, currency = '', includeMarkers = false } = options;
+  const tr = resolveTranslator(t);
 
-  if (targetLang === 'ar') {
-    return `السلام عليكم ورحمة الله وبركاته 🌸
-نود تذكيركم بموعد تجديد اشتراك الحلقة للطالب/ة: *${studentName}*
-💰 المبلغ المطلوب: ${amount}
-📅 الموعد / الفترة: ${periodOrDueDate}
+  const participantName = resolveLocalizedText(
+    participant?.name ?? participant?.full_name ?? '',
+    locale,
+    tr('templates.defaults.participant', 'المستفيد')
+  );
 
-شاكرين لكم تعاونكم المستمر معنا 🌿`;
+  const amountText =
+    amount !== null && amount !== undefined && String(amount).trim() !== ''
+      ? [String(amount).trim(), currency].filter(Boolean).join(' ')
+      : '';
+
+  const lines = [
+    tr('templates.billing.header', 'تذكير بالالتزامات المالية'),
+    formatFieldLine(tr('templates.fields.participant', 'الاسم'), participantName, includeMarkers),
+    formatFieldLine(tr('templates.fields.amount', 'القيمة'), amountText, includeMarkers),
+    formatFieldLine(tr('templates.fields.period', 'الفترة / الاستحقاق'), dueDateOrPeriod, includeMarkers),
+  ].filter(Boolean);
+
+  const footerText = tr('templates.billing.footer', '');
+  if (footerText) {
+    lines.push('', footerText);
   }
 
-  if (targetLang === 'fr') {
-    return `Bonjour 🌸
-Rappel concernant le renouvellement de l'inscription de : *${studentName}*
-💰 Montant dû : ${amount}
-📅 Période / Échéance : ${periodOrDueDate}
-
-Merci pour votre confiance et votre soutien 🌿`;
-  }
-
-  if (targetLang === 'tr') {
-    return `Merhaba 🌸
-*${studentName}* için kayıt yenileme hatırlatması:
-💰 Tutar: ${amount}
-📅 Dönem / Tarih: ${periodOrDueDate}
-
-Desteğiniz için teşekkür ederiz 🌿`;
-  }
-
-  if (targetLang === 'ur') {
-    return `السلام علیکم 🌸
-*${studentName}* کی رکنیت کی تجدید کی یاد دہانی:
-💰 مطلوبہ رقم: ${amount}
-📅 مدت / تاریخ: ${periodOrDueDate}
-
-آپ کے تعاون کا شکریہ 🌿`;
-  }
-
-  if (targetLang === 'id') {
-    return `Assalamu'alaikum 🌸
-Pengingat perpanjangan keikutsertaan untuk: *${studentName}*
-💰 Jumlah: ${amount}
-📅 Periode / Jatuh tempo: ${periodOrDueDate}
-
-Terima kasih atas dukungan Anda 🌿`;
-  }
-
-  return `Peace be upon you 🌸
-Reminder for subscription renewal for: *${studentName}*
-💰 Amount Due: ${amount}
-📅 Period / Due Date: ${periodOrDueDate}
-
-Thank you for your continued support 🌿`;
+  return lines.join('\n');
 };
 
+/**
+ * قالب إشعار إنجاز / اعتماد محايد
+ */
 export const getAchievementTemplate = (
-  student,
-  achievementTitle,
-  isRtl = true,
-  lang = null
+  participant,
+  milestoneTitle,
+  options = {}
 ) => {
-  const targetLang = resolveTemplateLang(lang, isRtl);
-  const fallbackName = targetLang === 'ar' ? 'الطالب' : 'Student';
-  const studentName = resolveStudentDisplayName(student, targetLang, fallbackName);
+  const { t, locale, includeMarkers = false } = options;
+  const tr = resolveTranslator(t);
 
-  if (targetLang === 'ar') {
-    return `مبارك لكم هذا التميز! 🎉🌟
-نبارك لكم وللطالب/ة *${studentName}* إتمام:
-🏆 *${achievementTitle}*
+  const participantName = resolveLocalizedText(
+    participant?.name ?? participant?.full_name ?? '',
+    locale,
+    tr('templates.defaults.participant', 'المستفيد')
+  );
 
-نتمنى له دوام التوفيق والتقدم 🌿`;
+  const titleText = resolveLocalizedText(milestoneTitle, locale, '');
+
+  const lines = [
+    tr('templates.milestone.header', 'إشعار إنجاز'),
+    formatFieldLine(tr('templates.fields.participant', 'الاسم'), participantName, includeMarkers),
+    formatFieldLine(tr('templates.fields.milestone', 'البند المنجز'), titleText, includeMarkers),
+  ].filter(Boolean);
+
+  const footerText = tr('templates.milestone.footer', '');
+  if (footerText) {
+    lines.push('', footerText);
   }
 
-  if (targetLang === 'fr') {
-    return `Félicitations pour cette réussite ! 🎉🌟
-Nous félicitons *${studentName}* pour avoir complété :
-🏆 *${achievementTitle}*
-
-Nous lui souhaitons beaucoup de progrès 🌿`;
-  }
-
-  if (targetLang === 'tr') {
-    return `Bu başarı için tebrikler! 🎉🌟
-*${studentName}* öğrencimizi şu başarısından dolayı kutlarız:
-🏆 *${achievementTitle}*
-
-Başarılarının devamını dileriz 🌿`;
-  }
-
-  if (targetLang === 'ur') {
-    return `اس کامیابی پر مبارکباد! 🎉🌟
-*${studentName}* کو اس کامیابی کی تکمیل پر مبارکباد:
-🏆 *${achievementTitle}*
-
-مستقبل میں مزید ترقی کے لیے نیک تمنائیں 🌿`;
-  }
-
-  if (targetLang === 'id') {
-    return `Selamat atas capaian ini! 🎉🌟
-Selamat kepada *${studentName}* atas penyelesaian:
-🏆 *${achievementTitle}*
-
-Semoga terus berkembang dan sukses 🌿`;
-  }
-
-  return `Congratulations! 🎉🌟
-We celebrate student *${studentName}* for completing:
-🏆 *${achievementTitle}*
-
-Wishing them continued progress and success 🌿`;
+  return lines.join('\n');
 };
