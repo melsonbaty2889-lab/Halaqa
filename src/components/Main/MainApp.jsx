@@ -1095,6 +1095,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             setStudents={setStudents}
             academyId={academyId}
             halaqas={enrichedHalaqas}
+            userRole={normalizedRole}
             onDeleteStudent={handleDeleteStudent}
             onRefresh={() => fetchSubResources(academyId, true)}
           />
