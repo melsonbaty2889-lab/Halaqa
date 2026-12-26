@@ -80,6 +80,7 @@ export default function MainContent() {
   const [prefilledEmail, setPrefilledEmail] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
   const cachedSlug =
     typeof window !== 'undefined' ? localStorage.getItem('current_academy_slug') : null;
 
@@ -105,13 +106,14 @@ export default function MainContent() {
 
   useEffect(() => {
     if (
+      !isOfflineNow &&
       (appState === 'NO_ACADEMY' || appState === 'JOIN_ACADEMY' || appState === 'FULLY_ACTIVE') &&
       cachedSlug &&
       !academy?.id
     ) {
       refreshStatus?.();
     }
-  }, [appState, cachedSlug, academy?.id, refreshStatus]);
+  }, [isOfflineNow, appState, cachedSlug, academy?.id, refreshStatus]);
 
   const handleManualRefresh = useCallback(async () => {
     setIsRefreshing(true);
@@ -156,6 +158,8 @@ export default function MainContent() {
   const isNeedsRoleSelection =
     !isUserSuperAdmin &&
     !!user &&
+    appState !== 'LOADING' &&
+    !isOfflineNow &&
     (pendingFlag || !activeRole || appState === 'ROLE_SELECTION' || isExplicitRoleRoute);
 
   const isSuperAdminViewingAcademy =
@@ -350,7 +354,7 @@ export default function MainContent() {
               <Route
                 path="/select-role"
                 element={
-                  activeRole ? (
+                  activeRole && !pendingFlag ? (
                     <Navigate to={`/${academy?.slug || cachedSlug || 'dashboard'}`} replace />
                   ) : (
                     <RoleSelectionPage onRoleSelected={() => refreshStatus?.()} />
