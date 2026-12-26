@@ -1,10 +1,11 @@
 // src/components/Student/StudentProfile.jsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowRight, ArrowLeft, Edit, Trash2, BookOpen, FileText,
   UserCheck, UserX, Phone, MessageSquare, Archive, ArchiveRestore
 } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 import { PageLayout } from '@/components/UI';
 import { formatName, formatRiwayah, formatCountry } from '@/utils/formatters';
 import { calculateAge } from '@/utils/dateUtils';
@@ -24,6 +25,41 @@ const StudentProfile = ({ student, academyId, halaqas = [], onBack, onEdit, onDe
   const currentLang = i18n.language || 'ar';
   const isRtl = i18n.dir ? i18n.dir() === 'rtl' : true;
   const [activeTab, setActiveTab] = useState('overview');
+  const [fetchedParent, setFetchedParent] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    const parentId = student?.parent_id || student?.parents?.id;
+    const hasDirectParentInfo = Boolean(
+      (student?.parent_name || student?.parents?.name) &&
+        (student?.parent_phone || student?.parents?.phone)
+    );
+
+    if (!parentId || hasDirectParentInfo) {
+      setFetchedParent(null);
+      return;
+    }
+
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('parents')
+          .select('id, name, phone, email')
+          .eq('id', parentId)
+          .maybeSingle();
+
+        if (!error && active && data) {
+          setFetchedParent(data);
+        }
+      } catch (err) {
+        console.error('Error fetching student parent record:', err);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [student?.id, student?.parent_id, student?.parent_name, student?.parent_phone, student?.parents]);
 
   if (!student) return null;
 
@@ -35,10 +71,20 @@ const StudentProfile = ({ student, academyId, halaqas = [], onBack, onEdit, onDe
     : t('students.no_halaqa', 'غير مسكن بحلقة');
 
   const age = student.birth_date ? calculateAge(student.birth_date) : null;
-  const isArchived = Boolean(student.is_archived || student.status === 'archived' || student.status === 'graduated');
+  const isArchived = Boolean(
+    student.is_archived || student.status === 'archived' || student.status === 'graduated'
+  );
 
-  const rawWhatsapp = student.parent_whatsapp || student.parent_phone || '';
-  const cleanWhatsapp = rawWhatsapp.replace(/[^0-9]/g, '');
+  const notesObj =
+    typeof student.notes === 'object' && student.notes !== null ? student.notes : null;
+
+  const parentName =
+    student.parent_name || student.parents?.name || fetchedParent?.name || '';
+  const parentPhone =
+    student.parent_phone || student.parents?.phone || fetchedParent?.phone || '';
+  const rawWhatsapp =
+    student.parent_whatsapp || notesObj?.parent_whatsapp || parentPhone || '';
+  const cleanWhatsapp = String(rawWhatsapp).replace(/[^0-9]/g, '');
 
   const getMemorizationSystemLabel = (sys) => {
     switch (sys) {
@@ -260,19 +306,19 @@ const StudentProfile = ({ student, academyId, halaqas = [], onBack, onEdit, onDe
                 <div>
                   <span className="text-semantic-textSecondary block text-xs">{t('students.parent_name', 'ولي الأمر:')}</span>
                   <span className="text-semantic-textPrimary font-medium">
-                    {student.parent_name || t('common.unspecified', 'غير محدد')}
+                    {parentName || t('common.unspecified', 'غير محدد')}
                   </span>
                 </div>
                 <div>
                   <span className="text-semantic-textSecondary block text-xs">{t('students.parent_phone', 'هاتف ولي الأمر:')}</span>
-                  {student.parent_phone ? (
+                  {parentPhone ? (
                     <a
-                      href={`tel:${student.parent_phone}`}
+                      href={`tel:${parentPhone}`}
                       className="text-semantic-actionPrimary hover:underline font-medium inline-flex items-center gap-1"
                       dir="ltr"
                     >
                       <Phone className="w-3.5 h-3.5" />
-                      <span>{student.parent_phone}</span>
+                      <span>{parentPhone}</span>
                     </a>
                   ) : (
                     <span className="text-semantic-textPrimary font-medium">{t('common.unspecified', 'غير محدد')}</span>
