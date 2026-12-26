@@ -1470,6 +1470,7 @@
       "completion": "",
       "remaining": "",
       "send_next": "",
+      "send_next_other": "إرسال التالي تلقائياً ({{count}} متبقي)",
       "total": "",
       "unsent": ""
     },

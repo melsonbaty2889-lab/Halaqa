@@ -1371,6 +1371,12 @@
       "completion": "completion",
       "remaining": "remaining",
       "send_next": "send_next",
+      "send_next_zero": "إرسال التالي تلقائياً ({{count}} متبقي)",
+      "send_next_one": "إرسال التالي تلقائياً ({{count}} متبقي)",
+      "send_next_two": "إرسال التالي تلقائياً ({{count}} متبقي)",
+      "send_next_few": "إرسال التالي تلقائياً ({{count}} متبقي)",
+      "send_next_many": "إرسال التالي تلقائياً ({{count}} متبقي)",
+      "send_next_other": "إرسال التالي تلقائياً ({{count}} متبقي)",
       "total": "total",
       "unsent": "unsent"
     },
