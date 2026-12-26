@@ -97,26 +97,29 @@ export default function ParentModal({
           existingName = existingRow?.name || '';
         }
 
-        const fallbackMsg = existingName
-          ? `رقم الهاتف مسجل بالفعل لولي أمر آخر باسم: ${existingName}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد.`
-          : 'رقم الهاتف مسجل بالفعل لولي أمر آخر في هذه الأكاديمية';
+        const rawMsg = existingName
+          ? t(
+              'parents.duplicate_phone_with_name',
+              'رقم الهاتف مسجل بالفعل لولي أمر آخر باسم: {{name}}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد.'
+            )
+          : t(
+              'parents.duplicate_phone',
+              'رقم الهاتف مسجل بالفعل لولي أمر آخر في هذه الأكاديمية'
+            );
 
-        const translatedMsg = existingName
-          ? t('parents.duplicate_phone_with_name', {
-              name: existingName,
-              defaultValue: fallbackMsg
-            })
-          : t('parents.duplicate_phone', {
-              defaultValue: fallbackMsg
-            });
+        const normalizedRaw = String(rawMsg || '').trim();
+        const isMissingOrLiteralKey =
+          !normalizedRaw ||
+          normalizedRaw === 'parents.duplicate_phone_with_name' ||
+          normalizedRaw === 'duplicate_phone_with_name' ||
+          normalizedRaw === 'parents.duplicate_phone' ||
+          normalizedRaw === 'duplicate_phone';
 
-        const safeMsg =
-          !translatedMsg ||
-          translatedMsg === 'parents.duplicate_phone_with_name' ||
-          translatedMsg === 'duplicate_phone_with_name' ||
-          translatedMsg === 'parents.duplicate_phone'
-            ? fallbackMsg
-            : translatedMsg.replace(/\{\{\s*name\s*\}\}/g, existingName);
+        const safeMsg = isMissingOrLiteralKey
+          ? existingName
+            ? `رقم الهاتف مسجل بالفعل لولي أمر آخر باسم: ${existingName}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد.`
+            : 'رقم الهاتف مسجل بالفعل لولي أمر آخر في هذه الأكاديمية'
+          : normalizedRaw.replace(/\{\{\s*name\s*\}\}/g, existingName);
 
         setErrorMsg(safeMsg);
         return;
