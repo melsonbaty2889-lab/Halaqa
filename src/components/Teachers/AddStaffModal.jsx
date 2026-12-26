@@ -355,13 +355,13 @@ export default function AddStaffModal({
               : 'رقم الهاتف أو البريد مسجل بالفعل لكادر آخر في هذه الأكاديمية';
 
             const translatedMsg = existingName
-              ? t('staff.errors.duplicateWithName', {
-                  name: existingName,
-                  defaultValue: fallbackMsg
-                })
-              : t('staff.errors.duplicate', {
-                  defaultValue: fallbackMsg
-                });
+  ? t('staff.errors.duplicateWithName', {
+      name: existingName,
+      defaultValue: `رقم الهاتف أو البريد مسجل بالفعل لكادر آخر باسم: ${existingName}. يرجى تعديل السجل الموجود بدلاً من إضافة سجل جديد.`
+    })
+  : t('staff.errors.duplicate', {
+      defaultValue: 'رقم الهاتف أو البريد مسجل بالفعل لكادر آخر في هذه الأكاديمية'
+    });
 
             const safeMsg =
               !translatedMsg ||
