@@ -11,6 +11,7 @@ import PageLayout from '@/components/UI/PageLayout';
 import { useAcademy } from '@/context/AcademyContext';
 import { useStudentsManager } from '@/hooks/useStudentsManager';
 import { renderStatusBadge } from '@/utils/studentUtils';
+import { ROLES, sanitizeRole, isAdmin as checkIsAdmin, isSuperAdmin } from '@/constants/roles';
 
 const getLocalizedHalaqaName = (halaqa, currentLang, isRtl) => {
   if (!halaqa) return '';
@@ -41,6 +42,7 @@ export default function StudentsList({
   onArchiveStudent,
   academySettings,
   onRefresh,
+  userRole = ROLES.ADMIN,
   isRtl: propIsRtl,
 }) {
   const { t, i18n } = useTranslation();
@@ -51,6 +53,12 @@ export default function StudentsList({
       : i18n?.dir
       ? i18n.dir() === 'rtl'
       : ['ar', 'ur'].some((lang) => currentLang.startsWith(lang));
+
+  const cleanRole = sanitizeRole(userRole) || ROLES.ADMIN;
+  const canManageStudents =
+    checkIsAdmin(cleanRole) ||
+    isSuperAdmin(cleanRole) ||
+    cleanRole === ROLES.MANAGER;
 
   const { academy } = useAcademy?.() || {};
   const calendarType =
@@ -225,13 +233,14 @@ export default function StudentsList({
           student={selectedStudent}
           academyId={academyId}
           halaqas={halaqas}
+          canManage={canManageStudents}
           onBack={() => setSelectedStudent(null)}
-          onEdit={(studentToEdit) => handleOpenEditModal(studentToEdit)}
-          onArchive={(studentToArchive) => handleRequestArchive(studentToArchive)}
-          onDelete={(studentId) => handleRequestDelete(studentId)}
+          onEdit={canManageStudents ? (studentToEdit) => handleOpenEditModal(studentToEdit) : undefined}
+          onArchive={canManageStudents ? (studentToArchive) => handleRequestArchive(studentToArchive) : undefined}
+          onDelete={canManageStudents ? (studentId) => handleRequestDelete(studentId) : undefined}
         />
 
-        {isAddModalOpen && (
+        {canManageStudents && isAddModalOpen && (
           <AddStudentModal
             isOpen={isAddModalOpen}
             onClose={() => {
@@ -245,7 +254,7 @@ export default function StudentsList({
           />
         )}
 
-        {confirmModalNode}
+        {canManageStudents && confirmModalNode}
       </>
     );
   }
@@ -256,8 +265,8 @@ export default function StudentsList({
         title={t('students_management_title', 'شؤون الطلاب والمسار التعليمي')}
         subtitle={t('students.subtitle', 'إدارة وتنظيم بيانات الطلاب والمتابعة اليومية')}
         icon={Users}
-        actionButtonText={t('add_new_student', 'إضافة طالب جديد')}
-        onActionButtonClick={handleOpenAddModal}
+        actionButtonText={canManageStudents ? t('add_new_student', 'إضافة طالب جديد') : undefined}
+        onActionButtonClick={canManageStudents ? handleOpenAddModal : undefined}
         statsGrid={
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
             <div
@@ -407,7 +416,7 @@ export default function StudentsList({
         )}
       </PageLayout>
 
-      {isAddModalOpen && (
+      {canManageStudents && isAddModalOpen && (
         <AddStudentModal
           isOpen={isAddModalOpen}
           onClose={() => {
@@ -421,7 +430,7 @@ export default function StudentsList({
         />
       )}
 
-      {confirmModalNode}
+      {canManageStudents && confirmModalNode}
     </>
   );
 }
