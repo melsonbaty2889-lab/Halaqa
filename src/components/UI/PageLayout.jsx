@@ -33,24 +33,24 @@ export default function PageLayout({
   isLoading = false,
   hideToolbar = false,
   isRtl = true,
-  t = (s) => s
+  t = (s) => s,
 }) {
   return (
     <div className="space-y-4 text-semantic-textPrimary" dir={isRtl ? 'rtl' : 'ltr'}>
       {/* 1. رأس الصفحة القياسي */}
       <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-main">
-        <div className="flex items-center gap-3 text-start w-full sm:w-auto">
+        <div className="flex items-center gap-3 text-start w-full sm:w-auto min-w-0">
           {Icon && (
             <div className="flex shrink-0 items-center justify-center w-11 h-11 rounded-xl bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/20">
               <Icon className="w-5 h-5" />
             </div>
           )}
           <div className="min-w-0">
-            <h1 className="text-lg font-bold text-semantic-textPrimary leading-snug">
+            <h1 className="text-lg font-bold text-semantic-textPrimary leading-snug truncate">
               {title}
             </h1>
             {subtitle && (
-              <p className="text-xs text-semantic-textSecondary">
+              <p className="text-xs text-semantic-textSecondary truncate">
                 {subtitle}
               </p>
             )}
