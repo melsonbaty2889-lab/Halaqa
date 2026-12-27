@@ -1,10 +1,16 @@
 /* src/components/Notifications/NotificationCenter.jsx */
-import React, { useMemo } from 'react';
+import React, { useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bell, CheckCircle2, AlertCircle, Info, Trash2, CheckCheck, Loader2 } from 'lucide-react';
 import { UI } from '@/theme/styles';
 import { useNotifications } from '@/hooks/useNotifications';
-import { NOTIFICATION_TYPES, getNotificationTypeLabel } from '@/constants/notificationConstants';
+import { resolveLocalizedText } from '@/utils/formatters';
+import {
+  NOTIFICATION_TYPES,
+  getNotificationDirection,
+  getNotificationTypeLabel,
+  normalizeNotificationLocale,
+} from '@/constants/notificationConstants';
 
 const TYPE_STYLES = {
   [NOTIFICATION_TYPES.SYSTEM_ALERT]: {
@@ -25,6 +31,21 @@ const TYPE_STYLES = {
   },
 };
 
+const formatNotificationDate = (value, lang) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const locale = normalizeNotificationLocale(lang, 'ar');
+  return new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    numberingSystem: 'latn',
+  }).format(date);
+};
+
 export default function NotificationCenter({
   userId = null,
   academyId = null,
@@ -34,21 +55,32 @@ export default function NotificationCenter({
 }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n.language || 'ar';
-  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : currentLang.startsWith('ar') || currentLang.startsWith('ur');
+  const resolvedDirection = i18n?.dir ? i18n.dir() : getNotificationDirection(currentLang);
+  const isRtl = resolvedDirection === 'rtl';
 
   const hookData = useNotifications(userId, academyId);
-  const items = Array.isArray(externalNotifications) ? externalNotifications : hookData.notifications;
-  const loading = Array.isArray(externalNotifications) ? false : hookData.loading;
+  const hasExternalList = Array.isArray(externalNotifications);
+  const items = useMemo(
+    () => (hasExternalList ? externalNotifications : hookData.notifications || []),
+    [hasExternalList, externalNotifications, hookData.notifications]
+  );
+  const loading = hasExternalList ? false : Boolean(hookData.loading);
 
-  const formatText = (val) => {
-    if (!val) return '';
-    if (typeof val === 'string') return val;
-    if (typeof hookData.formatText === 'function') return hookData.formatText(val);
-    return val[currentLang] || val.ar || val.en || '';
-  };
+  const formatText = useCallback(
+    (val) => {
+      if (!val) return '';
+      if (typeof val === 'string') return val;
+      if (typeof hookData.formatText === 'function') {
+        const formatted = hookData.formatText(val);
+        if (formatted) return formatted;
+      }
+      return resolveLocalizedText(val, currentLang, '');
+    },
+    [hookData, currentLang]
+  );
 
   const unreadCount = useMemo(
-    () => (Array.isArray(items) ? items.filter((n) => !n?.is_read).length : 0),
+    () => items.filter((n) => !n?.is_read).length,
     [items]
   );
 
@@ -66,10 +98,20 @@ export default function NotificationCenter({
     }
   };
 
+  const canDelete = typeof onDelete === 'function' || typeof hookData.deleteNotification === 'function';
+
+  const handleDeleteOne = async (id) => {
+    if (typeof onDelete === 'function') {
+      await onDelete(id);
+    } else if (typeof hookData.deleteNotification === 'function') {
+      await hookData.deleteNotification(id);
+    }
+  };
+
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
-      className={`${UI.card} w-full max-w-md p-4 sm:p-5 flex flex-col gap-4 font-cairo`}
+      className={`${UI.card} w-full max-w-md p-4 sm:p-5 flex flex-col gap-4`}
     >
       <div className="flex items-center justify-between gap-2 border-b border-semantic-borderCard pb-3">
         <div className="flex items-center gap-2 min-w-0">
@@ -79,7 +121,7 @@ export default function NotificationCenter({
           </h3>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          {unreadCount > 0 && userId && !Array.isArray(externalNotifications) && (
+          {unreadCount > 0 && userId && !hasExternalList && typeof hookData.markAllAsRead === 'function' && (
             <button
               type="button"
               onClick={handleMarkAll}
@@ -117,6 +159,7 @@ export default function NotificationCenter({
             const titleText = formatText(item.title);
             const messageText = formatText(item.message);
             const typeLabel = getNotificationTypeLabel(notifType, t);
+            const formattedDate = formatNotificationDate(item.created_at, currentLang);
 
             return (
               <div
@@ -145,9 +188,9 @@ export default function NotificationCenter({
                     <p className="text-xs text-semantic-textSecondary leading-relaxed break-words">
                       {messageText}
                     </p>
-                    {item.created_at && (
+                    {formattedDate && (
                       <span className="text-[10px] text-semantic-textSecondary/80 mt-0.5">
-                        {new Date(item.created_at).toLocaleString(currentLang)}
+                        {formattedDate}
                       </span>
                     )}
                   </div>
@@ -164,10 +207,10 @@ export default function NotificationCenter({
                       <CheckCircle2 className="w-3.5 h-3.5" />
                     </button>
                   )}
-                  {typeof onDelete === 'function' && (
+                  {canDelete && (
                     <button
                       type="button"
-                      onClick={() => onDelete(item.id)}
+                      onClick={() => handleDeleteOne(item.id)}
                       className="p-1.5 rounded-lg bg-semantic-danger/10 text-semantic-danger hover:bg-semantic-danger/20 transition-colors cursor-pointer"
                       title={t('common.delete', 'حذف')}
                     >
