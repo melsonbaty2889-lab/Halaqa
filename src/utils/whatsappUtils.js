@@ -4,6 +4,7 @@
  */
 
 import { formatPhoneNumber, normalizePhone } from './formatters';
+import { normalizeNotificationLocale } from '@/constants/notificationConstants';
 import {
   getAttendanceReportTemplate,
   getSubscriptionReminderTemplate,
@@ -26,11 +27,12 @@ const resolveRecipientPhone = (participant, countryCode) => {
       ? normalizePhone(rawPhone, countryCode)
       : String(formatPhoneNumber(rawPhone) || '').replace(/\D/g, '');
 
-  if (!normalized || normalized.length < 8) {
+  const digitsOnly = String(normalized || '').replace(/\D/g, '');
+  if (!digitsOnly || digitsOnly.length < 8) {
     return { ok: false, error: 'INVALID_PHONE', phone: '' };
   }
 
-  return { ok: true, error: null, phone: normalized };
+  return { ok: true, error: null, phone: digitsOnly };
 };
 
 const openWhatsAppLink = (cleanPhone, text) => {
@@ -43,66 +45,59 @@ const openWhatsAppLink = (cleanPhone, text) => {
   return true;
 };
 
-export const sendWhatsAppAttendanceReport = (
-  participant,
-  record = {},
-  selectedDate = '',
-  options = {}
-) => {
-  const { countryCode, ...templateOptions } = options || {};
+const normalizeTemplateOptions = (options = {}) => {
+  const { countryCode, locale, ...rest } = options || {};
+  return {
+    countryCode,
+    templateOptions: {
+      ...rest,
+      ...(locale ? { locale: normalizeNotificationLocale(locale, 'ar') } : {}),
+    },
+  };
+};
+
+const dispatchWhatsAppMessage = (participant, options, buildMessageText) => {
+  const { countryCode, templateOptions } = normalizeTemplateOptions(options);
   const phoneCheck = resolveRecipientPhone(participant, countryCode);
   if (!phoneCheck.ok) {
     return { success: false, error: phoneCheck.error };
   }
 
-  const messageText = getAttendanceReportTemplate(
-    participant,
-    record,
-    selectedDate,
-    templateOptions
-  );
+  const messageText = buildMessageText(templateOptions);
   openWhatsAppLink(phoneCheck.phone, messageText);
   return { success: true };
 };
+
+export const sendWhatsAppAttendanceReport = (
+  participant,
+  record = {},
+  selectedDate = '',
+  options = {}
+) =>
+  dispatchWhatsAppMessage(participant, options, (templateOptions) =>
+    getAttendanceReportTemplate(participant, record, selectedDate, templateOptions)
+  );
 
 export const sendSubscriptionReminder = (
   participant,
   amount,
   dueDateOrPeriod = '',
   options = {}
-) => {
-  const { countryCode, ...templateOptions } = options || {};
-  const phoneCheck = resolveRecipientPhone(participant, countryCode);
-  if (!phoneCheck.ok) {
-    return { success: false, error: phoneCheck.error };
-  }
-
-  const messageText = getSubscriptionReminderTemplate(
-    participant,
-    amount,
-    dueDateOrPeriod,
-    templateOptions
+) =>
+  dispatchWhatsAppMessage(participant, options, (templateOptions) =>
+    getSubscriptionReminderTemplate(
+      participant,
+      amount,
+      dueDateOrPeriod,
+      templateOptions
+    )
   );
-  openWhatsAppLink(phoneCheck.phone, messageText);
-  return { success: true };
-};
 
 export const sendAchievementCongratulation = (
   participant,
   milestoneTitle,
   options = {}
-) => {
-  const { countryCode, ...templateOptions } = options || {};
-  const phoneCheck = resolveRecipientPhone(participant, countryCode);
-  if (!phoneCheck.ok) {
-    return { success: false, error: phoneCheck.error };
-  }
-
-  const messageText = getAchievementTemplate(
-    participant,
-    milestoneTitle,
-    templateOptions
+) =>
+  dispatchWhatsAppMessage(participant, options, (templateOptions) =>
+    getAchievementTemplate(participant, milestoneTitle, templateOptions)
   );
-  openWhatsAppLink(phoneCheck.phone, messageText);
-  return { success: true };
-};
