@@ -391,6 +391,8 @@
     "broadcast_opened_first_many": "تم فتح واتساب لأول مستفيد ({{count}} أرقام مطابقة للفئة).",
     "broadcast_opened_first_other": "تم فتح واتساب لأول مستفيد ({{count}} أرقام مطابقة للفئة).",
     "broadcast_sent": "تم تجهيز التعميم وتسجيله في سجل الإرسال.",
+    "channel_email": "البريد الإلكتروني",
+    "channel_whatsapp": "واتساب",
     "channels": "قنوات التوصيل المتاحة:",
     "col_channel": "القناة",
     "col_date": "تاريخ الإرسال",
