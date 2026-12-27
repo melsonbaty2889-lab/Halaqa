@@ -40,6 +40,8 @@ export default function TemplatesTab({
   const [showVariables, setShowVariables] = useState(false);
 
   const variables = AVAILABLE_VARIABLES || [];
+  const safeTemplateName = templateName || '';
+  const safeTemplateBody = templateBody || '';
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
@@ -80,8 +82,15 @@ export default function TemplatesTab({
                 }`}
               >
                 <div className="truncate">{tmpl.template_name}</div>
-                <div className="text-[10px] opacity-70 mt-0.5 truncate">
-                  {getNotificationTypeLabel(tmpl.trigger_event, t)}
+                <div className="flex items-center justify-between gap-1 text-[10px] opacity-75 mt-0.5">
+                  <span className="truncate">
+                    {getNotificationTypeLabel(tmpl.trigger_event, t)}
+                  </span>
+                  {tmpl.locale_code && (
+                    <span className="uppercase shrink-0 px-1 py-0.2 rounded bg-semantic-surfaceCard border border-semantic-borderCard">
+                      {tmpl.locale_code}
+                    </span>
+                  )}
                 </div>
               </button>
             ))}
@@ -188,7 +197,7 @@ export default function TemplatesTab({
                   }
                   className="px-2 py-1 rounded-lg text-[10px] font-mono bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-actionPrimary hover:bg-semantic-actionPrimary/10 transition-colors cursor-pointer"
                 >
-                  + {getVariableLabel(v, currentLang)}
+                  + {getVariableLabel(v, currentLang, t)}
                 </button>
               );
             })}
@@ -223,7 +232,7 @@ export default function TemplatesTab({
           size="md"
           fullWidth
           onClick={onSaveTemplate}
-          disabled={savingTemplate || !templateName.trim() || !templateBody.trim()}
+          disabled={savingTemplate || !safeTemplateName.trim() || !safeTemplateBody.trim()}
           startIcon={
             savingTemplate ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />
           }
