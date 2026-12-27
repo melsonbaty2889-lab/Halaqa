@@ -2,15 +2,24 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Eye, Settings2, ChevronDown, ChevronUp } from 'lucide-react';
 import { Card, Btn } from '@/components/UI/UI';
+import { getNotificationDirection } from '@/constants/notificationConstants';
 
 export default function TemplateSettings({ templateText, onNavigateToTemplates }) {
   const { t, i18n } = useTranslation();
-  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : i18n.language?.startsWith('ar');
+  const currentLang = i18n?.language || 'ar';
+  const resolvedDirection = i18n?.dir ? i18n.dir() : getNotificationDirection(currentLang);
+  const isRtl = resolvedDirection === 'rtl';
   const [isOpen, setIsOpen] = useState(false);
+
+  const handleNavigate = () => {
+    if (typeof onNavigateToTemplates === 'function') {
+      onNavigateToTemplates();
+    }
+  };
 
   return (
     <Card
-      dir={isRtl ? 'rtl' : 'ltr'}
+      dir={resolvedDirection}
       className="p-3 card-surface rounded-xl mb-4 font-cairo"
     >
       <div className="flex items-center justify-between gap-2">
@@ -23,8 +32,9 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
 
         <div className="flex items-center gap-2 shrink-0">
           <Btn
+            type="button"
             variant="outline"
-            onClick={onNavigateToTemplates}
+            onClick={handleNavigate}
             className="py-1 px-2.5 text-[11px] border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary hover:bg-semantic-surfaceSecondary flex items-center gap-1 rounded-lg"
           >
             <Settings2 size={12} className="shrink-0" />
@@ -33,7 +43,8 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
 
           <button
             type="button"
-            onClick={() => setIsOpen(!isOpen)}
+            onClick={() => setIsOpen((prev) => !prev)}
+            aria-expanded={isOpen}
             aria-label={t('reports.toggle_template', 'عرض أو إخفاء القالب')}
             className="text-semantic-textSecondary hover:text-semantic-textPrimary p-1 cursor-pointer transition-colors"
           >
@@ -44,7 +55,7 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
 
       {isOpen && (
         <div
-          dir="auto"
+          dir={isRtl ? 'rtl' : 'auto'}
           className="mt-2.5 p-2.5 bg-semantic-surfaceInput border border-semantic-borderInput rounded-lg text-xs text-semantic-textSecondary font-mono whitespace-pre-wrap leading-relaxed"
         >
           {templateText || t('reports.no_template', 'لم يتم تحديد قالب بعد.')}
