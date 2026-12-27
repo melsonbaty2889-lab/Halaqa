@@ -392,7 +392,7 @@ export default function CommunicationHub({ academyId, academyName }) {
 
   return (
     <PageLayout
-      title={t('comm.hub_title', 'مركز التواصل')}
+      title={t('comm.hub_title', 'مركز التواصل والإشعارات')}
       subtitle={hubSubtitle}
       icon={Radio}
       hideToolbar
