@@ -111,6 +111,11 @@ export default function CommunicationHub({ academyId, academyName }) {
     [academyName, currentLang, t]
   );
 
+  const hubSubtitle = useMemo(
+    () => t('comm.hub_subtitle', 'إدارة التعاميم والقوالب وسجل الإرسال'),
+    [t]
+  );
+
   const loadTemplateIntoForm = useCallback(
     (tmpl) => {
       setTemplateError('');
@@ -388,15 +393,15 @@ export default function CommunicationHub({ academyId, academyName }) {
   return (
     <PageLayout
       title={t('comm.hub_title', 'مركز التواصل')}
-      subtitle={currentAcademyDisplayName}
+      subtitle={hubSubtitle}
       icon={Radio}
       hideToolbar
       isRtl={isRtl}
       t={t}
     >
-      {/* شريط التبويب وزرار المعاينة */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0">
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl border border-semantic-borderCard bg-semantic-surfaceCard/80 w-full sm:w-auto">
+      {/* شريط التبويب وزر المعاينة في صف واحد متماسك */}
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-semantic-borderCard bg-semantic-surfaceCard/80 flex-1 sm:flex-initial sm:w-auto min-w-0">
           {hubTabs.map(({ id, label, Icon }) => {
             const isActive = activeTab === id;
             return (
@@ -407,14 +412,14 @@ export default function CommunicationHub({ academyId, academyName }) {
                   setActiveTab(id);
                   if (id === 'logs') setShowMobilePreview(false);
                 }}
-                className={`px-2.5 py-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`px-2 py-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap min-w-0 ${
                   isActive
                     ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
                     : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
                 }`}
               >
-                <Icon size={14} className="shrink-0" />
-                <span className="leading-tight text-center">{label}</span>
+                <Icon size={13} className="shrink-0" />
+                <span className="truncate">{label}</span>
               </button>
             );
           })}
@@ -424,9 +429,9 @@ export default function CommunicationHub({ academyId, academyName }) {
           <button
             type="button"
             onClick={() => setShowMobilePreview(true)}
-            className="lg:hidden self-end sm:self-auto px-3.5 py-2 rounded-xl text-xs font-bold border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary hover:border-semantic-borderHover flex items-center gap-1.5 cursor-pointer"
+            className="lg:hidden shrink-0 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary hover:border-semantic-borderHover flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
-            <Eye size={14} className="text-semantic-actionPrimary shrink-0" />
+            <Eye size={13} className="text-semantic-actionPrimary shrink-0" />
             <span>{t('comm.preview', 'معاينة')}</span>
           </button>
         )}
