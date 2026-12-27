@@ -162,8 +162,8 @@ export default function TemplatesTab({
                 placeholder={t('comm.select_event', 'اختر الحدث')}
                 dir={resolvedDirection}
               />
-              <Select
-                label={t('comm.msg_lang', 'اللغة')}
+             <Select
+                label={t('comm.msg_lang', 'لغة الرسالة')}
                 options={languageOptions}
                 value={templateLocale}
                 onChange={onTemplateLocaleChange}
