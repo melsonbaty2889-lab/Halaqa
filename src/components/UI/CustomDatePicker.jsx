@@ -286,7 +286,7 @@ export default function CustomDatePicker({
       {/* Label and Age */}
       <div className="flex items-center justify-between mb-1.5">
         <label className="text-xs font-semibold text-semantic-textSecondary">
-          {label || t('datePicker.birthDate', 'تاريخ الميلاد')}
+          {label || t('datePicker.date', 'التاريخ')}
         </label>
         {showAge && (
           <span className="text-[11px] font-bold text-semantic-actionPrimary bg-semantic-surfaceInput px-2 py-0.5 rounded-md border border-semantic-borderInput">
@@ -305,7 +305,7 @@ export default function CustomDatePicker({
         tabIndex={0}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        aria-label={label || t('datePicker.birthDate', 'تاريخ الميلاد')}
+        aria-label={label || t('datePicker.date', 'التاريخ')}
         className="flex items-center justify-between p-2.5 rounded-xl border border-semantic-borderInput bg-semantic-surfaceInput cursor-pointer hover:border-semantic-actionPrimary transition-all"
       >
         <div className="flex items-center gap-2">
