@@ -78,6 +78,7 @@ export default function CommunicationHub({ academyId, academyName }) {
 
   const [logs, setLogs] = useState([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
+  const [logsError, setLogsError] = useState('');
 
   const targetAudienceOptions = useMemo(
     () => [
@@ -149,6 +150,7 @@ export default function CommunicationHub({ academyId, academyName }) {
   const fetchLogs = useCallback(async () => {
     if (!academyId) return;
     setLoadingLogs(true);
+    setLogsError('');
     try {
       const { data, error } = await supabase
         .from('notification_logs')
@@ -159,11 +161,11 @@ export default function CommunicationHub({ academyId, academyName }) {
       if (error) throw error;
       setLogs(data || []);
     } catch (err) {
-      console.error('Error fetching logs:', err);
+      setLogsError(handleDatabaseError(err, 'fetch', currentLang));
     } finally {
       setLoadingLogs(false);
     }
-  }, [academyId]);
+  }, [academyId, currentLang]);
 
   useEffect(() => {
     if (activeTab === 'templates') fetchTemplates();
@@ -304,8 +306,12 @@ export default function CommunicationHub({ academyId, academyName }) {
         sendCustomMessage(recipients[0].phone, formattedMessage);
       }
 
+      const activeTemplateId =
+        activeTab === 'templates' && !isCreatingNew ? selectedTemplate?.id || null : null;
+
       const logRows = selectedChannels.map((channel) => ({
         academy_id: academyId,
+        template_id: activeTemplateId,
         channel_used: channel,
         trigger_event: NOTIFICATION_TYPES.ANNOUNCEMENT,
         status: channel === NOTIFICATION_CHANNELS.WHATSAPP ? 'sent' : 'queued',
@@ -500,6 +506,7 @@ export default function CommunicationHub({ academyId, academyName }) {
           t={t}
           logs={logs}
           loadingLogs={loadingLogs}
+          logsError={logsError}
           onRefresh={fetchLogs}
           formatLogDateTime={formatLogDateTime}
           currentLang={currentLang}
