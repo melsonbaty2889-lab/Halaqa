@@ -399,9 +399,9 @@ export default function CommunicationHub({ academyId, academyName }) {
       isRtl={isRtl}
       t={t}
     >
-      {/* شريط التبويب وزر المعاينة في صف واحد متماسك */}
-      <div className="flex items-center justify-between gap-2 min-w-0">
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-semantic-borderCard bg-semantic-surfaceCard/80 flex-1 sm:flex-initial sm:w-auto min-w-0">
+      {/* شريط التبويب وزر المعاينة في صفين متزنين على الموبايل وصف واحد على الديسكتوب */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 min-w-0">
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-semantic-borderCard bg-semantic-surfaceCard/80 w-full lg:w-auto min-w-0">
           {hubTabs.map(({ id, label, Icon }) => {
             const isActive = activeTab === id;
             return (
@@ -429,10 +429,10 @@ export default function CommunicationHub({ academyId, academyName }) {
           <button
             type="button"
             onClick={() => setShowMobilePreview(true)}
-            className="lg:hidden shrink-0 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary hover:border-semantic-borderHover flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="lg:hidden self-end px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary hover:border-semantic-borderHover flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Eye size={13} className="text-semantic-actionPrimary shrink-0" />
-            <span>{t('comm.preview', 'معاينة')}</span>
+            <span>{t('comm.preview', 'معاينة الرسالة')}</span>
           </button>
         )}
       </div>
