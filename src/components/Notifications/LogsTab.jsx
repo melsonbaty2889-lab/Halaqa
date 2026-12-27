@@ -1,0 +1,109 @@
+/* src/components/Notifications/LogsTab.jsx */
+import React from 'react';
+import { History, RefreshCw, Loader2 } from 'lucide-react';
+import { UI } from '@/theme/styles';
+import { getNotificationTypeLabel } from '@/constants/notificationConstants';
+
+export default function LogsTab({
+  t,
+  logs = [],
+  loadingLogs = false,
+  onRefresh,
+  formatLogDateTime,
+  currentLang,
+}) {
+  return (
+    <div className={`${UI.card} p-3.5 sm:p-5`}>
+      <div className="flex items-center justify-between gap-2 mb-3.5">
+        <h2 className="text-xs font-bold text-semantic-actionPrimary flex items-center gap-1.5">
+          <History size={14} />
+          <span>{t('comm.logs_title', 'سجل الإرسال')}</span>
+        </h2>
+
+        <button
+          type="button"
+          onClick={onRefresh}
+          className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer border border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary"
+        >
+          <RefreshCw size={12} className={loadingLogs ? 'animate-spin' : ''} />
+          <span>{t('comm.refresh', 'تحديث')}</span>
+        </button>
+      </div>
+
+      {loadingLogs ? (
+        <div className="py-10 text-center">
+          <Loader2 size={20} className="animate-spin mx-auto mb-2 text-semantic-actionPrimary" />
+          <span className="text-xs text-semantic-textSecondary">
+            {t('comm.fetching_logs', 'جاري التحميل...')}
+          </span>
+        </div>
+      ) : logs.length === 0 ? (
+        <div className="text-center py-8 rounded-xl border border-dashed border-semantic-borderInput bg-semantic-surfaceInput/40">
+          <History className="w-9 h-9 mx-auto mb-2 text-semantic-textSecondary opacity-60" />
+          <p className="text-xs text-semantic-textSecondary">
+            {t('comm.no_logs', 'لا توجد سجلات إرسال')}
+          </p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-semantic-borderCard">
+          <table className="w-full text-start text-xs text-semantic-textPrimary">
+            <thead className="bg-semantic-surfaceInput/60">
+              <tr className="border-b border-semantic-borderCard text-[11px] text-semantic-textSecondary">
+                <th className="p-2.5 text-start font-bold whitespace-nowrap">
+                  {t('comm.col_channel', 'القناة')}
+                </th>
+                <th className="p-2.5 text-start font-bold whitespace-nowrap">
+                  {t('comm.col_type', 'النوع')}
+                </th>
+                <th className="p-2.5 text-start font-bold whitespace-nowrap">
+                  {t('comm.col_status', 'الحالة')}
+                </th>
+                <th className="p-2.5 text-start font-bold whitespace-nowrap">
+                  {t('comm.col_text', 'النص')}
+                </th>
+                <th className="p-2.5 text-start font-bold whitespace-nowrap">
+                  {t('comm.col_date', 'التاريخ')}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {logs.map((log) => {
+                const logType = log.trigger_event || log.notification_type;
+                return (
+                  <tr
+                    key={log.id}
+                    className="border-b border-semantic-borderCard last:border-0 hover:bg-semantic-surfaceInput/50 transition-colors"
+                  >
+                    <td className="p-2.5 font-mono text-[10px] uppercase text-semantic-success">
+                      {log.channel_used}
+                    </td>
+                    <td className="p-2.5 whitespace-nowrap text-semantic-textPrimary">
+                      {logType ? getNotificationTypeLabel(logType, t) : '—'}
+                    </td>
+                    <td className="p-2.5">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${
+                          log.status === 'delivered' || log.status === 'sent'
+                            ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/20'
+                            : 'bg-semantic-danger/10 text-semantic-danger border-semantic-danger/30'
+                        }`}
+                      >
+                        {log.status}
+                      </span>
+                    </td>
+                    <td className="p-2.5 max-w-xs truncate text-semantic-textSecondary">
+                      {log.sent_text}
+                    </td>
+                    <td className="p-2.5 text-[10px] text-semantic-textSecondary whitespace-nowrap">
+                      {formatLogDateTime(log.created_at, currentLang)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
