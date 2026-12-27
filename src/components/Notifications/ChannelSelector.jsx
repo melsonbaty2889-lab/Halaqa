@@ -10,12 +10,12 @@ export default function ChannelSelector({ selectedChannels = [], onToggle }) {
   const channelOptions = [
     {
       id: NOTIFICATION_CHANNELS.WHATSAPP,
-      label: 'WhatsApp',
+      label: t('comm.channel_whatsapp', 'واتساب'),
       icon: <MessageSquare size={14} className="text-semantic-success shrink-0" />,
     },
     {
       id: NOTIFICATION_CHANNELS.EMAIL,
-      label: 'Email',
+      label: t('comm.channel_email', 'البريد الإلكتروني'),
       icon: <Mail size={14} className="text-semantic-actionPrimary shrink-0" />,
     },
     {
@@ -26,22 +26,24 @@ export default function ChannelSelector({ selectedChannels = [], onToggle }) {
   ];
 
   return (
-    <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+    <div className="flex flex-wrap sm:grid sm:grid-cols-3 gap-1.5 sm:gap-2">
       {channelOptions.map((ch) => {
         const active = selectedChannels.includes(ch.id);
         return (
           <button
             key={ch.id}
             type="button"
+            aria-pressed={active}
+            title={ch.label}
             onClick={() => onToggle(ch.id)}
-            className={`min-w-0 px-2 py-2 rounded-xl border text-[11px] sm:text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+            className={`min-w-0 flex-1 sm:flex-none px-2.5 py-2 rounded-xl border text-[11px] sm:text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
               active
                 ? 'bg-semantic-success/10 border-semantic-success text-semantic-success font-bold'
                 : 'bg-semantic-surfaceInput border-semantic-borderInput text-semantic-textSecondary hover:border-semantic-borderHover hover:text-semantic-textPrimary'
             }`}
           >
             {ch.icon}
-            <span className="truncate">{ch.label}</span>
+            <span>{ch.label}</span>
           </button>
         );
       })}
