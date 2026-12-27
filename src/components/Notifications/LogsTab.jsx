@@ -1,13 +1,24 @@
 /* src/components/Notifications/LogsTab.jsx */
 import React from 'react';
-import { History, RefreshCw, Loader2 } from 'lucide-react';
+import { History, RefreshCw, Loader2, AlertCircle } from 'lucide-react';
 import { UI } from '@/theme/styles';
 import { getNotificationTypeLabel } from '@/constants/notificationConstants';
+
+const getStatusBadgeClass = (status) => {
+  if (status === 'delivered' || status === 'sent' || status === 'read') {
+    return 'bg-semantic-success/10 text-semantic-success border-semantic-success/20';
+  }
+  if (status === 'queued' || status === 'pending') {
+    return 'bg-semantic-warning/10 text-semantic-warning border-semantic-warning/30';
+  }
+  return 'bg-semantic-danger/10 text-semantic-danger border-semantic-danger/30';
+};
 
 export default function LogsTab({
   t,
   logs = [],
   loadingLogs = false,
+  logsError = '',
   onRefresh,
   formatLogDateTime,
   currentLang,
@@ -29,6 +40,16 @@ export default function LogsTab({
           <span>{t('comm.refresh', 'تحديث')}</span>
         </button>
       </div>
+
+      {logsError && (
+        <div
+          role="alert"
+          className="mb-3 p-2.5 rounded-xl border border-semantic-danger/30 bg-semantic-danger/10 text-semantic-danger text-xs font-semibold flex items-center gap-2"
+        >
+          <AlertCircle size={15} className="shrink-0" />
+          <span>{logsError}</span>
+        </div>
+      )}
 
       {loadingLogs ? (
         <div className="py-10 text-center">
@@ -82,11 +103,9 @@ export default function LogsTab({
                     </td>
                     <td className="p-2.5">
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${
-                          log.status === 'delivered' || log.status === 'sent'
-                            ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/20'
-                            : 'bg-semantic-danger/10 text-semantic-danger border-semantic-danger/30'
-                        }`}
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${getStatusBadgeClass(
+                          log.status
+                        )}`}
                       >
                         {log.status}
                       </span>
