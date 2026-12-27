@@ -4,6 +4,11 @@ import { BookOpen, Users, UserCheck, UserX, RotateCcw, Loader2 } from 'lucide-re
 
 import { supabase } from '@/lib/supabase';
 import { Card, Btn, PageLayout } from '@/components/UI';
+import { resolveLocalizedText } from '@/utils/formatters';
+import {
+  getNotificationDirection,
+  normalizeNotificationLocale,
+} from '@/constants/notificationConstants';
 
 import CustomDatePicker from '@/components/UI/CustomDatePicker';
 import TemplateSettings from '@/components/Reports/TemplateSettings';
@@ -11,20 +16,17 @@ import ReportMetrics from '@/components/Reports/ReportMetrics';
 import StudentReportCard from '@/components/Reports/StudentReportCard';
 import { getParsedMessage, generateWhatsAppLink } from './ReportHelpers';
 
-export default function Reports({ students = [], academyId }) {
+export default function Reports({ students = [], academyId, onNavigateToTemplates }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
-  const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : currentLang.startsWith('ar');
+  const normalizedLocale = normalizeNotificationLocale(currentLang, 'ar');
+  const resolvedDirection = i18n?.dir ? i18n.dir() : getNotificationDirection(currentLang);
+  const isRtl = resolvedDirection === 'rtl';
 
-  const safeString = useCallback((val) => {
-    if (val === null || val === undefined) return '';
-    if (typeof val === 'string') return val;
-    if (typeof val === 'number') return String(val);
-    if (typeof val === 'object') {
-      return val[currentLang] || val.ar || val.en || Object.values(val)[0] || '';
-    }
-    return String(val);
-  }, [currentLang]);
+  const safeString = useCallback(
+    (val) => resolveLocalizedText(val, normalizedLocale, ''),
+    [normalizedLocale]
+  );
 
   const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [reportsData, setReportsData] = useState({});
@@ -51,16 +53,16 @@ export default function Reports({ students = [], academyId }) {
   const formattedDateString = useMemo(() => {
     if (!selectedDate) return '';
     try {
-      return new Intl.DateTimeFormat(currentLang, {
+      return new Intl.DateTimeFormat(normalizedLocale, {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
-        numberingSystem: 'latn'
+        numberingSystem: 'latn',
       }).format(new Date(selectedDate));
     } catch {
       return selectedDate;
     }
-  }, [selectedDate, currentLang]);
+  }, [selectedDate, normalizedLocale]);
 
   const fetchReportsAndTemplate = useCallback(async () => {
     if (!academyId) return;
@@ -71,6 +73,7 @@ export default function Reports({ students = [], academyId }) {
         .select('*')
         .eq('academy_id', academyId)
         .eq('trigger_event', 'daily_report')
+        .eq('locale_code', normalizedLocale)
         .eq('is_active', true)
         .maybeSingle();
 
@@ -107,58 +110,73 @@ export default function Reports({ students = [], academyId }) {
     } finally {
       setLoading(false);
     }
-  }, [academyId, selectedDate]);
+  }, [academyId, selectedDate, normalizedLocale]);
 
   useEffect(() => {
     fetchReportsAndTemplate();
   }, [fetchReportsAndTemplate]);
 
-  const markAsSentInDB = async (studentId, reportText) => {
-    setSentLogs((prev) => ({ ...prev, [studentId]: true }));
-    try {
-      await supabase.from('notification_logs').insert([{
-        academy_id: academyId,
-        recipient_user_id: studentId,
-        channel_used: 'whatsapp',
-        status: 'sent',
-        sent_text: reportText,
-        template_id: templateId
-      }]);
-    } catch (err) {
-      console.error('Error recording notification log:', err);
-    }
-  };
+  const markAsSentInDB = useCallback(
+    async (studentId, reportText) => {
+      setSentLogs((prev) => ({ ...prev, [studentId]: true }));
+      try {
+        await supabase.from('notification_logs').insert([
+          {
+            academy_id: academyId,
+            recipient_user_id: studentId,
+            channel_used: 'whatsapp',
+            status: 'sent',
+            sent_text: reportText,
+            template_id: templateId,
+          },
+        ]);
+      } catch (err) {
+        console.error('Error recording notification log:', err);
+      }
+    },
+    [academyId, templateId]
+  );
 
-  const handleSendWhatsApp = useCallback((student, record) => {
-    const text = getParsedMessage({
-      student,
-      record,
-      template: messageTemplate,
-      formattedDate: formattedDateString,
-      locale: currentLang,
-      safeString
-    });
-    const phone = localPhoneMap[student.id] || safeString(student?.parent_phone || student?.phone || record?.parent_phone);
-    const link = generateWhatsAppLink(phone, text);
-    markAsSentInDB(student.id, text);
-    window.open(link, '_blank');
-  }, [messageTemplate, formattedDateString, currentLang, safeString, localPhoneMap]);
+  const handleSendWhatsApp = useCallback(
+    (student, record) => {
+      const text = getParsedMessage({
+        student,
+        record,
+        template: messageTemplate,
+        formattedDate: formattedDateString,
+        locale: normalizedLocale,
+        safeString,
+      });
+      const phone =
+        localPhoneMap[student.id] ||
+        safeString(student?.parent_phone || student?.phone || record?.parent_phone);
+      const link = generateWhatsAppLink(phone, text);
+      if (link === '#') return;
+      markAsSentInDB(student.id, text);
+      const opened = window.open(link, '_blank', 'noopener,noreferrer');
+      if (opened) opened.opener = null;
+    },
+    [messageTemplate, formattedDateString, normalizedLocale, safeString, localPhoneMap, markAsSentInDB]
+  );
 
-  const handleCopyToClipboard = (student, record) => {
-    const text = getParsedMessage({
-      student,
-      record,
-      template: messageTemplate,
-      formattedDate: formattedDateString,
-      locale: currentLang,
-      safeString
-    });
-    navigator.clipboard.writeText(text);
-    setCopiedId(student.id);
-    markAsSentInDB(student.id, text);
-    showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'));
-    setTimeout(() => setCopiedId(null), 2000);
-  };
+  const handleCopyToClipboard = useCallback(
+    (student, record) => {
+      const text = getParsedMessage({
+        student,
+        record,
+        template: messageTemplate,
+        formattedDate: formattedDateString,
+        locale: normalizedLocale,
+        safeString,
+      });
+      navigator.clipboard?.writeText(text);
+      setCopiedId(student.id);
+      markAsSentInDB(student.id, text);
+      showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'));
+      setTimeout(() => setCopiedId(null), 2000);
+    },
+    [messageTemplate, formattedDateString, normalizedLocale, safeString, markAsSentInDB, showToast, t]
+  );
 
   const safeStudents = useMemo(() => (Array.isArray(students) ? students : []), [students]);
 
@@ -175,9 +193,14 @@ export default function Reports({ students = [], academyId }) {
       else if (activeTab === 'unsent') matchesTab = !sentLogs[student.id];
 
       const studentName = safeString(student?.name || student?.student_name).toLowerCase();
-      const parentPhone = (localPhoneMap[student.id] || safeString(student?.parent_phone || student?.phone)).toLowerCase();
+      const parentPhone = (
+        localPhoneMap[student.id] || safeString(student?.parent_phone || student?.phone)
+      ).toLowerCase();
 
-      return matchesTab && (!cleanSearch || studentName.includes(cleanSearch) || parentPhone.includes(cleanSearch));
+      return (
+        matchesTab &&
+        (!cleanSearch || studentName.includes(cleanSearch) || parentPhone.includes(cleanSearch))
+      );
     });
   }, [safeStudents, reportsData, activeTab, searchTerm, sentLogs, safeString, localPhoneMap]);
 
@@ -213,15 +236,21 @@ export default function Reports({ students = [], academyId }) {
   const completionPercentage = totalCount > 0 ? Math.round((sentCount / totalCount) * 100) : 0;
   const hasActiveFilters = Boolean(searchTerm.trim()) || activeTab !== 'all';
 
-  const filterTabs = useMemo(() => ([
-    { id: 'all', label: t('reports.tabs.all', 'الكل'), icon: Users },
-    { id: 'unsent', label: t('reports.tabs.unsent', 'غير مرسل'), icon: RotateCcw },
-    { id: 'present', label: t('reports.tabs.present', 'حاضر'), icon: UserCheck },
-    { id: 'absent', label: t('reports.tabs.absent', 'غائب'), icon: UserX }
-  ]), [t]);
+  const filterTabs = useMemo(
+    () => [
+      { id: 'all', label: t('reports.tabs.all', 'الكل'), icon: Users },
+      { id: 'unsent', label: t('reports.tabs.unsent', 'غير مرسل'), icon: RotateCcw },
+      { id: 'present', label: t('reports.tabs.present', 'حاضر'), icon: UserCheck },
+      { id: 'absent', label: t('reports.tabs.absent', 'غائب'), icon: UserX },
+    ],
+    [t]
+  );
 
   return (
-    <div className="min-h-screen p-3 sm:p-4 bg-transparent text-semantic-textPrimary font-cairo" dir={isRtl ? 'rtl' : 'ltr'}>
+    <div
+      className="min-h-screen p-3 sm:p-4 bg-transparent text-semantic-textPrimary font-cairo"
+      dir={resolvedDirection}
+    >
       {toastMessage && (
         <div className="fixed bottom-5 start-1/2 -translate-x-1/2 bg-semantic-success text-semantic-textPrimary font-bold px-4 py-2 rounded-full text-xs shadow-main z-50">
           {toastMessage}
@@ -290,8 +319,7 @@ export default function Reports({ students = [], academyId }) {
 
           <TemplateSettings
             templateText={messageTemplate}
-            setTemplateText={setMessageTemplate}
-            formattedDate={formattedDateString}
+            onNavigateToTemplates={onNavigateToTemplates}
           />
 
           {loading ? (
@@ -313,7 +341,9 @@ export default function Reports({ students = [], academyId }) {
                     student={student}
                     record={reportsData[student.id]}
                     isSent={!!sentLogs[student.id]}
-                    parentPhone={localPhoneMap[student.id] || safeString(student?.parent_phone || student?.phone)}
+                    parentPhone={
+                      localPhoneMap[student.id] || safeString(student?.parent_phone || student?.phone)
+                    }
                     isEditingPhone={editingPhoneStudentId === student.id}
                     tempPhoneValue={tempPhoneValue}
                     savingPhone={savingPhone}
@@ -321,12 +351,24 @@ export default function Reports({ students = [], academyId }) {
                     safeString={safeString}
                     onCopy={handleCopyToClipboard}
                     onSendWhatsApp={handleSendWhatsApp}
-                    onResetSent={(id) => setSentLogs((p) => { const c = { ...p }; delete c[id]; return c; })}
-                    onStartEditPhone={(id, p) => { setEditingPhoneStudentId(id); setTempPhoneValue(p || ''); }}
+                    onResetSent={(id) =>
+                      setSentLogs((p) => {
+                        const c = { ...p };
+                        delete c[id];
+                        return c;
+                      })
+                    }
+                    onStartEditPhone={(id, p) => {
+                      setEditingPhoneStudentId(id);
+                      setTempPhoneValue(p || '');
+                    }}
                     onSavePhone={async (id) => {
                       setSavingPhone(true);
                       try {
-                        await supabase.from('students').update({ parent_phone: tempPhoneValue.trim() }).eq('id', id);
+                        await supabase
+                          .from('students')
+                          .update({ parent_phone: tempPhoneValue.trim() })
+                          .eq('id', id);
                         setLocalPhoneMap((p) => ({ ...p, [id]: tempPhoneValue.trim() }));
                         setEditingPhoneStudentId(null);
                         showToast(t('reports.phone_updated', 'تم تحديث رقم الهاتف بنجاح'));
