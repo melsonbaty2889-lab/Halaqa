@@ -19,10 +19,10 @@ export default function ReportMetrics({
   return (
     <div className="flex flex-col gap-3 mb-4 font-cairo" dir={isRtl ? 'rtl' : 'ltr'}>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <Card className="p-3 text-center card-surface rounded-xl relative overflow-hidden">
-          <div className="flex items-center justify-center gap-1.5 mb-1">
-            <Users className="w-3.5 h-3.5 text-semantic-textSecondary" />
-            <span className="text-[11px] text-semantic-textSecondary font-semibold">
+        <Card className="p-3 text-center card-surface rounded-xl relative overflow-hidden min-w-0">
+          <div className="flex items-center justify-center gap-1.5 mb-1 min-w-0">
+            <Users className="w-3.5 h-3.5 text-semantic-textSecondary shrink-0" />
+            <span className="text-[11px] text-semantic-textSecondary font-semibold truncate">
               {t('reports.metrics.total', 'الإجمالي')}
             </span>
           </div>
@@ -31,10 +31,10 @@ export default function ReportMetrics({
           </span>
         </Card>
 
-        <Card className="p-3 text-center card-surface rounded-xl relative overflow-hidden">
-          <div className="flex items-center justify-center gap-1.5 mb-1">
-            <CheckCircle2 className="w-3.5 h-3.5 text-semantic-success" />
-            <span className="text-[11px] text-semantic-textSecondary font-semibold">
+        <Card className="p-3 text-center card-surface rounded-xl relative overflow-hidden min-w-0">
+          <div className="flex items-center justify-center gap-1.5 mb-1 min-w-0">
+            <CheckCircle2 className="w-3.5 h-3.5 text-semantic-success shrink-0" />
+            <span className="text-[11px] text-semantic-textSecondary font-semibold truncate">
               {t('reports.metrics.completion', 'نسبة الإنجاز')}
             </span>
           </div>
@@ -49,10 +49,10 @@ export default function ReportMetrics({
           </div>
         </Card>
 
-        <Card className="p-3 text-center card-surface rounded-xl relative overflow-hidden">
-          <div className="flex items-center justify-center gap-1.5 mb-1">
-            <Clock className="w-3.5 h-3.5 text-semantic-warning" />
-            <span className="text-[11px] text-semantic-textSecondary font-semibold">
+        <Card className="p-3 text-center card-surface rounded-xl relative overflow-hidden min-w-0">
+          <div className="flex items-center justify-center gap-1.5 mb-1 min-w-0">
+            <Clock className="w-3.5 h-3.5 text-semantic-warning shrink-0" />
+            <span className="text-[11px] text-semantic-textSecondary font-semibold truncate">
               {t('reports.metrics.remaining', 'المتبقي')}
             </span>
           </div>
@@ -61,10 +61,10 @@ export default function ReportMetrics({
           </span>
         </Card>
 
-        <Card className="p-3 text-center card-surface rounded-xl relative overflow-hidden">
-          <div className="flex items-center justify-center gap-1.5 mb-1">
-            <AlertCircle className="w-3.5 h-3.5 text-semantic-danger" />
-            <span className="text-[11px] text-semantic-textSecondary font-semibold">
+        <Card className="p-3 text-center card-surface rounded-xl relative overflow-hidden min-w-0">
+          <div className="flex items-center justify-center gap-1.5 mb-1 min-w-0">
+            <AlertCircle className="w-3.5 h-3.5 text-semantic-danger shrink-0" />
+            <span className="text-[11px] text-semantic-textSecondary font-semibold truncate">
               {t('reports.metrics.unsent', 'غير مرسل')}
             </span>
           </div>
@@ -81,7 +81,7 @@ export default function ReportMetrics({
           className="w-full py-2.5 bg-semantic-success hover:bg-brandEmerald-dark border-0 text-semantic-textPrimary font-bold text-sm flex items-center justify-center gap-2 rounded-xl shadow-main transition-all cursor-pointer active:scale-[0.99]"
         >
           <Send className="w-4 h-4 shrink-0" />
-          <span>
+          <span className="truncate">
             {t('reports.metrics.send_next', 'إرسال التالي تلقائياً ({{count}} متبقي)', {
               count: unsentCount
             })}
