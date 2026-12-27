@@ -359,17 +359,17 @@ export default function CommunicationHub({ academyId, academyName }) {
   ];
 
   const channelOptions = [
-    { id: NOTIFICATION_CHANNELS.WHATSAPP, label: 'WhatsApp', icon: <MessageSquare size={15} className="text-semantic-success shrink-0" /> },
-    { id: NOTIFICATION_CHANNELS.EMAIL, label: 'Email', icon: <Mail size={15} className="text-semantic-actionPrimary shrink-0" /> },
-    { id: NOTIFICATION_CHANNELS.APP, label: t('comm.app_notice', 'إشعار التطبيق'), icon: <Bell size={15} className="text-semantic-textSecondary shrink-0" /> },
+    { id: NOTIFICATION_CHANNELS.WHATSAPP, label: 'WhatsApp', icon: <MessageSquare size={14} className="text-semantic-success shrink-0" /> },
+    { id: NOTIFICATION_CHANNELS.EMAIL, label: 'Email', icon: <Mail size={14} className="text-semantic-actionPrimary shrink-0" /> },
+    { id: NOTIFICATION_CHANNELS.APP, label: t('comm.app_notice', 'إشعار التطبيق'), icon: <Bell size={14} className="text-semantic-textSecondary shrink-0" /> },
   ];
 
-  const labelClass = 'block mb-1.5 text-xs font-semibold text-semantic-textSecondary';
+  const labelClass = 'block mb-1 text-[11px] font-semibold text-semantic-textSecondary';
   const textareaClass = 'w-full p-3 rounded-xl text-xs leading-relaxed resize-none bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textPrimary placeholder-semantic-textSecondary focus:outline-none focus:border-semantic-actionPrimary focus:ring-2 focus:ring-semantic-actionPrimary/20 transition-colors';
-  const sectionTitleClass = 'text-xs font-bold text-semantic-actionPrimary uppercase tracking-wider flex items-center gap-2';
+  const sectionTitleClass = 'text-xs font-bold text-semantic-actionPrimary flex items-center gap-1.5';
 
   const renderChannelSelector = (activeList, target) => (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+    <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
       {channelOptions.map(ch => {
         const active = activeList.includes(ch.id);
         return (
@@ -377,7 +377,7 @@ export default function CommunicationHub({ academyId, academyName }) {
             key={ch.id}
             type="button"
             onClick={() => toggleChannel(ch.id, target)}
-            className={`min-w-0 p-2.5 rounded-xl border text-xs flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+            className={`min-w-0 px-2 py-2 sm:p-2.5 rounded-xl border text-[11px] sm:text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
               active
                 ? 'bg-semantic-success/10 border-semantic-success text-semantic-success font-bold'
                 : 'bg-semantic-surfaceInput border-semantic-borderInput text-semantic-textSecondary hover:border-semantic-borderHover hover:text-semantic-textPrimary'
@@ -393,28 +393,29 @@ export default function CommunicationHub({ academyId, academyName }) {
 
   return (
     <PageLayout
-      title={t('comm.hub_title', 'مركز التواصل والمراسلات')}
-      subtitle={`${t('comm.hub_sub', 'منظومة الإشعارات والتواصل الفوري لـ')} ${currentAcademyDisplayName}`}
+      title={t('comm.hub_title', 'مركز التواصل')}
+      subtitle={currentAcademyDisplayName}
       icon={Radio}
       hideToolbar
       isRtl={isRtl}
       t={t}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-        <div className="flex w-full sm:w-auto gap-1.5 p-1 rounded-xl border border-semantic-borderCard backdrop-blur-md bg-semantic-surfaceCard/60 overflow-x-auto min-w-0">
+      {/* شريط التبويب الموحد مع زر المعاينة على الموبايل */}
+      <div className="flex items-center gap-2 min-w-0">
+        <div className="grid grid-cols-3 flex-1 gap-1 p-1 rounded-xl border border-semantic-borderCard bg-semantic-surfaceCard/70 min-w-0">
           {hubTabs.map(({ id, label, Icon }) => (
             <button
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
-              className={`shrink-0 flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`min-w-0 px-2 py-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
                 activeTab === id
                   ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
                   : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
               }`}
             >
-              <Icon size={14} className="shrink-0" />
-              <span>{label}</span>
+              <Icon size={13} className="shrink-0" />
+              <span className="truncate">{label}</span>
             </button>
           ))}
         </div>
@@ -422,32 +423,32 @@ export default function CommunicationHub({ academyId, academyName }) {
         {activeTab !== 'logs' && (
           <button
             type="button"
-            onClick={() => setShowMobilePreview(prev => !prev)}
-            className="lg:hidden px-3 py-2 rounded-xl text-xs font-bold border border-semantic-borderCard bg-semantic-surfaceCard/70 text-semantic-textPrimary flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            onClick={() => setShowMobilePreview(true)}
+            className="lg:hidden shrink-0 px-3 py-2.5 rounded-xl text-[11px] font-bold border border-semantic-borderCard bg-semantic-surfaceCard/80 text-semantic-textPrimary flex items-center gap-1 cursor-pointer"
           >
-            {showMobilePreview ? <X size={14} /> : <Eye size={14} />}
-            <span>{showMobilePreview ? t('common.close', 'إغلاق') : t('comm.preview', 'معاينة')}</span>
+            <Eye size={13} />
+            <span>{t('comm.preview', 'معاينة')}</span>
           </button>
         )}
       </div>
 
       {activeTab !== 'logs' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4 min-w-0">
+          <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-3 min-w-0">
             {activeTab === 'broadcast' && (
-              <div className={`${UI.card} p-4 sm:p-5 space-y-4`}>
+              <div className={`${UI.card} p-3.5 sm:p-5 space-y-3.5`}>
                 <h2 className={sectionTitleClass}>
-                  <Sparkles size={15} />
+                  <Sparkles size={14} />
                   <span>{t('comm.bcast_title', 'إرسال تعميم جديد')}</span>
                 </h2>
 
                 <div>
-                  <label className={labelClass}>{t('comm.channels', 'قنوات التوصيل المتاحة:')}</label>
+                  <label className={labelClass}>{t('comm.channels', 'قنوات التوصيل')}</label>
                   {renderChannelSelector(selectedChannels, 'broadcast')}
                 </div>
 
                 <Select
-                  label={t('comm.target', 'الفئة المستهدفة:')}
+                  label={t('comm.target', 'الفئة المستهدفة')}
                   options={targetAudienceOptions}
                   value={targetAudience}
                   onChange={setTargetAudience}
@@ -455,45 +456,53 @@ export default function CommunicationHub({ academyId, academyName }) {
                   dir={resolvedDirection}
                 />
 
-                <Input
-                  type="text"
-                  placeholder={t('comm.subject_ph', 'عنوان الرسالة / الموضوع...')}
-                  value={broadcastTitle}
-                  onChange={(e) => setBroadcastTitle(e.target.value)}
-                />
-
                 <div>
-                  <div className="flex items-center gap-1.5 mb-1.5 text-[11px] font-semibold text-semantic-textSecondary">
-                    <Sparkle size={12} className="text-semantic-actionPrimary" />
-                    <span>{t('comm.presets', 'قوالب سريعة:')}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                    {(PRESET_TEMPLATES || []).map((preset, idx) => {
-                      const { title: presetTitle, body: presetBody } = getPresetTemplateContent(preset, currentLang);
-                      return (
-                        <button
-                          key={preset.id || idx}
-                          type="button"
-                          onClick={() => {
-                            setBroadcastTitle(presetTitle || '');
-                            setBroadcastBody(presetBody || '');
-                          }}
-                          className="shrink-0 px-2.5 py-1 rounded-lg text-[11px] bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textPrimary hover:border-semantic-actionPrimary/50 hover:bg-semantic-actionPrimary/10 transition-colors cursor-pointer"
-                        >
-                          + {presetTitle}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <label className={labelClass}>{t('comm.subject', 'العنوان')}</label>
+                  <Input
+                    type="text"
+                    placeholder={t('comm.subject_ph', 'عنوان الرسالة أو الموضوع')}
+                    value={broadcastTitle}
+                    onChange={(e) => setBroadcastTitle(e.target.value)}
+                  />
                 </div>
 
-                <textarea
-                  rows={5}
-                  placeholder={t('comm.body_ph', 'اكتب نص الرسالة مع إمكانية استخدام المتغيرات...')}
-                  value={broadcastBody}
-                  onChange={(e) => setBroadcastBody(e.target.value)}
-                  className={textareaClass}
-                />
+                {(PRESET_TEMPLATES || []).length > 0 && (
+                  <div>
+                    <div className="flex items-center gap-1 mb-1.5 text-[11px] font-semibold text-semantic-textSecondary">
+                      <Sparkle size={11} className="text-semantic-actionPrimary" />
+                      <span>{t('comm.presets', 'قوالب سريعة')}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                      {PRESET_TEMPLATES.map((preset, idx) => {
+                        const { title: presetTitle, body: presetBody } = getPresetTemplateContent(preset, currentLang);
+                        return (
+                          <button
+                            key={preset.id || idx}
+                            type="button"
+                            onClick={() => {
+                              setBroadcastTitle(presetTitle || '');
+                              setBroadcastBody(presetBody || '');
+                            }}
+                            className="shrink-0 px-2.5 py-1 rounded-lg text-[11px] bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textPrimary hover:border-semantic-actionPrimary/50 transition-colors cursor-pointer"
+                          >
+                            + {presetTitle}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className={labelClass}>{t('comm.body', 'نص الرسالة')}</label>
+                  <textarea
+                    rows={5}
+                    placeholder={t('comm.body_ph', 'اكتب نص الرسالة...')}
+                    value={broadcastBody}
+                    onChange={(e) => setBroadcastBody(e.target.value)}
+                    className={textareaClass}
+                  />
+                </div>
 
                 {broadcastStatus && (
                   <div
@@ -531,23 +540,23 @@ export default function CommunicationHub({ academyId, academyName }) {
             )}
 
             {activeTab === 'templates' && (
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
                 <div className={`${UI.card} p-3 md:col-span-4`}>
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="text-xs font-bold text-semantic-textPrimary">{t('comm.tmpl_list', 'قوالب الرسائل')}</span>
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <span className="text-xs font-bold text-semantic-textPrimary">{t('comm.tmpl_list', 'القوالب')}</span>
                     <button
                       type="button"
                       onClick={handleNewTemplate}
-                      className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/20 hover:bg-semantic-actionPrimary/20"
+                      className="px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/20"
                     >
-                      <Plus size={13} />
+                      <Plus size={12} />
                       <span>{t('comm.new', 'جديد')}</span>
                     </button>
                   </div>
 
                   {loadingTemplates ? (
                     <div className="py-6 text-center text-semantic-actionPrimary">
-                      <Loader2 size={16} className="animate-spin mx-auto mb-1" />
+                      <Loader2 size={16} className="animate-spin mx-auto" />
                     </div>
                   ) : templates.length === 0 && !isCreatingNew ? (
                     <div className="text-center py-4 text-[11px] text-semantic-textSecondary">
@@ -576,22 +585,22 @@ export default function CommunicationHub({ academyId, academyName }) {
                   )}
                 </div>
 
-                <div className={`${UI.card} p-4 md:col-span-8 space-y-3`}>
+                <div className={`${UI.card} p-3.5 sm:p-4 md:col-span-8 space-y-3`}>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className={labelClass}>{t('comm.tmpl_name', 'اسم القالب الداخلي:')}</label>
+                      <label className={labelClass}>{t('comm.tmpl_name', 'اسم القالب')}</label>
                       <Input
                         type="text"
-                        placeholder={t('comm.tmpl_name_ph', 'مثال: تقرير الإنجاز اليومي')}
+                        placeholder={t('comm.tmpl_name_ph', 'مثال: تقرير المتابعة')}
                         value={templateName}
                         onChange={(e) => setTemplateName(e.target.value)}
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>{t('comm.tmpl_title', 'عنوان الرسالة الظاهر:')}</label>
+                      <label className={labelClass}>{t('comm.tmpl_title', 'عنوان الرسالة')}</label>
                       <Input
                         type="text"
-                        placeholder={t('comm.tmpl_title_ph', 'مثال: ملخص المتابعة اليومية')}
+                        placeholder={t('comm.tmpl_title_ph', 'مثال: ملخص المتابعة')}
                         value={templateTitle}
                         onChange={(e) => setTemplateTitle(e.target.value)}
                       />
@@ -600,7 +609,7 @@ export default function CommunicationHub({ academyId, academyName }) {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <Select
-                      label={t('comm.event_trigger', 'حدث التفعيل الآلي:')}
+                      label={t('comm.event_trigger', 'حدث التفعيل')}
                       options={triggerEventOptions}
                       value={templateEvent}
                       onChange={setTemplateEvent}
@@ -608,7 +617,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                       dir={resolvedDirection}
                     />
                     <Select
-                      label={t('comm.msg_lang', 'لغة الرسالة:')}
+                      label={t('comm.msg_lang', 'اللغة')}
                       options={languageOptions}
                       value={templateLocale}
                       onChange={setTemplateLocale}
@@ -618,32 +627,34 @@ export default function CommunicationHub({ academyId, academyName }) {
                   </div>
 
                   <div>
-                    <label className={labelClass}>{t('comm.channels', 'قنوات التوصيل المتاحة:')}</label>
+                    <label className={labelClass}>{t('comm.channels', 'قنوات التوصيل')}</label>
                     {renderChannelSelector(templateChannels, 'template')}
                   </div>
 
-                  <div>
-                    <label className={labelClass}>{t('comm.vars', 'إدراج متغيرات آلية:')}</label>
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                      {(AVAILABLE_VARIABLES || []).map((v, i) => {
-                        const varCode = v.key || v.code || '';
-                        return (
-                          <button
-                            key={varCode || i}
-                            type="button"
-                            onClick={() => setTemplateBody(prev => `${prev}${prev ? ' ' : ''}${varCode}`)}
-                            className="shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-mono bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary hover:bg-semantic-actionPrimary/10 transition-colors cursor-pointer"
-                          >
-                            + {getVariableLabel(v, currentLang)}
-                          </button>
-                        );
-                      })}
+                  {(AVAILABLE_VARIABLES || []).length > 0 && (
+                    <div>
+                      <label className={labelClass}>{t('comm.vars', 'المتغيرات')}</label>
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                        {AVAILABLE_VARIABLES.map((v, i) => {
+                          const varCode = v.key || v.code || '';
+                          return (
+                            <button
+                              key={varCode || i}
+                              type="button"
+                              onClick={() => setTemplateBody(prev => `${prev}${prev ? ' ' : ''}${varCode}`)}
+                              className="shrink-0 px-2 py-1 rounded-lg text-[10px] font-mono bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-actionPrimary hover:bg-semantic-actionPrimary/10 transition-colors cursor-pointer"
+                            >
+                              + {getVariableLabel(v, currentLang)}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   <textarea
                     rows={5}
-                    placeholder={t('comm.tmpl_body_ph', 'نص القالب مع المتغيرات مثل {{student_name}}...')}
+                    placeholder={t('comm.tmpl_body_ph', 'نص القالب...')}
                     value={templateBody}
                     onChange={(e) => setTemplateBody(e.target.value)}
                     className={textareaClass}
@@ -667,14 +678,15 @@ export default function CommunicationHub({ academyId, academyName }) {
                     disabled={savingTemplate || !templateName.trim() || !templateBody.trim()}
                     startIcon={savingTemplate ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                   >
-                    {t('comm.save_tmpl', 'حفظ قالب الرسالة')}
+                    {t('comm.save_tmpl', 'حفظ القالب')}
                   </Btn>
                 </div>
               </div>
             )}
           </div>
 
-          <div className={`lg:col-span-5 xl:col-span-4 lg:sticky lg:top-4 flex justify-center ${showMobilePreview ? 'block' : 'hidden lg:flex'}`}>
+          {/* معاينة سطح المكتب */}
+          <div className="hidden lg:flex lg:col-span-5 xl:col-span-4 lg:sticky lg:top-4 justify-center">
             <LivePreview
               isRtl={isRtl}
               title={broadcastTitle}
@@ -686,19 +698,45 @@ export default function CommunicationHub({ academyId, academyName }) {
         </div>
       )}
 
+      {/* نافذة معاينة الموبايل */}
+      {activeTab !== 'logs' && showMobilePreview && (
+        <div className="fixed inset-0 z-50 lg:hidden flex flex-col justify-end bg-black/60 backdrop-blur-xs">
+          <div className="rounded-t-2xl border-t border-semantic-borderCard bg-semantic-surfaceCard p-4 space-y-3 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-semantic-textPrimary">{t('comm.preview', 'معاينة الرسالة')}</span>
+              <button
+                type="button"
+                onClick={() => setShowMobilePreview(false)}
+                className="p-1.5 rounded-lg border border-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary cursor-pointer"
+                aria-label={t('common.close', 'إغلاق')}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="flex justify-center">
+              <LivePreview
+                isRtl={isRtl}
+                title={broadcastTitle}
+                templateTitle={templateTitle}
+                currentAcademyDisplayName={currentAcademyDisplayName}
+                previewText={previewText}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {activeTab === 'logs' && (
-        <div className={`${UI.card} p-4 sm:p-5`}>
-          <div className="flex items-center justify-between gap-2 mb-4">
+        <div className={`${UI.card} p-3.5 sm:p-5`}>
+          <div className="flex items-center justify-between gap-2 mb-3.5">
             <h2 className={sectionTitleClass}>
-              <span className="p-1.5 rounded-lg bg-semantic-actionPrimary/10 text-semantic-actionPrimary flex items-center justify-center">
-                <History size={15} />
-              </span>
-              <span>{t('comm.logs_title', 'سجل المراسلات والإشعارات')}</span>
+              <History size={14} />
+              <span>{t('comm.logs_title', 'سجل الإرسال')}</span>
             </h2>
             <button
               type="button"
               onClick={fetchLogs}
-              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary hover:border-semantic-borderHover"
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer border border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary"
             >
               <RefreshCw size={12} className={loadingLogs ? 'animate-spin' : ''} />
               <span>{t('comm.refresh', 'تحديث')}</span>
@@ -706,14 +744,14 @@ export default function CommunicationHub({ academyId, academyName }) {
           </div>
 
           {loadingLogs ? (
-            <div className="py-12 text-center">
+            <div className="py-10 text-center">
               <Loader2 size={20} className="animate-spin mx-auto mb-2 text-semantic-actionPrimary" />
-              <span className="text-xs text-semantic-textSecondary">{t('comm.fetching_logs', 'جاري تحميل السجلات...')}</span>
+              <span className="text-xs text-semantic-textSecondary">{t('comm.fetching_logs', 'جاري التحميل...')}</span>
             </div>
           ) : logs.length === 0 ? (
-            <div className="text-center py-10 rounded-xl border border-dashed border-semantic-borderInput bg-semantic-surfaceInput/40">
-              <History className="w-10 h-10 mx-auto mb-2 text-semantic-textSecondary opacity-60" />
-              <p className="text-xs font-medium text-semantic-textSecondary">{t('comm.no_logs', 'لا توجد سجلات إرسال في الوقت الحالي')}</p>
+            <div className="text-center py-8 rounded-xl border border-dashed border-semantic-borderInput bg-semantic-surfaceInput/40">
+              <History className="w-9 h-9 mx-auto mb-2 text-semantic-textSecondary opacity-60" />
+              <p className="text-xs text-semantic-textSecondary">{t('comm.no_logs', 'لا توجد سجلات إرسال')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-semantic-borderCard">
@@ -723,8 +761,8 @@ export default function CommunicationHub({ academyId, academyName }) {
                     <th className="p-2.5 text-start font-bold whitespace-nowrap">{t('comm.col_channel', 'القناة')}</th>
                     <th className="p-2.5 text-start font-bold whitespace-nowrap">{t('comm.col_type', 'النوع')}</th>
                     <th className="p-2.5 text-start font-bold whitespace-nowrap">{t('comm.col_status', 'الحالة')}</th>
-                    <th className="p-2.5 text-start font-bold whitespace-nowrap">{t('comm.col_text', 'نص الرسالة')}</th>
-                    <th className="p-2.5 text-start font-bold whitespace-nowrap">{t('comm.col_date', 'تاريخ الإرسال')}</th>
+                    <th className="p-2.5 text-start font-bold whitespace-nowrap">{t('comm.col_text', 'النص')}</th>
+                    <th className="p-2.5 text-start font-bold whitespace-nowrap">{t('comm.col_date', 'التاريخ')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -741,7 +779,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                         </td>
                         <td className="p-2.5">
                           <span
-                            className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold border whitespace-nowrap ${
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${
                               log.status === 'delivered' || log.status === 'sent'
                                 ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/20'
                                 : 'bg-semantic-danger/10 text-semantic-danger border-semantic-danger/30'
@@ -751,7 +789,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                           </span>
                         </td>
                         <td className="p-2.5 max-w-xs truncate text-semantic-textSecondary">{log.sent_text}</td>
-                        <td className="p-2.5 text-[10px] text-semantic-textSecondary">
+                        <td className="p-2.5 text-[10px] text-semantic-textSecondary whitespace-nowrap">
                           {formatLogDateTime(log.created_at, currentLang)}
                         </td>
                       </tr>
