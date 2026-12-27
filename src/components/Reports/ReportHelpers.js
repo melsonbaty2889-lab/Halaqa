@@ -1,31 +1,33 @@
 import i18n from '@/locales/i18n.js';
+import { normalizeNotificationLocale } from '@/constants/notificationConstants';
+import { resolveLocalizedText } from '@/utils/formatters';
 
 /**
- * تنظيف رقم الهاتف وإرجاع الصياغة الدولية فقط
+ * تنظيف رقم الهاتف وإرجاع الصياغة الدولية فقط دون انحياز لدولة افتراضية
  * @param {string} phone - رقم الهاتف المدخل
- * @param {string} defaultCountryCode - رمز الدولة الافتراضي (مثل '20' لمصر)
+ * @param {string} defaultCountryCode - رمز الدولة عند غياب البادئة الدولية (اختياري)
  */
-export const cleanPhoneNumber = (phone = '', defaultCountryCode = '20') => {
+export const cleanPhoneNumber = (phone = '', defaultCountryCode = '') => {
   if (!phone) return '';
 
-  let cleaned = phone.toString().replace(/[^0-9+]/g, '');
+  let cleaned = String(phone).replace(/[^0-9+]/g, '');
   if (!cleaned) return '';
 
   if (cleaned.startsWith('+')) {
     cleaned = cleaned.substring(1);
   } else if (cleaned.startsWith('00')) {
     cleaned = cleaned.substring(2);
-  } else if (cleaned.startsWith('0')) {
-    cleaned = defaultCountryCode + cleaned.substring(1);
+  } else if (cleaned.startsWith('0') && defaultCountryCode) {
+    cleaned = String(defaultCountryCode).replace(/\D/g, '') + cleaned.substring(1);
   }
 
-  return cleaned;
+  return cleaned.replace(/\D/g, '');
 };
 
 /**
  * توليد رابط واتساب عالمي يدعم كافة الدول
  */
-export const generateWhatsAppLink = (phone = '', message = '', defaultCountryCode = '20') => {
+export const generateWhatsAppLink = (phone = '', message = '', defaultCountryCode = '') => {
   const cleanPhone = cleanPhoneNumber(phone, defaultCountryCode);
   if (!cleanPhone) return '#';
 
@@ -41,16 +43,20 @@ export const getParsedMessage = ({
   template,
   formattedDate,
   locale = i18n.language || 'ar',
-  safeString = (val) => (val !== undefined && val !== null ? String(val) : '')
+  safeString,
 }) => {
-  const studentName = safeString(student?.name || student?.student_name || record?.student_name);
+  const resolvedLocale = normalizeNotificationLocale(locale, 'ar');
+  const toText = (val) =>
+    typeof safeString === 'function' ? safeString(val) : resolveLocalizedText(val, resolvedLocale, '');
+
+  const studentName = toText(student?.name || student?.student_name || record?.student_name);
   const statusVal = record?.attendance_status || record?.status;
 
   const formatDateValue = (value) => {
     try {
-      return new Intl.DateTimeFormat(locale, {
+      return new Intl.DateTimeFormat(resolvedLocale, {
         dateStyle: 'medium',
-        numberingSystem: 'latn'
+        numberingSystem: 'latn',
       }).format(value);
     } catch {
       return String(value);
@@ -58,12 +64,8 @@ export const getParsedMessage = ({
   };
 
   const getDateDisplay = () => {
-    if (!formattedDate) {
-      return formatDateValue(new Date());
-    }
-    if (formattedDate instanceof Date) {
-      return formatDateValue(formattedDate);
-    }
+    if (!formattedDate) return formatDateValue(new Date());
+    if (formattedDate instanceof Date) return formatDateValue(formattedDate);
     return formattedDate;
   };
 
@@ -74,7 +76,7 @@ export const getParsedMessage = ({
       present: i18n.t('reports.status.present', 'حاضر ✅'),
       absent: i18n.t('reports.status.absent', 'غائب ❌'),
       late: i18n.t('reports.status.late', 'متأخر ⏳'),
-      excused: i18n.t('reports.status.excused', 'غائب بعذر 📝')
+      excused: i18n.t('reports.status.excused', 'غائب بعذر 📝'),
     };
 
     return statusMap[statusVal] || i18n.t('reports.status.present', 'حاضر ✅');
@@ -87,7 +89,7 @@ export const getParsedMessage = ({
     }
 
     const grade = Number(rawGrade);
-    if (Number.isNaN(grade)) return safeString(rawGrade);
+    if (Number.isNaN(grade)) return toText(rawGrade);
 
     if (grade >= 9) return i18n.t('reports.grades.excellent', 'ممتاز ⭐⭐⭐');
     if (grade >= 7.5) return i18n.t('reports.grades.very_good', 'جيد جداً ⭐⭐');
@@ -102,22 +104,22 @@ export const getParsedMessage = ({
     '{{date}}': getDateDisplay(),
     '{{status}}': getStatusText(),
     '{{memorization}}':
-      safeString(record?.new_memorization || record?.memorization) ||
+      toText(record?.new_memorization || record?.memorization) ||
       (statusVal === 'absent' ? '---' : i18n.t('reports.no_recitation', 'لم يتم التسميع')),
-    '{{review}}': safeString(record?.review) || '---',
+    '{{review}}': toText(record?.review) || '---',
     '{{rating}}': getGradeText(),
     '{{test_name}}':
-      safeString(record?.testName || record?.test_name) ||
+      toText(record?.testName || record?.test_name) ||
       i18n.t('reports.assessment_test', 'اختبار التقييم'),
-    '{{score}}': safeString(record?.score) || '---',
+    '{{score}}': toText(record?.score) || '---',
     '{{notes}}':
-      safeString(record?.session_notes || record?.notes) ||
-      i18n.t('reports.no_notes', 'لا يوجد ملاحظات إضافية.')
+      toText(record?.session_notes || record?.notes) ||
+      i18n.t('reports.no_notes', 'لا يوجد ملاحظات إضافية.'),
   };
 
-  Object.keys(replaceMap).forEach((tag) => {
+  Object.entries(replaceMap).forEach(([tag, value]) => {
     const regex = new RegExp(tag.replace(/[{()}]/g, '\\$&'), 'g');
-    parsed = parsed.replace(regex, replaceMap[tag]);
+    parsed = parsed.replace(regex, value);
   });
 
   parsed = parsed.replace(/\{اسم_الطالب\}|\[اسم_الطالب\]|\[Student_Name\]/gi, replaceMap['{{student_name}}']);
