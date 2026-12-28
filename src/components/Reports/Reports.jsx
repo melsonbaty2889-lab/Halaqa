@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BookOpen, Users, UserCheck, UserX, RotateCcw, Loader2 } from 'lucide-react';
+import { BookOpen, Users, UserCheck, UserX, RotateCcw } from 'lucide-react';
 
 import { supabase } from '@/lib/supabase';
 import { Card, Btn, PageLayout } from '@/components/UI';
+import { CardSkeleton } from '@/components/UI/Skeleton';
+import EmptyState from '@/components/UI/EmptyState';
 import { resolveLocalizedText } from '@/utils/formatters';
 import {
   getNotificationDirection,
@@ -324,16 +326,27 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
           />
 
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-12 text-semantic-success">
-              <Loader2 className="w-7 h-7 animate-spin mb-2" />
-              <span className="text-xs text-semantic-textSecondary">
-                {t('reports.loading', 'جاري تحميل التقارير...')}
-              </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              <CardSkeleton />
+              <CardSkeleton />
+              <CardSkeleton />
             </div>
           ) : filteredStudents.length === 0 ? (
-            <Card className="text-center p-8 text-semantic-textSecondary text-xs bg-semantic-surfaceCard border-semantic-borderCard rounded-xl">
-              {t('reports.no_data', 'لا توجد نتائج مطابقة لليوم المحدد.')}
-            </Card>
+            <EmptyState
+              icon={BookOpen}
+              title={t('reports.no_data_title', 'لا توجد تقارير مطابقة')}
+              description={t('reports.no_data', 'لا توجد نتائج مطابقة لليوم المحدد.')}
+              actionText={hasActiveFilters ? t('reports.reset_filters', 'إعادة ضبط الفلاتر') : undefined}
+              onAction={
+                hasActiveFilters
+                  ? () => {
+                      setSearchTerm('');
+                      setActiveTab('all');
+                    }
+                  : undefined
+              }
+              isRtl={isRtl}
+            />
           ) : (
             <div className="flex flex-col gap-2.5">
               {filteredStudents.map((student) => (
