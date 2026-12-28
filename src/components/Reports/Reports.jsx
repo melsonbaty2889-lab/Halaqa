@@ -16,6 +16,13 @@ import ReportMetrics from '@/components/Reports/ReportMetrics';
 import StudentReportCard from '@/components/Reports/StudentReportCard';
 import { getParsedMessage, generateWhatsAppLink } from './ReportHelpers';
 
+const toLocalIsoDate = (value = new Date()) => {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
 export default function Reports({ students = [], academyId, onNavigateToTemplates }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
@@ -28,7 +35,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
     [normalizedLocale]
   );
 
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(() => toLocalIsoDate());
   const [reportsData, setReportsData] = useState({});
   const [templateId, setTemplateId] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -288,7 +295,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
             <div className="shrink-0">
               <CustomDatePicker
                 selectedDate={selectedDate}
-                onChange={(newDate) => setSelectedDate(newDate)}
+                onChange={(newDate) => setSelectedDate(toLocalIsoDate(newDate))}
                 variant="compact"
                 label={t('reports.report_date', 'تاريخ التقرير')}
               />
@@ -351,13 +358,13 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
                     student={student}
                     record={reportsData[student.id]}
                     isSent={!!sentLogs[student.id]}
+                    isCopied={copiedIds.has(student.id)}
                     parentPhone={
                       localPhoneMap[student.id] || safeString(student?.parent_phone || student?.phone)
                     }
                     isEditingPhone={editingPhoneStudentId === student.id}
                     tempPhoneValue={tempPhoneValue}
                     savingPhone={savingPhone}
-                    isCopied={copiedIds.has(student.id)}
                     safeString={safeString}
                     onCopy={handleCopyToClipboard}
                     onSendWhatsApp={handleSendWhatsApp}
