@@ -2,11 +2,6 @@ import i18n from '@/locales/i18n.js';
 import { normalizeNotificationLocale } from '@/constants/notificationConstants';
 import { resolveLocalizedText } from '@/utils/formatters';
 
-/**
- * تنظيف رقم الهاتف وإرجاع الصياغة الدولية فقط دون انحياز لدولة افتراضية
- * @param {string} phone - رقم الهاتف المدخل
- * @param {string} defaultCountryCode - رمز الدولة عند غياب البادئة الدولية (اختياري)
- */
 export const cleanPhoneNumber = (phone = '', defaultCountryCode = '') => {
   if (!phone) return '';
 
@@ -24,19 +19,71 @@ export const cleanPhoneNumber = (phone = '', defaultCountryCode = '') => {
   return cleaned.replace(/\D/g, '');
 };
 
-/**
- * توليد رابط واتساب عالمي يدعم كافة الدول
- */
-export const generateWhatsAppLink = (phone = '', message = '', defaultCountryCode = '') => {
+export const generateWhatsAppLink = (
+  phone = '',
+  message = '',
+  defaultCountryCode = ''
+) => {
   const cleanPhone = cleanPhoneNumber(phone, defaultCountryCode);
   if (!cleanPhone) return '#';
 
   return `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(message)}`;
 };
 
-/**
- * تحويل متغيرات القالب إلى نص التقرير النهائي (مع دعم التدويل والشمولية)
- */
+export const resolveRecipientContact = ({
+  student,
+  record,
+  parentPhoneMap = {},
+  localPhoneMap = {},
+  adultAgeThreshold = 18,
+  safeString,
+}) => {
+  const toText = (val) =>
+    typeof safeString === 'function' ? safeString(val) : String(val || '').trim();
+
+  const studentId = student?.id || record?.student_id;
+  const parentPhone =
+    toText(localPhoneMap?.[studentId]) ||
+    toText(parentPhoneMap?.[studentId]) ||
+    toText(student?.parent_phone || record?.parent_phone);
+
+  const studentPhone = toText(
+    student?.phone || student?.profile_phone || record?.student_phone
+  );
+
+  let age = null;
+  if (student?.birth_date) {
+    const birth = new Date(student.birth_date);
+    if (!Number.isNaN(birth.getTime())) {
+      const diff = Date.now() - birth.getTime();
+      age = Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25));
+    }
+  }
+
+  const isAdult =
+    typeof student?.is_adult === 'boolean'
+      ? student.is_adult
+      : age !== null && age >= adultAgeThreshold;
+
+  if (parentPhone && !isAdult) {
+    return { phone: parentPhone, recipientType: 'parent', targetTable: 'parents' };
+  }
+
+  if (studentPhone && (isAdult || !parentPhone)) {
+    return { phone: studentPhone, recipientType: 'student', targetTable: 'profiles' };
+  }
+
+  if (parentPhone) {
+    return { phone: parentPhone, recipientType: 'parent', targetTable: 'parents' };
+  }
+
+  return {
+    phone: '',
+    recipientType: isAdult ? 'student' : 'parent',
+    targetTable: isAdult ? 'profiles' : 'parents',
+  };
+};
+
 export const getParsedMessage = ({
   student,
   record,
@@ -44,12 +91,17 @@ export const getParsedMessage = ({
   formattedDate,
   locale = i18n.language || 'ar',
   safeString,
+  recipientType = 'parent',
 }) => {
   const resolvedLocale = normalizeNotificationLocale(locale, 'ar');
   const toText = (val) =>
-    typeof safeString === 'function' ? safeString(val) : resolveLocalizedText(val, resolvedLocale, '');
+    typeof safeString === 'function'
+      ? safeString(val)
+      : resolveLocalizedText(val, resolvedLocale, '');
 
-  const studentName = toText(student?.name || student?.student_name || record?.student_name);
+  const studentName = toText(
+    student?.name || student?.student_name || record?.student_name
+  );
   const statusVal = record?.attendance_status || record?.status;
 
   const formatDateValue = (value) => {
@@ -77,9 +129,10 @@ export const getParsedMessage = ({
       absent: i18n.t('reports.status.absent', 'غائب ❌'),
       late: i18n.t('reports.status.late', 'متأخر ⏳'),
       excused: i18n.t('reports.status.excused', 'غائب بعذر 📝'),
+      holiday: i18n.t('reports.status.holiday', 'إجازة / تعطيل 🌿'),
     };
 
-    return statusMap[statusVal] || i18n.t('reports.status.present', 'حاضر ✅');
+    return statusMap[statusVal] || toText(statusVal) || i18n.t('reports.status.present', 'حاضر ✅');
   };
 
   const getGradeText = () => {
@@ -97,15 +150,23 @@ export const getParsedMessage = ({
     return i18n.t('reports.grades.needs_improvement', 'يحتاج تحسين ⚠️');
   };
 
+  const recipientLabel =
+    recipientType === 'student'
+      ? i18n.t('reports.recipient.student', 'الطالب')
+      : i18n.t('reports.recipient.parent', 'ولي الأمر');
+
   let parsed = template || '';
 
   const replaceMap = {
-    '{{student_name}}': studentName || i18n.t('reports.placeholders.student_name', 'اسم الطالب'),
+    '{{student_name}}':
+      studentName || i18n.t('reports.placeholders.student_name', 'اسم الطالب'),
     '{{date}}': getDateDisplay(),
     '{{status}}': getStatusText(),
     '{{memorization}}':
       toText(record?.new_memorization || record?.memorization) ||
-      (statusVal === 'absent' ? '---' : i18n.t('reports.no_recitation', 'لم يتم التسميع')),
+      (statusVal === 'absent'
+        ? '---'
+        : i18n.t('reports.no_recitation', 'لم يتم التسميع')),
     '{{review}}': toText(record?.review) || '---',
     '{{rating}}': getGradeText(),
     '{{test_name}}':
@@ -115,6 +176,15 @@ export const getParsedMessage = ({
     '{{notes}}':
       toText(record?.session_notes || record?.notes) ||
       i18n.t('reports.no_notes', 'لا يوجد ملاحظات إضافية.'),
+    '{{halaqa_name}}':
+      toText(record?.halaqa_name || student?.halaqa_name) || '---',
+    '{{teacher_name}}':
+      toText(record?.teacher_name || student?.teacher_name) || '---',
+    '{{surah_or_text}}':
+      toText(record?.surah_name || record?.curriculum_item) || '---',
+    '{{verses_or_pages}}':
+      toText(record?.verses_range || record?.pages_range) || '---',
+    '{{recipient_type}}': recipientLabel,
   };
 
   Object.entries(replaceMap).forEach(([tag, value]) => {
@@ -122,15 +192,42 @@ export const getParsedMessage = ({
     parsed = parsed.replace(regex, value);
   });
 
-  parsed = parsed.replace(/\{اسم_الطالب\}|\[اسم_الطالب\]|\[Student_Name\]/gi, replaceMap['{{student_name}}']);
-  parsed = parsed.replace(/\{التاريخ\}|\[التاريخ\]|\[Date\]/gi, replaceMap['{{date}}']);
-  parsed = parsed.replace(/\{حالة_الحضور\}|\{الحالة\}|\[الحالة\]|\[Status\]/gi, replaceMap['{{status}}']);
-  parsed = parsed.replace(/\{الحفظ\}|\[الحفظ\]|\[Memorization\]/gi, replaceMap['{{memorization}}']);
-  parsed = parsed.replace(/\{المراجعة\}|\[المراجعة\]|\[Revision\]/gi, replaceMap['{{review}}']);
-  parsed = parsed.replace(/\{التقييم\}|\[التقييم\]|\[Grade\]|\[Rating\]/gi, replaceMap['{{rating}}']);
-  parsed = parsed.replace(/\{اسم_الاختبار\}|\[اسم_الاختبار\]/gi, replaceMap['{{test_name}}']);
-  parsed = parsed.replace(/\{الدرجة\}|\[الدرجة\]/gi, replaceMap['{{score}}']);
-  parsed = parsed.replace(/\{الملاحظات\}|\[الملاحظات\]|\[Notes\]/gi, replaceMap['{{notes}}']);
+  parsed = parsed.replace(
+    /\{اسم_الطالب\}|\[اسم_الطالب\]|\[Student_Name\]/gi,
+    replaceMap['{{student_name}}']
+  );
+  parsed = parsed.replace(
+    /\{التاريخ\}|\[التاريخ\]|\[Date\]/gi,
+    replaceMap['{{date}}']
+  );
+  parsed = parsed.replace(
+    /\{حالة_الحضور\}|\{الحالة\}|\[الحالة\]|\[Status\]/gi,
+    replaceMap['{{status}}']
+  );
+  parsed = parsed.replace(
+    /\{الحفظ\}|\[الحفظ\]|\[Memorization\]/gi,
+    replaceMap['{{memorization}}']
+  );
+  parsed = parsed.replace(
+    /\{المراجعة\}|\[المراجعة\]|\[Revision\]/gi,
+    replaceMap['{{review}}']
+  );
+  parsed = parsed.replace(
+    /\{التقييم\}|\[التقييم\]|\[Grade\]|\[Rating\]/gi,
+    replaceMap['{{rating}}']
+  );
+  parsed = parsed.replace(
+    /\{اسم_الاختبار\}|\[اسم_الاختبار\]/gi,
+    replaceMap['{{test_name}}']
+  );
+  parsed = parsed.replace(
+    /\{الدرجة\}|\[الدرجة\]/gi,
+    replaceMap['{{score}}']
+  );
+  parsed = parsed.replace(
+    /\{الملاحظات\}|\[الملاحظات\]|\[Notes\]/gi,
+    replaceMap['{{notes}}']
+  );
 
   return parsed;
 };
