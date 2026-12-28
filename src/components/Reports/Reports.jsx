@@ -14,7 +14,11 @@ import CustomDatePicker from '@/components/UI/CustomDatePicker';
 import TemplateSettings from '@/components/Reports/TemplateSettings';
 import ReportMetrics from '@/components/Reports/ReportMetrics';
 import StudentReportCard from '@/components/Reports/StudentReportCard';
-import { getParsedMessage, generateWhatsAppLink } from './ReportHelpers';
+import {
+  getParsedMessage,
+  generateWhatsAppLink,
+  resolveRecipientContact,
+} from './ReportHelpers';
 
 const toLocalIsoDate = (value = new Date()) => {
   const d = value instanceof Date ? value : new Date(value);
@@ -49,6 +53,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
   const [tempPhoneValue, setTempPhoneValue] = useState('');
   const [savingPhone, setSavingPhone] = useState(false);
   const [localPhoneMap, setLocalPhoneMap] = useState({});
+  const [parentPhoneMap, setParentPhoneMap] = useState({});
   const [parentIdMap, setParentIdMap] = useState({});
 
   const [messageTemplate, setMessageTemplate] = useState('');
@@ -73,6 +78,18 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
   }, [selectedDate, normalizedLocale]);
 
   const safeStudents = useMemo(() => (Array.isArray(students) ? students : []), [students]);
+
+  const getRecipient = useCallback(
+    (student, rec) =>
+      resolveRecipientContact({
+        student,
+        record: rec,
+        parentPhoneMap,
+        localPhoneMap,
+        safeString,
+      }),
+    [parentPhoneMap, localPhoneMap, safeString]
+  );
 
   const resolveParentIdForStudent = useCallback(
     async (studentId) => {
@@ -152,6 +169,54 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
       if (Object.keys(initialParentIds).length > 0) {
         setParentIdMap((prev) => ({ ...initialParentIds, ...prev }));
       }
+
+      const studentIds = safeStudents.map((s) => s?.id).filter(Boolean);
+      if (studentIds.length > 0) {
+        const phoneLookup = {};
+
+        const { data: guardiansData } = await supabase
+          .from('student_guardians')
+          .select('student_id, parent_id, is_primary, created_at, parents(id, phone)')
+          .in('student_id', studentIds)
+          .order('is_primary', { ascending: false, nullsFirst: false })
+          .order('created_at', { ascending: true });
+
+        (guardiansData || []).forEach((row) => {
+          if (row?.student_id && !phoneLookup[row.student_id]) {
+            const pPhone = row?.parents?.phone;
+            if (pPhone) phoneLookup[row.student_id] = String(pPhone).trim();
+          }
+        });
+
+        const directParentIds = [
+          ...new Set(safeStudents.map((s) => s?.parent_id).filter(Boolean)),
+        ];
+        if (directParentIds.length > 0) {
+          const { data: parentsData } = await supabase
+            .from('parents')
+            .select('id, phone')
+            .eq('academy_id', academyId)
+            .in('id', directParentIds);
+
+          const directPhoneById = {};
+          (parentsData || []).forEach((p) => {
+            if (p?.id && p?.phone) directPhoneById[p.id] = String(p.phone).trim();
+          });
+
+          safeStudents.forEach((s) => {
+            if (
+              s?.id &&
+              s?.parent_id &&
+              !phoneLookup[s.id] &&
+              directPhoneById[s.parent_id]
+            ) {
+              phoneLookup[s.id] = directPhoneById[s.parent_id];
+            }
+          });
+        }
+
+        setParentPhoneMap(phoneLookup);
+      }
     } catch (err) {
       console.error('Error fetching reports data:', err);
       setReportsData({});
@@ -188,6 +253,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
 
   const handleSendWhatsApp = useCallback(
     (student, record) => {
+      const recipient = getRecipient(student, record);
       const text = getParsedMessage({
         student,
         record,
@@ -195,21 +261,27 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
         formattedDate: formattedDateString,
         locale: normalizedLocale,
         safeString,
+        recipientType: recipient.recipientType,
       });
-      const phone =
-        localPhoneMap[student.id] ||
-        safeString(student?.parent_phone || student?.phone || record?.parent_phone);
-      const link = generateWhatsAppLink(phone, text);
+      const link = generateWhatsAppLink(recipient.phone, text);
       if (link === '#') return;
       markAsSentInDB(student.id, text);
       const opened = window.open(link, '_blank', 'noopener,noreferrer');
       if (opened) opened.opener = null;
     },
-    [messageTemplate, formattedDateString, normalizedLocale, safeString, localPhoneMap, markAsSentInDB]
+    [
+      getRecipient,
+      messageTemplate,
+      formattedDateString,
+      normalizedLocale,
+      safeString,
+      markAsSentInDB,
+    ]
   );
 
   const handleCopyToClipboard = useCallback(
     (student, record) => {
+      const recipient = getRecipient(student, record);
       const text = getParsedMessage({
         student,
         record,
@@ -217,12 +289,13 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
         formattedDate: formattedDateString,
         locale: normalizedLocale,
         safeString,
+        recipientType: recipient.recipientType,
       });
       navigator.clipboard?.writeText(text);
       setCopiedIds((prev) => new Set(prev).add(student.id));
       showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'));
     },
-    [messageTemplate, formattedDateString, normalizedLocale, safeString, showToast, t]
+    [getRecipient, messageTemplate, formattedDateString, normalizedLocale, safeString, showToast, t]
   );
 
   const filteredStudents = useMemo(() => {
@@ -238,28 +311,23 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
       else if (activeTab === 'unsent') matchesTab = !sentLogs[student.id];
 
       const studentName = safeString(student?.name || student?.student_name).toLowerCase();
-      const parentPhone = (
-        localPhoneMap[student.id] ||
-        safeString(student?.parent_phone || student?.phone || rec?.parent_phone)
-      ).toLowerCase();
+      const recipientPhone = getRecipient(student, rec).phone.toLowerCase();
 
       return (
         matchesTab &&
-        (!cleanSearch || studentName.includes(cleanSearch) || parentPhone.includes(cleanSearch))
+        (!cleanSearch || studentName.includes(cleanSearch) || recipientPhone.includes(cleanSearch))
       );
     });
-  }, [safeStudents, reportsData, activeTab, searchTerm, sentLogs, safeString, localPhoneMap]);
+  }, [safeStudents, reportsData, activeTab, searchTerm, sentLogs, safeString, getRecipient]);
 
   const unsentStudents = useMemo(() => {
     return safeStudents.filter((student) => {
       if (!student) return false;
       const rec = reportsData[student.id];
-      const phone =
-        localPhoneMap[student.id] ||
-        safeString(student?.parent_phone || student?.phone || rec?.parent_phone);
+      const phone = getRecipient(student, rec).phone;
       return !sentLogs[student.id] && phone;
     });
-  }, [safeStudents, reportsData, sentLogs, localPhoneMap, safeString]);
+  }, [safeStudents, reportsData, sentLogs, getRecipient]);
 
   const handleBulkSendNext = useCallback(() => {
     if (unsentStudents.length === 0) return;
@@ -396,94 +464,93 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
             />
           ) : (
             <div className="flex flex-col gap-2.5">
-              {filteredStudents.map((student) => (
-                <div id={`student-card-${student.id}`} key={student.id}>
-                  <StudentReportCard
-                    student={student}
-                    record={reportsData[student.id]}
-                    isSent={!!sentLogs[student.id]}
-                    isCopied={copiedIds.has(student.id)}
-                    parentPhone={
-                      localPhoneMap[student.id] ||
-                      safeString(
-                        student?.parent_phone ||
-                          student?.phone ||
-                          reportsData[student.id]?.parent_phone
-                      )
-                    }
-                    isEditingPhone={editingPhoneStudentId === student.id}
-                    tempPhoneValue={tempPhoneValue}
-                    savingPhone={savingPhone}
-                    safeString={safeString}
-                    onCopy={handleCopyToClipboard}
-                    onSendWhatsApp={handleSendWhatsApp}
-                    onResetSent={(id) =>
-                      setSentLogs((p) => {
-                        const c = { ...p };
-                        delete c[id];
-                        return c;
-                      })
-                    }
-                    onStartEditPhone={(id, p) => {
-                      setEditingPhoneStudentId(id);
-                      setTempPhoneValue(p || '');
-                    }}
-                    onSavePhone={async (id) => {
-                      const cleanPhone = tempPhoneValue.trim();
-                      setSavingPhone(true);
-                      try {
-                        let parentId = await resolveParentIdForStudent(id);
+              {filteredStudents.map((student) => {
+                const rec = reportsData[student.id];
+                const recipient = getRecipient(student, rec);
 
-                        if (parentId) {
-                          const { error: updateErr } = await supabase
-                            .from('parents')
-                            .update({ phone: cleanPhone })
-                            .eq('id', parentId)
-                            .eq('academy_id', academyId);
-                          if (updateErr) throw updateErr;
-                        } else {
-                          const { data: insertedParent, error: insertErr } = await supabase
-                            .from('parents')
-                            .insert([
-                              {
-                                academy_id: academyId,
-                                phone: cleanPhone,
-                                name: { ar: 'ولي أمر', en: 'Parent' },
-                                is_active: true,
-                              },
-                            ])
-                            .select('id')
-                            .single();
-                          if (insertErr) throw insertErr;
-
-                          parentId = insertedParent.id;
-                          setParentIdMap((prev) => ({ ...prev, [id]: parentId }));
-
-                          const { error: linkErr } = await supabase
-                            .from('students')
-                            .update({ parent_id: parentId })
-                            .eq('id', id)
-                            .eq('academy_id', academyId);
-                          if (linkErr) {
-                            console.warn('Could not link students.parent_id (check RLS):', linkErr);
-                          }
-                        }
-
-                        setLocalPhoneMap((p) => ({ ...p, [id]: cleanPhone }));
-                        setEditingPhoneStudentId(null);
-                        showToast(t('reports.phone_updated', 'تم تحديث رقم الهاتف بنجاح'));
-                      } catch (err) {
-                        console.error('Failed to update phone number:', err);
-                        showToast(t('reports.phone_update_failed', 'تعذر تحديث رقم الهاتف'));
-                      } finally {
-                        setSavingPhone(false);
+                return (
+                  <div id={`student-card-${student.id}`} key={student.id}>
+                    <StudentReportCard
+                      student={student}
+                      record={rec}
+                      isSent={!!sentLogs[student.id]}
+                      isCopied={copiedIds.has(student.id)}
+                      parentPhone={recipient.phone}
+                      isEditingPhone={editingPhoneStudentId === student.id}
+                      tempPhoneValue={tempPhoneValue}
+                      savingPhone={savingPhone}
+                      safeString={safeString}
+                      onCopy={handleCopyToClipboard}
+                      onSendWhatsApp={handleSendWhatsApp}
+                      onResetSent={(id) =>
+                        setSentLogs((p) => {
+                          const c = { ...p };
+                          delete c[id];
+                          return c;
+                        })
                       }
-                    }}
-                    onCancelEditPhone={() => setEditingPhoneStudentId(null)}
-                    setTempPhoneValue={setTempPhoneValue}
-                  />
-                </div>
-              ))}
+                      onStartEditPhone={(id, p) => {
+                        setEditingPhoneStudentId(id);
+                        setTempPhoneValue(p || '');
+                      }}
+                      onSavePhone={async (id) => {
+                        const cleanPhone = tempPhoneValue.trim();
+                        setSavingPhone(true);
+                        try {
+                          let parentId = await resolveParentIdForStudent(id);
+
+                          if (parentId) {
+                            const { error: updateErr } = await supabase
+                              .from('parents')
+                              .update({ phone: cleanPhone })
+                              .eq('id', parentId)
+                              .eq('academy_id', academyId);
+                            if (updateErr) throw updateErr;
+                          } else {
+                            const { data: insertedParent, error: insertErr } = await supabase
+                              .from('parents')
+                              .insert([
+                                {
+                                  academy_id: academyId,
+                                  phone: cleanPhone,
+                                  name: { ar: 'ولي أمر', en: 'Parent' },
+                                  is_active: true,
+                                },
+                              ])
+                              .select('id')
+                              .single();
+                            if (insertErr) throw insertErr;
+
+                            parentId = insertedParent.id;
+                            setParentIdMap((prev) => ({ ...prev, [id]: parentId }));
+
+                            const { error: linkErr } = await supabase
+                              .from('students')
+                              .update({ parent_id: parentId })
+                              .eq('id', id)
+                              .eq('academy_id', academyId);
+                            if (linkErr) {
+                              console.warn('Could not link students.parent_id (check RLS):', linkErr);
+                            }
+                          }
+
+                          setLocalPhoneMap((p) => ({ ...p, [id]: cleanPhone }));
+                          setParentPhoneMap((p) => ({ ...p, [id]: cleanPhone }));
+                          setEditingPhoneStudentId(null);
+                          showToast(t('reports.phone_updated', 'تم تحديث رقم الهاتف بنجاح'));
+                        } catch (err) {
+                          console.error('Failed to update phone number:', err);
+                          showToast(t('reports.phone_update_failed', 'تعذر تحديث رقم الهاتف'));
+                        } finally {
+                          setSavingPhone(false);
+                        }
+                      }}
+                      onCancelEditPhone={() => setEditingPhoneStudentId(null)}
+                      setTempPhoneValue={setTempPhoneValue}
+                    />
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
