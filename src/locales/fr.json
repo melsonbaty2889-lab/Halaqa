@@ -1505,12 +1505,17 @@
     "placeholders": {
       "student_name": ""
     },
+    "recipient": {
+      "parent": "ولي الأمر",
+      "student": "الطالب"
+    },
     "report_date": "تاريخ التقرير",
     "reset_filters": "إعادة ضبط الفلاتر",
     "search_placeholder": "",
     "status": {
       "absent": "",
       "excused": "",
+      "holiday": "إجازة / تعطيل 🌿",
       "late": "",
       "present": ""
     },

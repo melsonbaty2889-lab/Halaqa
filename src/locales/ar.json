@@ -1403,12 +1403,17 @@
     "placeholders": {
       "student_name": "اسم الطالب"
     },
+    "recipient": {
+      "parent": "ولي الأمر",
+      "student": "الطالب"
+    },
     "report_date": "تاريخ التقرير",
     "reset_filters": "إعادة ضبط الفلاتر",
     "search_placeholder": "بحث باسم الطالب أو رقم ولي الأمر...",
     "status": {
       "absent": "غائب ❌",
       "excused": "غائب بعذر 📝",
+      "holiday": "إجازة / تعطيل 🌿",
       "late": "متأخر ⏳",
       "present": "حاضر ✅"
     },
