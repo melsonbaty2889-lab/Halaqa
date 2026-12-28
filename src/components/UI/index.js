@@ -3,6 +3,7 @@ export { PrimaryButton, GoogleButton } from './AuthButtons';
 export { default as Badge } from './Badge';
 export { default as Btn } from './Btn';
 export { default as Card } from './Card';
+export { CardSkeleton } from './Skeleton';
 export { default as ConfirmModal } from './ConfirmModal';
 export { default as CountrySelect } from './CountrySelect';
 export { default as CustomDatePicker } from './CustomDatePicker';
