@@ -1361,6 +1361,7 @@
     "assessment_test": "اختبار التقييم",
     "card": {
       "add_phone": "أضف رقم الهاتف",
+      "copied": "تم النسخ",
       "copy": "نسخ التقرير",
       "grade": "تقييم",
       "memorization": "حفظ",
