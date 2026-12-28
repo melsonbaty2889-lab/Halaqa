@@ -1490,6 +1490,7 @@
       "unsent": ""
     },
     "no_data": "",
+    "no_data_title": "لا توجد تقارير مطابقة",
     "no_notes": "",
     "no_recitation": "",
     "no_template": "لم يتم تحديد قالب بعد.",
@@ -1499,6 +1500,7 @@
       "student_name": ""
     },
     "report_date": "تاريخ التقرير",
+    "reset_filters": "إعادة ضبط الفلاتر",
     "search_placeholder": "",
     "status": {
       "absent": "",
