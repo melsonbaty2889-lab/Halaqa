@@ -49,6 +49,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
   const [tempPhoneValue, setTempPhoneValue] = useState('');
   const [savingPhone, setSavingPhone] = useState(false);
   const [localPhoneMap, setLocalPhoneMap] = useState({});
+  const [parentIdMap, setParentIdMap] = useState({});
 
   const [messageTemplate, setMessageTemplate] = useState('');
 
@@ -70,6 +71,39 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
       return selectedDate;
     }
   }, [selectedDate, normalizedLocale]);
+
+  const safeStudents = useMemo(() => (Array.isArray(students) ? students : []), [students]);
+
+  const resolveParentIdForStudent = useCallback(
+    async (studentId) => {
+      if (parentIdMap[studentId]) return parentIdMap[studentId];
+
+      const fromProp = safeStudents.find((s) => s?.id === studentId)?.parent_id;
+      if (fromProp) {
+        setParentIdMap((prev) => ({ ...prev, [studentId]: fromProp }));
+        return fromProp;
+      }
+
+      const { data: guardianRow, error } = await supabase
+        .from('student_guardians')
+        .select('parent_id')
+        .eq('student_id', studentId)
+        .order('is_primary', { ascending: false, nullsFirst: false })
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (guardianRow?.parent_id) {
+        setParentIdMap((prev) => ({ ...prev, [studentId]: guardianRow.parent_id }));
+        return guardianRow.parent_id;
+      }
+
+      return null;
+    },
+    [parentIdMap, safeStudents]
+  );
 
   const fetchReportsAndTemplate = useCallback(async () => {
     if (!academyId) return;
@@ -110,6 +144,14 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
 
       setReportsData(mappedData);
       setSentLogs(logsMap);
+
+      const initialParentIds = {};
+      safeStudents.forEach((s) => {
+        if (s?.id && s?.parent_id) initialParentIds[s.id] = s.parent_id;
+      });
+      if (Object.keys(initialParentIds).length > 0) {
+        setParentIdMap((prev) => ({ ...initialParentIds, ...prev }));
+      }
     } catch (err) {
       console.error('Error fetching reports data:', err);
       setReportsData({});
@@ -117,7 +159,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
     } finally {
       setLoading(false);
     }
-  }, [academyId, selectedDate, normalizedLocale]);
+  }, [academyId, selectedDate, normalizedLocale, safeStudents]);
 
   useEffect(() => {
     fetchReportsAndTemplate();
@@ -183,8 +225,6 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
     [messageTemplate, formattedDateString, normalizedLocale, safeString, showToast, t]
   );
 
-  const safeStudents = useMemo(() => (Array.isArray(students) ? students : []), [students]);
-
   const filteredStudents = useMemo(() => {
     const cleanSearch = safeString(searchTerm).toLowerCase().trim();
     return safeStudents.filter((student) => {
@@ -199,7 +239,8 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
 
       const studentName = safeString(student?.name || student?.student_name).toLowerCase();
       const parentPhone = (
-        localPhoneMap[student.id] || safeString(student?.parent_phone || student?.phone)
+        localPhoneMap[student.id] ||
+        safeString(student?.parent_phone || student?.phone || rec?.parent_phone)
       ).toLowerCase();
 
       return (
@@ -212,10 +253,13 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
   const unsentStudents = useMemo(() => {
     return safeStudents.filter((student) => {
       if (!student) return false;
-      const phone = localPhoneMap[student.id] || safeString(student?.parent_phone || student?.phone);
+      const rec = reportsData[student.id];
+      const phone =
+        localPhoneMap[student.id] ||
+        safeString(student?.parent_phone || student?.phone || rec?.parent_phone);
       return !sentLogs[student.id] && phone;
     });
-  }, [safeStudents, sentLogs, localPhoneMap, safeString]);
+  }, [safeStudents, reportsData, sentLogs, localPhoneMap, safeString]);
 
   const handleBulkSendNext = useCallback(() => {
     if (unsentStudents.length === 0) return;
@@ -360,7 +404,12 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
                     isSent={!!sentLogs[student.id]}
                     isCopied={copiedIds.has(student.id)}
                     parentPhone={
-                      localPhoneMap[student.id] || safeString(student?.parent_phone || student?.phone)
+                      localPhoneMap[student.id] ||
+                      safeString(
+                        student?.parent_phone ||
+                          student?.phone ||
+                          reportsData[student.id]?.parent_phone
+                      )
                     }
                     isEditingPhone={editingPhoneStudentId === student.id}
                     tempPhoneValue={tempPhoneValue}
@@ -380,17 +429,52 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
                       setTempPhoneValue(p || '');
                     }}
                     onSavePhone={async (id) => {
+                      const cleanPhone = tempPhoneValue.trim();
                       setSavingPhone(true);
                       try {
-                        await supabase
-                          .from('students')
-                          .update({ parent_phone: tempPhoneValue.trim() })
-                          .eq('id', id);
-                        setLocalPhoneMap((p) => ({ ...p, [id]: tempPhoneValue.trim() }));
+                        let parentId = await resolveParentIdForStudent(id);
+
+                        if (parentId) {
+                          const { error: updateErr } = await supabase
+                            .from('parents')
+                            .update({ phone: cleanPhone })
+                            .eq('id', parentId)
+                            .eq('academy_id', academyId);
+                          if (updateErr) throw updateErr;
+                        } else {
+                          const { data: insertedParent, error: insertErr } = await supabase
+                            .from('parents')
+                            .insert([
+                              {
+                                academy_id: academyId,
+                                phone: cleanPhone,
+                                name: { ar: 'ولي أمر', en: 'Parent' },
+                                is_active: true,
+                              },
+                            ])
+                            .select('id')
+                            .single();
+                          if (insertErr) throw insertErr;
+
+                          parentId = insertedParent.id;
+                          setParentIdMap((prev) => ({ ...prev, [id]: parentId }));
+
+                          const { error: linkErr } = await supabase
+                            .from('students')
+                            .update({ parent_id: parentId })
+                            .eq('id', id)
+                            .eq('academy_id', academyId);
+                          if (linkErr) {
+                            console.warn('Could not link students.parent_id (check RLS):', linkErr);
+                          }
+                        }
+
+                        setLocalPhoneMap((p) => ({ ...p, [id]: cleanPhone }));
                         setEditingPhoneStudentId(null);
                         showToast(t('reports.phone_updated', 'تم تحديث رقم الهاتف بنجاح'));
                       } catch (err) {
                         console.error('Failed to update phone number:', err);
+                        showToast(t('reports.phone_update_failed', 'تعذر تحديث رقم الهاتف'));
                       } finally {
                         setSavingPhone(false);
                       }
