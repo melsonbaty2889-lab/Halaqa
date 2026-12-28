@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Send, CheckCircle2, Clock, AlertCircle, Users } from 'lucide-react';
-import { Card, Btn } from '@/components/UI/UI';
+import { Card, Btn } from '@/components/UI';
 
 export default function ReportMetrics({
   totalCount = 0,
