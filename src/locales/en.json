@@ -1498,6 +1498,7 @@
     "placeholders": {
       "student_name": ""
     },
+    "report_date": "تاريخ التقرير",
     "search_placeholder": "",
     "status": {
       "absent": "",

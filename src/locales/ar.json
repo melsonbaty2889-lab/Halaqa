@@ -1402,6 +1402,7 @@
     "placeholders": {
       "student_name": "اسم الطالب"
     },
+    "report_date": "تاريخ التقرير",
     "search_placeholder": "بحث باسم الطالب أو رقم ولي الأمر...",
     "status": {
       "absent": "غائب ❌",
