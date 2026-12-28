@@ -264,7 +264,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
         onSearchChange={setSearchTerm}
         searchPlaceholder={t('reports.search_placeholder', 'بحث باسم الطالب أو رقم ولي الأمر...')}
         filtersChildren={
-          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0 max-w-full">
               {filterTabs.map((tab) => {
                 const IconComponent = tab.icon;
@@ -274,7 +274,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
                     key={tab.id}
                     variant={isActive ? 'primary' : 'outline'}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`px-3 py-1.5 text-xs font-semibold whitespace-nowrap rounded-xl flex items-center gap-1.5 transition-all shrink-0 ${
+                    className={`px-3.5 py-2 text-xs font-semibold whitespace-nowrap rounded-xl flex items-center gap-1.5 transition-all shrink-0 ${
                       isActive
                         ? 'bg-semantic-success text-semantic-textPrimary border-semantic-successBorder'
                         : 'bg-semantic-surfaceCard text-semantic-textSecondary border-semantic-borderCard hover:text-semantic-textPrimary'
@@ -292,6 +292,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
                 selectedDate={selectedDate}
                 onChange={(newDate) => setSelectedDate(newDate)}
                 variant="compact"
+                label={t('reports.report_date', 'تاريخ التقرير')}
               />
             </div>
           </div>
