@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, RotateCcw, Copy, Check, Save, X, Edit, PhoneCall, Loader2, MessageSquare } from 'lucide-react';
-import { Card, Btn, Input } from '@/components/UI/UI';
+import { Card, Btn, Input } from '@/components/UI';
 import { UI } from '@/theme/styles';
 
 export default function StudentReportCard({
@@ -31,13 +31,13 @@ export default function StudentReportCard({
   return (
     <Card
       dir={isRtl ? 'rtl' : 'ltr'}
-      className={`p-3.5 rounded-xl flex flex-col gap-3 border transition-all duration-200 font-cairo ${
+      className={`p-3.5 rounded-xl flex flex-col gap-3 border transition-all duration-200 font-cairo min-w-0 ${
         isSent
           ? 'bg-semantic-surfaceCard border-semantic-success/30 opacity-90'
           : `${UI.card}`
       }`}
     >
-      <div className="flex justify-between items-start gap-2">
+      <div className="flex justify-between items-start gap-2 min-w-0">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="font-bold text-xs sm:text-sm text-semantic-textPrimary truncate">
@@ -111,25 +111,25 @@ export default function StudentReportCard({
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5 bg-semantic-surfaceInput border border-semantic-borderInput p-2.5 rounded-lg text-center text-xs">
-        <div className="overflow-hidden">
-          <span className="text-semantic-textSecondary block text-[10px] mb-0.5 font-medium">
+      <div className="grid grid-cols-3 gap-1.5 bg-semantic-surfaceInput border border-semantic-borderInput p-2.5 rounded-lg text-center text-xs tabular-nums">
+        <div className="min-w-0 overflow-hidden">
+          <span className="text-semantic-textSecondary block text-[10px] mb-0.5 font-medium truncate">
             {t('reports.card.memorization', 'حفظ')}
           </span>
           <span className="text-semantic-textPrimary font-semibold truncate block">
             {safeString(record?.new_memorization) || '---'}
           </span>
         </div>
-        <div className="overflow-hidden">
-          <span className="text-semantic-textSecondary block text-[10px] mb-0.5 font-medium">
+        <div className="min-w-0 overflow-hidden">
+          <span className="text-semantic-textSecondary block text-[10px] mb-0.5 font-medium truncate">
             {t('reports.card.review', 'مراجعة')}
           </span>
           <span className="text-semantic-textPrimary font-semibold truncate block">
             {safeString(record?.review) || '---'}
           </span>
         </div>
-        <div className="overflow-hidden">
-          <span className="text-semantic-textSecondary block text-[10px] mb-0.5 font-medium">
+        <div className="min-w-0 overflow-hidden">
+          <span className="text-semantic-textSecondary block text-[10px] mb-0.5 font-medium truncate">
             {t('reports.card.grade', 'تقييم')}
           </span>
           <span className="text-semantic-actionPrimary font-bold truncate block">
@@ -138,7 +138,7 @@ export default function StudentReportCard({
         </div>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex gap-2 min-w-0">
         <Btn
           variant="outline"
           onClick={() => onCopy(student, record)}
@@ -155,14 +155,14 @@ export default function StudentReportCard({
         {parentPhone ? (
           <Btn
             onClick={() => onSendWhatsApp(student, record)}
-            className={`flex-1 py-2 font-bold text-xs justify-center gap-1.5 rounded-xl transition-all ${
+            className={`flex-1 min-w-0 py-2 font-bold text-xs justify-center gap-1.5 rounded-xl transition-all ${
               isSent
                 ? 'bg-semantic-surfaceSecondary text-semantic-textSecondary border-semantic-borderInput hover:bg-semantic-borderInput'
                 : 'bg-semantic-success hover:opacity-90 text-semantic-textPrimary border-0 shadow-main'
             }`}
           >
-            <MessageSquare size={13} />
-            <span>
+            <MessageSquare size={13} className="shrink-0" />
+            <span className="truncate">
               {isSent
                 ? t('reports.card.resend', 'إعادة إرسال')
                 : t('reports.card.send_whatsapp', 'إرسال عبر الواتساب')}
@@ -172,10 +172,10 @@ export default function StudentReportCard({
           <Btn
             variant="outline"
             onClick={() => onStartEditPhone(student.id, '')}
-            className="flex-1 border-dashed border-semantic-actionPrimary/50 text-semantic-actionPrimary py-2 font-semibold text-xs justify-center gap-1 hover:bg-semantic-actionPrimary/10 rounded-xl"
+            className="flex-1 min-w-0 border-dashed border-semantic-actionPrimary/50 text-semantic-actionPrimary py-2 font-semibold text-xs justify-center gap-1 hover:bg-semantic-actionPrimary/10 rounded-xl"
           >
-            <PhoneCall size={12} />
-            <span>{t('reports.card.add_phone', 'أضف رقم الهاتف')}</span>
+            <PhoneCall size={12} className="shrink-0" />
+            <span className="truncate">{t('reports.card.add_phone', 'أضف رقم الهاتف')}</span>
           </Btn>
         )}
       </div>
