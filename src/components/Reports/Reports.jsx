@@ -3,9 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { BookOpen, Users, UserCheck, UserX, RotateCcw } from 'lucide-react';
 
 import { supabase } from '@/lib/supabase';
-import { Card, Btn, PageLayout } from '@/components/UI';
-import { CardSkeleton } from '@/components/UI/Skeleton';
-import EmptyState from '@/components/UI/EmptyState';
+import { Card, Btn, PageLayout, CardSkeleton, EmptyState } from '@/components/UI';
 import { resolveLocalizedText } from '@/utils/formatters';
 import {
   getNotificationDirection,
