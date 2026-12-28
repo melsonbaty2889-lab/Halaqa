@@ -8,11 +8,11 @@ export default function StudentReportCard({
   student,
   record,
   isSent,
+  isCopied = false,
   parentPhone,
   isEditingPhone,
   tempPhoneValue,
   savingPhone,
-  copiedId,
   safeString,
   onCopy,
   onSendWhatsApp,
@@ -47,6 +47,12 @@ export default function StudentReportCard({
               <span className="bg-semantic-successBg text-semantic-success border border-semantic-successBorder px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 shrink-0">
                 <CheckCircle2 size={10} />
                 {t('reports.card.sent', 'مرسل')}
+              </span>
+            )}
+            {isCopied && (
+              <span className="bg-semantic-surfaceSecondary text-semantic-textSecondary border border-semantic-borderInput px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 shrink-0">
+                <Check size={10} />
+                {t('reports.card.copied', 'تم النسخ')}
               </span>
             )}
           </div>
@@ -145,7 +151,7 @@ export default function StudentReportCard({
           className="p-2 border-semantic-borderInput hover:bg-semantic-surfaceSecondary rounded-xl transition-all shrink-0"
           title={t('reports.card.copy', 'نسخ التقرير')}
         >
-          {copiedId === student.id ? (
+          {isCopied ? (
             <Check size={14} className="text-semantic-success" />
           ) : (
             <Copy size={14} className="text-semantic-textSecondary" />
