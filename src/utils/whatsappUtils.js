@@ -68,6 +68,17 @@ const dispatchWhatsAppMessage = (participant, options, buildMessageText) => {
   return { success: true };
 };
 
+export const buildWhatsAppReportLink = (
+  participant,
+  messageText = '',
+  countryCode = ''
+) => {
+  const phoneCheck = resolveRecipientPhone(participant, countryCode);
+  if (!phoneCheck.ok) return '#';
+  const encodedText = encodeURIComponent(messageText || '');
+  return `https://wa.me/${phoneCheck.phone}?text=${encodedText}`;
+};
+
 export const sendWhatsAppAttendanceReport = (
   participant,
   record = {},
