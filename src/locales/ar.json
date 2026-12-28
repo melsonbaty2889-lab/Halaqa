@@ -1398,6 +1398,7 @@
     "no_recitation": "لم يتم التسميع",
     "no_template": "لم يتم تحديد قالب بعد.",
     "not_specified": "غير محدد",
+    "phone_update_failed": "تعذر تحديث رقم الهاتف",
     "phone_updated": "تم تحديث رقم الهاتف بنجاح",
     "placeholders": {
       "student_name": "اسم الطالب"

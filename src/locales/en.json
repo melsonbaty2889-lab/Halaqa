@@ -1496,6 +1496,7 @@
     "no_recitation": "",
     "no_template": "لم يتم تحديد قالب بعد.",
     "not_specified": "",
+    "phone_update_failed": "تعذر تحديث رقم الهاتف",
     "phone_updated": "",
     "placeholders": {
       "student_name": ""
