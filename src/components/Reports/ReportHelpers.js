@@ -1,33 +1,19 @@
 import i18n from '@/locales/i18n.js';
 import { normalizeNotificationLocale } from '@/constants/notificationConstants';
 import { resolveLocalizedText } from '@/utils/formatters';
-
-export const cleanPhoneNumber = (phone = '', defaultCountryCode = '') => {
-  if (!phone) return '';
-
-  let cleaned = String(phone).replace(/[^0-9+]/g, '');
-  if (!cleaned) return '';
-
-  if (cleaned.startsWith('+')) {
-    cleaned = cleaned.substring(1);
-  } else if (cleaned.startsWith('00')) {
-    cleaned = cleaned.substring(2);
-  } else if (cleaned.startsWith('0') && defaultCountryCode) {
-    cleaned = String(defaultCountryCode).replace(/\D/g, '') + cleaned.substring(1);
-  }
-
-  return cleaned.replace(/\D/g, '');
-};
+import { buildWhatsAppReportLink } from '@/utils/whatsappUtils';
 
 export const generateWhatsAppLink = (
-  phone = '',
+  participantOrPhone = '',
   message = '',
   defaultCountryCode = ''
 ) => {
-  const cleanPhone = cleanPhoneNumber(phone, defaultCountryCode);
-  if (!cleanPhone) return '#';
+  const participant =
+    typeof participantOrPhone === 'object' && participantOrPhone !== null
+      ? participantOrPhone
+      : { phone: participantOrPhone };
 
-  return `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(message)}`;
+  return buildWhatsAppReportLink(participant, message, defaultCountryCode);
 };
 
 export const resolveRecipientContact = ({
@@ -132,7 +118,11 @@ export const getParsedMessage = ({
       holiday: i18n.t('reports.status.holiday', 'إجازة / تعطيل 🌿'),
     };
 
-    return statusMap[statusVal] || toText(statusVal) || i18n.t('reports.status.present', 'حاضر ✅');
+    return (
+      statusMap[statusVal] ||
+      toText(statusVal) ||
+      i18n.t('reports.status.present', 'حاضر ✅')
+    );
   };
 
   const getGradeText = () => {
