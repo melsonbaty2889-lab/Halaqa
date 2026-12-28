@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookOpen, Users, UserCheck, UserX, RotateCcw } from 'lucide-react';
 
@@ -58,9 +58,20 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
 
   const [messageTemplate, setMessageTemplate] = useState('');
 
+  const fetchSeqRef = useRef(0);
+  const sendingLockRef = useRef(new Set());
+  const toastTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
   const showToast = useCallback((msg) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(''), 2500);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMessage(''), 2500);
   }, []);
 
   const formattedDateString = useMemo(() => {
@@ -78,6 +89,10 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
   }, [selectedDate, normalizedLocale]);
 
   const safeStudents = useMemo(() => (Array.isArray(students) ? students : []), [students]);
+  const studentIdsSet = useMemo(
+    () => new Set(safeStudents.map((s) => s?.id).filter(Boolean)),
+    [safeStudents]
+  );
 
   const getRecipient = useCallback(
     (student, rec) =>
@@ -124,36 +139,60 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
 
   const fetchReportsAndTemplate = useCallback(async () => {
     if (!academyId) return;
+    const reqId = ++fetchSeqRef.current;
     setLoading(true);
-    try {
-      const { data: tmplData } = await supabase
-        .from('notification_templates')
-        .select('*')
-        .eq('academy_id', academyId)
-        .eq('trigger_event', 'daily_report')
-        .eq('locale_code', normalizedLocale)
-        .eq('is_active', true)
-        .maybeSingle();
 
-      if (tmplData && tmplData.template_body) {
+    try {
+      const studentIds = safeStudents.map((s) => s?.id).filter(Boolean);
+      const directParentIds = [
+        ...new Set(safeStudents.map((s) => s?.parent_id).filter(Boolean)),
+      ];
+
+      const [tmplRes, viewRes, guardiansRes, parentsRes] = await Promise.all([
+        supabase
+          .from('notification_templates')
+          .select('*')
+          .eq('academy_id', academyId)
+          .eq('trigger_event', 'daily_report')
+          .eq('locale_code', normalizedLocale)
+          .eq('is_active', true)
+          .maybeSingle(),
+        supabase
+          .from('v_daily_reports_status')
+          .select('*')
+          .eq('academy_id', academyId)
+          .eq('date', selectedDate),
+        studentIds.length > 0
+          ? supabase
+              .from('student_guardians')
+              .select('student_id, parent_id, is_primary, created_at, parents(id, phone)')
+              .in('student_id', studentIds)
+              .order('is_primary', { ascending: false, nullsFirst: false })
+              .order('created_at', { ascending: true })
+          : Promise.resolve({ data: [], error: null }),
+        directParentIds.length > 0
+          ? supabase
+              .from('parents')
+              .select('id, phone')
+              .eq('academy_id', academyId)
+              .in('id', directParentIds)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+
+      if (reqId !== fetchSeqRef.current) return;
+      if (viewRes.error) throw viewRes.error;
+
+      const tmplData = tmplRes.data;
+      if (tmplData?.template_body) {
         setTemplateId(tmplData.id);
         setMessageTemplate(tmplData.template_body);
       }
 
-      const { data: viewData, error } = await supabase
-        .from('v_daily_reports_status')
-        .select('*')
-        .eq('academy_id', academyId)
-        .eq('date', selectedDate);
-
-      if (error) throw error;
-
       const mappedData = {};
       const logsMap = {};
 
-      const safeViewData = Array.isArray(viewData) ? viewData : [];
-      safeViewData.forEach((rec) => {
-        if (rec && rec.student_id) {
+      (Array.isArray(viewRes.data) ? viewRes.data : []).forEach((rec) => {
+        if (rec?.student_id && studentIdsSet.has(rec.student_id)) {
           mappedData[rec.student_id] = rec;
           if (rec.is_sent) logsMap[rec.student_id] = true;
         }
@@ -170,68 +209,56 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
         setParentIdMap((prev) => ({ ...initialParentIds, ...prev }));
       }
 
-      const studentIds = safeStudents.map((s) => s?.id).filter(Boolean);
       if (studentIds.length > 0) {
         const phoneLookup = {};
 
-        const { data: guardiansData } = await supabase
-          .from('student_guardians')
-          .select('student_id, parent_id, is_primary, created_at, parents(id, phone)')
-          .in('student_id', studentIds)
-          .order('is_primary', { ascending: false, nullsFirst: false })
-          .order('created_at', { ascending: true });
-
-        (guardiansData || []).forEach((row) => {
+        (guardiansRes.data || []).forEach((row) => {
           if (row?.student_id && !phoneLookup[row.student_id]) {
             const pPhone = row?.parents?.phone;
             if (pPhone) phoneLookup[row.student_id] = String(pPhone).trim();
           }
         });
 
-        const directParentIds = [
-          ...new Set(safeStudents.map((s) => s?.parent_id).filter(Boolean)),
-        ];
-        if (directParentIds.length > 0) {
-          const { data: parentsData } = await supabase
-            .from('parents')
-            .select('id, phone')
-            .eq('academy_id', academyId)
-            .in('id', directParentIds);
+        const directPhoneById = {};
+        (parentsRes.data || []).forEach((p) => {
+          if (p?.id && p?.phone) directPhoneById[p.id] = String(p.phone).trim();
+        });
 
-          const directPhoneById = {};
-          (parentsData || []).forEach((p) => {
-            if (p?.id && p?.phone) directPhoneById[p.id] = String(p.phone).trim();
-          });
-
-          safeStudents.forEach((s) => {
-            if (
-              s?.id &&
-              s?.parent_id &&
-              !phoneLookup[s.id] &&
-              directPhoneById[s.parent_id]
-            ) {
-              phoneLookup[s.id] = directPhoneById[s.parent_id];
-            }
-          });
-        }
+        safeStudents.forEach((s) => {
+          if (
+            s?.id &&
+            s?.parent_id &&
+            !phoneLookup[s.id] &&
+            directPhoneById[s.parent_id]
+          ) {
+            phoneLookup[s.id] = directPhoneById[s.parent_id];
+          }
+        });
 
         setParentPhoneMap(phoneLookup);
       }
     } catch (err) {
+      if (reqId !== fetchSeqRef.current) return;
       console.error('Error fetching reports data:', err);
       setReportsData({});
       setSentLogs({});
     } finally {
-      setLoading(false);
+      if (reqId === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [academyId, selectedDate, normalizedLocale, safeStudents]);
+  }, [academyId, selectedDate, normalizedLocale, safeStudents, studentIdsSet]);
 
   useEffect(() => {
     fetchReportsAndTemplate();
   }, [fetchReportsAndTemplate]);
 
   const markAsSentInDB = useCallback(
-    async (studentId, reportText) => {
+    async (studentId, reportText, recipientType = 'parent') => {
+      const lockKey = `${selectedDate}:${studentId}`;
+      if (sendingLockRef.current.has(lockKey)) return;
+      sendingLockRef.current.add(lockKey);
+
       setSentLogs((prev) => ({ ...prev, [studentId]: true }));
       try {
         await supabase.from('notification_logs').insert([
@@ -242,13 +269,21 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
             status: 'sent',
             sent_text: reportText,
             template_id: templateId,
+            metadata: {
+              report_date: selectedDate,
+              recipient_type: recipientType,
+            },
           },
         ]);
       } catch (err) {
         console.error('Error recording notification log:', err);
+      } finally {
+        setTimeout(() => {
+          sendingLockRef.current.delete(lockKey);
+        }, 1200);
       }
     },
-    [academyId, templateId]
+    [academyId, templateId, selectedDate]
   );
 
   const handleSendWhatsApp = useCallback(
@@ -265,7 +300,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
       });
       const link = generateWhatsAppLink(recipient.phone, text);
       if (link === '#') return;
-      markAsSentInDB(student.id, text);
+      markAsSentInDB(student.id, text, recipient.recipientType);
       const opened = window.open(link, '_blank', 'noopener,noreferrer');
       if (opened) opened.opener = null;
     },
@@ -348,7 +383,10 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
   }, [unsentStudents, reportsData, handleSendWhatsApp]);
 
   const totalCount = safeStudents.length;
-  const sentCount = Object.keys(sentLogs).length;
+  const sentCount = useMemo(
+    () => safeStudents.filter((s) => s?.id && sentLogs[s.id]).length,
+    [safeStudents, sentLogs]
+  );
   const remainingCount = Math.max(0, totalCount - sentCount);
   const completionPercentage = totalCount > 0 ? Math.round((sentCount / totalCount) * 100) : 0;
   const hasActiveFilters = Boolean(searchTerm.trim()) || activeTab !== 'all';
