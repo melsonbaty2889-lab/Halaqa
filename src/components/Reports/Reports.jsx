@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { BookOpen, Users, UserCheck, UserX, RotateCcw } from 'lucide-react';
 
 import { supabase } from '@/lib/supabase';
-import { Card, Btn, PageLayout, CardSkeleton, EmptyState } from '@/components/UI';
+import { Btn, PageLayout, CardSkeleton, EmptyState } from '@/components/UI';
 import { resolveLocalizedText } from '@/utils/formatters';
 import {
   getNotificationDirection,
@@ -160,21 +160,21 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
   );
 
   const handleCopyToClipboard = useCallback(
-  (student, record) => {
-    const text = getParsedMessage({
-      student,
-      record,
-      template: messageTemplate,
-      formattedDate: formattedDateString,
-      locale: normalizedLocale,
-      safeString,
-    });
-    navigator.clipboard?.writeText(text);
-    setCopiedIds((prev) => new Set(prev).add(student.id));
-    showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'));
-  },
-  [messageTemplate, formattedDateString, normalizedLocale, safeString, showToast, t]
-);
+    (student, record) => {
+      const text = getParsedMessage({
+        student,
+        record,
+        template: messageTemplate,
+        formattedDate: formattedDateString,
+        locale: normalizedLocale,
+        safeString,
+      });
+      navigator.clipboard?.writeText(text);
+      setCopiedIds((prev) => new Set(prev).add(student.id));
+      showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'));
+    },
+    [messageTemplate, formattedDateString, normalizedLocale, safeString, showToast, t]
+  );
 
   const safeStudents = useMemo(() => (Array.isArray(students) ? students : []), [students]);
 
