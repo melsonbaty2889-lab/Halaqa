@@ -34,7 +34,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [copiedId, setCopiedId] = useState(null);
+  const [copiedIds, setCopiedIds] = useState(() => new Set());
   const [sentLogs, setSentLogs] = useState({});
   const [toastMessage, setToastMessage] = useState('');
 
@@ -160,23 +160,21 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
   );
 
   const handleCopyToClipboard = useCallback(
-    (student, record) => {
-      const text = getParsedMessage({
-        student,
-        record,
-        template: messageTemplate,
-        formattedDate: formattedDateString,
-        locale: normalizedLocale,
-        safeString,
-      });
-      navigator.clipboard?.writeText(text);
-      setCopiedId(student.id);
-      markAsSentInDB(student.id, text);
-      showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'));
-      setTimeout(() => setCopiedId(null), 2000);
-    },
-    [messageTemplate, formattedDateString, normalizedLocale, safeString, markAsSentInDB, showToast, t]
-  );
+  (student, record) => {
+    const text = getParsedMessage({
+      student,
+      record,
+      template: messageTemplate,
+      formattedDate: formattedDateString,
+      locale: normalizedLocale,
+      safeString,
+    });
+    navigator.clipboard?.writeText(text);
+    setCopiedIds((prev) => new Set(prev).add(student.id));
+    showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'));
+  },
+  [messageTemplate, formattedDateString, normalizedLocale, safeString, showToast, t]
+);
 
   const safeStudents = useMemo(() => (Array.isArray(students) ? students : []), [students]);
 
@@ -359,7 +357,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
                     isEditingPhone={editingPhoneStudentId === student.id}
                     tempPhoneValue={tempPhoneValue}
                     savingPhone={savingPhone}
-                    copiedId={copiedId}
+                    isCopied={copiedIds.has(student.id)}
                     safeString={safeString}
                     onCopy={handleCopyToClipboard}
                     onSendWhatsApp={handleSendWhatsApp}
