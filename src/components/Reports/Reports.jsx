@@ -529,6 +529,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
                       isSent={!!sentLogs[student.id]}
                       isCopied={copiedIds.has(student.id)}
                       parentPhone={recipient.phone}
+                      recipientType={recipient.recipientType}
                       isEditingPhone={editingPhoneStudentId === student.id}
                       tempPhoneValue={tempPhoneValue}
                       savingPhone={savingPhone}
