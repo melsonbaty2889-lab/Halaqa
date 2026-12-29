@@ -132,6 +132,20 @@ export default function Reports({
     [parentPhoneMap, localPhoneMap, safeString]
   );
 
+  const buildReportText = useCallback(
+    (student, rec, recipientType) =>
+      getParsedMessage({
+        student,
+        record: rec,
+        template: messageTemplate,
+        formattedDate: formattedDateString,
+        locale: normalizedLocale,
+        safeString,
+        recipientType,
+      }),
+    [messageTemplate, formattedDateString, normalizedLocale, safeString]
+  );
+
   const resolveParentIdForStudent = useCallback(
     async (studentId) => {
       if (parentIdMap[studentId]) return parentIdMap[studentId];
@@ -352,48 +366,25 @@ export default function Reports({
   const handleSendWhatsApp = useCallback(
     (student, record) => {
       const recipient = getRecipient(student, record);
-      const text = getParsedMessage({
-        student,
-        record,
-        template: messageTemplate,
-        formattedDate: formattedDateString,
-        locale: normalizedLocale,
-        safeString,
-        recipientType: recipient.recipientType,
-      });
+      const text = buildReportText(student, record, recipient.recipientType);
       const link = generateWhatsAppLink(recipient, text);
       if (link === '#') return;
       markAsSentInDB(student.id, text, recipient.recipientType);
       const opened = window.open(link, '_blank', 'noopener,noreferrer');
       if (opened) opened.opener = null;
     },
-    [
-      getRecipient,
-      messageTemplate,
-      formattedDateString,
-      normalizedLocale,
-      safeString,
-      markAsSentInDB,
-    ]
+    [getRecipient, buildReportText, markAsSentInDB]
   );
 
   const handleCopyToClipboard = useCallback(
     (student, record) => {
       const recipient = getRecipient(student, record);
-      const text = getParsedMessage({
-        student,
-        record,
-        template: messageTemplate,
-        formattedDate: formattedDateString,
-        locale: normalizedLocale,
-        safeString,
-        recipientType: recipient.recipientType,
-      });
+      const text = buildReportText(student, record, recipient.recipientType);
       navigator.clipboard?.writeText(text);
       setCopiedIds((prev) => new Set(prev).add(student.id));
       showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'));
     },
-    [getRecipient, messageTemplate, formattedDateString, normalizedLocale, safeString, showToast, t]
+    [getRecipient, buildReportText, showToast, t]
   );
 
   const deliveryOptions = useMemo(
@@ -703,6 +694,7 @@ export default function Reports({
               {filteredStudents.map((student) => {
                 const rec = reportsData[student.id];
                 const recipient = getRecipient(student, rec);
+                const previewText = buildReportText(student, rec, recipient.recipientType);
 
                 return (
                   <div id={`student-card-${student.id}`} key={student.id}>
@@ -713,6 +705,7 @@ export default function Reports({
                       isCopied={copiedIds.has(student.id)}
                       parentPhone={recipient.phone}
                       recipientType={recipient.recipientType}
+                      previewText={previewText}
                       isEditingPhone={editingPhoneStudentId === student.id}
                       tempPhoneValue={tempPhoneValue}
                       savingPhone={savingPhone}
