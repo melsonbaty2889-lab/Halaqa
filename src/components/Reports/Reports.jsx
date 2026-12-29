@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BookOpen, Users, UserCheck, UserX, RotateCcw } from 'lucide-react';
+import { FileBarChart, Users, UserCheck, UserX, RotateCcw } from 'lucide-react';
 
 import { supabase } from '@/lib/supabase';
 import { Btn, PageLayout, CardSkeleton, EmptyState } from '@/components/UI';
@@ -451,8 +451,9 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
       )}
 
       <PageLayout
-        title={t('reports.title', 'تقارير الحلقة الذكية')}
-        icon={BookOpen}
+        title={t('reports.title', 'التقارير والتحليلات')}
+        subtitle={t('reports.subtitle', 'متابعة التقارير اليومية وإرسالها عبر الواتساب')}
+        icon={FileBarChart}
         searchQuery={searchTerm}
         onSearchChange={setSearchTerm}
         searchPlaceholder={t('reports.search_placeholder', 'بحث باسم الطالب أو رقم ولي الأمر...')}
@@ -529,7 +530,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
             </div>
           ) : filteredStudents.length === 0 ? (
             <EmptyState
-              icon={BookOpen}
+              icon={FileBarChart}
               title={t('reports.no_data_title', 'لا توجد تقارير مطابقة')}
               description={t('reports.no_data', 'لا توجد نتائج مطابقة لليوم المحدد.')}
               actionText={hasActiveFilters ? t('reports.reset_filters', 'إعادة ضبط الفلاتر') : undefined}
