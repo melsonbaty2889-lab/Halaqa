@@ -1485,7 +1485,11 @@
     },
     "loading": "",
     "metrics": {
+      "all_sent": "اكتمل إرسال تقارير اليوم بنجاح",
       "completion": "",
+      "missing_phone_one": "بدون رقم: {{count}}",
+      "missing_phone_many": "بدون رقم: {{count}}",
+      "missing_phone_other": "بدون رقم: {{count}}",
       "remaining": "",
       "send_next": "",
       "send_next_one": "إرسال التالي تلقائياً ({{count}} متبقي)",

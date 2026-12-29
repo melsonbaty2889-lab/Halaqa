@@ -1381,7 +1381,14 @@
       "very_good": "جيد جداً ⭐⭐"
     },
     "metrics": {
+      "all_sent": "اكتمل إرسال تقارير اليوم بنجاح",
       "completion": "نسبة الإنجاز",
+      "missing_phone_zero": "بدون رقم: {{count}}",
+      "missing_phone_one": "بدون رقم: {{count}}",
+      "missing_phone_two": "بدون رقم: {{count}}",
+      "missing_phone_few": "بدون رقم: {{count}}",
+      "missing_phone_many": "بدون رقم: {{count}}",
+      "missing_phone_other": "بدون رقم: {{count}}",
       "remaining": "المتبقي",
       "send_next_zero": "إرسال التالي تلقائياً ({{count}} متبقي)",
       "send_next_one": "إرسال التالي تلقائياً ({{count}} متبقي)",
