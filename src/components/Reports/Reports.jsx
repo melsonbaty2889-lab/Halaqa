@@ -298,7 +298,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
         safeString,
         recipientType: recipient.recipientType,
       });
-      const link = generateWhatsAppLink(recipient.phone, text);
+      const link = generateWhatsAppLink(recipient, text);
       if (link === '#') return;
       markAsSentInDB(student.id, text, recipient.recipientType);
       const opened = window.open(link, '_blank', 'noopener,noreferrer');
@@ -363,6 +363,16 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
       return !sentLogs[student.id] && phone;
     });
   }, [safeStudents, reportsData, sentLogs, getRecipient]);
+
+  const missingPhoneCount = useMemo(
+    () =>
+      safeStudents.filter((student) => {
+        if (!student) return false;
+        const rec = reportsData[student.id];
+        return !sentLogs[student.id] && !getRecipient(student, rec).phone;
+      }).length,
+    [safeStudents, reportsData, sentLogs, getRecipient]
+  );
 
   const handleBulkSendNext = useCallback(() => {
     if (unsentStudents.length === 0) return;
@@ -470,7 +480,12 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
             completionPercentage={completionPercentage}
             remainingCount={remainingCount}
             unsentCount={unsentStudents.length}
+            missingPhoneCount={missingPhoneCount}
+            activeTab={activeTab}
             onBulkSend={handleBulkSendNext}
+            onSelectAll={() => setActiveTab('all')}
+            onSelectRemaining={() => setActiveTab('unsent')}
+            onSelectUnsent={() => setActiveTab('unsent')}
           />
 
           <TemplateSettings
