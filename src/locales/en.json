@@ -1474,6 +1474,16 @@
     },
     "copied_success": "",
     "edit_template": "",
+    "filters": {
+      "absent": "غائب",
+      "all": "جميع حالات الإرسال",
+      "all_attendance": "جميع الحضور",
+      "all_halaqas": "جميع الحلقات",
+      "missing_phone": "بدون رقم",
+      "present": "حاضر",
+      "sent": "مرسل",
+      "unsent": "غير مرسل"
+    },
     "grades": {
       "excellent": "",
       "needs_focus": "",
@@ -1485,6 +1495,7 @@
       "all_sent": "اكتمل إرسال تقارير اليوم بنجاح",
       "completion": "",
       "missing_phone_one": "بدون رقم: {{count}}",
+      "missing_phone": "بدون رقم",
       "missing_phone_other": "بدون رقم: {{count}}",
       "remaining": "",
       "send_next": "",
@@ -1511,6 +1522,8 @@
     "report_date": "تاريخ التقرير",
     "reset_filters": "إعادة ضبط الفلاتر",
     "search_placeholder": "",
+    "send_next_auto_one": "إرسال التالي تلقائياً ({{count}})",
+    "send_next_auto_other": "إرسال التالي تلقائياً ({{count}})",
     "status": {
       "absent": "",
       "excused": "",
