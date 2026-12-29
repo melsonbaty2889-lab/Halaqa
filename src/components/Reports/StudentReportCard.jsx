@@ -1,6 +1,17 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, RotateCcw, Copy, Check, Save, X, Edit, PhoneCall, Loader2, MessageSquare } from 'lucide-react';
+import {
+  CheckCircle2,
+  RotateCcw,
+  Copy,
+  Check,
+  Save,
+  X,
+  Edit,
+  PhoneCall,
+  Loader2,
+  MessageSquare,
+} from 'lucide-react';
 import { Card, Btn, Input } from '@/components/UI';
 import { UI } from '@/theme/styles';
 
@@ -10,6 +21,7 @@ export default function StudentReportCard({
   isSent,
   isCopied = false,
   parentPhone,
+  recipientType = 'parent',
   isEditingPhone,
   tempPhoneValue,
   savingPhone,
@@ -20,13 +32,27 @@ export default function StudentReportCard({
   onStartEditPhone,
   onSavePhone,
   onCancelEditPhone,
-  setTempPhoneValue
+  setTempPhoneValue,
 }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
   const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : currentLang.startsWith('ar');
 
   const studentName = safeString(student?.name || student?.student_name);
+  const recipientBadge =
+    recipientType === 'student'
+      ? t('reports.recipient.student', 'الطالب')
+      : t('reports.recipient.parent', 'ولي الأمر');
+
+  const handlePhoneKeyDown = (e) => {
+    if (e.key === 'Enter' && !savingPhone) {
+      e.preventDefault();
+      onSavePhone(student.id);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      onCancelEditPhone();
+    }
+  };
 
   return (
     <Card
@@ -43,6 +69,11 @@ export default function StudentReportCard({
             <span className="font-bold text-xs sm:text-sm text-semantic-textPrimary truncate">
               {studentName}
             </span>
+            {parentPhone && (
+              <span className="bg-semantic-surfaceInput text-semantic-textSecondary border border-semantic-borderInput px-1.5 py-0.5 rounded-md text-[10px] font-medium shrink-0">
+                {recipientBadge}
+              </span>
+            )}
             {isSent && (
               <span className="bg-semantic-successBg text-semantic-success border border-semantic-successBorder px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 shrink-0">
                 <CheckCircle2 size={10} />
@@ -64,6 +95,7 @@ export default function StudentReportCard({
                 dir="ltr"
                 value={tempPhoneValue}
                 onChange={(e) => setTempPhoneValue(e.target.value)}
+                onKeyDown={handlePhoneKeyDown}
                 autoFocus
                 className={`${UI.input} py-1 px-2 text-xs w-36`}
               />
@@ -72,12 +104,17 @@ export default function StudentReportCard({
                 disabled={savingPhone}
                 className="py-1 px-2.5 text-[11px] bg-semantic-success hover:opacity-90 border-0 text-semantic-textPrimary font-semibold rounded-lg flex items-center gap-1"
               >
-                {savingPhone ? <Loader2 size={10} className="animate-spin" /> : <Save size={10} />}
+                {savingPhone ? (
+                  <Loader2 size={10} className="animate-spin" />
+                ) : (
+                  <Save size={10} />
+                )}
                 {t('common.save', 'حفظ')}
               </Btn>
               <Btn
                 variant="outline"
                 onClick={onCancelEditPhone}
+                disabled={savingPhone}
                 className="p-1 border-semantic-borderInput hover:bg-semantic-surfaceSecondary rounded-lg text-semantic-textSecondary"
               >
                 <X size={12} />
@@ -87,7 +124,11 @@ export default function StudentReportCard({
             <div className="flex items-center gap-1.5 mt-1 flex-wrap">
               <span
                 dir="ltr"
-                className={`text-[11px] ${parentPhone ? 'text-semantic-textSecondary' : 'text-semantic-actionPrimary font-medium'}`}
+                className={`text-[11px] ${
+                  parentPhone
+                    ? 'text-semantic-textSecondary'
+                    : 'text-semantic-actionPrimary font-medium'
+                }`}
               >
                 {parentPhone || t('reports.card.no_phone', 'لا يوجد رقم')}
               </span>
@@ -181,7 +222,9 @@ export default function StudentReportCard({
             className="flex-1 min-w-0 border-dashed border-semantic-actionPrimary/50 text-semantic-actionPrimary py-2 font-semibold text-xs justify-center gap-1 hover:bg-semantic-actionPrimary/10 rounded-xl"
           >
             <PhoneCall size={12} className="shrink-0" />
-            <span className="truncate">{t('reports.card.add_phone', 'أضف رقم الهاتف')}</span>
+            <span className="truncate">
+              {t('reports.card.add_phone', 'أضف رقم الهاتف')}
+            </span>
           </Btn>
         )}
       </div>
