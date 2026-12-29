@@ -120,6 +120,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
         .from('student_guardians')
         .select('parent_id')
         .eq('student_id', studentId)
+        .order('can_receive_notifications', { ascending: false, nullsFirst: false })
         .order('is_primary', { ascending: false, nullsFirst: false })
         .order('created_at', { ascending: true })
         .limit(1)
@@ -168,19 +169,22 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
         studentIds.length > 0
           ? supabase
               .from('notification_logs')
-              .select('recipient_user_id, created_at, metadata')
+              .select('student_id, recipient_user_id, created_at, metadata')
               .eq('academy_id', academyId)
               .eq('channel_used', 'whatsapp')
               .eq('status', 'sent')
-              .in('recipient_user_id', studentIds)
+              .or(
+                `student_id.in.(${studentIds.join(',')}),recipient_user_id.in.(${studentIds.join(',')})`
+              )
               .gte('created_at', dayStart)
               .lte('created_at', dayEnd)
           : Promise.resolve({ data: [], error: null }),
         studentIds.length > 0
           ? supabase
               .from('student_guardians')
-              .select('student_id, parent_id, is_primary, created_at, parents(id, phone)')
+              .select('student_id, parent_id, is_primary, can_receive_notifications, created_at, parents(id, phone)')
               .in('student_id', studentIds)
+              .order('can_receive_notifications', { ascending: false, nullsFirst: false })
               .order('is_primary', { ascending: false, nullsFirst: false })
               .order('created_at', { ascending: true })
           : Promise.resolve({ data: [], error: null }),
@@ -214,7 +218,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
 
       if (!logsRes.error && Array.isArray(logsRes.data)) {
         logsRes.data.forEach((row) => {
-          const sid = row?.recipient_user_id;
+          const sid = row?.student_id || row?.recipient_user_id;
           if (!sid || !studentIdsSet.has(sid)) return;
           const metaDate = row?.metadata?.report_date;
           if (!metaDate || metaDate === selectedDate) {
@@ -289,11 +293,14 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
         const { error } = await supabase.from('notification_logs').insert([
           {
             academy_id: academyId,
+            student_id: studentId,
             recipient_user_id: studentId,
             channel_used: 'whatsapp',
             status: 'sent',
             sent_text: reportText,
             template_id: templateId,
+            locale_code: normalizedLocale,
+            idempotency_key: `${academyId}:${selectedDate}:${studentId}:whatsapp`,
             metadata: {
               report_date: selectedDate,
               recipient_type: recipientType,
@@ -311,7 +318,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
         }, 1200);
       }
     },
-    [academyId, templateId, selectedDate]
+    [academyId, templateId, selectedDate, normalizedLocale]
   );
 
   const handleSendWhatsApp = useCallback(
@@ -459,7 +466,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
         searchPlaceholder={t('reports.search_placeholder', 'بحث باسم الطالب أو رقم ولي الأمر...')}
         filtersChildren={
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0 max-w-full">
+            <div className="grid grid-cols-4 sm:flex sm:items-center gap-1.5 min-w-0 w-full">
               {filterTabs.map((tab) => {
                 const IconComponent = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -468,14 +475,14 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
                     key={tab.id}
                     variant={isActive ? 'primary' : 'outline'}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`px-3.5 py-2 text-xs font-semibold whitespace-nowrap rounded-xl flex items-center gap-1.5 transition-all shrink-0 ${
+                    className={`px-2 sm:px-3.5 py-2 text-[11px] sm:text-xs font-semibold whitespace-nowrap rounded-xl flex items-center justify-center gap-1.5 transition-all min-w-0 ${
                       isActive
                         ? 'bg-semantic-success text-semantic-textPrimary border-semantic-successBorder'
                         : 'bg-semantic-surfaceCard text-semantic-textSecondary border-semantic-borderCard hover:text-semantic-textPrimary'
                     }`}
                   >
                     <IconComponent className="w-3.5 h-3.5 shrink-0" />
-                    <span>{tab.label}</span>
+                    <span className="truncate">{tab.label}</span>
                   </Btn>
                 );
               })}
