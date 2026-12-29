@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   CheckCircle2,
@@ -11,6 +11,8 @@ import {
   PhoneCall,
   Loader2,
   MessageSquare,
+  Eye,
+  AlertTriangle,
 } from 'lucide-react';
 import { Card, Btn, Input } from '@/components/UI';
 import { UI } from '@/theme/styles';
@@ -26,6 +28,7 @@ export default function StudentReportCard({
   tempPhoneValue,
   savingPhone,
   safeString,
+  previewText = '',
   onCopy,
   onSendWhatsApp,
   onResetSent,
@@ -37,12 +40,27 @@ export default function StudentReportCard({
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
   const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : currentLang.startsWith('ar');
+  const [showPreview, setShowPreview] = useState(false);
 
-  const studentName = safeString(student?.name || student?.student_name);
+  const toText = (val) =>
+    typeof safeString === 'function' ? safeString(val) : String(val || '');
+
+  const studentName = toText(student?.name || student?.student_name);
+  const memorizationVal = toText(record?.new_memorization);
+  const reviewVal = toText(record?.review);
+  const gradeVal = toText(record?.session_grade);
+  const statusVal = record?.attendance_status || record?.status;
+
   const recipientBadge =
     recipientType === 'student'
       ? t('reports.recipient.student', 'الطالب')
       : t('reports.recipient.parent', 'ولي الأمر');
+
+  const hasMismatchWarning = useMemo(() => {
+    const isAbsent = statusVal === 'absent' || statusVal === 'excused';
+    const hasProgress = Boolean(memorizationVal || reviewVal);
+    return isAbsent && hasProgress;
+  }, [statusVal, memorizationVal, reviewVal]);
 
   const handlePhoneKeyDown = (e) => {
     if (e.key === 'Enter' && !savingPhone) {
@@ -59,7 +77,7 @@ export default function StudentReportCard({
       dir={isRtl ? 'rtl' : 'ltr'}
       className={`p-3.5 rounded-xl flex flex-col gap-3 border transition-all duration-200 font-cairo min-w-0 ${
         isSent
-          ? 'bg-semantic-surfaceCard border-semantic-success/30 opacity-90'
+          ? 'bg-semantic-surfaceCard border-semantic-success/30 opacity-95'
           : `${UI.card}`
       }`}
     >
@@ -84,6 +102,15 @@ export default function StudentReportCard({
               <span className="bg-semantic-surfaceSecondary text-semantic-textSecondary border border-semantic-borderInput px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 shrink-0">
                 <Check size={10} />
                 {t('reports.card.copied', 'تم النسخ')}
+              </span>
+            )}
+            {hasMismatchWarning && (
+              <span
+                title={t('reports.card.mismatch_hint', 'تم تسجيل حفظ/مراجعة لطالب مسجل غائباً')}
+                className="bg-semantic-warning/15 text-semantic-warning border border-semantic-warning/30 px-1.5 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1 shrink-0"
+              >
+                <AlertTriangle size={10} />
+                {t('reports.card.mismatch', 'تنبيه بيانات')}
               </span>
             )}
           </div>
@@ -146,16 +173,32 @@ export default function StudentReportCard({
           )}
         </div>
 
-        {isSent && (
-          <button
-            type="button"
-            onClick={() => onResetSent(student.id)}
-            title={t('reports.card.reset_sent', 'إعادة تعيين الحالة')}
-            className="bg-semantic-surfaceSecondary hover:bg-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput rounded-lg p-1.5 cursor-pointer transition-all shrink-0"
-          >
-            <RotateCcw size={12} />
-          </button>
-        )}
+        <div className="flex items-center gap-1 shrink-0">
+          {previewText && (
+            <button
+              type="button"
+              onClick={() => setShowPreview((v) => !v)}
+              title={t('reports.card.preview', 'معاينة الرسالة')}
+              className={`border rounded-lg p-1.5 cursor-pointer transition-all ${
+                showPreview
+                  ? 'bg-semantic-actionPrimary/15 text-semantic-actionPrimary border-semantic-actionPrimary/40'
+                  : 'bg-semantic-surfaceSecondary hover:bg-semantic-borderInput text-semantic-textSecondary border-semantic-borderInput'
+              }`}
+            >
+              <Eye size={12} />
+            </button>
+          )}
+          {isSent && (
+            <button
+              type="button"
+              onClick={() => onResetSent(student.id)}
+              title={t('reports.card.reset_sent', 'إعادة تعيين الحالة')}
+              className="bg-semantic-surfaceSecondary hover:bg-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput rounded-lg p-1.5 cursor-pointer transition-all"
+            >
+              <RotateCcw size={12} />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-1.5 bg-semantic-surfaceInput border border-semantic-borderInput p-2.5 rounded-lg text-center text-xs tabular-nums">
@@ -164,7 +207,7 @@ export default function StudentReportCard({
             {t('reports.card.memorization', 'حفظ')}
           </span>
           <span className="text-semantic-textPrimary font-semibold truncate block">
-            {safeString(record?.new_memorization) || '---'}
+            {memorizationVal || '---'}
           </span>
         </div>
         <div className="min-w-0 overflow-hidden">
@@ -172,7 +215,7 @@ export default function StudentReportCard({
             {t('reports.card.review', 'مراجعة')}
           </span>
           <span className="text-semantic-textPrimary font-semibold truncate block">
-            {safeString(record?.review) || '---'}
+            {reviewVal || '---'}
           </span>
         </div>
         <div className="min-w-0 overflow-hidden">
@@ -180,10 +223,16 @@ export default function StudentReportCard({
             {t('reports.card.grade', 'تقييم')}
           </span>
           <span className="text-semantic-actionPrimary font-bold truncate block">
-            {safeString(record?.session_grade) || '---'}
+            {gradeVal || '---'}
           </span>
         </div>
       </div>
+
+      {showPreview && previewText && (
+        <div className="bg-semantic-surfaceSecondary/70 border border-semantic-borderInput rounded-lg p-2.5 text-[11px] leading-relaxed text-semantic-textPrimary whitespace-pre-line">
+          {previewText}
+        </div>
+      )}
 
       <div className="flex gap-2 min-w-0">
         <Btn
