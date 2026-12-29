@@ -1130,7 +1130,12 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
         );
       case 'reports':
         return isStaffOrAdmin ? (
-          <Reports students={students} academyId={academyId} countryCode={countryCode} />
+          <Reports
+            students={students}
+            halaqas={enrichedHalaqas}
+            academyId={academyId}
+            countryCode={countryCode}
+          />
         ) : (
           <InteractiveQuran
             academyId={academyId}
