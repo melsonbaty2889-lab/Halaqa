@@ -1373,6 +1373,7 @@
       "sent": "مرسل"
     },
     "copied_success": "تم نسخ التقرير بنجاح",
+    "default_template": "{{recipient_type}} {{student_name}} — تقرير {{date}}\nالحالة: {{status}}\nالحفظ: {{memorization}}\nالمراجعة: {{review}}\nالتقييم: {{rating}}\nملاحظات: {{notes}}",
     "edit_template": "إدارة القوالب",
     "filters": {
       "absent": "غائب",
