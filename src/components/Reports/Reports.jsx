@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileBarChart, Users, UserCheck, UserX, RotateCcw } from 'lucide-react';
+import { FileBarChart } from 'lucide-react';
 
 import { supabase } from '@/lib/supabase';
-import { Btn, PageLayout, CardSkeleton, EmptyState } from '@/components/UI';
+import { PageLayout, CardSkeleton, EmptyState } from '@/components/UI';
+import Select from '@/components/UI/Select';
 import { resolveLocalizedText } from '@/utils/formatters';
 import {
   getNotificationDirection,
@@ -12,7 +13,6 @@ import {
 
 import CustomDatePicker from '@/components/UI/CustomDatePicker';
 import TemplateSettings from '@/components/Reports/TemplateSettings';
-import ReportMetrics from '@/components/Reports/ReportMetrics';
 import StudentReportCard from '@/components/Reports/StudentReportCard';
 import {
   getParsedMessage,
@@ -27,9 +27,31 @@ const toLocalIsoDate = (value = new Date()) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-export default function Reports({ students = [], academyId, onNavigateToTemplates }) {
+const getLocalizedHalaqaName = (halaqa, locale, isRtl) => {
+  if (!halaqa) return '';
+  if (typeof halaqa.name === 'object' && halaqa.name !== null) {
+    return (
+      halaqa.name[locale] ||
+      (isRtl ? halaqa.name.ar || halaqa.name.en : halaqa.name.en || halaqa.name.ar) ||
+      halaqa.name.tr ||
+      halaqa.name.fr ||
+      halaqa.name.ur ||
+      halaqa.name.id ||
+      Object.values(halaqa.name).find((v) => typeof v === 'string' && v.trim() !== '') ||
+      ''
+    );
+  }
+  return halaqa.name_ar || halaqa.name || '';
+};
+
+export default function Reports({
+  students = [],
+  halaqas = [],
+  academyId,
+  onNavigateToTemplates,
+}) {
   const { t, i18n } = useTranslation();
-  const currentLang = i18n?.language || 'ar';
+  const currentLang = String(i18n?.language || 'ar').toLowerCase();
   const normalizedLocale = normalizeNotificationLocale(currentLang, 'ar');
   const resolvedDirection = i18n?.dir ? i18n.dir() : getNotificationDirection(currentLang);
   const isRtl = resolvedDirection === 'rtl';
@@ -43,8 +65,12 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
   const [reportsData, setReportsData] = useState({});
   const [templateId, setTemplateId] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('all');
+
+  const [deliveryFilter, setDeliveryFilter] = useState('all');
+  const [attendanceFilter, setAttendanceFilter] = useState('all');
+  const [halaqaFilter, setHalaqaFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
+
   const [copiedIds, setCopiedIds] = useState(() => new Set());
   const [sentLogs, setSentLogs] = useState({});
   const [toastMessage, setToastMessage] = useState('');
@@ -182,7 +208,9 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
         studentIds.length > 0
           ? supabase
               .from('student_guardians')
-              .select('student_id, parent_id, is_primary, can_receive_notifications, created_at, parents(id, phone)')
+              .select(
+                'student_id, parent_id, is_primary, can_receive_notifications, created_at, parents(id, phone)'
+              )
               .in('student_id', studentIds)
               .order('can_receive_notifications', { ascending: false, nullsFirst: false })
               .order('is_primary', { ascending: false, nullsFirst: false })
@@ -368,27 +396,81 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
     [getRecipient, messageTemplate, formattedDateString, normalizedLocale, safeString, showToast, t]
   );
 
+  const deliveryOptions = useMemo(
+    () => [
+      { label: t('reports.filters.all', 'جميع حالات الإرسال'), value: 'all' },
+      { label: t('reports.filters.unsent', 'غير مرسل'), value: 'unsent' },
+      { label: t('reports.filters.sent', 'مرسل'), value: 'sent' },
+      { label: t('reports.filters.missing_phone', 'بدون رقم'), value: 'missing_phone' },
+    ],
+    [t]
+  );
+
+  const attendanceOptions = useMemo(
+    () => [
+      { label: t('reports.filters.all_attendance', 'جميع الحضور'), value: 'all' },
+      { label: t('reports.filters.present', 'حاضر'), value: 'present' },
+      { label: t('reports.filters.absent', 'غائب'), value: 'absent' },
+    ],
+    [t]
+  );
+
+  const halaqaOptions = useMemo(
+    () => [
+      { label: t('reports.filters.all_halaqas', 'جميع الحلقات'), value: 'all' },
+      ...(Array.isArray(halaqas) ? halaqas : []).map((h) => ({
+        value: h.id,
+        label: getLocalizedHalaqaName(h, normalizedLocale, isRtl),
+      })),
+    ],
+    [halaqas, normalizedLocale, isRtl, t]
+  );
+
   const filteredStudents = useMemo(() => {
     const cleanSearch = safeString(searchTerm).toLowerCase().trim();
     return safeStudents.filter((student) => {
       if (!student) return false;
       const rec = reportsData[student.id];
       const status = rec?.attendance_status || rec?.status || 'present';
+      const isSent = Boolean(sentLogs[student.id]);
+      const hasPhone = Boolean(getRecipient(student, rec).phone);
 
-      let matchesTab = true;
-      if (activeTab === 'present') matchesTab = status === 'present' || status === 'late';
-      else if (activeTab === 'absent') matchesTab = status === 'absent' || status === 'excused';
-      else if (activeTab === 'unsent') matchesTab = !sentLogs[student.id];
+      let matchesDelivery = true;
+      if (deliveryFilter === 'unsent') matchesDelivery = !isSent;
+      else if (deliveryFilter === 'sent') matchesDelivery = isSent;
+      else if (deliveryFilter === 'missing_phone') matchesDelivery = !hasPhone;
+
+      let matchesAttendance = true;
+      if (attendanceFilter === 'present') {
+        matchesAttendance = status === 'present' || status === 'late';
+      } else if (attendanceFilter === 'absent') {
+        matchesAttendance = status === 'absent' || status === 'excused';
+      }
+
+      const matchesHalaqa =
+        halaqaFilter === 'all' || String(student?.halaqa_id || '') === String(halaqaFilter);
 
       const studentName = safeString(student?.name || student?.student_name).toLowerCase();
       const recipientPhone = getRecipient(student, rec).phone.toLowerCase();
 
       return (
-        matchesTab &&
+        matchesDelivery &&
+        matchesAttendance &&
+        matchesHalaqa &&
         (!cleanSearch || studentName.includes(cleanSearch) || recipientPhone.includes(cleanSearch))
       );
     });
-  }, [safeStudents, reportsData, activeTab, searchTerm, sentLogs, safeString, getRecipient]);
+  }, [
+    safeStudents,
+    reportsData,
+    deliveryFilter,
+    attendanceFilter,
+    halaqaFilter,
+    searchTerm,
+    sentLogs,
+    safeString,
+    getRecipient,
+  ]);
 
   const unsentStudents = useMemo(() => {
     return safeStudents.filter((student) => {
@@ -404,9 +486,9 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
       safeStudents.filter((student) => {
         if (!student) return false;
         const rec = reportsData[student.id];
-        return !sentLogs[student.id] && !getRecipient(student, rec).phone;
+        return !getRecipient(student, rec).phone;
       }).length,
-    [safeStudents, reportsData, sentLogs, getRecipient]
+    [safeStudents, reportsData, getRecipient]
   );
 
   const handleBulkSendNext = useCallback(() => {
@@ -434,17 +516,18 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
   );
   const remainingCount = Math.max(0, totalCount - sentCount);
   const completionPercentage = totalCount > 0 ? Math.round((sentCount / totalCount) * 100) : 0;
-  const hasActiveFilters = Boolean(searchTerm.trim()) || activeTab !== 'all';
+  const hasActiveFilters =
+    Boolean(searchTerm.trim()) ||
+    deliveryFilter !== 'all' ||
+    attendanceFilter !== 'all' ||
+    halaqaFilter !== 'all';
 
-  const filterTabs = useMemo(
-    () => [
-      { id: 'all', label: t('reports.tabs.all', 'الكل'), icon: Users },
-      { id: 'unsent', label: t('reports.tabs.unsent', 'غير مرسل'), icon: RotateCcw },
-      { id: 'present', label: t('reports.tabs.present', 'حاضر'), icon: UserCheck },
-      { id: 'absent', label: t('reports.tabs.absent', 'غائب'), icon: UserX },
-    ],
-    [t]
-  );
+  const resetAllFilters = useCallback(() => {
+    setSearchTerm('');
+    setDeliveryFilter('all');
+    setAttendanceFilter('all');
+    setHalaqaFilter('all');
+  }, []);
 
   return (
     <div
@@ -461,34 +544,120 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
         title={t('reports.title', 'التقارير والتحليلات')}
         subtitle={t('reports.subtitle', 'متابعة التقارير اليومية وإرسالها عبر الواتساب')}
         icon={FileBarChart}
+        actionButtonText={
+          unsentStudents.length > 0
+            ? t('reports.send_next_auto', 'إرسال التالي تلقائياً ({{count}})', {
+                count: unsentStudents.length,
+              })
+            : undefined
+        }
+        onActionButtonClick={unsentStudents.length > 0 ? handleBulkSendNext : undefined}
+        statsGrid={
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+            <div
+              onClick={() => setDeliveryFilter('all')}
+              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                deliveryFilter === 'all'
+                  ? 'border-semantic-actionPrimary ring-1 ring-semantic-actionPrimary'
+                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+              }`}
+            >
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-actionPrimary" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('reports.metrics.total', 'الإجمالي')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-textPrimary mt-1">
+                {totalCount}
+              </p>
+            </div>
+
+            <div
+              onClick={() => setDeliveryFilter('sent')}
+              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                deliveryFilter === 'sent'
+                  ? 'border-semantic-success ring-1 ring-semantic-success'
+                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+              }`}
+            >
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-success" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('reports.metrics.completion', 'نسبة الإنجاز')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-success mt-1">
+                {completionPercentage}%
+              </p>
+            </div>
+
+            <div
+              onClick={() => setDeliveryFilter('unsent')}
+              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                deliveryFilter === 'unsent'
+                  ? 'border-semantic-error ring-1 ring-semantic-error'
+                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+              }`}
+            >
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-error" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('reports.metrics.unsent', 'غير مرسل')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-error mt-1">
+                {remainingCount}
+              </p>
+            </div>
+
+            <div
+              onClick={() => setDeliveryFilter('missing_phone')}
+              className={`bg-semantic-surfaceCard border rounded-xl p-2.5 sm:p-3 text-center relative overflow-hidden shadow-sm cursor-pointer transition-all ${
+                deliveryFilter === 'missing_phone'
+                  ? 'border-semantic-warning ring-1 ring-semantic-warning'
+                  : 'border-semantic-borderCard hover:border-semantic-borderCard/80'
+              }`}
+            >
+              <div className="absolute top-0 start-0 end-0 h-1 bg-semantic-warning" />
+              <p className="text-[10px] sm:text-xs text-semantic-textSecondary whitespace-nowrap font-medium">
+                {t('reports.metrics.missing_phone', 'بدون رقم')}
+              </p>
+              <p className="text-base sm:text-xl font-bold text-semantic-warning mt-1">
+                {missingPhoneCount}
+              </p>
+            </div>
+          </div>
+        }
         searchQuery={searchTerm}
         onSearchChange={setSearchTerm}
         searchPlaceholder={t('reports.search_placeholder', 'بحث باسم الطالب أو رقم ولي الأمر...')}
         filtersChildren={
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
-            <div className="grid grid-cols-4 sm:flex sm:items-center gap-1.5 min-w-0 w-full">
-              {filterTabs.map((tab) => {
-                const IconComponent = tab.icon;
-                const isActive = activeTab === tab.id;
-                return (
-                  <Btn
-                    key={tab.id}
-                    variant={isActive ? 'primary' : 'outline'}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`px-2 sm:px-3.5 py-2 text-[11px] sm:text-xs font-semibold whitespace-nowrap rounded-xl flex items-center justify-center gap-1.5 transition-all min-w-0 ${
-                      isActive
-                        ? 'bg-semantic-success text-semantic-textPrimary border-semantic-successBorder'
-                        : 'bg-semantic-surfaceCard text-semantic-textSecondary border-semantic-borderCard hover:text-semantic-textPrimary'
-                    }`}
-                  >
-                    <IconComponent className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{tab.label}</span>
-                  </Btn>
-                );
-              })}
+          <>
+            <div className="relative z-40 col-span-1">
+              <Select
+                value={deliveryFilter}
+                onChange={(val) => setDeliveryFilter(val || 'all')}
+                options={deliveryOptions}
+                placeholder={t('reports.filters.all', 'جميع حالات الإرسال')}
+              />
             </div>
 
-            <div className="shrink-0">
+            <div className="relative z-30 col-span-1">
+              <Select
+                value={attendanceFilter}
+                onChange={(val) => setAttendanceFilter(val || 'all')}
+                options={attendanceOptions}
+                placeholder={t('reports.filters.all_attendance', 'جميع الحضور')}
+              />
+            </div>
+
+            {halaqaOptions.length > 1 && (
+              <div className="relative z-25 col-span-1">
+                <Select
+                  value={halaqaFilter}
+                  onChange={(val) => setHalaqaFilter(val || 'all')}
+                  options={halaqaOptions}
+                  placeholder={t('reports.filters.all_halaqas', 'جميع الحلقات')}
+                />
+              </div>
+            )}
+
+            <div className="relative z-20 col-span-2 md:col-span-1">
               <CustomDatePicker
                 selectedDate={selectedDate}
                 onChange={(newDate) => setSelectedDate(toLocalIsoDate(newDate))}
@@ -496,42 +665,25 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
                 label={t('reports.report_date', 'تاريخ التقرير')}
               />
             </div>
-          </div>
+          </>
         }
         totalCount={totalCount}
         filteredCount={filteredStudents.length}
         hasActiveFilters={hasActiveFilters}
-        onResetFilters={() => {
-          setSearchTerm('');
-          setActiveTab('all');
-        }}
+        onResetFilters={resetAllFilters}
         onRefresh={fetchReportsAndTemplate}
         countUnitText={t('reports.unit', 'طالب')}
         isRtl={isRtl}
         t={t}
       >
         <div className="space-y-4">
-          <ReportMetrics
-            totalCount={totalCount}
-            completionPercentage={completionPercentage}
-            remainingCount={remainingCount}
-            unsentCount={unsentStudents.length}
-            missingPhoneCount={missingPhoneCount}
-            activeTab={activeTab}
-            onBulkSend={handleBulkSendNext}
-            onSelectAll={() => setActiveTab('all')}
-            onSelectRemaining={() => setActiveTab('unsent')}
-            onSelectUnsent={() => setActiveTab('unsent')}
-          />
-
           <TemplateSettings
             templateText={messageTemplate}
             onNavigateToTemplates={onNavigateToTemplates}
           />
 
           {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              <CardSkeleton />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <CardSkeleton />
               <CardSkeleton />
             </div>
@@ -540,19 +692,14 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
               icon={FileBarChart}
               title={t('reports.no_data_title', 'لا توجد تقارير مطابقة')}
               description={t('reports.no_data', 'لا توجد نتائج مطابقة لليوم المحدد.')}
-              actionText={hasActiveFilters ? t('reports.reset_filters', 'إعادة ضبط الفلاتر') : undefined}
-              onAction={
-                hasActiveFilters
-                  ? () => {
-                      setSearchTerm('');
-                      setActiveTab('all');
-                    }
-                  : undefined
+              actionText={
+                hasActiveFilters ? t('reports.reset_filters', 'إعادة ضبط الفلاتر') : undefined
               }
+              onAction={hasActiveFilters ? resetAllFilters : undefined}
               isRtl={isRtl}
             />
           ) : (
-            <div className="flex flex-col gap-2.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 relative z-0">
               {filteredStudents.map((student) => {
                 const rec = reportsData[student.id];
                 const recipient = getRecipient(student, rec);
