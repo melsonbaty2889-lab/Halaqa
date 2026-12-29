@@ -3,6 +3,16 @@ import { normalizeNotificationLocale } from '@/constants/notificationConstants';
 import { resolveLocalizedText } from '@/utils/formatters';
 import { buildWhatsAppReportLink } from '@/utils/whatsappUtils';
 
+const escapeRegExp = (str = '') => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const getTranslatorForLocale = (locale) => {
+  const resolvedLocale = normalizeNotificationLocale(locale, 'ar');
+  if (typeof i18n?.getFixedT === 'function') {
+    return i18n.getFixedT(resolvedLocale);
+  }
+  return (key, defaultValue) => i18n?.t ? i18n.t(key, defaultValue) : defaultValue;
+};
+
 export const generateWhatsAppLink = (
   participantOrPhone = '',
   message = '',
@@ -25,7 +35,9 @@ export const resolveRecipientContact = ({
   safeString,
 }) => {
   const toText = (val) =>
-    typeof safeString === 'function' ? safeString(val) : String(val || '').trim();
+    typeof safeString === 'function'
+      ? String(safeString(val) || '').trim()
+      : String(val || '').trim();
 
   const studentId = student?.id || record?.student_id;
   const parentPhone =
@@ -51,23 +63,67 @@ export const resolveRecipientContact = ({
       ? student.is_adult
       : age !== null && age >= adultAgeThreshold;
 
+  const preferredChannel = student?.preferred_recipient || record?.preferred_recipient;
+
+  if (preferredChannel === 'student' && studentPhone) {
+    return {
+      phone: studentPhone,
+      recipientType: 'student',
+      targetTable: 'profiles',
+      hasPhone: true,
+    };
+  }
+
+  if (preferredChannel === 'parent' && parentPhone) {
+    return {
+      phone: parentPhone,
+      recipientType: 'parent',
+      targetTable: 'parents',
+      hasPhone: true,
+    };
+  }
+
   if (parentPhone && !isAdult) {
-    return { phone: parentPhone, recipientType: 'parent', targetTable: 'parents' };
+    return {
+      phone: parentPhone,
+      recipientType: 'parent',
+      targetTable: 'parents',
+      hasPhone: true,
+    };
   }
 
   if (studentPhone && (isAdult || !parentPhone)) {
-    return { phone: studentPhone, recipientType: 'student', targetTable: 'profiles' };
+    return {
+      phone: studentPhone,
+      recipientType: 'student',
+      targetTable: 'profiles',
+      hasPhone: true,
+    };
   }
 
   if (parentPhone) {
-    return { phone: parentPhone, recipientType: 'parent', targetTable: 'parents' };
+    return {
+      phone: parentPhone,
+      recipientType: 'parent',
+      targetTable: 'parents',
+      hasPhone: true,
+    };
   }
 
   return {
     phone: '',
     recipientType: isAdult ? 'student' : 'parent',
     targetTable: isAdult ? 'profiles' : 'parents',
+    hasPhone: false,
   };
+};
+
+export const getDefaultReportTemplate = (locale = 'ar') => {
+  const t = getTranslatorForLocale(locale);
+  return t(
+    'reports.default_template',
+    '{{recipient_type}} {{student_name}} — تقرير {{date}}\nالحالة: {{status}}\nالحفظ: {{memorization}}\nالمراجعة: {{review}}\nالتقييم: {{rating}}\nملاحظات: {{notes}}'
+  );
 };
 
 export const getParsedMessage = ({
@@ -75,14 +131,16 @@ export const getParsedMessage = ({
   record,
   template,
   formattedDate,
-  locale = i18n.language || 'ar',
+  locale = i18n?.language || 'ar',
   safeString,
   recipientType = 'parent',
 }) => {
   const resolvedLocale = normalizeNotificationLocale(locale, 'ar');
+  const t = getTranslatorForLocale(resolvedLocale);
+
   const toText = (val) =>
     typeof safeString === 'function'
-      ? safeString(val)
+      ? resolveLocalizedText(val, resolvedLocale, '')
       : resolveLocalizedText(val, resolvedLocale, '');
 
   const studentName = toText(
@@ -108,116 +166,91 @@ export const getParsedMessage = ({
   };
 
   const getStatusText = () => {
-    if (!statusVal) return i18n.t('reports.status.present', 'حاضر ✅');
+    if (!statusVal) return t('reports.status.present', 'حاضر');
 
     const statusMap = {
-      present: i18n.t('reports.status.present', 'حاضر ✅'),
-      absent: i18n.t('reports.status.absent', 'غائب ❌'),
-      late: i18n.t('reports.status.late', 'متأخر ⏳'),
-      excused: i18n.t('reports.status.excused', 'غائب بعذر 📝'),
-      holiday: i18n.t('reports.status.holiday', 'إجازة / تعطيل 🌿'),
+      present: t('reports.status.present', 'حاضر'),
+      absent: t('reports.status.absent', 'غائب'),
+      late: t('reports.status.late', 'متأخر'),
+      excused: t('reports.status.excused', 'غائب بعذر'),
+      holiday: t('reports.status.holiday', 'إجازة'),
     };
 
-    return (
-      statusMap[statusVal] ||
-      toText(statusVal) ||
-      i18n.t('reports.status.present', 'حاضر ✅')
-    );
+    return statusMap[statusVal] || toText(statusVal) || t('reports.status.present', 'حاضر');
   };
 
   const getGradeText = () => {
     const rawGrade = record?.session_grade ?? record?.rating ?? record?.score;
     if (rawGrade === null || rawGrade === undefined || rawGrade === '') {
-      return i18n.t('reports.not_specified', 'غير محدد');
+      return t('reports.not_specified', 'غير محدد');
     }
 
     const grade = Number(rawGrade);
     if (Number.isNaN(grade)) return toText(rawGrade);
 
-    if (grade >= 9) return i18n.t('reports.grades.excellent', 'ممتاز ⭐⭐⭐');
-    if (grade >= 7.5) return i18n.t('reports.grades.very_good', 'جيد جداً ⭐⭐');
-    if (grade >= 6) return i18n.t('reports.grades.needs_focus', 'يحتاج مزيد من التركيز 🎯');
-    return i18n.t('reports.grades.needs_improvement', 'يحتاج تحسين ⚠️');
+    if (grade >= 9) return t('reports.grades.excellent', 'ممتاز');
+    if (grade >= 7.5) return t('reports.grades.very_good', 'جيد جداً');
+    if (grade >= 6) return t('reports.grades.needs_focus', 'يحتاج تركيز');
+    return t('reports.grades.needs_improvement', 'يحتاج تحسين');
   };
 
   const recipientLabel =
     recipientType === 'student'
-      ? i18n.t('reports.recipient.student', 'الطالب')
-      : i18n.t('reports.recipient.parent', 'ولي الأمر');
+      ? t('reports.recipient.student', 'الطالب')
+      : t('reports.recipient.parent', 'ولي الأمر');
 
-  let parsed = template || '';
+  const memorizationText =
+    toText(record?.new_memorization || record?.memorization) ||
+    (statusVal === 'absent' ? '---' : t('reports.no_recitation', 'لا يوجد تسميع'));
 
-  const replaceMap = {
-    '{{student_name}}':
-      studentName || i18n.t('reports.placeholders.student_name', 'اسم الطالب'),
-    '{{date}}': getDateDisplay(),
-    '{{status}}': getStatusText(),
-    '{{memorization}}':
-      toText(record?.new_memorization || record?.memorization) ||
-      (statusVal === 'absent'
-        ? '---'
-        : i18n.t('reports.no_recitation', 'لم يتم التسميع')),
-    '{{review}}': toText(record?.review) || '---',
-    '{{rating}}': getGradeText(),
-    '{{test_name}}':
+  const baseTemplate =
+    typeof template === 'string' && template.trim()
+      ? template
+      : getDefaultReportTemplate(resolvedLocale);
+
+  const tokenValues = {
+    student_name: studentName || t('reports.placeholders.student_name', 'الطالب'),
+    date: getDateDisplay(),
+    status: getStatusText(),
+    memorization: memorizationText,
+    review: toText(record?.review) || '---',
+    rating: getGradeText(),
+    test_name:
       toText(record?.testName || record?.test_name) ||
-      i18n.t('reports.assessment_test', 'اختبار التقييم'),
-    '{{score}}': toText(record?.score) || '---',
-    '{{notes}}':
+      t('reports.assessment_test', 'اختبار'),
+    score: toText(record?.score) || '---',
+    notes:
       toText(record?.session_notes || record?.notes) ||
-      i18n.t('reports.no_notes', 'لا يوجد ملاحظات إضافية.'),
-    '{{halaqa_name}}':
-      toText(record?.halaqa_name || student?.halaqa_name) || '---',
-    '{{teacher_name}}':
-      toText(record?.teacher_name || student?.teacher_name) || '---',
-    '{{surah_or_text}}':
-      toText(record?.surah_name || record?.curriculum_item) || '---',
-    '{{verses_or_pages}}':
-      toText(record?.verses_range || record?.pages_range) || '---',
-    '{{recipient_type}}': recipientLabel,
+      t('reports.no_notes', 'لا توجد ملاحظات إضافية.'),
+    halaqa_name: toText(record?.halaqa_name || student?.halaqa_name) || '---',
+    teacher_name: toText(record?.teacher_name || student?.teacher_name) || '---',
+    surah_or_text: toText(record?.surah_name || record?.curriculum_item) || '---',
+    verses_or_pages: toText(record?.verses_range || record?.pages_range) || '---',
+    recipient_type: recipientLabel,
   };
 
-  Object.entries(replaceMap).forEach(([tag, value]) => {
-    const regex = new RegExp(tag.replace(/[{()}]/g, '\\$&'), 'g');
-    parsed = parsed.replace(regex, value);
+  let parsed = baseTemplate;
+
+  Object.entries(tokenValues).forEach(([key, value]) => {
+    const doubleBrace = new RegExp(`\\{\\{\\s*${escapeRegExp(key)}\\s*\\}\\}`, 'gi');
+    parsed = parsed.replace(doubleBrace, value);
   });
 
-  parsed = parsed.replace(
-    /\{اسم_الطالب\}|\[اسم_الطالب\]|\[Student_Name\]/gi,
-    replaceMap['{{student_name}}']
-  );
-  parsed = parsed.replace(
-    /\{التاريخ\}|\[التاريخ\]|\[Date\]/gi,
-    replaceMap['{{date}}']
-  );
-  parsed = parsed.replace(
-    /\{حالة_الحضور\}|\{الحالة\}|\[الحالة\]|\[Status\]/gi,
-    replaceMap['{{status}}']
-  );
-  parsed = parsed.replace(
-    /\{الحفظ\}|\[الحفظ\]|\[Memorization\]/gi,
-    replaceMap['{{memorization}}']
-  );
-  parsed = parsed.replace(
-    /\{المراجعة\}|\[المراجعة\]|\[Revision\]/gi,
-    replaceMap['{{review}}']
-  );
-  parsed = parsed.replace(
-    /\{التقييم\}|\[التقييم\]|\[Grade\]|\[Rating\]/gi,
-    replaceMap['{{rating}}']
-  );
-  parsed = parsed.replace(
-    /\{اسم_الاختبار\}|\[اسم_الاختبار\]/gi,
-    replaceMap['{{test_name}}']
-  );
-  parsed = parsed.replace(
-    /\{الدرجة\}|\[الدرجة\]/gi,
-    replaceMap['{{score}}']
-  );
-  parsed = parsed.replace(
-    /\{الملاحظات\}|\[الملاحظات\]|\[Notes\]/gi,
-    replaceMap['{{notes}}']
-  );
+  const legacyAliases = [
+    { pattern: /\{اسم_الطالب\}|\[اسم_الطالب\]|\[Student_Name\]/gi, val: tokenValues.student_name },
+    { pattern: /\{التاريخ\}|\[التاريخ\]|\[Date\]/gi, val: tokenValues.date },
+    { pattern: /\{حالة_الحضور\}|\{الحالة\}|\[الحالة\]|\[Status\]/gi, val: tokenValues.status },
+    { pattern: /\{الحفظ\}|\[الحفظ\]|\[Memorization\]/gi, val: tokenValues.memorization },
+    { pattern: /\{المراجعة\}|\[المراجعة\]|\[Revision\]/gi, val: tokenValues.review },
+    { pattern: /\{التقييم\}|\[التقييم\]|\[Grade\]|\[Rating\]/gi, val: tokenValues.rating },
+    { pattern: /\{اسم_الاختبار\}|\[اسم_الاختبار\]/gi, val: tokenValues.test_name },
+    { pattern: /\{الدرجة\}|\[الدرجة\]/gi, val: tokenValues.score },
+    { pattern: /\{الملاحظات\}|\[الملاحظات\]|\[Notes\]/gi, val: tokenValues.notes },
+  ];
+
+  legacyAliases.forEach(({ pattern, val }) => {
+    parsed = parsed.replace(pattern, val);
+  });
 
   return parsed;
 };
