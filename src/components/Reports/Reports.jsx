@@ -148,7 +148,10 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
         ...new Set(safeStudents.map((s) => s?.parent_id).filter(Boolean)),
       ];
 
-      const [tmplRes, viewRes, guardiansRes, parentsRes] = await Promise.all([
+      const dayStart = `${selectedDate}T00:00:00.000Z`;
+      const dayEnd = `${selectedDate}T23:59:59.999Z`;
+
+      const [tmplRes, viewRes, logsRes, guardiansRes, parentsRes] = await Promise.all([
         supabase
           .from('notification_templates')
           .select('*')
@@ -162,6 +165,17 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
           .select('*')
           .eq('academy_id', academyId)
           .eq('date', selectedDate),
+        studentIds.length > 0
+          ? supabase
+              .from('notification_logs')
+              .select('recipient_user_id, created_at, metadata')
+              .eq('academy_id', academyId)
+              .eq('channel_used', 'whatsapp')
+              .eq('status', 'sent')
+              .in('recipient_user_id', studentIds)
+              .gte('created_at', dayStart)
+              .lte('created_at', dayEnd)
+          : Promise.resolve({ data: [], error: null }),
         studentIds.length > 0
           ? supabase
               .from('student_guardians')
@@ -197,6 +211,17 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
           if (rec.is_sent) logsMap[rec.student_id] = true;
         }
       });
+
+      if (!logsRes.error && Array.isArray(logsRes.data)) {
+        logsRes.data.forEach((row) => {
+          const sid = row?.recipient_user_id;
+          if (!sid || !studentIdsSet.has(sid)) return;
+          const metaDate = row?.metadata?.report_date;
+          if (!metaDate || metaDate === selectedDate) {
+            logsMap[sid] = true;
+          }
+        });
+      }
 
       setReportsData(mappedData);
       setSentLogs(logsMap);
@@ -261,7 +286,7 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
 
       setSentLogs((prev) => ({ ...prev, [studentId]: true }));
       try {
-        await supabase.from('notification_logs').insert([
+        const { error } = await supabase.from('notification_logs').insert([
           {
             academy_id: academyId,
             recipient_user_id: studentId,
@@ -275,6 +300,9 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
             },
           },
         ]);
+        if (error) {
+          console.error('notification_logs insert failed:', error);
+        }
       } catch (err) {
         console.error('Error recording notification log:', err);
       } finally {
@@ -554,12 +582,16 @@ export default function Reports({ students = [], academyId, onNavigateToTemplate
                           let parentId = await resolveParentIdForStudent(id);
 
                           if (parentId) {
-                            const { error: updateErr } = await supabase
+                            const { data: updatedRows, error: updateErr } = await supabase
                               .from('parents')
                               .update({ phone: cleanPhone })
                               .eq('id', parentId)
-                              .eq('academy_id', academyId);
+                              .eq('academy_id', academyId)
+                              .select('id');
                             if (updateErr) throw updateErr;
+                            if (!updatedRows || updatedRows.length === 0) {
+                              throw new Error('No parent row updated (check RLS or academy_id)');
+                            }
                           } else {
                             const { data: insertedParent, error: insertErr } = await supabase
                               .from('parents')
