@@ -798,7 +798,12 @@ export default function Reports({
                         setTempPhoneValue(p || '');
                       }}
                       onSavePhone={async (id) => {
-                        const cleanPhone = tempPhoneValue.trim();
+                        const cleanPhone = String(tempPhoneValue || '').trim();
+                        if (!cleanPhone) {
+                          showToast(t('reports.phone_required', 'من فضلك أدخل رقم الهاتف أولاً'));
+                          return;
+                        }
+
                         setSavingPhone(true);
                         try {
                           let parentId = await resolveParentIdForStudent(id);
@@ -812,7 +817,7 @@ export default function Reports({
                               .select('id');
                             if (updateErr) throw updateErr;
                             if (!updatedRows || updatedRows.length === 0) {
-                              throw new Error('No parent row updated (check RLS or academy_id)');
+                              throw new Error('لم يتم تعديل أي سجل (تحقق من صلاحيات RLS أو academy_id)');
                             }
                           } else {
                             const { data: insertedParent, error: insertErr } = await supabase
@@ -848,7 +853,9 @@ export default function Reports({
                           showToast(t('reports.phone_updated', 'تم تحديث رقم الهاتف بنجاح'));
                         } catch (err) {
                           console.error('Failed to update phone number:', err);
-                          showToast(t('reports.phone_update_failed', 'تعذر تحديث رقم الهاتف'));
+                          showToast(
+                            err?.message || t('reports.phone_update_failed', 'تعذر تحديث رقم الهاتف')
+                          );
                         } finally {
                           setSavingPhone(false);
                         }
