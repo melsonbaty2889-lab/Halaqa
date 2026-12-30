@@ -10,6 +10,9 @@ const HIJRI_MAX_YEAR = 1530;
 const DEFAULT_FUTURE_YEARS = 25;
 const SUPPORTED_LANGUAGES = new Set(['ar', 'en', 'fr', 'tr', 'ur', 'id']);
 
+const normalizeCalendarMode = (value) =>
+  String(value || '').toLowerCase() === 'hijri' ? 'hijri' : 'gregorian';
+
 const getTodayNoon = () => {
   const d = new Date();
   d.setHours(12, 0, 0, 0);
@@ -20,12 +23,14 @@ export default function CustomDatePicker({
   value,
   selectedDate,
   onChange = () => {},
+  calendarType,
+  onCalendarTypeChange = () => {},
   showAge = false,
   disableFuture = false,
   futureYearsOffset = DEFAULT_FUTURE_YEARS,
   lang = 'ar',
   label,
-  t = (key, fallback) => fallback
+  t = (key, fallback) => fallback,
 }) {
   const activeDateValue = value ?? selectedDate;
 
@@ -33,11 +38,19 @@ export default function CustomDatePicker({
   const cleanLang = SUPPORTED_LANGUAGES.has(rawLang) ? rawLang : 'ar';
   const isRtl = ['ar', 'ur'].includes(cleanLang);
 
-  const [calendarMode, setCalendarMode] = useState('gregorian');
+  const [calendarMode, setCalendarMode] = useState(() =>
+    normalizeCalendarMode(calendarType)
+  );
   const [isOpen, setIsOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null);
 
   const pickerRef = useRef(null);
+
+  useEffect(() => {
+    if (calendarType !== undefined) {
+      setCalendarMode(normalizeCalendarMode(calendarType));
+    }
+  }, [calendarType]);
 
   // 1. Parsing التاريخ الخارجي بضمان الجودة
   const parsedDate = useMemo(() => {
@@ -58,7 +71,7 @@ export default function CustomDatePicker({
       d = new Date(activeDateValue.getTime());
     }
 
-    return (d && !isNaN(d.getTime())) ? d : null;
+    return d && !isNaN(d.getTime()) ? d : null;
   }, [activeDateValue]);
 
   // 2. إعداد حالات العرض والمزامنة
@@ -178,7 +191,14 @@ export default function CustomDatePicker({
       const m = moment(`${hijriView.year}/${hijriView.month + 1}/${hDay}`, 'iYYYY/iM/iD');
       if (m.isValid()) {
         const gDate = m.toDate();
-        const safeGregorianDate = new Date(gDate.getFullYear(), gDate.getMonth(), gDate.getDate(), 12, 0, 0);
+        const safeGregorianDate = new Date(
+          gDate.getFullYear(),
+          gDate.getMonth(),
+          gDate.getDate(),
+          12,
+          0,
+          0
+        );
         if (disableFuture && safeGregorianDate > todayNoon) return;
         onChange(safeGregorianDate, { calendarMode: 'hijri' });
       }
@@ -203,7 +223,7 @@ export default function CustomDatePicker({
       if (startOfMonth.isValid() && !isNaN(startOfMonth.iDaysInMonth())) {
         return {
           daysInMonth: startOfMonth.iDaysInMonth(),
-          firstDayOfWeek: startOfMonth.day()
+          firstDayOfWeek: startOfMonth.day(),
         };
       }
     } catch (e) {
@@ -268,7 +288,7 @@ export default function CustomDatePicker({
   const weekDaysHeaders = useMemo(() => {
     const formatter = new Intl.DateTimeFormat(cleanLang, {
       weekday: 'narrow',
-      numberingSystem: 'latn'
+      numberingSystem: 'latn',
     });
     const days = [];
     const baseDate = new Date(2023, 0, 1);
@@ -282,7 +302,6 @@ export default function CustomDatePicker({
 
   return (
     <div className="relative w-full text-start" dir={isRtl ? 'rtl' : 'ltr'} ref={pickerRef}>
-
       {/* Label and Age */}
       <div className="flex items-center justify-between mb-1.5">
         <label className="text-xs font-semibold text-semantic-textSecondary">
@@ -290,7 +309,8 @@ export default function CustomDatePicker({
         </label>
         {showAge && (
           <span className="text-[11px] font-bold text-semantic-actionPrimary bg-semantic-surfaceInput px-2 py-0.5 rounded-md border border-semantic-borderInput">
-            {t('datePicker.age', 'العمر')}: {computedAge !== null ? `${computedAge} ${t('datePicker.years', 'سنة')}` : '—'}
+            {t('datePicker.age', 'العمر')}:{' '}
+            {computedAge !== null ? `${computedAge} ${t('datePicker.years', 'سنة')}` : '—'}
           </span>
         )}
       </div>
@@ -310,17 +330,29 @@ export default function CustomDatePicker({
       >
         <div className="flex items-center gap-2">
           <CalendarIcon size={18} className="text-semantic-actionPrimary" />
-          <span className={`text-xs font-bold ${formattedDisplayDate ? 'dir-ltr text-semantic-textPrimary' : 'text-semantic-textSecondary'}`}>
+          <span
+            className={`text-xs font-bold ${
+              formattedDisplayDate
+                ? 'dir-ltr text-semantic-textPrimary'
+                : 'text-semantic-textSecondary'
+            }`}
+          >
             {formattedDisplayDate || t('datePicker.placeholder', 'اختر التاريخ')}
           </span>
         </div>
 
         <button
           type="button"
-          aria-label={calendarMode === 'gregorian' ? t('datePicker.switchToHijri', 'التحويل للهجري') : t('datePicker.switchToGregorian', 'التحويل للميلادي')}
+          aria-label={
+            calendarMode === 'gregorian'
+              ? t('datePicker.switchToHijri', 'التحويل للهجري')
+              : t('datePicker.switchToGregorian', 'التحويل للميلادي')
+          }
           onClick={(e) => {
             e.stopPropagation();
-            setCalendarMode(calendarMode === 'gregorian' ? 'hijri' : 'gregorian');
+            const nextMode = calendarMode === 'gregorian' ? 'hijri' : 'gregorian';
+            setCalendarMode(nextMode);
+            onCalendarTypeChange(nextMode);
             setOpenDropdown(null);
           }}
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-semantic-surfaceCard border border-semantic-borderCard text-[11px] font-bold text-semantic-textSecondary hover:text-semantic-actionPrimary transition-colors"
@@ -337,7 +369,6 @@ export default function CustomDatePicker({
       {/* Popover Card */}
       {isOpen && (
         <div className="absolute z-50 mt-2 w-full max-w-sm rounded-2xl border border-semantic-borderCard bg-semantic-surfaceCard p-4 shadow-xl backdrop-blur-md">
-
           {/* Sub-component: Header */}
           <DatePickerHeader
             calendarMode={calendarMode}
@@ -346,7 +377,9 @@ export default function CustomDatePicker({
             openDropdown={openDropdown}
             setOpenDropdown={setOpenDropdown}
             handleMonthOffset={handleMonthOffset}
-            isNextDisabled={calendarMode === 'gregorian' ? isNextGregorianDisabled : isNextHijriDisabled}
+            isNextDisabled={
+              calendarMode === 'gregorian' ? isNextGregorianDisabled : isNextHijriDisabled
+            }
             isRtl={isRtl}
             cleanLang={cleanLang}
             gregorianYearsOptions={gregorianYearsOptions}
@@ -401,7 +434,6 @@ export default function CustomDatePicker({
               {t('datePicker.close', 'إغلاق')}
             </button>
           </div>
-
         </div>
       )}
     </div>
