@@ -159,39 +159,39 @@ export default function StudentReportCard({
           </div>
 
           {isEditingPhone ? (
-            <div className="flex items-center gap-1.5 pt-1 min-w-0 w-full">
-              <div className="flex-1 min-w-0">
-                <Input
-                  type="tel"
-                  dir="ltr"
-                  value={tempPhoneValue}
-                  onChange={(e) => setTempPhoneValue?.(e.target.value)}
-                  onKeyDown={handlePhoneKeyDown}
-                  autoFocus
-                  className={`${UI.input} py-1.5 px-2 text-xs w-full min-w-0`}
-                />
+            <div className="flex flex-col gap-2 pt-1.5 w-full min-w-0">
+              <Input
+                type="tel"
+                dir="ltr"
+                value={tempPhoneValue}
+                onChange={(e) => setTempPhoneValue?.(e.target.value)}
+                onKeyDown={handlePhoneKeyDown}
+                autoFocus
+                className={`${UI.input} py-1.5 px-2.5 text-xs w-full min-w-0 [&>div]:mb-0`}
+              />
+              <div className="flex items-center justify-end gap-1.5">
+                <Btn
+                  onClick={() => onSavePhone?.(student.id)}
+                  disabled={savingPhone}
+                  className="py-1.5 px-3 text-[11px] bg-semantic-success hover:opacity-90 border-0 text-semantic-textPrimary font-semibold rounded-lg inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
+                >
+                  {savingPhone ? (
+                    <Loader2 size={11} className="animate-spin" />
+                  ) : (
+                    <Save size={11} />
+                  )}
+                  <span>{t('common.save', 'حفظ')}</span>
+                </Btn>
+                <Btn
+                  variant="outline"
+                  onClick={() => onCancelEditPhone?.()}
+                  disabled={savingPhone}
+                  aria-label={t('common.cancel', 'إلغاء')}
+                  className="py-1.5 px-2.5 border-semantic-borderInput hover:bg-semantic-surfaceSecondary rounded-lg text-semantic-textSecondary shrink-0"
+                >
+                  <X size={13} />
+                </Btn>
               </div>
-              <Btn
-                onClick={() => onSavePhone?.(student.id)}
-                disabled={savingPhone}
-                className="py-1.5 px-2 text-[11px] bg-semantic-success hover:opacity-90 border-0 text-semantic-textPrimary font-semibold rounded-lg inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
-              >
-                {savingPhone ? (
-                  <Loader2 size={11} className="animate-spin" />
-                ) : (
-                  <Save size={11} />
-                )}
-                <span>{t('common.save', 'حفظ')}</span>
-              </Btn>
-              <Btn
-                variant="outline"
-                onClick={() => onCancelEditPhone?.()}
-                disabled={savingPhone}
-                aria-label={t('common.cancel', 'إلغاء')}
-                className="p-1.5 border-semantic-borderInput hover:bg-semantic-surfaceSecondary rounded-lg text-semantic-textSecondary shrink-0"
-              >
-                <X size={13} />
-              </Btn>
             </div>
           ) : (
             <div className="flex items-center gap-2 pt-0.5 flex-wrap">
