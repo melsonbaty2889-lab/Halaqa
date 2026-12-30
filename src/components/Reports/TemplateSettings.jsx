@@ -29,9 +29,31 @@ function renderTemplateLineWithTokens(line, isRtl) {
   });
 }
 
-export default function TemplateSettings({ templateText, onNavigateToTemplates }) {
+async function copyTextToClipboard(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return true;
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  const ok = document.execCommand('copy');
+  document.body.removeChild(textarea);
+  return ok;
+}
+
+export default function TemplateSettings({
+  templateText,
+  onNavigateToTemplates,
+  localeCode,
+}) {
   const { t, i18n } = useTranslation();
-  const currentLang = i18n?.language || 'ar';
+  const currentLang = String(localeCode || i18n?.language || 'ar').toLowerCase();
   const resolvedDirection = i18n?.dir ? i18n.dir() : getNotificationDirection(currentLang);
   const isRtl = resolvedDirection === 'rtl';
   const [isOpen, setIsOpen] = useState(false);
@@ -58,7 +80,8 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
   const handleCopyTemplate = async () => {
     if (!templateText) return;
     try {
-      await navigator.clipboard?.writeText(templateText);
+      const ok = await copyTextToClipboard(templateText);
+      if (!ok) return;
       setCopied(true);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
