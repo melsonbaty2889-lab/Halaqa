@@ -16,7 +16,7 @@ export default function PhoneInput({
   activeRtl,
   isArabic,
   isRtl,
-  t = (k, d) => d
+  t = (k, d) => d,
 }) {
   const effectiveRtl =
     isRtl !== undefined
@@ -40,7 +40,7 @@ export default function PhoneInput({
   }, [countryCode, onCountryChange]);
 
   return (
-    <div className="flex flex-col gap-1 relative">
+    <div className="flex flex-col gap-1 relative min-w-0">
       {label && (
         <label className="text-xs font-semibold text-semantic-textSecondary">
           {label}
@@ -48,7 +48,7 @@ export default function PhoneInput({
       )}
 
       {/* ضمان اتجاه LTR للحاوية لمنع انعكاس الترتيب في اللغات RTL */}
-      <div className="flex items-start gap-2" dir="ltr">
+      <div className="flex items-start gap-2 min-w-0" dir="ltr">
         <div className="w-28 sm:w-32 shrink-0">
           <CountrySelect
             value={countryCode}
@@ -61,16 +61,17 @@ export default function PhoneInput({
           />
         </div>
 
-        <div className="flex-1" dir="ltr">
+        <div className="flex-1 min-w-0" dir="ltr">
           <Input
             type="tel"
             name={inputName}
             value={phone}
             onChange={onPhoneChange}
             error={error}
+            errorText={error}
             placeholder={resolvedPlaceholder}
             activeRtl={false}
-            className="text-left font-mono"
+            className="text-left font-mono [&>div]:mb-0"
             dir="ltr"
           />
         </div>
