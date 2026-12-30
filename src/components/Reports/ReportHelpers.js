@@ -10,7 +10,7 @@ const getTranslatorForLocale = (locale) => {
   if (typeof i18n?.getFixedT === 'function') {
     return i18n.getFixedT(resolvedLocale);
   }
-  return (key, defaultValue) => i18n?.t ? i18n.t(key, defaultValue) : defaultValue;
+  return (key, defaultValue) => (i18n?.t ? i18n.t(key, defaultValue) : defaultValue);
 };
 
 export const generateWhatsAppLink = (
@@ -146,7 +146,9 @@ export const getParsedMessage = ({
   const studentName = toText(
     student?.name || student?.student_name || record?.student_name
   );
-  const statusVal = record?.attendance_status || record?.status;
+  const rawStatus = record?.attendance_status || record?.status;
+  const statusVal =
+    typeof rawStatus === 'string' ? rawStatus.trim().toLowerCase() : rawStatus;
 
   const formatDateValue = (value) => {
     try {
