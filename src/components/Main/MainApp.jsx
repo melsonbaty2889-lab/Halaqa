@@ -1135,6 +1135,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             halaqas={enrichedHalaqas}
             academyId={academyId}
             countryCode={countryCode}
+            calendarType={academy?.calendar_type || 'gregorian'}
           />
         ) : (
           <InteractiveQuran
