@@ -524,7 +524,8 @@ export default function Reports({
   );
   const remainingCount = Math.max(0, totalCount - sentCount);
   const completionPercentage = totalCount > 0 ? Math.round((sentCount / totalCount) * 100) : 0;
-  const isCalendarOverridden = activeCalendarType !== normalizeCalendarType(calendarType);
+  const normalizedBaseCalendar = normalizeCalendarType(calendarType);
+  const isCalendarOverridden = activeCalendarType !== normalizedBaseCalendar;
   const hasActiveFilters =
     Boolean(searchTerm.trim()) ||
     deliveryFilter !== 'all' ||
@@ -695,6 +696,34 @@ export default function Reports({
         t={t}
       >
         <div className="space-y-4">
+          {isCalendarOverridden && (
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-semantic-warning/10 border border-semantic-warning/40 text-xs text-semantic-warning">
+              <span>
+                {t(
+                  'reports.calendar_override_notice',
+                  'التقويم الحالي ({{current}}) مختلف عن إعداد الأكاديمية ({{base}}).',
+                  {
+                    current:
+                      activeCalendarType === 'hijri'
+                        ? t('common.hijri', 'هجري')
+                        : t('common.gregorian', 'ميلادي'),
+                    base:
+                      normalizedBaseCalendar === 'hijri'
+                        ? t('common.hijri', 'هجري')
+                        : t('common.gregorian', 'ميلادي'),
+                  }
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveCalendarType(normalizedBaseCalendar)}
+                className="underline font-bold whitespace-nowrap"
+              >
+                {t('reports.reset_calendar', 'رجوع للأصل')}
+              </button>
+            </div>
+          )}
+
           <TemplateSettings
             templateText={messageTemplate}
             onNavigateToTemplates={onNavigateToTemplates}
