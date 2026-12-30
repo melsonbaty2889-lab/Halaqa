@@ -1463,6 +1463,7 @@
     "title": "الإعدادات القرآنية والتعليمية"
   },
   "reports": {
+    "already_sent": "تم تسجيل الإرسال مسبقاً",
     "assessment_test": "",
     "calendar_override_notice": "التقويم الحالي ({{current}}) مختلف عن إعداد الأكاديمية ({{base}}).",
     "card": {
@@ -1531,6 +1532,7 @@
     "reset_calendar": "رجوع للأصل",
     "reset_filters": "إعادة ضبط الفلاتر",
     "search_placeholder": "",
+    "send_log_failed": "تعذر تسجيل حالة الإرسال",
     "send_next_auto_other": "إرسال التالي تلقائياً ({{count}})",
     "status": {
       "absent": "",
