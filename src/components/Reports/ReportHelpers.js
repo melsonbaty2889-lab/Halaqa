@@ -122,7 +122,7 @@ export const getDefaultReportTemplate = (locale = 'ar') => {
   const t = getTranslatorForLocale(locale);
   return t(
     'reports.default_template',
-    '{{recipient_type}} {{student_name}} — تقرير {{date}}\nالحالة: {{status}}\nالحفظ: {{memorization}}\nالمراجعة: {{review}}\nالتقييم: {{rating}}\nملاحظات: {{notes}}'
+    'تقرير الطالب: {{student_name}} ({{recipient_type}}) — {{date}}\nالحالة: {{status}}\nالحفظ: {{memorization}}\nالمراجعة: {{review}}\nالتقييم: {{rating}}\nملاحظات: {{notes}}'
   );
 };
 
