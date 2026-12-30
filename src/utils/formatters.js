@@ -227,22 +227,30 @@ export const formatPhoneNumber = (phone, countryCode = 'EG') => {
 
 /**
  * دالة توحيد الرقم لتخزينه في قاعدة البيانات (بدون علامة +)
+ * لا تفرض كود دولة افتراضياً إذا لم يتم تمريره، وتتحقق من الطول الدولي (8-15 رقماً)
  */
-export const normalizePhone = (phone, countryCode = 'EG') => {
+export const normalizePhone = (phone, countryCode = null) => {
   if (!phone) return null;
 
-  let cleaned = formatDigits(phone).replace(/[^0-9]/g, '');
+  let cleaned = formatDigits(String(phone)).replace(/[^0-9]/g, '');
   if (!cleaned) return null;
 
-  const country = COUNTRIES_MAP[countryCode?.toUpperCase()];
-  const dialCode = country ? country.dialCode.replace('+', '') : '20';
-
   if (cleaned.startsWith('00')) {
-    cleaned = cleaned.substring(2);
-  } else if (cleaned.startsWith('0')) {
-    cleaned = dialCode + cleaned.substring(1);
-  } else if (!cleaned.startsWith(dialCode) && cleaned.length <= 10) {
-    cleaned = dialCode + cleaned;
+    cleaned = cleaned.slice(2);
+  } else if (countryCode) {
+    const country = COUNTRIES_MAP?.[String(countryCode).toUpperCase()];
+    const dialCode = country?.dialCode?.replace(/\D/g, '');
+    if (dialCode) {
+      if (cleaned.startsWith('0')) {
+        cleaned = dialCode + cleaned.slice(1);
+      } else if (!cleaned.startsWith(dialCode) && cleaned.length <= 10) {
+        cleaned = dialCode + cleaned;
+      }
+    }
+  }
+
+  if (cleaned.length < 8 || cleaned.length > 15) {
+    return null;
   }
 
   return cleaned;
