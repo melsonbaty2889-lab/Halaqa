@@ -52,11 +52,22 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
       dir={resolvedDirection}
       className="p-3 card-surface rounded-xl mb-4 font-cairo"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-wrap">
           <Eye className="w-4 h-4 text-semantic-success shrink-0" />
           <span className="text-xs font-bold text-semantic-textPrimary">
             {t('reports.template_preview', 'قالب التقرير اليومي')}
+          </span>
+          <span
+            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+              templateText
+                ? 'bg-semantic-success/10 text-semantic-success border-semantic-success/30'
+                : 'bg-semantic-warning/10 text-semantic-warning border-semantic-warning/30'
+            }`}
+          >
+            {templateText
+              ? t('reports.template_active', 'مفعّل')
+              : t('reports.template_missing', 'غير محدد')}
           </span>
         </div>
 
