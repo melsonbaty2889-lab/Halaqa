@@ -1,8 +1,33 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Eye, Settings2, ChevronDown, ChevronUp } from 'lucide-react';
 import { Card, Btn } from '@/components/UI/UI';
 import { getNotificationDirection } from '@/constants/notificationConstants';
+
+const TOKEN_SPLIT_REGEX = /(\{\{[^}]+\}\})/g;
+
+function renderTemplateLineWithTokens(line, isRtl) {
+  const parts = String(line).split(TOKEN_SPLIT_REGEX);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (part.startsWith('{{') && part.endsWith('}}')) {
+      return (
+        <bdi
+          key={idx}
+          dir="ltr"
+          className="inline-block px-1 py-0.5 mx-0.5 rounded bg-semantic-surfaceSecondary text-semantic-textPrimary font-mono text-[11px]"
+        >
+          {part}
+        </bdi>
+      );
+    }
+    return (
+      <span key={idx} dir={isRtl ? 'rtl' : 'ltr'}>
+        {part}
+      </span>
+    );
+  });
+}
 
 export default function TemplateSettings({ templateText, onNavigateToTemplates }) {
   const { t, i18n } = useTranslation();
@@ -10,6 +35,11 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
   const resolvedDirection = i18n?.dir ? i18n.dir() : getNotificationDirection(currentLang);
   const isRtl = resolvedDirection === 'rtl';
   const [isOpen, setIsOpen] = useState(false);
+
+  const lines = useMemo(() => {
+    if (!templateText) return [];
+    return String(templateText).split(/\r?\n/);
+  }, [templateText]);
 
   const handleNavigate = () => {
     if (typeof onNavigateToTemplates === 'function') {
@@ -53,14 +83,24 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
         </div>
       </div>
 
-            {isOpen && (
+      {isOpen && (
         <div
-          dir="ltr"
-          className={`mt-2.5 p-2.5 bg-semantic-surfaceInput border border-semantic-borderInput rounded-lg text-xs text-semantic-textSecondary whitespace-pre-wrap break-words leading-relaxed ${
-            isRtl ? 'text-right' : 'text-left'
-          }`}
+          dir={isRtl ? 'rtl' : 'ltr'}
+          className="mt-2.5 p-2.5 bg-semantic-surfaceInput border border-semantic-borderInput rounded-lg text-xs text-semantic-textSecondary leading-relaxed space-y-1 break-words"
         >
-          {templateText || t('reports.no_template', 'لم يتم تحديد قالب بعد.')}
+          {lines.length > 0 ? (
+            lines.map((line, index) => (
+              <div
+                key={index}
+                dir={isRtl ? 'rtl' : 'ltr'}
+                className={isRtl ? 'text-right' : 'text-left'}
+              >
+                {line.trim() === '' ? '\u00A0' : renderTemplateLineWithTokens(line, isRtl)}
+              </div>
+            ))
+          ) : (
+            <div>{t('reports.no_template', 'لم يتم تحديد قالب بعد.')}</div>
+          )}
         </div>
       )}
     </Card>
