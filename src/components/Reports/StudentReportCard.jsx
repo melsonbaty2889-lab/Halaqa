@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   CheckCircle2,
@@ -41,6 +41,14 @@ export default function StudentReportCard({
   const currentLang = i18n?.language || 'ar';
   const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : currentLang.startsWith('ar');
   const [showPreview, setShowPreview] = useState(false);
+  const [localCopied, setLocalCopied] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const toText = (val) =>
     typeof safeString === 'function' ? safeString(val) : String(val || '');
@@ -58,6 +66,17 @@ export default function StudentReportCard({
       ? t('reports.recipient.student', 'الطالب')
       : t('reports.recipient.parent', 'ولي الأمر');
 
+  const statusLabel = useMemo(() => {
+    const map = {
+      present: t('reports.status.present', 'حاضر'),
+      late: t('reports.status.late', 'متأخر'),
+      absent: t('reports.status.absent', 'غائب'),
+      excused: t('reports.status.excused', 'غائب بعذر'),
+      holiday: t('reports.status.holiday', 'إجازة'),
+    };
+    return map[statusVal] || null;
+  }, [statusVal, t]);
+
   const hasMismatchWarning = useMemo(() => {
     const isAbsent = statusVal === 'absent' || statusVal === 'excused';
     const hasProgress = Boolean(memorizationVal || reviewVal);
@@ -68,6 +87,15 @@ export default function StudentReportCard({
     if (!previewText) return [];
     return String(previewText).split(/\r?\n/);
   }, [previewText]);
+
+  const isCardCopied = isCopied || localCopied;
+
+  const handleCopyClick = () => {
+    onCopy?.(student, record);
+    setLocalCopied(true);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setLocalCopied(false), 1800);
+  };
 
   const handlePhoneKeyDown = (e) => {
     if (e.key === 'Enter' && !savingPhone) {
@@ -84,12 +112,12 @@ export default function StudentReportCard({
       dir={isRtl ? 'rtl' : 'ltr'}
       className={`p-3.5 rounded-xl flex flex-col gap-3 border transition-all duration-200 font-cairo min-w-0 ${
         isSent
-          ? 'bg-semantic-surfaceCard border-semantic-success/30 opacity-95'
+          ? 'bg-semantic-surfaceCard border-semantic-success/35'
           : `${UI.card}`
       }`}
     >
-      <div className="flex justify-between items-start gap-2 min-w-0">
-        <div className="flex-1 min-w-0">
+      <div className="flex items-start justify-between gap-2 min-w-0">
+        <div className="flex-1 min-w-0 space-y-1.5">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="font-bold text-xs sm:text-sm text-semantic-textPrimary truncate">
               {studentName}
@@ -99,14 +127,22 @@ export default function StudentReportCard({
                 {recipientBadge}
               </span>
             )}
+            {statusLabel && (
+              <span className="bg-semantic-surfaceSecondary/80 text-semantic-textSecondary border border-semantic-borderInput px-1.5 py-0.5 rounded-md text-[10px] font-medium shrink-0">
+                {statusLabel}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
             {isSent && (
-              <span className="bg-semantic-successBg text-semantic-success border border-semantic-successBorder px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 shrink-0">
+              <span className="bg-semantic-successBg text-semantic-success border border-semantic-successBorder px-2 py-0.5 rounded-md text-[10px] font-bold inline-flex items-center gap-1 shrink-0">
                 <CheckCircle2 size={10} />
                 {t('reports.card.sent', 'مرسل')}
               </span>
             )}
-            {isCopied && (
-              <span className="bg-semantic-surfaceSecondary text-semantic-textSecondary border border-semantic-borderInput px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 shrink-0">
+            {isCardCopied && (
+              <span className="bg-semantic-surfaceSecondary text-semantic-textSecondary border border-semantic-borderInput px-2 py-0.5 rounded-md text-[10px] font-bold inline-flex items-center gap-1 shrink-0">
                 <Check size={10} />
                 {t('reports.card.copied', 'تم النسخ')}
               </span>
@@ -114,7 +150,7 @@ export default function StudentReportCard({
             {hasMismatchWarning && (
               <span
                 title={t('reports.card.mismatch_hint', 'تم تسجيل حفظ/مراجعة لطالب مسجل غائباً')}
-                className="bg-semantic-warning/15 text-semantic-warning border border-semantic-warning/30 px-1.5 py-0.5 rounded-md text-[10px] font-semibold flex items-center gap-1 shrink-0"
+                className="bg-semantic-warning/15 text-semantic-warning border border-semantic-warning/30 px-1.5 py-0.5 rounded-md text-[10px] font-semibold inline-flex items-center gap-1 shrink-0"
               >
                 <AlertTriangle size={10} />
                 {t('reports.card.mismatch', 'تنبيه بيانات')}
@@ -123,7 +159,7 @@ export default function StudentReportCard({
           </div>
 
           {isEditingPhone ? (
-            <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+            <div className="flex items-center gap-1.5 pt-1 min-w-0">
               <Input
                 type="tel"
                 dir="ltr"
@@ -131,31 +167,32 @@ export default function StudentReportCard({
                 onChange={(e) => setTempPhoneValue?.(e.target.value)}
                 onKeyDown={handlePhoneKeyDown}
                 autoFocus
-                className={`${UI.input} py-1 px-2 text-xs w-36`}
+                className={`${UI.input} py-1.5 px-2.5 text-xs flex-1 min-w-0`}
               />
               <Btn
                 onClick={() => onSavePhone?.(student.id)}
                 disabled={savingPhone}
-                className="py-1 px-2.5 text-[11px] bg-semantic-success hover:opacity-90 border-0 text-semantic-textPrimary font-semibold rounded-lg flex items-center gap-1"
+                className="py-1.5 px-2.5 text-[11px] bg-semantic-success hover:opacity-90 border-0 text-semantic-textPrimary font-semibold rounded-lg inline-flex items-center gap-1 shrink-0"
               >
                 {savingPhone ? (
-                  <Loader2 size={10} className="animate-spin" />
+                  <Loader2 size={11} className="animate-spin" />
                 ) : (
-                  <Save size={10} />
+                  <Save size={11} />
                 )}
-                {t('common.save', 'حفظ')}
+                <span>{t('common.save', 'حفظ')}</span>
               </Btn>
               <Btn
                 variant="outline"
                 onClick={() => onCancelEditPhone?.()}
                 disabled={savingPhone}
-                className="p-1 border-semantic-borderInput hover:bg-semantic-surfaceSecondary rounded-lg text-semantic-textSecondary"
+                aria-label={t('common.cancel', 'إلغاء')}
+                className="p-1.5 border-semantic-borderInput hover:bg-semantic-surfaceSecondary rounded-lg text-semantic-textSecondary shrink-0"
               >
-                <X size={12} />
+                <X size={13} />
               </Btn>
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+            <div className="flex items-center gap-2 pt-0.5 flex-wrap">
               <span
                 dir="ltr"
                 className={`text-[11px] ${
@@ -169,7 +206,7 @@ export default function StudentReportCard({
               <button
                 type="button"
                 onClick={() => onStartEditPhone?.(student.id, parentPhone)}
-                className="bg-transparent border-0 text-semantic-actionPrimary p-0 text-[11px] cursor-pointer flex items-center gap-0.5 font-semibold hover:underline"
+                className="bg-transparent border-0 text-semantic-actionPrimary p-0 text-[11px] cursor-pointer inline-flex items-center gap-0.5 font-semibold hover:underline"
               >
                 <Edit size={10} />
                 {parentPhone
@@ -180,11 +217,12 @@ export default function StudentReportCard({
           )}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {previewText && (
             <button
               type="button"
               onClick={() => setShowPreview((v) => !v)}
+              aria-expanded={showPreview}
               title={t('reports.card.preview', 'معاينة الرسالة')}
               className={`border rounded-lg p-1.5 cursor-pointer transition-all ${
                 showPreview
@@ -192,7 +230,7 @@ export default function StudentReportCard({
                   : 'bg-semantic-surfaceSecondary hover:bg-semantic-borderInput text-semantic-textSecondary border-semantic-borderInput'
               }`}
             >
-              <Eye size={12} />
+              <Eye size={13} />
             </button>
           )}
           {isSent && (
@@ -202,14 +240,14 @@ export default function StudentReportCard({
               title={t('reports.card.reset_sent', 'إعادة تعيين الحالة')}
               className="bg-semantic-surfaceSecondary hover:bg-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput rounded-lg p-1.5 cursor-pointer transition-all"
             >
-              <RotateCcw size={12} />
+              <RotateCcw size={13} />
             </button>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5 bg-semantic-surfaceInput border border-semantic-borderInput p-2.5 rounded-lg text-center text-xs tabular-nums">
-        <div className="min-w-0 overflow-hidden">
+      <div className="grid grid-cols-3 divide-x divide-x-reverse divide-semantic-borderInput bg-semantic-surfaceInput border border-semantic-borderInput rounded-lg text-center text-xs tabular-nums">
+        <div className="min-w-0 overflow-hidden py-2 px-1.5">
           <span className="text-semantic-textSecondary block text-[10px] mb-0.5 font-medium truncate">
             {t('reports.card.memorization', 'حفظ')}
           </span>
@@ -217,7 +255,7 @@ export default function StudentReportCard({
             {memorizationVal || '---'}
           </span>
         </div>
-        <div className="min-w-0 overflow-hidden">
+        <div className="min-w-0 overflow-hidden py-2 px-1.5">
           <span className="text-semantic-textSecondary block text-[10px] mb-0.5 font-medium truncate">
             {t('reports.card.review', 'مراجعة')}
           </span>
@@ -225,7 +263,7 @@ export default function StudentReportCard({
             {reviewVal || '---'}
           </span>
         </div>
-        <div className="min-w-0 overflow-hidden">
+        <div className="min-w-0 overflow-hidden py-2 px-1.5">
           <span className="text-semantic-textSecondary block text-[10px] mb-0.5 font-medium truncate">
             {t('reports.card.grade', 'تقييم')}
           </span>
@@ -253,15 +291,15 @@ export default function StudentReportCard({
         </div>
       )}
 
-      <div className="flex gap-2 min-w-0">
+      <div className="flex items-center gap-2 min-w-0">
         <Btn
           variant="outline"
           disabled={savingPhone}
-          onClick={() => onCopy?.(student, record)}
-          className="p-2 border-semantic-borderInput hover:bg-semantic-surfaceSecondary rounded-xl transition-all shrink-0"
+          onClick={handleCopyClick}
+          className="py-2 px-2.5 border-semantic-borderInput hover:bg-semantic-surfaceSecondary rounded-xl transition-all shrink-0"
           title={t('reports.card.copy', 'نسخ التقرير')}
         >
-          {isCopied ? (
+          {isCardCopied ? (
             <Check size={14} className="text-semantic-success" />
           ) : (
             <Copy size={14} className="text-semantic-textSecondary" />
