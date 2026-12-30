@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Eye, Settings2, ChevronDown, ChevronUp } from 'lucide-react';
+import { Eye, Settings2, ChevronDown, ChevronUp, Copy, Check } from 'lucide-react';
 import { Card, Btn } from '@/components/UI/UI';
 import { getNotificationDirection } from '@/constants/notificationConstants';
 
