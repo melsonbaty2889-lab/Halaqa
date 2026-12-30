@@ -1546,6 +1546,8 @@
       "present": "",
       "unsent": ""
     },
+    "template_active": "مفعّل",
+    "template_missing": "غير محدد",
     "template_preview": "",
     "title": "",
     "toggle_template": "عرض أو إخفاء القالب",

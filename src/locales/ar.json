@@ -1456,6 +1456,8 @@
       "present": "حاضر",
       "unsent": "غير مرسل"
     },
+    "template_active": "مفعّل",
+    "template_missing": "غير محدد",
     "template_preview": "قالب التقرير اليومي",
     "title": "التقارير والتحليلات",
     "toggle_template": "عرض أو إخفاء القالب",
