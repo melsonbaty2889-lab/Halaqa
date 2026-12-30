@@ -229,9 +229,7 @@ export default function Reports({
               .eq('academy_id', academyId)
               .eq('channel_used', 'whatsapp')
               .eq('status', 'sent')
-              .or(
-                `student_id.in.(${studentIds.join(',')}),recipient_user_id.in.(${studentIds.join(',')})`
-              )
+              .in('student_id', studentIds)
               .gte('created_at', dayStart)
               .lte('created_at', dayEnd)
           : Promise.resolve({ data: [], error: null }),
@@ -279,7 +277,7 @@ export default function Reports({
 
       if (!logsRes.error && Array.isArray(logsRes.data)) {
         logsRes.data.forEach((row) => {
-          const sid = row?.student_id || row?.recipient_user_id;
+          const sid = row?.student_id;
           if (!sid || !studentIdsSet.has(sid)) return;
           const metaDate = row?.metadata?.report_date;
           if (!metaDate || metaDate === selectedDate) {
@@ -356,7 +354,7 @@ export default function Reports({
           {
             academy_id: academyId,
             student_id: studentId,
-            recipient_user_id: studentId,
+            recipient_user_id: null,
             channel_used: 'whatsapp',
             status: 'sent',
             sent_text: reportText,
@@ -370,18 +368,24 @@ export default function Reports({
             },
           },
         ]);
-        if (error && error.code !== '23505') {
-          console.error('notification_logs insert failed:', error);
+        if (error) {
+          if (error.code === '23505') {
+            showToast(t('reports.already_sent', 'تم تسجيل الإرسال مسبقاً'));
+          } else {
+            console.error('notification_logs insert failed:', error);
+            showToast(error.message || t('reports.send_log_failed', 'تعذر تسجيل حالة الإرسال'));
+          }
         }
       } catch (err) {
         console.error('Error recording notification log:', err);
+        showToast(err?.message || t('reports.send_log_failed', 'تعذر تسجيل حالة الإرسال'));
       } finally {
         setTimeout(() => {
           sendingLockRef.current.delete(lockKey);
         }, 1200);
       }
     },
-    [academyId, templateId, selectedDate, normalizedLocale, activeCalendarType]
+    [academyId, templateId, selectedDate, normalizedLocale, activeCalendarType, showToast, t]
   );
 
   const handleSendWhatsApp = useCallback(
