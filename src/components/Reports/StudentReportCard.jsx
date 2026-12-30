@@ -46,9 +46,9 @@ export default function StudentReportCard({
     typeof safeString === 'function' ? safeString(val) : String(val || '');
 
   const studentName = toText(student?.name || student?.student_name);
-  const memorizationVal = toText(record?.new_memorization);
-  const reviewVal = toText(record?.review);
-  const gradeVal = toText(record?.session_grade);
+  const memorizationVal = toText(record?.new_memorization || record?.memorization);
+  const reviewVal = toText(record?.review || record?.revision || record?.review_text);
+  const gradeVal = toText(record?.session_grade ?? record?.rating ?? record?.score);
   const rawStatus = record?.attendance_status || record?.status;
   const statusVal =
     typeof rawStatus === 'string' ? rawStatus.trim().toLowerCase() : rawStatus;
@@ -63,6 +63,11 @@ export default function StudentReportCard({
     const hasProgress = Boolean(memorizationVal || reviewVal);
     return isAbsent && hasProgress;
   }, [statusVal, memorizationVal, reviewVal]);
+
+  const previewLines = useMemo(() => {
+    if (!previewText) return [];
+    return String(previewText).split(/\r?\n/);
+  }, [previewText]);
 
   const handlePhoneKeyDown = (e) => {
     if (e.key === 'Enter' && !savingPhone) {
@@ -230,9 +235,21 @@ export default function StudentReportCard({
         </div>
       </div>
 
-      {showPreview && previewText && (
-        <div className="bg-semantic-surfaceSecondary/70 border border-semantic-borderInput rounded-lg p-2.5 text-[11px] leading-relaxed text-semantic-textPrimary whitespace-pre-line">
-          {previewText}
+      {showPreview && previewLines.length > 0 && (
+        <div
+          dir={isRtl ? 'rtl' : 'ltr'}
+          className="bg-semantic-surfaceSecondary/70 border border-semantic-borderInput rounded-lg p-2.5 text-[11px] leading-relaxed text-semantic-textPrimary space-y-1 break-words"
+        >
+          {previewLines.map((line, idx) => (
+            <div
+              key={idx}
+              dir={isRtl ? 'rtl' : 'ltr'}
+              style={{ unicodeBidi: 'plaintext' }}
+              className={isRtl ? 'text-right' : 'text-left'}
+            >
+              {line.trim() === '' ? '\u00A0' : line}
+            </div>
+          ))}
         </div>
       )}
 
