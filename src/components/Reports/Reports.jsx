@@ -262,6 +262,9 @@ export default function Reports({
       if (tmplData?.template_body) {
         setTemplateId(tmplData.id);
         setMessageTemplate(tmplData.template_body);
+      } else {
+        setTemplateId(null);
+        setMessageTemplate('');
       }
 
       const mappedData = {};
@@ -342,12 +345,13 @@ export default function Reports({
 
   const markAsSentInDB = useCallback(
     async (studentId, reportText, recipientType = 'parent') => {
-      const lockKey = `${selectedDate}:${studentId}`;
+      const lockKey = `${selectedDate}:${activeCalendarType}:${studentId}`;
       if (sendingLockRef.current.has(lockKey)) return;
       sendingLockRef.current.add(lockKey);
 
       setSentLogs((prev) => ({ ...prev, [studentId]: true }));
       try {
+        const idempotencyKey = `${academyId}:${selectedDate}:${activeCalendarType}:${studentId}:whatsapp`;
         const { error } = await supabase.from('notification_logs').insert([
           {
             academy_id: academyId,
@@ -358,7 +362,7 @@ export default function Reports({
             sent_text: reportText,
             template_id: templateId,
             locale_code: normalizedLocale,
-            idempotency_key: `${academyId}:${selectedDate}:${studentId}:whatsapp`,
+            idempotency_key: idempotencyKey,
             metadata: {
               report_date: selectedDate,
               calendar_type: activeCalendarType,
@@ -366,7 +370,7 @@ export default function Reports({
             },
           },
         ]);
-        if (error) {
+        if (error && error.code !== '23505') {
           console.error('notification_logs insert failed:', error);
         }
       } catch (err) {
