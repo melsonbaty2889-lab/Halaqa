@@ -11,7 +11,7 @@ export default function CountrySelect({
   lang = 'ar',
   isArabic,
   isRtl,
-  t = (k, d) => d,
+  t = (k, d) => d
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -31,30 +31,14 @@ export default function CountrySelect({
     : null;
 
   useEffect(() => {
-    if (!isOpen) return;
-
-    const handleOutside = (event) => {
+    const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setIsOpen(false);
       }
     };
-
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('touchstart', handleOutside, { passive: true });
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('touchstart', handleOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen]);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const filteredCountries = COUNTRIES_LIST.filter((country) => {
     const query = searchQuery.toLowerCase().trim();
@@ -83,16 +67,22 @@ export default function CountrySelect({
     ? getCountryName(selectedCountry, lang)
     : placeholder || t('common.selectCountry', 'اختر الدولة...');
 
+  const dropdownPositionClass = showDialCode
+    ? 'left-0'
+    : effectiveIsRtl
+      ? 'right-0'
+      : 'left-0';
+
   return (
-    <div className={`relative w-full ${isOpen ? 'z-[70]' : 'z-10'}`} ref={dropdownRef}>
+    <div className="relative w-full" ref={dropdownRef}>
       <button
         type="button"
         disabled={disabled}
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => setIsOpen(!isOpen)}
         dir={showDialCode ? 'ltr' : undefined}
-        className="w-full flex items-center justify-between px-2.5 py-2 text-xs font-semibold rounded-lg border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary hover:bg-semantic-surfaceCard/80 transition-colors disabled:opacity-50 h-10"
+        className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-lg border border-semantic-borderCard bg-semantic-surfaceCard text-semantic-textPrimary hover:bg-semantic-surfaceCard/80 transition-colors disabled:opacity-50 h-10"
       >
-        <span className="flex items-center gap-1.5 truncate" dir="ltr">
+        <span className="flex items-center gap-2 truncate" dir="ltr">
           {selectedCountry?.flag && <span>{selectedCountry.flag}</span>}
           {showDialCode ? (
             <span className="text-semantic-textSecondary font-mono">
@@ -118,11 +108,10 @@ export default function CountrySelect({
 
       {isOpen && (
         <div
-          dir={effectiveIsRtl ? 'rtl' : 'ltr'}
-          className="fixed sm:absolute inset-x-4 sm:inset-x-auto sm:start-0 top-1/2 sm:top-full -translate-y-1/2 sm:translate-y-0 z-[80] sm:mt-1 w-auto sm:w-72 max-h-[60vh] sm:max-h-60 rounded-xl border border-semantic-borderCard bg-semantic-surfaceCard shadow-2xl flex flex-col overflow-hidden"
+          className={`absolute z-[60] mt-1 w-64 sm:w-72 max-h-60 rounded-lg border border-semantic-borderCard bg-semantic-surfaceCard shadow-2xl flex flex-col ${dropdownPositionClass}`}
         >
-          <div className="p-2 border-b border-semantic-borderCard sticky top-0 bg-semantic-surfaceCard z-10 flex items-center gap-2">
-            <div className="relative flex items-center flex-1 min-w-0">
+          <div className="p-2 border-b border-semantic-borderCard sticky top-0 bg-semantic-surfaceCard z-10">
+            <div className="relative flex items-center">
               <Search
                 size={14}
                 className={`absolute ${
@@ -140,13 +129,6 @@ export default function CountrySelect({
                 autoFocus
               />
             </div>
-            <button
-              type="button"
-              onClick={() => setIsOpen(false)}
-              className="sm:hidden px-2 py-1 text-[11px] font-semibold rounded border border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary"
-            >
-              {t('common.close', 'إغلاق')}
-            </button>
           </div>
 
           <div className="overflow-y-auto flex-1 p-1 space-y-0.5 custom-scrollbar">
@@ -167,7 +149,7 @@ export default function CountrySelect({
                   >
                     <span className="flex items-center gap-2 min-w-0 flex-1">
                       <span className="shrink-0">{country.flag}</span>
-                      <span className="text-start leading-tight whitespace-normal">
+                      <span className="text-right leading-tight whitespace-normal">
                         {countryName}
                       </span>
                     </span>
