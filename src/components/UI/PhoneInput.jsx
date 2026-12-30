@@ -49,7 +49,7 @@ export default function PhoneInput({
 
       {/* ضمان اتجاه LTR للحاوية لمنع انعكاس الترتيب في اللغات RTL */}
       <div className="flex items-start gap-2 min-w-0" dir="ltr">
-        <div className="w-28 sm:w-32 shrink-0">
+        <div className="w-24 sm:w-32 shrink-0 relative z-40">
           <CountrySelect
             value={countryCode}
             onChange={onCountryChange}
