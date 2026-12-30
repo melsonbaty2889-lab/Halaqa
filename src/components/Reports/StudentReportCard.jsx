@@ -14,9 +14,10 @@ import {
   Eye,
   AlertTriangle,
 } from 'lucide-react';
-import { Card, Btn, Input } from '@/components/UI';
+import { Card, Btn } from '@/components/UI';
+import PhoneInput from '@/components/UI/PhoneInput';
 import { UI } from '@/theme/styles';
-import { COUNTRIES_LIST } from '@/constants/countries';
+import { COUNTRIES_MAP } from '@/constants/countries';
 import { parsePhoneNumber, formatDigits } from '@/utils/formatters';
 
 export default function StudentReportCard({
@@ -44,7 +45,9 @@ export default function StudentReportCard({
   const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : currentLang.startsWith('ar');
   const [showPreview, setShowPreview] = useState(false);
   const [localCopied, setLocalCopied] = useState(false);
-  const [selectedDialCode, setSelectedDialCode] = useState('');
+  const [editCountryCode, setEditCountryCode] = useState('');
+  const [editLocalPhone, setEditLocalPhone] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const copyTimerRef = useRef(null);
 
   useEffect(() => {
@@ -54,27 +57,19 @@ export default function StudentReportCard({
   }, []);
 
   useEffect(() => {
-    if (!isEditingPhone) return;
-    const parsed = parsePhoneNumber(tempPhoneValue || parentPhone || '');
-    setSelectedDialCode(parsed?.dialCode || '');
+    if (!isEditingPhone) {
+      setPhoneError('');
+      return;
+    }
+    const source = tempPhoneValue || parentPhone || '';
+    const parsed = parsePhoneNumber(source);
+    const matchedCountry = Object.values(COUNTRIES_MAP || {}).find(
+      (c) => c?.dialCode === parsed?.dialCode
+    );
+    setEditCountryCode(matchedCountry?.code || '');
+    setEditLocalPhone(parsed?.phone || formatDigits(source).replace(/\D/g, ''));
+    setPhoneError('');
   }, [isEditingPhone]);
-
-  const dialCodeOptions = useMemo(() => {
-    const list = Array.isArray(COUNTRIES_LIST) ? COUNTRIES_LIST : [];
-    const seen = new Set();
-    return list
-      .filter((c) => c?.dialCode)
-      .map((c) => {
-        const dial = String(c.dialCode).startsWith('+') ? c.dialCode : `+${c.dialCode}`;
-        const label = isRtl ? c.nameAr || c.code : c.nameEn || c.code;
-        return { code: c.code, dial, label };
-      })
-      .filter((item) => {
-        if (seen.has(item.dial)) return false;
-        seen.add(item.dial);
-        return true;
-      });
-  }, [isRtl]);
 
   const toText = (val) =>
     typeof safeString === 'function' ? safeString(val) : String(val || '');
@@ -116,24 +111,52 @@ export default function StudentReportCard({
 
   const isCardCopied = isCopied || localCopied;
 
-  const buildCombinedPhone = () => {
-    const raw = formatDigits(String(tempPhoneValue || '')).trim();
+  const buildCombinedPhone = (nextLocal = editLocalPhone, nextCode = editCountryCode) => {
+    const raw = formatDigits(String(nextLocal || '')).trim();
     if (!raw) return '';
     if (raw.startsWith('+') || raw.startsWith('00')) return raw;
 
-    if (selectedDialCode) {
-      const dialDigits = selectedDialCode.replace(/\D/g, '');
-      const localDigits = raw.replace(/\D/g, '').replace(/^0+/, '');
+    const dialCode = COUNTRIES_MAP?.[String(nextCode || '').toUpperCase()]?.dialCode || '';
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return '';
+
+    if (dialCode) {
+      const dialDigits = dialCode.replace(/\D/g, '');
+      const localDigits = digits.replace(/^0+/, '');
       if (!localDigits) return '';
       if (localDigits.startsWith(dialDigits)) return `+${localDigits}`;
       return `+${dialDigits}${localDigits}`;
     }
 
-    return raw;
+    return digits;
   };
 
-  const handleSaveWithDialCode = () => {
-    const combined = buildCombinedPhone();
+  const handlePhoneChange = (e) => {
+    const val = e?.target?.value ?? '';
+    setEditLocalPhone(val);
+    setPhoneError('');
+    setTempPhoneValue?.(buildCombinedPhone(val, editCountryCode));
+  };
+
+  const handleCountryChange = (nextCode) => {
+    setEditCountryCode(nextCode || '');
+    setPhoneError('');
+    setTempPhoneValue?.(buildCombinedPhone(editLocalPhone, nextCode));
+  };
+
+  const handleSaveWithPhoneInput = () => {
+    const combined = buildCombinedPhone(editLocalPhone, editCountryCode);
+    const digitsOnly = combined.replace(/\D/g, '');
+
+    if (!digitsOnly) {
+      setPhoneError(t('reports.phone_required', 'أدخل رقم الهاتف أولاً'));
+      return;
+    }
+    if (digitsOnly.length < 8 || digitsOnly.length > 15) {
+      setPhoneError(t('reports.phone_invalid_length', 'الرقم لازم يكون بين 8 و15 رقم'));
+      return;
+    }
+
     setTempPhoneValue?.(combined);
     onSavePhone?.(student.id, combined);
   };
@@ -148,7 +171,7 @@ export default function StudentReportCard({
   const handlePhoneKeyDown = (e) => {
     if (e.key === 'Enter' && !savingPhone) {
       e.preventDefault();
-      handleSaveWithDialCode();
+      handleSaveWithPhoneInput();
     } else if (e.key === 'Escape') {
       e.preventDefault();
       onCancelEditPhone?.();
@@ -207,38 +230,20 @@ export default function StudentReportCard({
           </div>
 
           {isEditingPhone ? (
-            <div className="flex flex-col gap-2 pt-1.5 w-full min-w-0">
-              <div className="flex items-center gap-1.5 w-full min-w-0">
-                <select
-                  dir="ltr"
-                  value={selectedDialCode}
-                  onChange={(e) => setSelectedDialCode(e.target.value)}
-                  aria-label={t('reports.card.country_code', 'كود الدولة')}
-                  className="bg-semantic-surfaceInput border border-semantic-borderInput text-semantic-textPrimary rounded-[10px] py-2 px-2 text-xs shrink-0 max-w-[112px] outline-none"
-                >
-                  <option value="">{t('reports.card.auto_code', 'دولي / تلقائي')}</option>
-                  {dialCodeOptions.map((opt) => (
-                    <option key={opt.dial} value={opt.dial}>
-                      {opt.dial} ({opt.code})
-                    </option>
-                  ))}
-                </select>
-                <div className="flex-1 min-w-0">
-                  <Input
-                    type="tel"
-                    dir="ltr"
-                    value={tempPhoneValue}
-                    onChange={(e) => setTempPhoneValue?.(e.target.value)}
-                    onKeyDown={handlePhoneKeyDown}
-                    autoFocus
-                    placeholder="+20 100..."
-                    className={`${UI.input} py-1.5 px-2.5 text-xs w-full min-w-0 [&>div]:mb-0`}
-                  />
-                </div>
-              </div>
+            <div className="flex flex-col gap-2 pt-1.5 w-full min-w-0" onKeyDown={handlePhoneKeyDown}>
+              <PhoneInput
+                countryCode={editCountryCode}
+                phone={editLocalPhone}
+                onCountryChange={handleCountryChange}
+                onPhoneChange={handlePhoneChange}
+                error={phoneError}
+                lang={currentLang}
+                isRtl={isRtl}
+                t={t}
+              />
               <div className="flex items-center justify-end gap-1.5">
                 <Btn
-                  onClick={handleSaveWithDialCode}
+                  onClick={handleSaveWithPhoneInput}
                   disabled={savingPhone}
                   className="py-1.5 px-3 text-[11px] bg-semantic-success hover:opacity-90 border-0 text-semantic-textPrimary font-semibold rounded-lg inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
                 >
