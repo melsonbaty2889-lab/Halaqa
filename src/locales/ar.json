@@ -1428,6 +1428,7 @@
     "not_specified": "غير محدد",
     "phone_invalid_length": "الرقم لازم يكون بين 8 و15 رقم",
     "phone_required": "من فضلك أدخل رقم الهاتف أولاً",
+    "phone_saved_check_code": "تم الحفظ، لكن الرقم بدون كود دولة (+) — راجعه قبل الإرسال",
     "phone_update_failed": "تعذر تحديث رقم الهاتف",
     "phone_updated": "تم تحديث رقم الهاتف بنجاح",
     "placeholders": {
