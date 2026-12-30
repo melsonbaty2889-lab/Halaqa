@@ -53,11 +53,12 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
         </div>
       </div>
 
-      {isOpen && (
+            {isOpen && (
         <div
-          dir={isRtl ? 'rtl' : 'ltr'}
-          style={{ unicodeBidi: 'plaintext' }}
-          className="mt-2.5 p-2.5 bg-semantic-surfaceInput border border-semantic-borderInput rounded-lg text-xs text-semantic-textSecondary whitespace-pre-wrap break-words leading-relaxed"
+          dir="ltr"
+          className={`mt-2.5 p-2.5 bg-semantic-surfaceInput border border-semantic-borderInput rounded-lg text-xs text-semantic-textSecondary whitespace-pre-wrap break-words leading-relaxed ${
+            isRtl ? 'text-right' : 'text-left'
+          }`}
         >
           {templateText || t('reports.no_template', 'لم يتم تحديد قالب بعد.')}
         </div>
