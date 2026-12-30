@@ -22,20 +22,20 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
       dir={resolvedDirection}
       className="p-3 card-surface rounded-xl mb-4 font-cairo"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <Eye className="w-4 h-4 text-semantic-success shrink-0" />
           <span className="text-xs font-bold text-semantic-textPrimary truncate">
             {t('reports.template_preview', 'قالب التقرير اليومي')}
           </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <Btn
             type="button"
             variant="outline"
             onClick={handleNavigate}
-            className="py-1 px-2.5 text-[11px] border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary hover:bg-semantic-surfaceSecondary flex items-center gap-1 rounded-lg"
+            className="py-1 px-2.5 text-[11px] whitespace-nowrap border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary hover:bg-semantic-surfaceSecondary flex items-center gap-1 rounded-lg"
           >
             <Settings2 size={12} className="shrink-0" />
             <span>{t('reports.edit_template', 'إدارة القوالب')}</span>
@@ -46,7 +46,7 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
             onClick={() => setIsOpen((prev) => !prev)}
             aria-expanded={isOpen}
             aria-label={t('reports.toggle_template', 'عرض أو إخفاء القالب')}
-            className="text-semantic-textSecondary hover:text-semantic-textPrimary p-1 cursor-pointer transition-colors"
+            className="text-semantic-textSecondary hover:text-semantic-textPrimary p-1 cursor-pointer transition-colors shrink-0"
           >
             {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>
@@ -55,8 +55,9 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
 
       {isOpen && (
         <div
-          dir={isRtl ? 'rtl' : 'auto'}
-          className="mt-2.5 p-2.5 bg-semantic-surfaceInput border border-semantic-borderInput rounded-lg text-xs text-semantic-textSecondary font-mono whitespace-pre-wrap leading-relaxed"
+          dir={isRtl ? 'rtl' : 'ltr'}
+          style={{ unicodeBidi: 'plaintext' }}
+          className="mt-2.5 p-2.5 bg-semantic-surfaceInput border border-semantic-borderInput rounded-lg text-xs text-semantic-textSecondary whitespace-pre-wrap break-words leading-relaxed"
         >
           {templateText || t('reports.no_template', 'لم يتم تحديد قالب بعد.')}
         </div>
