@@ -49,6 +49,7 @@ export default function Reports({
   halaqas = [],
   academyId,
   onNavigateToTemplates,
+  calendarType = 'gregorian',
 }) {
   const { t, i18n } = useTranslation();
   const currentLang = String(i18n?.language || 'ar').toLowerCase();
@@ -103,16 +104,21 @@ export default function Reports({
   const formattedDateString = useMemo(() => {
     if (!selectedDate) return '';
     try {
+      const [y, m, d] = String(selectedDate).split('-').map(Number);
+      const dateObj = y && m && d ? new Date(y, m - 1, d) : new Date(selectedDate);
+      const isHijri = String(calendarType || '').toLowerCase() === 'hijri';
+      const calendar = isHijri ? 'islamic-umalqura' : 'gregory';
       return new Intl.DateTimeFormat(normalizedLocale, {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
+        calendar,
         numberingSystem: 'latn',
-      }).format(new Date(selectedDate));
+      }).format(dateObj);
     } catch {
       return selectedDate;
     }
-  }, [selectedDate, normalizedLocale]);
+  }, [selectedDate, normalizedLocale, calendarType]);
 
   const safeStudents = useMemo(() => (Array.isArray(students) ? students : []), [students]);
   const studentIdsSet = useMemo(
