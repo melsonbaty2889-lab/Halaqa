@@ -1467,6 +1467,7 @@
   },
   "reports": {
     "assessment_test": "",
+    "calendar_override_notice": "التقويم الحالي ({{current}}) مختلف عن إعداد الأكاديمية ({{base}}).",
     "card": {
       "add_phone": "",
       "copied": "تم النسخ",
@@ -1532,6 +1533,7 @@
       "student": "الطالب"
     },
     "report_date": "تاريخ التقرير",
+    "reset_calendar": "رجوع للأصل",
     "reset_filters": "إعادة ضبط الفلاتر",
     "search_placeholder": "",
     "send_next_auto_one": "إرسال التالي تلقائياً ({{count}})",

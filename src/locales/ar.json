@@ -1359,6 +1359,7 @@
   },
   "reports": {
     "assessment_test": "اختبار التقييم",
+    "calendar_override_notice": "التقويم الحالي ({{current}}) مختلف عن إعداد الأكاديمية ({{base}}).",
     "card": {
       "add_phone": "أضف رقم الهاتف",
       "copied": "تم النسخ",
@@ -1430,6 +1431,7 @@
       "student": "الطالب"
     },
     "report_date": "تاريخ التقرير",
+    "reset_calendar": "رجوع للأصل",
     "reset_filters": "إعادة ضبط الفلاتر",
     "search_placeholder": "بحث باسم الطالب أو رقم ولي الأمر...",
     "send_next_auto_zero": "إرسال التالي تلقائياً ({{count}})",
