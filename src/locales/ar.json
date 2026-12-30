@@ -1363,8 +1363,10 @@
     "calendar_override_notice": "التقويم الحالي ({{current}}) مختلف عن إعداد الأكاديمية ({{base}}).",
     "card": {
       "add_phone": "أضف رقم الهاتف",
+      "auto_code": "دولي / تلقائي",
       "copied": "تم النسخ",
       "copy": "نسخ التقرير",
+      "country_code": "كود الدولة",
       "grade": "تقييم",
       "memorization": "حفظ",
       "mismatch": "تنبيه بيانات",
