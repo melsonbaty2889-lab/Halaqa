@@ -205,9 +205,6 @@ export default function Reports({
         ...new Set(safeStudents.map((s) => s?.parent_id).filter(Boolean)),
       ];
 
-      const dayStart = `${selectedDate}T00:00:00.000Z`;
-      const dayEnd = `${selectedDate}T23:59:59.999Z`;
-
       const [tmplRes, viewRes, logsRes, guardiansRes, parentsRes] = await Promise.all([
         supabase
           .from('notification_templates')
@@ -222,7 +219,7 @@ export default function Reports({
           .select('*')
           .eq('academy_id', academyId)
           .eq('date', selectedDate),
-                studentIds.length > 0
+        studentIds.length > 0
           ? supabase
               .from('notification_logs')
               .select('student_id, recipient_user_id, created_at, metadata')
@@ -232,7 +229,7 @@ export default function Reports({
               .in('student_id', studentIds)
               .filter('metadata->>report_date', 'eq', selectedDate)
           : Promise.resolve({ data: [], error: null }),
-                 studentIds.length > 0
+        studentIds.length > 0
           ? supabase
               .from('student_guardians')
               .select(
@@ -339,6 +336,20 @@ export default function Reports({
   useEffect(() => {
     fetchReportsAndTemplate();
   }, [fetchReportsAndTemplate]);
+
+  useEffect(() => {
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible' && academyId) {
+        fetchReportsAndTemplate();
+      }
+    };
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    return () => {
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [academyId, fetchReportsAndTemplate]);
 
   const markAsSentInDB = useCallback(
     async (studentId, reportText, recipientType = 'parent') => {
@@ -548,7 +559,7 @@ export default function Reports({
 
   return (
     <div
-      className="min-h-screen p-3 sm:p-4 bg-transparent text-semantic-textPrimary font-cairo"
+      className="min-h-screen overflow-x-hidden p-3 sm:p-4 bg-transparent text-semantic-textPrimary font-cairo"
       dir={resolvedDirection}
     >
       {toastMessage && (
