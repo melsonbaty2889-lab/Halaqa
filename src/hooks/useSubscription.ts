@@ -57,6 +57,8 @@ const DEFAULT_COMPUTED = {
 export function useSubscription(explicitAcademyId?: string | null): UseSubscriptionReturn {
   const { t } = useTranslation();
   const isMountedRef = useRef<boolean>(true);
+  const lastGoodComputedRef = useRef(DEFAULT_COMPUTED);
+  const hasLoadedOnceRef = useRef<boolean>(false);
 
   const [subscription, setSubscription] = useState<SaasSubscription | null>(null);
   const [academyId, setAcademyId] = useState<string | null>(explicitAcademyId || null);
@@ -81,7 +83,9 @@ export function useSubscription(explicitAcademyId?: string | null): UseSubscript
 
     async function resolveAcademyId() {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
         if (!user || !isSubscribed) return;
 
         const { data: profile } = await supabase
@@ -141,13 +145,17 @@ export function useSubscription(explicitAcademyId?: string | null): UseSubscript
       if (!isMountedRef.current) return;
 
       const subData = (subRes.data as SaasSubscription | null) || null;
-      const academyIsActive = academyRes.data?.is_active !== false;
+      const academyIsActive = academyRes.error ? true : academyRes.data?.is_active !== false;
 
       let computed: any = null;
       try {
-        const { data: rpcData } = await supabase
-          .rpc('get_academy_subscription_status', { target_academy_id: academyId });
-        computed = Array.isArray(rpcData) && rpcData.length > 0 ? rpcData[0] : null;
+        const { data: rpcData, error: rpcError } = await supabase.rpc(
+          'get_academy_subscription_status',
+          { target_academy_id: academyId }
+        );
+        if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
+          computed = rpcData[0];
+        }
       } catch {
         computed = null;
       }
@@ -159,17 +167,21 @@ export function useSubscription(explicitAcademyId?: string | null): UseSubscript
       const now = new Date();
       const isTrialStatus = subData?.status === 'trial';
       const targetExpiryStr = isTrialStatus
-        ? (subData?.trial_ends_at || subData?.expires_at)
-        : (subData?.expires_at || subData?.trial_ends_at);
+        ? subData?.trial_ends_at || subData?.expires_at
+        : subData?.expires_at || subData?.trial_ends_at;
 
       let calcDays = 0;
       let hasValidTime = false;
 
       if (targetExpiryStr) {
         const expiryDate = new Date(targetExpiryStr);
-        const diffTime = expiryDate.getTime() - now.getTime();
-        calcDays = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
-        hasValidTime = diffTime > 0;
+        if (!Number.isNaN(expiryDate.getTime())) {
+          const diffTime = expiryDate.getTime() - now.getTime();
+          calcDays = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
+          hasValidTime = diffTime > 0;
+        } else {
+          hasValidTime = true;
+        }
       }
 
       const calcIsActive =
@@ -177,19 +189,27 @@ export function useSubscription(explicitAcademyId?: string | null): UseSubscript
         (subData?.status === 'active' ? hasValidTime || !targetExpiryStr : hasValidTime);
 
       const finalIsActive = computed ? Boolean(computed.is_active) && academyIsActive : calcIsActive;
-      const finalIsTrial = computed ? Boolean(computed.is_trial) : (isTrialStatus && hasValidTime);
+      const finalIsTrial = computed ? Boolean(computed.is_trial) : isTrialStatus && hasValidTime;
 
-      setComputedData({
+      const nextComputed = {
         isActive: finalIsActive,
         isTrial: finalIsTrial,
         daysRemaining: computed ? Number(computed.days_remaining) || 0 : calcDays,
         status: computed?.status || subData?.status || (finalIsActive ? 'active' : 'trial'),
-      });
+      };
+
+      lastGoodComputedRef.current = nextComputed;
+      hasLoadedOnceRef.current = true;
+      setComputedData(nextComputed);
     } catch (err: any) {
       console.error('🚨 Error fetching subscription:', err);
       if (isMountedRef.current) {
         const fallbackMsg = t('subscription.errors.fetchFailed', 'فشل جلب بيانات الاشتراك');
         setError(err?.message || fallbackMsg);
+        // الحفاظ على آخر حالة صالحة لتجنب إظهار شاشة الانتهاء الوهمية عند أخطاء الشبكة العابرة
+        if (hasLoadedOnceRef.current && lastGoodComputedRef.current.isActive) {
+          setComputedData(lastGoodComputedRef.current);
+        }
       }
     } finally {
       if (isMountedRef.current) {
@@ -255,11 +275,12 @@ export function useSubscription(explicitAcademyId?: string | null): UseSubscript
 
   const isPending = Boolean(
     subscription?.status === 'pending_verification' ||
-    subscription?.status === 'unpaid' ||
-    subscription?.status === 'past_due'
+      subscription?.status === 'unpaid' ||
+      subscription?.status === 'past_due'
   );
 
-  const isExpired = !computedData.isActive && !computedData.isTrial && !isPending;
+  const isExpired =
+    !loading && !computedData.isActive && !computedData.isTrial && !isPending;
 
   return {
     subscription,
