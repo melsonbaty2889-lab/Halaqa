@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Eye, Settings2, ChevronDown, ChevronUp, Copy, Check } from 'lucide-react';
 import { Card, Btn } from '@/components/UI/UI';
@@ -35,6 +35,14 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
   const resolvedDirection = i18n?.dir ? i18n.dir() : getNotificationDirection(currentLang);
   const isRtl = resolvedDirection === 'rtl';
   const [isOpen, setIsOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const lines = useMemo(() => {
     if (!templateText) return [];
@@ -47,12 +55,24 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
     }
   };
 
+  const handleCopyTemplate = async () => {
+    if (!templateText) return;
+    try {
+      await navigator.clipboard?.writeText(templateText);
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy template:', err);
+    }
+  };
+
   return (
     <Card
       dir={resolvedDirection}
       className="p-3 card-surface rounded-xl mb-4 font-cairo"
     >
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0 flex-wrap">
           <Eye className="w-4 h-4 text-semantic-success shrink-0" />
           <span className="text-xs font-bold text-semantic-textPrimary">
@@ -72,15 +92,37 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
         </div>
 
         <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
-          <Btn
-            type="button"
-            variant="outline"
-            onClick={handleNavigate}
-            className="py-1 px-2.5 text-[11px] whitespace-nowrap border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary hover:bg-semantic-surfaceSecondary flex items-center gap-1 rounded-lg"
-          >
-            <Settings2 size={12} className="shrink-0" />
-            <span>{t('reports.edit_template', 'إدارة القوالب')}</span>
-          </Btn>
+          <div className="flex items-center gap-1.5">
+            {templateText && (
+              <Btn
+                type="button"
+                variant="outline"
+                onClick={handleCopyTemplate}
+                className="py-1 px-2 text-[11px] whitespace-nowrap border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary hover:bg-semantic-surfaceSecondary flex items-center gap-1 rounded-lg"
+              >
+                {copied ? (
+                  <Check size={12} className="text-semantic-success shrink-0" />
+                ) : (
+                  <Copy size={12} className="shrink-0" />
+                )}
+                <span>
+                  {copied
+                    ? t('reports.copied_short', 'تم النسخ')
+                    : t('reports.copy_template', 'نسخ')}
+                </span>
+              </Btn>
+            )}
+
+            <Btn
+              type="button"
+              variant="outline"
+              onClick={handleNavigate}
+              className="py-1 px-2.5 text-[11px] whitespace-nowrap border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary hover:bg-semantic-surfaceSecondary flex items-center gap-1 rounded-lg"
+            >
+              <Settings2 size={12} className="shrink-0" />
+              <span>{t('reports.edit_template', 'إدارة القوالب')}</span>
+            </Btn>
+          </div>
 
           <button
             type="button"
