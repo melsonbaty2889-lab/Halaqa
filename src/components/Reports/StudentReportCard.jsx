@@ -49,7 +49,9 @@ export default function StudentReportCard({
   const memorizationVal = toText(record?.new_memorization);
   const reviewVal = toText(record?.review);
   const gradeVal = toText(record?.session_grade);
-  const statusVal = record?.attendance_status || record?.status;
+  const rawStatus = record?.attendance_status || record?.status;
+  const statusVal =
+    typeof rawStatus === 'string' ? rawStatus.trim().toLowerCase() : rawStatus;
 
   const recipientBadge =
     recipientType === 'student'
@@ -65,10 +67,10 @@ export default function StudentReportCard({
   const handlePhoneKeyDown = (e) => {
     if (e.key === 'Enter' && !savingPhone) {
       e.preventDefault();
-      onSavePhone(student.id);
+      onSavePhone?.(student.id);
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      onCancelEditPhone();
+      onCancelEditPhone?.();
     }
   };
 
@@ -121,13 +123,13 @@ export default function StudentReportCard({
                 type="tel"
                 dir="ltr"
                 value={tempPhoneValue}
-                onChange={(e) => setTempPhoneValue(e.target.value)}
+                onChange={(e) => setTempPhoneValue?.(e.target.value)}
                 onKeyDown={handlePhoneKeyDown}
                 autoFocus
                 className={`${UI.input} py-1 px-2 text-xs w-36`}
               />
               <Btn
-                onClick={() => onSavePhone(student.id)}
+                onClick={() => onSavePhone?.(student.id)}
                 disabled={savingPhone}
                 className="py-1 px-2.5 text-[11px] bg-semantic-success hover:opacity-90 border-0 text-semantic-textPrimary font-semibold rounded-lg flex items-center gap-1"
               >
@@ -140,7 +142,7 @@ export default function StudentReportCard({
               </Btn>
               <Btn
                 variant="outline"
-                onClick={onCancelEditPhone}
+                onClick={() => onCancelEditPhone?.()}
                 disabled={savingPhone}
                 className="p-1 border-semantic-borderInput hover:bg-semantic-surfaceSecondary rounded-lg text-semantic-textSecondary"
               >
@@ -161,7 +163,7 @@ export default function StudentReportCard({
               </span>
               <button
                 type="button"
-                onClick={() => onStartEditPhone(student.id, parentPhone)}
+                onClick={() => onStartEditPhone?.(student.id, parentPhone)}
                 className="bg-transparent border-0 text-semantic-actionPrimary p-0 text-[11px] cursor-pointer flex items-center gap-0.5 font-semibold hover:underline"
               >
                 <Edit size={10} />
@@ -191,7 +193,7 @@ export default function StudentReportCard({
           {isSent && (
             <button
               type="button"
-              onClick={() => onResetSent(student.id)}
+              onClick={() => onResetSent?.(student.id)}
               title={t('reports.card.reset_sent', 'إعادة تعيين الحالة')}
               className="bg-semantic-surfaceSecondary hover:bg-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput rounded-lg p-1.5 cursor-pointer transition-all"
             >
@@ -237,7 +239,8 @@ export default function StudentReportCard({
       <div className="flex gap-2 min-w-0">
         <Btn
           variant="outline"
-          onClick={() => onCopy(student, record)}
+          disabled={savingPhone}
+          onClick={() => onCopy?.(student, record)}
           className="p-2 border-semantic-borderInput hover:bg-semantic-surfaceSecondary rounded-xl transition-all shrink-0"
           title={t('reports.card.copy', 'نسخ التقرير')}
         >
@@ -250,7 +253,8 @@ export default function StudentReportCard({
 
         {parentPhone ? (
           <Btn
-            onClick={() => onSendWhatsApp(student, record)}
+            disabled={savingPhone}
+            onClick={() => onSendWhatsApp?.(student, record)}
             className={`flex-1 min-w-0 py-2 font-bold text-xs justify-center gap-1.5 rounded-xl transition-all ${
               isSent
                 ? 'bg-semantic-surfaceSecondary text-semantic-textSecondary border-semantic-borderInput hover:bg-semantic-borderInput'
@@ -267,7 +271,8 @@ export default function StudentReportCard({
         ) : (
           <Btn
             variant="outline"
-            onClick={() => onStartEditPhone(student.id, '')}
+            disabled={savingPhone}
+            onClick={() => onStartEditPhone?.(student.id, '')}
             className="flex-1 min-w-0 border-dashed border-semantic-actionPrimary/50 text-semantic-actionPrimary py-2 font-semibold text-xs justify-center gap-1 hover:bg-semantic-actionPrimary/10 rounded-xl"
           >
             <PhoneCall size={12} className="shrink-0" />
