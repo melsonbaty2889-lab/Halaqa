@@ -205,6 +205,9 @@ export const getParsedMessage = ({
     toText(record?.new_memorization || record?.memorization) ||
     (statusVal === 'absent' ? '---' : t('reports.no_recitation', 'لا يوجد تسميع'));
 
+  const reviewText =
+    toText(record?.review || record?.revision || record?.review_text) || '---';
+
   const baseTemplate =
     typeof template === 'string' && template.trim()
       ? template
@@ -215,7 +218,7 @@ export const getParsedMessage = ({
     date: getDateDisplay(),
     status: getStatusText(),
     memorization: memorizationText,
-    review: toText(record?.review) || '---',
+    review: reviewText,
     rating: getGradeText(),
     test_name:
       toText(record?.testName || record?.test_name) ||
@@ -248,6 +251,7 @@ export const getParsedMessage = ({
     { pattern: /\{اسم_الاختبار\}|\[اسم_الاختبار\]/gi, val: tokenValues.test_name },
     { pattern: /\{الدرجة\}|\[الدرجة\]/gi, val: tokenValues.score },
     { pattern: /\{الملاحظات\}|\[الملاحظات\]|\[Notes\]/gi, val: tokenValues.notes },
+    { pattern: /\{المستلم\}|\[المستلم\]|\[Recipient\]/gi, val: tokenValues.recipient_type },
   ];
 
   legacyAliases.forEach(({ pattern, val }) => {
