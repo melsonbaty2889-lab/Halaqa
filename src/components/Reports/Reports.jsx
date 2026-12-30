@@ -779,9 +779,14 @@ export default function Reports({
                 const rec = reportsData[student.id];
                 const recipient = getRecipient(student, rec);
                 const previewText = buildReportText(student, rec, recipient.recipientType);
+                const isEditingThisCard = editingPhoneStudentId === student.id;
 
                 return (
-                  <div id={`student-card-${student.id}`} key={student.id} className="min-w-0">
+                  <div
+                    id={`student-card-${student.id}`}
+                    key={student.id}
+                    className={`min-w-0 relative ${isEditingThisCard ? 'z-30' : 'z-0'}`}
+                  >
                     <StudentReportCard
                       student={student}
                       record={rec}
@@ -790,7 +795,7 @@ export default function Reports({
                       parentPhone={recipient.phone}
                       recipientType={recipient.recipientType}
                       previewText={previewText}
-                      isEditingPhone={editingPhoneStudentId === student.id}
+                      isEditingPhone={isEditingThisCard}
                       tempPhoneValue={tempPhoneValue}
                       savingPhone={savingPhone}
                       safeString={safeString}
