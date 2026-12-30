@@ -524,6 +524,7 @@ export default function Reports({
   );
   const remainingCount = Math.max(0, totalCount - sentCount);
   const completionPercentage = totalCount > 0 ? Math.round((sentCount / totalCount) * 100) : 0;
+  const isCalendarOverridden = activeCalendarType !== normalizeCalendarType(calendarType);
   const hasActiveFilters =
     Boolean(searchTerm.trim()) ||
     deliveryFilter !== 'all' ||
