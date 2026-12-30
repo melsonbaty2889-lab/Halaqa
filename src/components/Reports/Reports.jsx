@@ -222,7 +222,7 @@ export default function Reports({
           .select('*')
           .eq('academy_id', academyId)
           .eq('date', selectedDate),
-        studentIds.length > 0
+                studentIds.length > 0
           ? supabase
               .from('notification_logs')
               .select('student_id, recipient_user_id, created_at, metadata')
@@ -230,10 +230,9 @@ export default function Reports({
               .eq('channel_used', 'whatsapp')
               .eq('status', 'sent')
               .in('student_id', studentIds)
-              .gte('created_at', dayStart)
-              .lte('created_at', dayEnd)
+              .filter('metadata->>report_date', 'eq', selectedDate)
           : Promise.resolve({ data: [], error: null }),
-        studentIds.length > 0
+                 studentIds.length > 0
           ? supabase
               .from('student_guardians')
               .select(
