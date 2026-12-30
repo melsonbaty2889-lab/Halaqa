@@ -1377,7 +1377,9 @@
       "send_whatsapp": "إرسال عبر الواتساب",
       "sent": "مرسل"
     },
+    "copied_short": "تم النسخ",
     "copied_success": "تم نسخ التقرير بنجاح",
+    "copy_template": "نسخ",
     "default_template": "{{recipient_type}} {{student_name}} — تقرير {{date}}\nالحالة: {{status}}\nالحفظ: {{memorization}}\nالمراجعة: {{review}}\nالتقييم: {{rating}}\nملاحظات: {{notes}}",
     "edit_template": "إدارة القوالب",
     "filters": {

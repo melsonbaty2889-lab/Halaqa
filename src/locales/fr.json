@@ -1480,7 +1480,9 @@
       "send_whatsapp": "",
       "sent": ""
     },
+    "copied_short": "تم النسخ",
     "copied_success": "",
+    "copy_template": "نسخ",
     "default_template": "{{recipient_type}} {{student_name}} — تقرير {{date}}\nالحالة: {{status}}\nالحفظ: {{memorization}}\nالمراجعة: {{review}}\nالتقييم: {{rating}}\nملاحظات: {{notes}}",
     "edit_template": "",
     "filters": {
