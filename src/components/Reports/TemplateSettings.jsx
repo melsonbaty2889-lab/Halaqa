@@ -22,15 +22,15 @@ export default function TemplateSettings({ templateText, onNavigateToTemplates }
       dir={resolvedDirection}
       className="p-3 card-surface rounded-xl mb-4 font-cairo"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <Eye className="w-4 h-4 text-semantic-success shrink-0" />
-          <span className="text-xs font-bold text-semantic-textPrimary truncate">
+          <span className="text-xs font-bold text-semantic-textPrimary">
             {t('reports.template_preview', 'قالب التقرير اليومي')}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0">
           <Btn
             type="button"
             variant="outline"
