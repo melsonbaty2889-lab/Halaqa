@@ -44,6 +44,9 @@ const getLocalizedHalaqaName = (halaqa, locale, isRtl) => {
   return halaqa.name_ar || halaqa.name || '';
 };
 
+const normalizeCalendarType = (value) =>
+  String(value || '').toLowerCase() === 'hijri' ? 'hijri' : 'gregorian';
+
 export default function Reports({
   students = [],
   halaqas = [],
@@ -63,6 +66,9 @@ export default function Reports({
   );
 
   const [selectedDate, setSelectedDate] = useState(() => toLocalIsoDate());
+  const [activeCalendarType, setActiveCalendarType] = useState(() =>
+    normalizeCalendarType(calendarType)
+  );
   const [reportsData, setReportsData] = useState({});
   const [templateId, setTemplateId] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -90,6 +96,10 @@ export default function Reports({
   const toastTimerRef = useRef(null);
 
   useEffect(() => {
+    setActiveCalendarType(normalizeCalendarType(calendarType));
+  }, [calendarType]);
+
+  useEffect(() => {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
@@ -106,7 +116,7 @@ export default function Reports({
     try {
       const [y, m, d] = String(selectedDate).split('-').map(Number);
       const dateObj = y && m && d ? new Date(y, m - 1, d) : new Date(selectedDate);
-      const isHijri = String(calendarType || '').toLowerCase() === 'hijri';
+      const isHijri = activeCalendarType === 'hijri';
       const calendar = isHijri ? 'islamic-umalqura' : 'gregory';
       return new Intl.DateTimeFormat(normalizedLocale, {
         day: 'numeric',
@@ -118,7 +128,7 @@ export default function Reports({
     } catch {
       return selectedDate;
     }
-  }, [selectedDate, normalizedLocale, calendarType]);
+  }, [selectedDate, normalizedLocale, activeCalendarType]);
 
   const safeStudents = useMemo(() => (Array.isArray(students) ? students : []), [students]);
   const studentIdsSet = useMemo(
@@ -351,6 +361,7 @@ export default function Reports({
             idempotency_key: `${academyId}:${selectedDate}:${studentId}:whatsapp`,
             metadata: {
               report_date: selectedDate,
+              calendar_type: activeCalendarType,
               recipient_type: recipientType,
             },
           },
@@ -366,7 +377,7 @@ export default function Reports({
         }, 1200);
       }
     },
-    [academyId, templateId, selectedDate, normalizedLocale]
+    [academyId, templateId, selectedDate, normalizedLocale, activeCalendarType]
   );
 
   const handleSendWhatsApp = useCallback(
@@ -657,7 +668,16 @@ export default function Reports({
             <div className="relative z-20 col-span-2 md:col-span-1">
               <CustomDatePicker
                 selectedDate={selectedDate}
-                onChange={(newDate) => setSelectedDate(toLocalIsoDate(newDate))}
+                calendarType={activeCalendarType}
+                onCalendarTypeChange={(nextType) =>
+                  setActiveCalendarType(normalizeCalendarType(nextType))
+                }
+                onChange={(newDate, mode) => {
+                  setSelectedDate(toLocalIsoDate(newDate));
+                  if (mode) {
+                    setActiveCalendarType(normalizeCalendarType(mode));
+                  }
+                }}
                 variant="compact"
                 label={t('reports.report_date', 'تاريخ التقرير')}
               />
