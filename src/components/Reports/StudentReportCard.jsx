@@ -159,20 +159,22 @@ export default function StudentReportCard({
           </div>
 
           {isEditingPhone ? (
-            <div className="flex items-center gap-1.5 pt-1 min-w-0">
-              <Input
-                type="tel"
-                dir="ltr"
-                value={tempPhoneValue}
-                onChange={(e) => setTempPhoneValue?.(e.target.value)}
-                onKeyDown={handlePhoneKeyDown}
-                autoFocus
-                className={`${UI.input} py-1.5 px-2.5 text-xs flex-1 min-w-0`}
-              />
+            <div className="flex items-center gap-1.5 pt-1 min-w-0 w-full">
+              <div className="flex-1 min-w-0">
+                <Input
+                  type="tel"
+                  dir="ltr"
+                  value={tempPhoneValue}
+                  onChange={(e) => setTempPhoneValue?.(e.target.value)}
+                  onKeyDown={handlePhoneKeyDown}
+                  autoFocus
+                  className={`${UI.input} py-1.5 px-2 text-xs w-full min-w-0`}
+                />
+              </div>
               <Btn
                 onClick={() => onSavePhone?.(student.id)}
                 disabled={savingPhone}
-                className="py-1.5 px-2.5 text-[11px] bg-semantic-success hover:opacity-90 border-0 text-semantic-textPrimary font-semibold rounded-lg inline-flex items-center gap-1 shrink-0"
+                className="py-1.5 px-2 text-[11px] bg-semantic-success hover:opacity-90 border-0 text-semantic-textPrimary font-semibold rounded-lg inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
               >
                 {savingPhone ? (
                   <Loader2 size={11} className="animate-spin" />
