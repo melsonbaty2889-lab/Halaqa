@@ -4,8 +4,9 @@ import { FileBarChart } from 'lucide-react';
 
 import { supabase } from '@/lib/supabase';
 import { PageLayout, CardSkeleton, EmptyState } from '@/components/UI';
+import Toast from '@/components/UI/Toast';
 import Select from '@/components/UI/Select';
-import { resolveLocalizedText } from '@/utils/formatters';
+import { resolveLocalizedText, formatDigits } from '@/utils/formatters';
 import {
   getNotificationDirection,
   normalizeNotificationLocale,
@@ -81,6 +82,7 @@ export default function Reports({
   const [copiedIds, setCopiedIds] = useState(() => new Set());
   const [sentLogs, setSentLogs] = useState({});
   const [toastMessage, setToastMessage] = useState('');
+  const [toastType, setToastType] = useState('info');
 
   const [editingPhoneStudentId, setEditingPhoneStudentId] = useState(null);
   const [tempPhoneValue, setTempPhoneValue] = useState('');
@@ -105,10 +107,11 @@ export default function Reports({
     };
   }, []);
 
-  const showToast = useCallback((msg) => {
+  const showToast = useCallback((msg, type = 'info') => {
     setToastMessage(msg);
+    setToastType(type);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToastMessage(''), 2500);
+    toastTimerRef.current = setTimeout(() => setToastMessage(''), 3500);
   }, []);
 
   const formattedDateString = useMemo(() => {
@@ -380,15 +383,21 @@ export default function Reports({
         ]);
         if (error) {
           if (error.code === '23505') {
-            showToast(t('reports.already_sent', 'تم تسجيل الإرسال مسبقاً'));
+            showToast(t('reports.already_sent', 'تم تسجيل الإرسال مسبقاً'), 'info');
           } else {
             console.error('notification_logs insert failed:', error);
-            showToast(error.message || t('reports.send_log_failed', 'تعذر تسجيل حالة الإرسال'));
+            showToast(
+              error.message || t('reports.send_log_failed', 'تعذر تسجيل حالة الإرسال'),
+              'error'
+            );
           }
         }
       } catch (err) {
         console.error('Error recording notification log:', err);
-        showToast(err?.message || t('reports.send_log_failed', 'تعذر تسجيل حالة الإرسال'));
+        showToast(
+          err?.message || t('reports.send_log_failed', 'تعذر تسجيل حالة الإرسال'),
+          'error'
+        );
       } finally {
         setTimeout(() => {
           sendingLockRef.current.delete(lockKey);
@@ -417,7 +426,7 @@ export default function Reports({
       const text = buildReportText(student, record, recipient.recipientType);
       navigator.clipboard?.writeText(text);
       setCopiedIds((prev) => new Set(prev).add(student.id));
-      showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'));
+      showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'), 'success');
     },
     [getRecipient, buildReportText, showToast, t]
   );
@@ -562,11 +571,12 @@ export default function Reports({
       className="min-h-screen overflow-x-hidden p-3 sm:p-4 bg-transparent text-semantic-textPrimary font-cairo"
       dir={resolvedDirection}
     >
-      {toastMessage && (
-        <div className="fixed bottom-5 start-1/2 -translate-x-1/2 bg-semantic-success text-semantic-textPrimary font-bold px-4 py-2 rounded-full text-xs shadow-main z-50">
-          {toastMessage}
-        </div>
-      )}
+      <Toast
+        isOpen={Boolean(toastMessage)}
+        message={toastMessage}
+        type={toastType}
+        onClose={() => setToastMessage('')}
+      />
 
       <PageLayout
         title={t('reports.title', 'التقارير والتحليلات')}
@@ -748,7 +758,7 @@ export default function Reports({
           />
 
           {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 min-w-0">
               <CardSkeleton />
               <CardSkeleton />
             </div>
@@ -764,14 +774,14 @@ export default function Reports({
               isRtl={isRtl}
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 relative z-0">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 relative z-0 min-w-0">
               {filteredStudents.map((student) => {
                 const rec = reportsData[student.id];
                 const recipient = getRecipient(student, rec);
                 const previewText = buildReportText(student, rec, recipient.recipientType);
 
                 return (
-                  <div id={`student-card-${student.id}`} key={student.id}>
+                  <div id={`student-card-${student.id}`} key={student.id} className="min-w-0">
                     <StudentReportCard
                       student={student}
                       record={rec}
@@ -797,12 +807,39 @@ export default function Reports({
                         setEditingPhoneStudentId(id);
                         setTempPhoneValue(p || '');
                       }}
-                      onSavePhone={async (id) => {
-                        const cleanPhone = String(tempPhoneValue || '').trim();
-                        if (!cleanPhone) {
-                          showToast(t('reports.phone_required', 'من فضلك أدخل رقم الهاتف أولاً'));
+                      onSavePhone={async (id, overridePhone) => {
+                        const rawPhone = formatDigits(
+                          String(overridePhone ?? tempPhoneValue ?? '')
+                        ).trim();
+
+                        if (!rawPhone) {
+                          showToast(
+                            t('reports.phone_required', 'من فضلك أدخل رقم الهاتف أولاً'),
+                            'warning'
+                          );
                           return;
                         }
+
+                        const normalizedPhone = rawPhone.startsWith('00')
+                          ? `+${rawPhone.slice(2).replace(/[^\d]/g, '')}`
+                          : rawPhone.replace(/[^\d+]/g, '');
+
+                        const digitsOnly = normalizedPhone.replace(/[^\d]/g, '');
+                        const hasPlus = normalizedPhone.startsWith('+');
+                        const looksLocalZero = !hasPlus && digitsOnly.startsWith('0');
+
+                        if (digitsOnly.length < 8 || digitsOnly.length > 15) {
+                          showToast(
+                            t(
+                              'reports.phone_invalid_length',
+                              'الرقم غير صحيح: يجب أن يكون بين 8 و15 رقماً'
+                            ),
+                            'error'
+                          );
+                          return;
+                        }
+
+                        const cleanPhone = hasPlus ? `+${digitsOnly}` : digitsOnly;
 
                         setSavingPhone(true);
                         try {
@@ -817,7 +854,9 @@ export default function Reports({
                               .select('id');
                             if (updateErr) throw updateErr;
                             if (!updatedRows || updatedRows.length === 0) {
-                              throw new Error('لم يتم تعديل أي سجل (تحقق من صلاحيات RLS أو academy_id)');
+                              throw new Error(
+                                'لم يتم تعديل أي سجل (تحقق من صلاحيات RLS أو academy_id)'
+                              );
                             }
                           } else {
                             const { data: insertedParent, error: insertErr } = await supabase
@@ -843,18 +882,37 @@ export default function Reports({
                               .eq('id', id)
                               .eq('academy_id', academyId);
                             if (linkErr) {
-                              console.warn('Could not link students.parent_id (check RLS):', linkErr);
+                              console.warn(
+                                'Could not link students.parent_id (check RLS):',
+                                linkErr
+                              );
                             }
                           }
 
                           setLocalPhoneMap((p) => ({ ...p, [id]: cleanPhone }));
                           setParentPhoneMap((p) => ({ ...p, [id]: cleanPhone }));
                           setEditingPhoneStudentId(null);
-                          showToast(t('reports.phone_updated', 'تم تحديث رقم الهاتف بنجاح'));
+
+                          if (looksLocalZero || !hasPlus) {
+                            showToast(
+                              t(
+                                'reports.phone_saved_check_code',
+                                'تم الحفظ، لكن الرقم بدون كود دولة (+) — راجعه قبل الإرسال'
+                              ),
+                              'warning'
+                            );
+                          } else {
+                            showToast(
+                              t('reports.phone_updated', 'تم تحديث رقم الهاتف بنجاح'),
+                              'success'
+                            );
+                          }
                         } catch (err) {
                           console.error('Failed to update phone number:', err);
                           showToast(
-                            err?.message || t('reports.phone_update_failed', 'تعذر تحديث رقم الهاتف')
+                            err?.message ||
+                              t('reports.phone_update_failed', 'تعذر تحديث رقم الهاتف'),
+                            'error'
                           );
                         } finally {
                           setSavingPhone(false);
