@@ -1390,6 +1390,7 @@
     },
     "copied_short": "تم النسخ",
     "copied_success": "تم نسخ التقرير بنجاح",
+    "copy_failed": "تعذر نسخ التقرير",
     "copy_template": "نسخ",
     "default_template": "{{recipient_type}} {{student_name}} — تقرير {{date}}\nالحالة: {{status}}\nالحفظ: {{memorization}}\nالمراجعة: {{review}}\nالتقييم: {{rating}}\nملاحظات: {{notes}}",
     "edit_template": "إدارة القوالب",
@@ -1435,6 +1436,7 @@
     "no_recitation": "لم يتم التسميع",
     "no_template": "لم يتم تحديد قالب بعد.",
     "not_specified": "غير محدد",
+    "parent_link_failed": "تم إنشاء سجل ولي الأمر لكن تعذر ربطه بالطالب",
     "phone_invalid_length": "الرقم لازم يكون بين 8 و15 رقم",
     "phone_required": "من فضلك أدخل رقم الهاتف أولاً",
     "phone_saved_check_code": "تم الحفظ، لكن الرقم بدون كود دولة (+) — راجعه قبل الإرسال",
@@ -1443,6 +1445,7 @@
     "placeholders": {
       "student_name": "اسم الطالب"
     },
+    "popup_blocked": "تعذر فتح نافذة واتساب، يرجى السماح بالنوافذ المنبثقة",
     "recipient": {
       "parent": "ولي الأمر",
       "student": "الطالب"
