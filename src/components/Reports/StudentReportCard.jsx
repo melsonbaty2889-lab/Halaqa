@@ -82,6 +82,11 @@ export default function StudentReportCard({
   const statusVal =
     typeof rawStatus === 'string' ? rawStatus.trim().toLowerCase() : rawStatus;
 
+  const hasRecordForDay = Boolean(record && Object.keys(record).length > 0);
+  const emptyMetricLabel = hasRecordForDay
+    ? t('reports.card.empty_recorded', 'بدون إدخال')
+    : t('reports.card.no_record', 'لا يوجد تسجيل');
+
   const recipientBadge =
     recipientType === 'student'
       ? t('reports.recipient.student', 'الطالب')
@@ -181,15 +186,15 @@ export default function StudentReportCard({
   return (
     <Card
       dir={isRtl ? 'rtl' : 'ltr'}
-      className={`p-3.5 rounded-xl flex flex-col gap-3 border transition-all duration-200 font-cairo min-w-0 ${
+      className={`p-3 rounded-xl flex flex-col gap-2.5 border transition-all duration-200 font-cairo min-w-0 ${
         isSent
           ? 'bg-semantic-surfaceCard border-semantic-success/35'
           : `${UI.card}`
       }`}
     >
-      <div className="flex items-start justify-between gap-2 min-w-0">
-        <div className="flex-1 min-w-0 space-y-1.5">
-          <div className="flex items-center gap-1.5 flex-wrap">
+      <div className="flex flex-col gap-1 min-w-0">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
             <span className="font-bold text-xs sm:text-sm text-semantic-textPrimary truncate">
               {studentName}
             </span>
@@ -205,6 +210,36 @@ export default function StudentReportCard({
             )}
           </div>
 
+          <div className="flex items-center gap-1 shrink-0">
+            {previewText && (
+              <button
+                type="button"
+                onClick={() => setShowPreview((v) => !v)}
+                aria-expanded={showPreview}
+                title={t('reports.card.preview', 'معاينة الرسالة')}
+                className={`border rounded-lg p-1.5 cursor-pointer transition-all ${
+                  showPreview
+                    ? 'bg-semantic-actionPrimary/15 text-semantic-actionPrimary border-semantic-actionPrimary/40'
+                    : 'bg-semantic-surfaceSecondary hover:bg-semantic-borderInput text-semantic-textSecondary border-semantic-borderInput'
+                }`}
+              >
+                <Eye size={13} />
+              </button>
+            )}
+            {isSent && (
+              <button
+                type="button"
+                onClick={() => onResetSent?.(student.id)}
+                title={t('reports.card.reset_sent', 'إعادة تعيين الحالة')}
+                className="bg-semantic-surfaceSecondary hover:bg-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput rounded-lg p-1.5 cursor-pointer transition-all"
+              >
+                <RotateCcw size={13} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {(isSent || isCardCopied || hasMismatchWarning) && (
           <div className="flex items-center gap-1.5 flex-wrap">
             {isSent && (
               <span className="bg-semantic-successBg text-semantic-success border border-semantic-successBorder px-2 py-0.5 rounded-md text-[10px] font-bold inline-flex items-center gap-1 shrink-0">
@@ -228,121 +263,111 @@ export default function StudentReportCard({
               </span>
             )}
           </div>
+        )}
 
-          {isEditingPhone ? (
-            <div className="flex flex-col gap-2 pt-1.5 w-full min-w-0" onKeyDown={handlePhoneKeyDown}>
-              <PhoneInput
-                countryCode={editCountryCode}
-                phone={editLocalPhone}
-                onCountryChange={handleCountryChange}
-                onPhoneChange={handlePhoneChange}
-                error={phoneError}
-                lang={currentLang}
-                isRtl={isRtl}
-                t={t}
-              />
-              <div className="flex items-center justify-end gap-1.5">
-                <Btn
-                  onClick={handleSaveWithPhoneInput}
-                  disabled={savingPhone}
-                  className="py-1.5 px-3 text-[11px] bg-semantic-success hover:opacity-90 border-0 text-semantic-textPrimary font-semibold rounded-lg inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
-                >
-                  {savingPhone ? (
-                    <Loader2 size={11} className="animate-spin" />
-                  ) : (
-                    <Save size={11} />
-                  )}
-                  <span>{t('common.save', 'حفظ')}</span>
-                </Btn>
-                <Btn
-                  variant="outline"
-                  onClick={() => onCancelEditPhone?.()}
-                  disabled={savingPhone}
-                  aria-label={t('common.cancel', 'إلغاء')}
-                  className="py-1.5 px-2.5 border-semantic-borderInput hover:bg-semantic-surfaceSecondary rounded-lg text-semantic-textSecondary shrink-0"
-                >
-                  <X size={13} />
-                </Btn>
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 pt-0.5 flex-wrap">
-              <span
-                dir="ltr"
-                className={`text-[11px] ${
-                  parentPhone
-                    ? 'text-semantic-textSecondary'
-                    : 'text-semantic-actionPrimary font-medium'
-                }`}
+        {isEditingPhone ? (
+          <div className="flex flex-col gap-1.5 pt-1 w-full min-w-0" onKeyDown={handlePhoneKeyDown}>
+            <PhoneInput
+              countryCode={editCountryCode}
+              phone={editLocalPhone}
+              onCountryChange={handleCountryChange}
+              onPhoneChange={handlePhoneChange}
+              error={phoneError}
+              lang={currentLang}
+              isRtl={isRtl}
+              t={t}
+            />
+            <div className="flex items-center gap-1.5">
+              <Btn
+                onClick={handleSaveWithPhoneInput}
+                disabled={savingPhone}
+                className="flex-1 h-8 py-0 px-2.5 text-[11px] bg-semantic-success hover:opacity-90 border-0 text-semantic-textPrimary font-semibold rounded-lg inline-flex items-center justify-center gap-1 whitespace-nowrap"
               >
-                {parentPhone || t('reports.card.no_phone', 'لا يوجد رقم')}
-              </span>
-              <button
-                type="button"
-                onClick={() => onStartEditPhone?.(student.id, parentPhone)}
-                className="bg-transparent border-0 text-semantic-actionPrimary p-0 text-[11px] cursor-pointer inline-flex items-center gap-0.5 font-semibold hover:underline"
+                {savingPhone ? (
+                  <Loader2 size={11} className="animate-spin" />
+                ) : (
+                  <Save size={11} />
+                )}
+                <span>{t('common.save', 'حفظ')}</span>
+              </Btn>
+              <Btn
+                variant="outline"
+                onClick={() => onCancelEditPhone?.()}
+                disabled={savingPhone}
+                aria-label={t('common.cancel', 'إلغاء')}
+                className="h-8 py-0 px-2.5 border-semantic-borderInput hover:bg-semantic-surfaceSecondary rounded-lg text-semantic-textSecondary shrink-0"
               >
-                <Edit size={10} />
-                {parentPhone
-                  ? t('common.edit', 'تعديل')
-                  : t('common.add', '+ إضافة')}
-              </button>
+                <X size={12} />
+              </Btn>
             </div>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {previewText && (
-            <button
-              type="button"
-              onClick={() => setShowPreview((v) => !v)}
-              aria-expanded={showPreview}
-              title={t('reports.card.preview', 'معاينة الرسالة')}
-              className={`border rounded-lg p-1.5 cursor-pointer transition-all ${
-                showPreview
-                  ? 'bg-semantic-actionPrimary/15 text-semantic-actionPrimary border-semantic-actionPrimary/40'
-                  : 'bg-semantic-surfaceSecondary hover:bg-semantic-borderInput text-semantic-textSecondary border-semantic-borderInput'
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 pt-0.5 flex-wrap">
+            <span
+              dir="ltr"
+              className={`text-[11px] font-mono ${
+                parentPhone
+                  ? 'text-semantic-textSecondary'
+                  : 'text-semantic-actionPrimary font-medium'
               }`}
             >
-              <Eye size={13} />
-            </button>
-          )}
-          {isSent && (
+              {parentPhone || t('reports.card.no_phone', 'لا يوجد رقم')}
+            </span>
             <button
               type="button"
-              onClick={() => onResetSent?.(student.id)}
-              title={t('reports.card.reset_sent', 'إعادة تعيين الحالة')}
-              className="bg-semantic-surfaceSecondary hover:bg-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput rounded-lg p-1.5 cursor-pointer transition-all"
+              onClick={() => onStartEditPhone?.(student.id, parentPhone)}
+              className="bg-transparent border-0 text-semantic-actionPrimary p-0 text-[11px] cursor-pointer inline-flex items-center gap-0.5 font-semibold hover:underline"
             >
-              <RotateCcw size={13} />
+              <Edit size={10} />
+              {parentPhone
+                ? t('common.edit', 'تعديل')
+                : t('common.add', '+ إضافة')}
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-3 divide-x divide-x-reverse divide-semantic-borderInput bg-semantic-surfaceInput border border-semantic-borderInput rounded-lg text-center text-xs tabular-nums">
-        <div className="min-w-0 overflow-hidden py-2 px-1.5">
+        <div className="min-w-0 overflow-hidden py-1.5 px-1.5">
           <span className="text-semantic-textSecondary block text-[10px] mb-0.5 font-medium truncate">
             {t('reports.card.memorization', 'حفظ')}
           </span>
-          <span className="text-semantic-textPrimary font-semibold truncate block">
-            {memorizationVal || '---'}
+          <span
+            className={`font-semibold truncate block ${
+              memorizationVal
+                ? 'text-semantic-textPrimary'
+                : 'text-semantic-textSecondary/70 text-[11px]'
+            }`}
+          >
+            {memorizationVal || emptyMetricLabel}
           </span>
         </div>
-        <div className="min-w-0 overflow-hidden py-2 px-1.5">
+        <div className="min-w-0 overflow-hidden py-1.5 px-1.5">
           <span className="text-semantic-textSecondary block text-[10px] mb-0.5 font-medium truncate">
             {t('reports.card.review', 'مراجعة')}
           </span>
-          <span className="text-semantic-textPrimary font-semibold truncate block">
-            {reviewVal || '---'}
+          <span
+            className={`font-semibold truncate block ${
+              reviewVal
+                ? 'text-semantic-textPrimary'
+                : 'text-semantic-textSecondary/70 text-[11px]'
+            }`}
+          >
+            {reviewVal || emptyMetricLabel}
           </span>
         </div>
-        <div className="min-w-0 overflow-hidden py-2 px-1.5">
+        <div className="min-w-0 overflow-hidden py-1.5 px-1.5">
           <span className="text-semantic-textSecondary block text-[10px] mb-0.5 font-medium truncate">
             {t('reports.card.grade', 'تقييم')}
           </span>
-          <span className="text-semantic-actionPrimary font-bold truncate block">
-            {gradeVal || '---'}
+          <span
+            className={`font-bold truncate block ${
+              gradeVal
+                ? 'text-semantic-actionPrimary'
+                : 'text-semantic-textSecondary/70 text-[11px]'
+            }`}
+          >
+            {gradeVal || emptyMetricLabel}
           </span>
         </div>
       </div>
