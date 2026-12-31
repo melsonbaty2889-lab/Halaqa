@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useId } from 'react';
 import Input from '@/components/UI/Input';
 import CountrySelect from '@/components/UI/CountrySelect';
 import { detectUserCountryCode } from '@/utils/formatters';
@@ -19,6 +19,7 @@ export default function PhoneInput({
   t = (k, d) => d,
 }) {
   const initializedRef = useRef(false);
+  const inputId = useId();
 
   const effectiveRtl =
     isRtl !== undefined
@@ -44,12 +45,15 @@ export default function PhoneInput({
     if (defaultCode) {
       onCountryChange(defaultCode);
     }
-  }, [countryCode, onCountryChange]);
+  }, [countryCode]);
 
   return (
     <div className="flex flex-col gap-1 relative min-w-0">
       {label && (
-        <label className="text-xs font-semibold text-semantic-textSecondary">
+        <label
+          htmlFor={inputId}
+          className="text-xs font-semibold text-semantic-textSecondary"
+        >
           {label}
         </label>
       )}
@@ -70,6 +74,7 @@ export default function PhoneInput({
 
         <div className="flex-1 min-w-0" dir="ltr">
           <Input
+            id={inputId}
             type="tel"
             name={inputName}
             value={phone}
