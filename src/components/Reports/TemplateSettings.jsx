@@ -5,12 +5,13 @@ import { Card, Btn } from '@/components/UI/UI';
 import { getNotificationDirection } from '@/constants/notificationConstants';
 
 const TOKEN_SPLIT_REGEX = /(\{\{[^}]+\}\})/g;
+const TOKEN_EXACT_REGEX = /^\{\{[^}]+\}\}$/;
 
 function renderTemplateLineWithTokens(line, isRtl) {
   const parts = String(line).split(TOKEN_SPLIT_REGEX);
   return parts.map((part, idx) => {
     if (!part) return null;
-    if (part.startsWith('{{') && part.endsWith('}}')) {
+    if (TOKEN_EXACT_REGEX.test(part)) {
       return (
         <bdi
           key={idx}
