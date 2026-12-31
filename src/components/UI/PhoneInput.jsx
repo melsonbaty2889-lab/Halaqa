@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import Input from '@/components/UI/Input';
 import CountrySelect from '@/components/UI/CountrySelect';
 import { detectUserCountryCode } from '@/utils/formatters';
@@ -18,6 +18,8 @@ export default function PhoneInput({
   isRtl,
   t = (k, d) => d,
 }) {
+  const initializedRef = useRef(false);
+
   const effectiveRtl =
     isRtl !== undefined
       ? isRtl
@@ -31,11 +33,16 @@ export default function PhoneInput({
     placeholder || t('common.phone_placeholder', 'xxxxxxxxxx');
 
   useEffect(() => {
-    if (!countryCode) {
-      const defaultCode = detectUserCountryCode();
-      if (defaultCode) {
-        onCountryChange(defaultCode);
-      }
+    if (countryCode) {
+      initializedRef.current = true;
+      return;
+    }
+    if (initializedRef.current) return;
+
+    initializedRef.current = true;
+    const defaultCode = detectUserCountryCode();
+    if (defaultCode) {
+      onCountryChange(defaultCode);
     }
   }, [countryCode, onCountryChange]);
 
@@ -49,7 +56,7 @@ export default function PhoneInput({
 
       {/* ضمان اتجاه LTR للحاوية لمنع انعكاس الترتيب في اللغات RTL */}
       <div className="flex items-start gap-2 min-w-0" dir="ltr">
-        <div className="w-24 sm:w-32 shrink-0 relative z-40">
+        <div className="w-[104px] sm:w-32 shrink-0 relative z-30">
           <CountrySelect
             value={countryCode}
             onChange={onCountryChange}
