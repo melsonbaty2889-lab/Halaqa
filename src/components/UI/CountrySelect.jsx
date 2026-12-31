@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo, useId } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useId, useCallback } from 'react';
 import { ChevronDown, Check, Search } from 'lucide-react';
 import { COUNTRIES_LIST, COUNTRIES_MAP, getCountryName } from '@/constants/countries';
 
@@ -39,8 +39,10 @@ export default function CountrySelect({
   const [mobileViewportStyle, setMobileViewportStyle] = useState(null);
 
   const dropdownRef = useRef(null);
+  const triggerRef = useRef(null);
   const searchInputRef = useRef(null);
   const optionRefs = useRef([]);
+  const shouldRestoreFocusRef = useRef(false);
   const listboxId = useId();
 
   const effectiveIsRtl =
@@ -66,32 +68,62 @@ export default function CountrySelect({
   const selectedCodeNormalized = normalizeCountryCode(selectedCountry?.code);
 
   const filteredCountries = useMemo(() => {
-    const query = normalizeSearchText(searchQuery);
-    if (!query) return COUNTRIES_LIST;
+    const rawQuery = String(searchQuery ?? '').trim();
+    if (!rawQuery) return COUNTRIES_LIST;
+
+    const query = normalizeSearchText(rawQuery);
+    const digitsOnlyQuery = rawQuery.replace(/[^\d+]/g, '');
 
     return COUNTRIES_LIST.filter((country) => {
       const localizedName = normalizeSearchText(getCountryName(country, lang));
       const nameAr = normalizeSearchText(country?.nameAr);
       const nameEn = normalizeSearchText(country?.nameEn);
-      const dialCode = normalizeSearchText(country?.dialCode);
       const code = normalizeSearchText(country?.code);
+      const dialCodeNormalized = normalizeSearchText(country?.dialCode);
+
+      const matchesDialCode = digitsOnlyQuery
+        ? dialCodeNormalized.includes(normalizeSearchText(digitsOnlyQuery))
+        : dialCodeNormalized.includes(query);
 
       return (
         localizedName.includes(query) ||
         nameAr.includes(query) ||
         nameEn.includes(query) ||
-        dialCode.includes(query) ||
-        code.includes(query)
+        code.includes(query) ||
+        matchesDialCode
       );
     });
   }, [searchQuery, lang]);
 
+  const closeAndRestoreFocus = useCallback(() => {
+    shouldRestoreFocusRef.current = true;
+    setIsOpen(false);
+  }, []);
+
   useEffect(() => {
-    if (!isOpen) {
-      setActiveIndex(-1);
-      setMobileViewportStyle(null);
+    if (isOpen) {
+      shouldRestoreFocusRef.current = false;
       return;
     }
+
+    setActiveIndex(-1);
+    setMobileViewportStyle(null);
+
+    if (shouldRestoreFocusRef.current) {
+      shouldRestoreFocusRef.current = false;
+      const trigger = triggerRef.current;
+      if (trigger && !disabled) {
+        try {
+          trigger.focus({ preventScroll: true });
+        } catch {
+          trigger.focus();
+        }
+      }
+    }
+  }, [isOpen, disabled]);
+
+  useEffect(() => {
+    if (!isOpen) return;
 
     const focusTimer = setTimeout(() => {
       const input = searchInputRef.current;
@@ -104,11 +136,6 @@ export default function CountrySelect({
       }
     }, 0);
 
-    const selectedIdx = filteredCountries.findIndex(
-      (c) => normalizeCountryCode(c?.code) === selectedCodeNormalized
-    );
-    setActiveIndex(selectedIdx >= 0 ? selectedIdx : filteredCountries.length > 0 ? 0 : -1);
-
     const updateMobileViewport = () => {
       if (typeof window === 'undefined' || window.innerWidth >= 640) {
         setMobileViewportStyle(null);
@@ -119,11 +146,13 @@ export default function CountrySelect({
         setMobileViewportStyle(null);
         return;
       }
-      const maxHeight = Math.max(180, Math.min(vv.height * 0.65, vv.height - 24));
-      const top = vv.offsetTop + Math.max(12, (vv.height - maxHeight) / 2);
+      const availableHeight = Math.max(0, vv.height - 16);
+      const desiredHeight = Math.min(vv.height * 0.6, availableHeight);
+      const top = vv.offsetTop + Math.max(8, (vv.height - desiredHeight) / 2);
+
       setMobileViewportStyle({
         top: `${Math.round(top)}px`,
-        maxHeight: `${Math.round(maxHeight)}px`,
+        maxHeight: `${Math.round(desiredHeight)}px`,
         transform: 'none',
       });
     };
@@ -132,6 +161,7 @@ export default function CountrySelect({
 
     const handleOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        shouldRestoreFocusRef.current = false;
         setIsOpen(false);
       }
     };
@@ -139,7 +169,7 @@ export default function CountrySelect({
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        setIsOpen(false);
+        closeAndRestoreFocus();
       }
     };
 
@@ -159,7 +189,7 @@ export default function CountrySelect({
       window.visualViewport?.removeEventListener('resize', updateMobileViewport);
       window.visualViewport?.removeEventListener('scroll', updateMobileViewport);
     };
-  }, [isOpen]);
+  }, [isOpen, closeAndRestoreFocus]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -167,10 +197,12 @@ export default function CountrySelect({
       setActiveIndex(-1);
       return;
     }
-    setActiveIndex((prev) =>
-      prev >= 0 && prev < filteredCountries.length ? prev : 0
+
+    const selectedIdx = filteredCountries.findIndex(
+      (c) => normalizeCountryCode(c?.code) === selectedCodeNormalized
     );
-  }, [filteredCountries, isOpen]);
+    setActiveIndex(selectedIdx >= 0 ? selectedIdx : 0);
+  }, [filteredCountries, isOpen, selectedCodeNormalized]);
 
   useEffect(() => {
     if (!isOpen || activeIndex < 0) return;
@@ -182,8 +214,8 @@ export default function CountrySelect({
 
   const handleSelect = (code) => {
     onChange(code);
-    setIsOpen(false);
     setSearchQuery('');
+    closeAndRestoreFocus();
   };
 
   const handleListKeyDown = (event) => {
@@ -199,9 +231,19 @@ export default function CountrySelect({
       setActiveIndex((prev) =>
         prev <= 0 ? filteredCountries.length - 1 : prev - 1
       );
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      if (filteredCountries.length > 0) {
+        setActiveIndex(0);
+      }
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      if (filteredCountries.length > 0) {
+        setActiveIndex(filteredCountries.length - 1);
+      }
     } else if (event.key === 'Enter') {
+      event.preventDefault();
       if (activeIndex >= 0 && filteredCountries[activeIndex]) {
-        event.preventDefault();
         handleSelect(filteredCountries[activeIndex].code);
       }
     }
@@ -229,6 +271,7 @@ export default function CountrySelect({
       onKeyDown={handleListKeyDown}
     >
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         onClick={() => setIsOpen((prev) => !prev)}
@@ -266,7 +309,10 @@ export default function CountrySelect({
         <>
           <div
             className="fixed inset-0 bg-black/40 z-[75] sm:hidden"
-            onClick={() => setIsOpen(false)}
+            onClick={() => {
+              shouldRestoreFocusRef.current = false;
+              setIsOpen(false);
+            }}
           />
           <div
             dir={effectiveIsRtl ? 'rtl' : 'ltr'}
@@ -284,6 +330,9 @@ export default function CountrySelect({
                 <input
                   ref={searchInputRef}
                   type="text"
+                  role="combobox"
+                  aria-expanded={isOpen}
+                  aria-haspopup="listbox"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t('common.searchCountry', 'بحث عن دولة...')}
@@ -298,7 +347,7 @@ export default function CountrySelect({
               </div>
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={closeAndRestoreFocus}
                 className="sm:hidden px-2 py-1 text-[11px] font-semibold rounded border border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary shrink-0"
               >
                 {t('common.close', 'إغلاق')}
