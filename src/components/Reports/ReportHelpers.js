@@ -20,8 +20,11 @@ export const generateWhatsAppLink = (
 ) => {
   const participant =
     typeof participantOrPhone === 'object' && participantOrPhone !== null
-      ? participantOrPhone
-      : { phone: participantOrPhone };
+      ? {
+          ...participantOrPhone,
+          resolved_phone: participantOrPhone.phone ?? participantOrPhone.resolved_phone ?? '',
+        }
+      : { phone: participantOrPhone, resolved_phone: participantOrPhone };
 
   return buildWhatsAppReportLink(participant, message, defaultCountryCode);
 };
