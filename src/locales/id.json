@@ -1465,6 +1465,8 @@
   "reports": {
     "already_sent": "تم تسجيل الإرسال مسبقاً",
     "assessment_test": "",
+    "bulk_last_toast": "تم فتح واتساب لـ {{current}} — انتهت القائمة المتبقية",
+    "bulk_next_toast": "تم فتح واتساب لـ {{current}} — التالي: {{next}}",
     "calendar_override_notice": "التقويم الحالي ({{current}}) مختلف عن إعداد الأكاديمية ({{base}}).",
     "card": {
       "add_phone": "",
