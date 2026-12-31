@@ -413,20 +413,34 @@ export default function Reports({
       const text = buildReportText(student, record, recipient.recipientType);
       const link = generateWhatsAppLink(recipient, text);
       if (link === '#') return;
-      markAsSentInDB(student.id, text, recipient.recipientType);
       const opened = window.open(link, '_blank', 'noopener,noreferrer');
-      if (opened) opened.opener = null;
+      if (!opened) {
+        showToast(
+          t('reports.popup_blocked', 'تعذر فتح نافذة واتساب، يرجى السماح بالنوافذ المنبثقة'),
+          'warning'
+        );
+        return;
+      }
+      opened.opener = null;
+      markAsSentInDB(student.id, text, recipient.recipientType);
     },
-    [getRecipient, buildReportText, markAsSentInDB]
+    [getRecipient, buildReportText, markAsSentInDB, showToast, t]
   );
 
   const handleCopyToClipboard = useCallback(
-    (student, record) => {
+    async (student, record) => {
       const recipient = getRecipient(student, record);
       const text = buildReportText(student, record, recipient.recipientType);
-      navigator.clipboard?.writeText(text);
-      setCopiedIds((prev) => new Set(prev).add(student.id));
-      showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'), 'success');
+      if (!navigator.clipboard?.writeText) return false;
+      try {
+        await navigator.clipboard.writeText(text);
+        setCopiedIds((prev) => new Set(prev).add(student.id));
+        showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'), 'success');
+        return true;
+      } catch {
+        showToast(t('reports.copy_failed', 'تعذر نسخ التقرير'), 'error');
+        return false;
+      }
     },
     [getRecipient, buildReportText, showToast, t]
   );
@@ -870,6 +884,29 @@ export default function Reports({
 
                         setSavingPhone(true);
                         try {
+                          const currentRecipient = getRecipient(student, rec);
+                          if (currentRecipient.recipientType === 'student') {
+                            const { data: updatedStudent, error: studentErr } = await supabase
+                              .from('students')
+                              .update({ phone: cleanPhone })
+                              .eq('id', id)
+                              .eq('academy_id', academyId)
+                              .select('id');
+                            if (studentErr) throw studentErr;
+                            if (!updatedStudent || updatedStudent.length === 0) {
+                              throw new Error(
+                                'لم يتم تعديل رقم الطالب (تحقق من صلاحيات RLS أو academy_id)'
+                              );
+                            }
+                            setLocalPhoneMap((p) => ({ ...p, [id]: cleanPhone }));
+                            setEditingPhoneStudentId(null);
+                            showToast(
+                              t('reports.phone_updated', 'تم تحديث رقم الهاتف بنجاح'),
+                              'success'
+                            );
+                            return;
+                          }
+
                           let parentId = await resolveParentIdForStudent(id);
 
                           if (parentId) {
@@ -909,10 +946,20 @@ export default function Reports({
                               .eq('id', id)
                               .eq('academy_id', academyId);
                             if (linkErr) {
-                              console.warn(
+                              console.error(
                                 'Could not link students.parent_id (check RLS):',
                                 linkErr
                               );
+                              setLocalPhoneMap((p) => ({ ...p, [id]: cleanPhone }));
+                              setParentPhoneMap((p) => ({ ...p, [id]: cleanPhone }));
+                              showToast(
+                                t(
+                                  'reports.parent_link_failed',
+                                  'تم إنشاء سجل ولي الأمر لكن تعذر ربطه بالطالب'
+                                ),
+                                'warning'
+                              );
+                              return;
                             }
                           }
 
