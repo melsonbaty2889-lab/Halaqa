@@ -122,7 +122,7 @@ export const getDefaultReportTemplate = (locale = 'ar') => {
   const t = getTranslatorForLocale(locale);
   return t(
     'reports.default_template',
-    'تقرير الطالب: {{student_name}} (موجه لـ {{recipient_type}}) — {{date}}\nالحالة: {{status}}\nالحفظ: {{memorization}}\nالمراجعة: {{review}}\nالتقييم: {{rating}}\nملاحظات: {{notes}}'
+    'تقرير الطالب: {{student_name}} — {{date}}\nالمستلم: {{recipient_type}}\nالحالة: {{status}}\nالحفظ: {{memorization}}\nالمراجعة: {{review}}\nالتقييم: {{rating}}\nملاحظات: {{notes}}'
   );
 };
 
@@ -238,7 +238,8 @@ export const getParsedMessage = ({
 
   Object.entries(tokenValues).forEach(([key, value]) => {
     const doubleBrace = new RegExp(`\\{\\{\\s*${escapeRegExp(key)}\\s*\\}\\}`, 'gi');
-    parsed = parsed.replace(doubleBrace, value);
+    const safeVal = String(value ?? '');
+    parsed = parsed.replace(doubleBrace, () => safeVal);
   });
 
   const legacyAliases = [
@@ -255,7 +256,8 @@ export const getParsedMessage = ({
   ];
 
   legacyAliases.forEach(({ pattern, val }) => {
-    parsed = parsed.replace(pattern, val);
+    const safeVal = String(val ?? '');
+    parsed = parsed.replace(pattern, () => safeVal);
   });
 
   return parsed;
