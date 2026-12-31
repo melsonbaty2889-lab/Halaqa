@@ -122,7 +122,7 @@ export const getDefaultReportTemplate = (locale = 'ar') => {
   const t = getTranslatorForLocale(locale);
   return t(
     'reports.default_template',
-    'تقرير الطالب: {{student_name}} — {{date}}\nالمستلم: {{recipient_type}}\nالحالة: {{status}}\nالحفظ: {{memorization}}\nالمراجعة: {{review}}\nالتقييم: {{rating}}\nملاحظات: {{notes}}'
+    'تقرير المتابعة اليومي — {{date}}\nالطالب: {{student_name}}\nالمستلم: {{recipient_type}}\nالحالة: {{status}}\nالحفظ: {{memorization}}\nالمراجعة: {{review}}\nالتقييم: {{rating}}\nملاحظات: {{notes}}'
   );
 };
 
@@ -138,10 +138,7 @@ export const getParsedMessage = ({
   const resolvedLocale = normalizeNotificationLocale(locale, 'ar');
   const t = getTranslatorForLocale(resolvedLocale);
 
-  const toText = (val) =>
-    typeof safeString === 'function'
-      ? resolveLocalizedText(val, resolvedLocale, '')
-      : resolveLocalizedText(val, resolvedLocale, '');
+  const toText = (val) => resolveLocalizedText(val, resolvedLocale, '');
 
   const studentName = toText(
     student?.name || student?.student_name || record?.student_name
