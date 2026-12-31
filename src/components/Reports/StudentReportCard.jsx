@@ -18,7 +18,12 @@ import { Card, Btn } from '@/components/UI';
 import PhoneInput from '@/components/UI/PhoneInput';
 import { UI } from '@/theme/styles';
 import { COUNTRIES_MAP } from '@/constants/countries';
-import { parsePhoneNumber, formatDigits } from '@/utils/formatters';
+import {
+  parsePhoneNumber,
+  formatDigits,
+  formatPhoneNumber,
+  normalizePhone,
+} from '@/utils/formatters';
 
 export default function StudentReportCard({
   student,
@@ -43,38 +48,60 @@ export default function StudentReportCard({
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
   const isRtl = i18n?.dir ? i18n.dir() === 'rtl' : currentLang.startsWith('ar');
+
   const [showPreview, setShowPreview] = useState(false);
   const [localCopied, setLocalCopied] = useState(false);
   const [editCountryCode, setEditCountryCode] = useState('');
   const [editLocalPhone, setEditLocalPhone] = useState('');
   const [phoneError, setPhoneError] = useState('');
+
   const copyTimerRef = useRef(null);
+  const mountedRef = useRef(true);
+  const wasEditingRef = useRef(false);
+  const editingStudentIdRef = useRef(null);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
-
-  useEffect(() => {
-    if (!isEditingPhone) {
-      setPhoneError('');
-      return;
-    }
-    const source = tempPhoneValue || parentPhone || '';
-    const parsed = parsePhoneNumber(source);
-    const matchedCountry = Object.values(COUNTRIES_MAP || {}).find(
-      (c) => c?.dialCode === parsed?.dialCode
-    );
-    setEditCountryCode(matchedCountry?.code || '');
-    setEditLocalPhone(parsed?.phone || formatDigits(source).replace(/\D/g, ''));
-    setPhoneError('');
-  }, [isEditingPhone]);
 
   const toText = (val) =>
     typeof safeString === 'function' ? safeString(val) : String(val || '');
 
   const studentName = toText(student?.name || student?.student_name);
+
+  useEffect(() => {
+    const currentStudentId = student?.id ?? null;
+    const isEnteringEdit =
+      isEditingPhone &&
+      (!wasEditingRef.current || editingStudentIdRef.current !== currentStudentId);
+
+    wasEditingRef.current = Boolean(isEditingPhone);
+    editingStudentIdRef.current = currentStudentId;
+
+    if (!isEditingPhone) {
+      setPhoneError('');
+      return;
+    }
+
+    if (!isEnteringEdit) return;
+
+    const source = parentPhone || '';
+    const parsed = parsePhoneNumber(source);
+    const matchedCountry = Object.values(COUNTRIES_MAP || {}).find(
+      (c) => c?.dialCode && c.dialCode === parsed?.dialCode
+    );
+
+    setEditCountryCode(matchedCountry?.code || '');
+    setEditLocalPhone(
+      parsed?.phone || formatDigits(source).replace(/\D/g, '')
+    );
+    setPhoneError('');
+  }, [isEditingPhone, student?.id, parentPhone]);
+
   const memorizationVal = toText(record?.new_memorization || record?.memorization);
   const reviewVal = toText(record?.review || record?.revision || record?.review_text);
   const gradeVal = toText(record?.session_grade ?? record?.rating ?? record?.score);
@@ -116,23 +143,25 @@ export default function StudentReportCard({
 
   const isCardCopied = isCopied || localCopied;
 
-  const buildCombinedPhone = (nextLocal = editLocalPhone, nextCode = editCountryCode) => {
+  const buildCombinedPhone = (
+    nextLocal = editLocalPhone,
+    nextCode = editCountryCode
+  ) => {
     const raw = formatDigits(String(nextLocal || '')).trim();
     if (!raw) return '';
-    if (raw.startsWith('+') || raw.startsWith('00')) return raw;
-
-    const dialCode = COUNTRIES_MAP?.[String(nextCode || '').toUpperCase()]?.dialCode || '';
-    const digits = raw.replace(/\D/g, '');
-    if (!digits) return '';
-
-    if (dialCode) {
-      const dialDigits = dialCode.replace(/\D/g, '');
-      const localDigits = digits.replace(/^0+/, '');
-      if (!localDigits) return '';
-      if (localDigits.startsWith(dialDigits)) return `+${localDigits}`;
-      return `+${dialDigits}${localDigits}`;
+    if (raw.startsWith('+') || raw.startsWith('00')) {
+      const normalized = normalizePhone(raw);
+      return normalized ? `+${normalized}` : raw;
     }
 
+    const code = String(nextCode || '').trim().toUpperCase();
+    if (code) {
+      const formatted = formatPhoneNumber(raw, code);
+      const normalized = normalizePhone(formatted, code);
+      return normalized ? `+${normalized}` : formatted;
+    }
+
+    const digits = raw.replace(/\D/g, '');
     return digits;
   };
 
@@ -144,33 +173,46 @@ export default function StudentReportCard({
   };
 
   const handleCountryChange = (nextCode) => {
-    setEditCountryCode(nextCode || '');
+    const normalizedCode = nextCode || '';
+    setEditCountryCode(normalizedCode);
     setPhoneError('');
-    setTempPhoneValue?.(buildCombinedPhone(editLocalPhone, nextCode));
+    setTempPhoneValue?.(buildCombinedPhone(editLocalPhone, normalizedCode));
   };
 
   const handleSaveWithPhoneInput = () => {
     const combined = buildCombinedPhone(editLocalPhone, editCountryCode);
-    const digitsOnly = combined.replace(/\D/g, '');
+    const normalized = normalizePhone(combined, editCountryCode || null);
 
-    if (!digitsOnly) {
-      setPhoneError(t('reports.phone_required', 'أدخل رقم الهاتف أولاً'));
+    if (!combined || !normalized) {
+      const digitsOnly = String(combined || '').replace(/\D/g, '');
+      if (!digitsOnly) {
+        setPhoneError(t('reports.phone_required', 'أدخل رقم الهاتف أولاً'));
+      } else {
+        setPhoneError(
+          t('reports.phone_invalid_length', 'الرقم لازم يكون بين 8 و15 رقم')
+        );
+      }
       return;
     }
-    if (digitsOnly.length < 8 || digitsOnly.length > 15) {
-      setPhoneError(t('reports.phone_invalid_length', 'الرقم لازم يكون بين 8 و15 رقم'));
-      return;
-    }
 
-    setTempPhoneValue?.(combined);
-    onSavePhone?.(student.id, combined);
+    const finalPhone = `+${normalized}`;
+    setTempPhoneValue?.(finalPhone);
+    onSavePhone?.(student.id, finalPhone);
   };
 
-  const handleCopyClick = () => {
-    onCopy?.(student, record);
-    setLocalCopied(true);
-    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = setTimeout(() => setLocalCopied(false), 1800);
+  const handleCopyClick = async () => {
+    try {
+      const result = await onCopy?.(student, record);
+      if (result === false || !mountedRef.current) return;
+
+      setLocalCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        if (mountedRef.current) setLocalCopied(false);
+      }, 1800);
+    } catch {
+      if (mountedRef.current) setLocalCopied(false);
+    }
   };
 
   const handlePhoneKeyDown = (e) => {
@@ -182,6 +224,18 @@ export default function StudentReportCard({
       onCancelEditPhone?.();
     }
   };
+
+  const previewLabel = studentName
+    ? t('reports.card.preview_for', 'معاينة رسالة {{name}}', { name: studentName })
+    : t('reports.card.preview', 'معاينة الرسالة');
+
+  const editPhoneLabel = parentPhone
+    ? t('reports.card.edit_phone_for', 'تعديل رقم هاتف {{name}}', {
+        name: studentName,
+      })
+    : t('reports.card.add_phone_for', 'إضافة رقم هاتف {{name}}', {
+        name: studentName,
+      });
 
   return (
     <Card
@@ -216,6 +270,7 @@ export default function StudentReportCard({
                 type="button"
                 onClick={() => setShowPreview((v) => !v)}
                 aria-expanded={showPreview}
+                aria-label={previewLabel}
                 title={t('reports.card.preview', 'معاينة الرسالة')}
                 className={`border rounded-lg p-1.5 cursor-pointer transition-all ${
                   showPreview
@@ -230,6 +285,9 @@ export default function StudentReportCard({
               <button
                 type="button"
                 onClick={() => onResetSent?.(student.id)}
+                aria-label={t('reports.card.reset_sent_for', 'إعادة تعيين حالة {{name}}', {
+                  name: studentName,
+                })}
                 title={t('reports.card.reset_sent', 'إعادة تعيين الحالة')}
                 className="bg-semantic-surfaceSecondary hover:bg-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput rounded-lg p-1.5 cursor-pointer transition-all"
               >
@@ -255,7 +313,10 @@ export default function StudentReportCard({
             )}
             {hasMismatchWarning && (
               <span
-                title={t('reports.card.mismatch_hint', 'تم تسجيل حفظ/مراجعة لطالب مسجل غائباً')}
+                title={t(
+                  'reports.card.mismatch_hint',
+                  'تم تسجيل حفظ/مراجعة لطالب مسجل غائباً'
+                )}
                 className="bg-semantic-warning/15 text-semantic-warning border border-semantic-warning/30 px-1.5 py-0.5 rounded-md text-[10px] font-semibold inline-flex items-center gap-1 shrink-0"
               >
                 <AlertTriangle size={10} />
@@ -266,7 +327,10 @@ export default function StudentReportCard({
         )}
 
         {isEditingPhone ? (
-          <div className="flex flex-col gap-1.5 pt-1 w-full min-w-0" onKeyDown={handlePhoneKeyDown}>
+          <div
+            className="flex flex-col gap-1.5 pt-1 w-full min-w-0"
+            onKeyDown={handlePhoneKeyDown}
+          >
             <PhoneInput
               countryCode={editCountryCode}
               phone={editLocalPhone}
@@ -315,6 +379,8 @@ export default function StudentReportCard({
             </span>
             <button
               type="button"
+              aria-expanded={Boolean(isEditingPhone)}
+              aria-label={editPhoneLabel}
               onClick={() => onStartEditPhone?.(student.id, parentPhone)}
               className="bg-transparent border-0 text-semantic-actionPrimary p-0 text-[11px] cursor-pointer inline-flex items-center gap-0.5 font-semibold hover:underline"
             >
@@ -396,6 +462,9 @@ export default function StudentReportCard({
           disabled={savingPhone}
           onClick={handleCopyClick}
           className="py-2 px-2.5 border-semantic-borderInput hover:bg-semantic-surfaceSecondary rounded-xl transition-all shrink-0"
+          aria-label={t('reports.card.copy_for', 'نسخ تقرير {{name}}', {
+            name: studentName,
+          })}
           title={t('reports.card.copy', 'نسخ التقرير')}
         >
           {isCardCopied ? (
