@@ -13,6 +13,7 @@ import {
 
 const resolveRecipientPhone = (participant, countryCode) => {
   const rawPhone =
+    participant?.resolved_phone ||
     participant?.parent_whatsapp ||
     participant?.parent_phone ||
     participant?.phone ||
@@ -41,7 +42,8 @@ const openWhatsAppLink = (cleanPhone, text) => {
   const url = `https://wa.me/${cleanPhone}?text=${encodedText}`;
 
   const newWindow = window.open(url, '_blank', 'noopener,noreferrer');
-  if (newWindow) newWindow.opener = null;
+  if (!newWindow) return false;
+  newWindow.opener = null;
   return true;
 };
 
@@ -64,7 +66,10 @@ const dispatchWhatsAppMessage = (participant, options, buildMessageText) => {
   }
 
   const messageText = buildMessageText(templateOptions);
-  openWhatsAppLink(phoneCheck.phone, messageText);
+  const opened = openWhatsAppLink(phoneCheck.phone, messageText);
+  if (!opened) {
+    return { success: false, error: 'POPUP_BLOCKED' };
+  }
   return { success: true };
 };
 
