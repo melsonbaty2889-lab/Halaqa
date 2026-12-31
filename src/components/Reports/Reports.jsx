@@ -530,19 +530,41 @@ export default function Reports({
     if (unsentStudents.length === 0) return;
     const nextStudent = unsentStudents[0];
     const rec = reportsData[nextStudent.id] || {};
+    const currentName =
+      safeString(nextStudent?.name || nextStudent?.student_name) ||
+      t('reports.placeholders.student_name', 'الطالب');
 
     handleSendWhatsApp(nextStudent, rec);
 
     if (unsentStudents.length > 1) {
-      const nextStudentId = unsentStudents[1].id;
+      const followingStudent = unsentStudents[1];
+      const followingName =
+        safeString(followingStudent?.name || followingStudent?.student_name) ||
+        t('reports.placeholders.student_name', 'الطالب');
+
+      showToast(
+        t('reports.bulk_next_toast', 'تم فتح واتساب لـ {{current}} — التالي: {{next}}', {
+          current: currentName,
+          next: followingName,
+        }),
+        'info'
+      );
+
       setTimeout(() => {
-        const element = document.getElementById(`student-card-${nextStudentId}`);
+        const element = document.getElementById(`student-card-${followingStudent.id}`);
         if (element) {
           element.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
       }, 400);
+    } else {
+      showToast(
+        t('reports.bulk_last_toast', 'تم فتح واتساب لـ {{current}} — انتهت القائمة المتبقية', {
+          current: currentName,
+        }),
+        'success'
+      );
     }
-  }, [unsentStudents, reportsData, handleSendWhatsApp]);
+  }, [unsentStudents, reportsData, handleSendWhatsApp, safeString, showToast, t]);
 
   const totalCount = safeStudents.length;
   const sentCount = useMemo(
