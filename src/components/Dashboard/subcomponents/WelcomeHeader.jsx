@@ -1,6 +1,6 @@
 import React from 'react';
 import { LayoutDashboard } from 'lucide-react';
-import { PageLayout } from '@/components/UI';
+import { UI } from '@/theme/styles';
 import { ROLES, sanitizeRole } from '@/constants/roles';
 
 export const WelcomeHeader = ({ displayName, userRole, t }) => {
@@ -39,12 +39,18 @@ export const WelcomeHeader = ({ displayName, userRole, t }) => {
   const titleText = displayName ? `${welcomePrefix} ${displayName}` : welcomePrefix;
 
   return (
-    <PageLayout
-      title={titleText}
-      subtitle={translate(currentRole.subtitleKey, currentRole.defaultSubtitle)}
-      icon={LayoutDashboard}
-      hideToolbar
-      t={translate}
-    />
+    <div className={`${UI.card} p-4 sm:p-5 flex items-center gap-3 min-w-0`}>
+      <div className="flex shrink-0 items-center justify-center w-11 h-11 rounded-xl bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/20">
+        <LayoutDashboard className="w-5 h-5" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <h1 className="text-base sm:text-lg font-bold text-semantic-textPrimary leading-snug break-words">
+          {titleText}
+        </h1>
+        <p className="text-xs text-semantic-textSecondary leading-relaxed break-words mt-0.5">
+          {translate(currentRole.subtitleKey, currentRole.defaultSubtitle)}
+        </p>
+      </div>
+    </div>
   );
 };
