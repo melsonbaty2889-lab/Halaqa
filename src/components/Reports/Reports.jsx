@@ -678,7 +678,7 @@ export default function Reports({
 
   return (
     <div
-      className="min-h-screen overflow-x-hidden p-3 sm:p-4 bg-transparent text-semantic-textPrimary font-cairo"
+      className="min-h-screen bg-transparent text-semantic-textPrimary font-cairo"
       dir={resolvedDirection}
     >
       <Toast
