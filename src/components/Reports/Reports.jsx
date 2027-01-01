@@ -97,6 +97,16 @@ export default function Reports({
   const fetchSeqRef = useRef(0);
   const sendingLockRef = useRef(new Set());
   const toastTimerRef = useRef(null);
+  const activePromptStudentIdRef = useRef(null);
+  const locallyResetIdsRef = useRef(new Set());
+
+  useEffect(() => {
+    activePromptStudentIdRef.current = whatsappPrompt?.studentId ?? null;
+  }, [whatsappPrompt?.studentId]);
+
+  useEffect(() => {
+    locallyResetIdsRef.current.clear();
+  }, [academyId, selectedDate, activeCalendarType]);
 
   useEffect(() => {
     setActiveCalendarType(normalizeCalendarType(calendarType));
@@ -286,8 +296,26 @@ export default function Reports({
         });
       }
 
+      const activePromptStudentId = activePromptStudentIdRef.current;
+
       setReportsData(mappedData);
-      setSentLogs(logsMap);
+      setSentLogs((prev) => {
+        const merged = { ...logsMap };
+
+        locallyResetIdsRef.current.forEach((resetId) => {
+          if (prev[resetId] === false || activePromptStudentId === resetId) {
+            delete merged[resetId];
+          } else {
+            locallyResetIdsRef.current.delete(resetId);
+          }
+        });
+
+        if (activePromptStudentId && prev[activePromptStudentId] === false) {
+          delete merged[activePromptStudentId];
+        }
+
+        return merged;
+      });
 
       const initialParentIds = {};
       safeStudents.forEach((s) => {
@@ -361,6 +389,7 @@ export default function Reports({
       if (sendingLockRef.current.has(lockKey)) return;
       sendingLockRef.current.add(lockKey);
 
+      locallyResetIdsRef.current.delete(studentId);
       setSentLogs((prev) => ({ ...prev, [studentId]: true }));
       try {
         const idempotencyKey = `${academyId}:${selectedDate}:${activeCalendarType}:${studentId}:whatsapp`;
@@ -936,6 +965,7 @@ export default function Reports({
                       onCopy={handleCopyToClipboard}
                       onSendWhatsApp={handleSendWhatsApp}
                       onResetSent={(id) => {
+                        locallyResetIdsRef.current.add(id);
                         setSentLogs((p) => {
                           const c = { ...p };
                           delete c[id];
