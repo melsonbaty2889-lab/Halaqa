@@ -421,6 +421,8 @@ export default function Reports({
           safeString(student?.name || student?.student_name) ||
           t('reports.placeholders.student_name', 'الطالب');
 
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        setToastMessage('');
         setBlockedWhatsAppFallback({
           studentId: student.id,
           studentName,
@@ -428,10 +430,6 @@ export default function Reports({
           text,
           recipientType: recipient.recipientType,
         });
-        showToast(
-          t('reports.popup_blocked', 'تعذر فتح نافذة واتساب، يمكنك الفتح المباشر من الشريط أدناه'),
-          'warning'
-        );
         return false;
       }
 
@@ -442,7 +440,7 @@ export default function Reports({
       markAsSentInDB(student.id, text, recipient.recipientType);
       return true;
     },
-    [getRecipient, buildReportText, markAsSentInDB, safeString, showToast, t]
+    [getRecipient, buildReportText, markAsSentInDB, safeString, t]
   );
 
   const handleCopyFallbackText = useCallback(async () => {
@@ -638,7 +636,7 @@ export default function Reports({
       dir={resolvedDirection}
     >
       <Toast
-        isOpen={Boolean(toastMessage)}
+        isOpen={Boolean(toastMessage) && !blockedWhatsAppFallback}
         message={toastMessage}
         type={toastType}
         onClose={() => setToastMessage('')}
