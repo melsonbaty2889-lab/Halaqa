@@ -5,8 +5,9 @@ import { getDashboardStats } from '@/lib/dashboardService';
 import { useAcademy } from '@/context/AcademyContext';
 import { ROLES, sanitizeRole, isSuperAdmin as checkIsSuperAdmin } from '@/constants/roles';
 import { UI } from '@/theme/styles';
+import { PageLayout } from '@/components/UI';
 
-import { ShieldCheck, Loader2, Plus, ArrowRight, ArrowLeft, Building2 } from 'lucide-react';
+import { ShieldCheck, Loader2, Plus, ArrowRight, ArrowLeft, Building2, LayoutDashboard } from 'lucide-react';
 
 // استيراد المكونات الفرعية المقسمة
 import { WelcomeHeader } from './subcomponents/WelcomeHeader';
@@ -195,77 +196,93 @@ export default function Dashboard({
 
   if (!academyId || academyId === 'default') {
     return (
-      <div className="w-full p-6 rounded-2xl border border-semantic-borderCard card-surface text-center space-y-3 my-4" dir={isRtl ? 'rtl' : 'ltr'}>
-        <Building2 size={32} className="mx-auto text-semantic-textMuted" />
-        <h2 className="text-base font-bold text-semantic-textPrimary m-0">
-          {t('dashboard.noAcademySelectedTitle', 'لا توجد أكاديمية مرتبطة أو مختارة')}
-        </h2>
-        <p className="text-xs text-semantic-textSecondary m-0">
-          {t('dashboard.noAcademySelectedDesc', 'يرجى إنشاء أكاديمية أو الانضمام إلى أكاديمية أولاً لعرض مؤشرات الأداء.')}
-        </p>
-      </div>
+      <PageLayout
+        title={t('dashboard.title', 'لوحة التحكم')}
+        icon={LayoutDashboard}
+        hideToolbar
+        isRtl={isRtl}
+        containerClassName="pb-20"
+        t={t}
+      >
+        <div className={`w-full p-6 ${UI.card} text-center space-y-3`}>
+          <Building2 size={32} className="mx-auto text-semantic-textMuted" />
+          <h2 className="text-base font-bold text-semantic-textPrimary m-0">
+            {t('dashboard.noAcademySelectedTitle', 'لا توجد أكاديمية مرتبطة أو مختارة')}
+          </h2>
+          <p className="text-xs text-semantic-textSecondary m-0">
+            {t('dashboard.noAcademySelectedDesc', 'يرجى إنشاء أكاديمية أو الانضمام إلى أكاديمية أولاً لعرض مؤشرات الأداء.')}
+          </p>
+        </div>
+      </PageLayout>
     );
   }
 
   return (
-    <div className={`w-full px-2.5 py-3 sm:p-5 pb-20 space-y-3 bg-transparent text-semantic-textPrimary ${isRtl ? 'rtl text-start' : 'ltr text-start'}`}>
+    <PageLayout
+      title={t('dashboard.title', 'لوحة التحكم')}
+      icon={LayoutDashboard}
+      hideToolbar
+      isRtl={isRtl}
+      containerClassName="pb-20"
+      t={t}
+    >
+      <div className="w-full space-y-3 bg-transparent text-semantic-textPrimary">
+        {isSuperAdmin && selectedAdminAcademy && (
+          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border bg-semantic-actionPrimary/10 border-semantic-actionPrimary/30 text-semantic-actionPrimary">
+            <span className="text-xs font-bold flex items-center gap-2">
+              <ShieldCheck size={16} />
+              <span>{t('dashboard.currentAcademy', 'الأكاديمية الحالية')}: {safeText(selectedAdminAcademy?.name, displayName)}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedAdminAcademy(null);
+                if (typeof setAcademy === 'function') setAcademy(null);
+              }}
+              aria-label={t('common.back', 'الرجوع')}
+              className={`${UI.btnSecondary} min-h-[30px] text-xs py-1 px-2.5 w-auto`}
+            >
+              {isRtl ? <ArrowRight size={14} /> : <ArrowLeft size={14} />}
+              <span>{t('common.back', 'الرجوع')}</span>
+            </button>
+          </div>
+        )}
 
-      {isSuperAdmin && selectedAdminAcademy && (
-        <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border bg-semantic-actionPrimary/10 border-semantic-actionPrimary/30 text-semantic-actionPrimary">
-          <span className="text-xs font-bold flex items-center gap-2">
-            <ShieldCheck size={16} />
-            <span>{t('dashboard.currentAcademy', 'الأكاديمية الحالية')}: {safeText(selectedAdminAcademy?.name, displayName)}</span>
-          </span>
+        <WelcomeHeader displayName={displayName} userRole={cleanRole} t={t} />
+
+        <section className="w-full">
           <button
             type="button"
-            onClick={() => {
-              setSelectedAdminAcademy(null);
-              if (typeof setAcademy === 'function') setAcademy(null);
-            }}
-            aria-label={t('common.back', 'الرجوع')}
-            className={`${UI.btnSecondary} min-h-[30px] text-xs py-1 px-2.5 w-auto`}
+            onClick={() => setActiveTab && setActiveTab('halaqas')}
+            aria-label={t('dashboard.actions.startHalaqa', 'إطلاق حلقة تعليمية')}
+            className={`${UI.btnPrimary} min-h-[44px] py-2.5 text-xs md:text-sm w-full flex items-center justify-center gap-2 shadow-sm`}
           >
-            {isRtl ? <ArrowRight size={14} /> : <ArrowLeft size={14} />}
-            <span>{t('common.back', 'الرجوع')}</span>
+            <Plus size={18} className="shrink-0" />
+            <span className="font-extrabold whitespace-nowrap">{t('dashboard.actions.startHalaqa', 'إطلاق حلقة تعليمية')}</span>
           </button>
-        </div>
-      )}
+        </section>
 
-      <WelcomeHeader displayName={displayName} userRole={cleanRole} t={t} />
+        <StatsOverview stats={stats} userRole={cleanRole} t={t} />
 
-      <section className="w-full">
-        <button
-          type="button"
-          onClick={() => setActiveTab && setActiveTab('halaqas')}
-          aria-label={t('dashboard.actions.startHalaqa', 'إطلاق حلقة تعليمية')}
-          className={`${UI.btnPrimary} min-h-[44px] py-2.5 text-xs md:text-sm w-full flex items-center justify-center gap-2 shadow-sm`}
-        >
-          <Plus size={18} className="shrink-0" />
-          <span className="font-extrabold whitespace-nowrap">{t('dashboard.actions.startHalaqa', 'إطلاق حلقة تعليمية')}</span>
-        </button>
-      </section>
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
+          <TopPerformersCard topPerformers={stats.topPerformers} setActiveTab={setActiveTab} t={t} safeText={safeText} />
+          <AtRiskStudentsCard
+            atRiskStudents={stats.atRiskStudents}
+            lastSessionDate={stats.lastSessionDate}
+            setActiveTab={setActiveTab}
+            t={t}
+            safeText={safeText}
+          />
+        </section>
 
-      <StatsOverview stats={stats} userRole={cleanRole} t={t} />
-
-      <section className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
-        <TopPerformersCard topPerformers={stats.topPerformers} setActiveTab={setActiveTab} t={t} safeText={safeText} />
-        <AtRiskStudentsCard
-          atRiskStudents={stats.atRiskStudents}
-          lastSessionDate={stats.lastSessionDate}
+        <ActiveHalaqasSection
+          activeHalaqasData={stats.activeHalaqasData}
+          safeText={safeText}
+          isRtl={isRtl}
           setActiveTab={setActiveTab}
           t={t}
-          safeText={safeText}
         />
-      </section>
-
-      <ActiveHalaqasSection
-        activeHalaqasData={stats.activeHalaqasData}
-        safeText={safeText}
-        isRtl={isRtl}
-        setActiveTab={setActiveTab}
-        t={t}
-      />
-
-    </div>
+      </div>
+    </PageLayout>
   );
 }
