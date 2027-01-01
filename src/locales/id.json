@@ -1489,6 +1489,8 @@
       "resend": "",
       "reset_sent": "",
       "reset_sent_for": "إعادة تعيين حالة {{name}}",
+      "reset_sent_local": "إعادة تعيين محلياً (لا يحذف السجل)",
+      "reset_sent_local_for": "إعادة تعيين حالة {{name}} محلياً (لا يحذف السجل)",
       "review": "",
       "send_whatsapp": "",
       "sent": ""
