@@ -550,9 +550,16 @@ export default function Reports({
       const hasPhone = Boolean(getRecipient(student, rec).phone);
 
       let matchesDelivery = true;
-      if (deliveryFilter === 'unsent') matchesDelivery = !isSent;
-      else if (deliveryFilter === 'sent') matchesDelivery = isSent;
-      else if (deliveryFilter === 'missing_phone') matchesDelivery = !hasPhone;
+      const isLocallyReset = locallyResetIdsRef.current.has(student.id);
+      const isPromptTarget = whatsappPrompt?.studentId === student.id;
+
+      if (deliveryFilter === 'unsent') {
+        matchesDelivery = !isSent || isPromptTarget;
+      } else if (deliveryFilter === 'sent') {
+        matchesDelivery = isSent || isLocallyReset || isPromptTarget;
+      } else if (deliveryFilter === 'missing_phone') {
+        matchesDelivery = !hasPhone;
+      }
 
       let matchesAttendance = true;
       if (attendanceFilter === 'present') {
@@ -582,6 +589,7 @@ export default function Reports({
     halaqaFilter,
     searchTerm,
     sentLogs,
+    whatsappPrompt?.studentId,
     safeString,
     getRecipient,
   ]);
