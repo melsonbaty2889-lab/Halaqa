@@ -911,12 +911,15 @@ export default function Reports({
                 const recipient = getRecipient(student, rec);
                 const previewText = buildReportText(student, rec, recipient.recipientType);
                 const isEditingThisCard = editingPhoneStudentId === student.id;
+                const isPromptTargetCard = whatsappPrompt?.studentId === student.id;
 
                 return (
                   <div
                     id={`student-card-${student.id}`}
                     key={student.id}
-                    className={`min-w-0 relative ${isEditingThisCard ? 'z-30' : 'z-0'}`}
+                    className={`min-w-0 relative ${isEditingThisCard ? 'z-30' : 'z-0'} ${
+                      isPromptTargetCard ? 'ring-2 ring-semantic-success/70 rounded-xl' : ''
+                    }`}
                   >
                     <StudentReportCard
                       student={student}
@@ -932,13 +935,14 @@ export default function Reports({
                       safeString={safeString}
                       onCopy={handleCopyToClipboard}
                       onSendWhatsApp={handleSendWhatsApp}
-                      onResetSent={(id) =>
+                      onResetSent={(id) => {
                         setSentLogs((p) => {
                           const c = { ...p };
                           delete c[id];
                           return c;
-                        })
-                      }
+                        });
+                        setWhatsappPrompt((prev) => (prev?.studentId === id ? null : prev));
+                      }}
                       onStartEditPhone={(id, p) => {
                         setEditingPhoneStudentId(id);
                         setTempPhoneValue(p || '');
