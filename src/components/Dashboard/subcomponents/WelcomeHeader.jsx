@@ -39,15 +39,15 @@ export const WelcomeHeader = ({ displayName, userRole, t }) => {
   const titleText = displayName ? `${welcomePrefix} ${displayName}` : welcomePrefix;
 
   return (
-    <div className={`${UI.card} p-4 sm:p-5 flex items-center gap-3 min-w-0`}>
-      <div className="flex shrink-0 items-center justify-center w-11 h-11 rounded-xl bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/20">
+    <div className={`${UI.card} p-4 sm:p-5 flex items-start sm:items-center gap-3 min-w-0`}>
+      <div className="flex shrink-0 items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/20 mt-0.5 sm:mt-0">
         <LayoutDashboard className="w-5 h-5" />
       </div>
-      <div className="min-w-0 flex-1">
-        <h1 className="text-base sm:text-lg font-bold text-semantic-textPrimary leading-snug break-words">
+      <div className="min-w-0 flex-1 text-start">
+        <h1 className="text-[15px] sm:text-lg font-bold text-semantic-textPrimary leading-[1.45] break-words">
           {titleText}
         </h1>
-        <p className="text-xs text-semantic-textSecondary leading-relaxed break-words mt-0.5">
+        <p className="text-xs text-semantic-textSecondary leading-[1.6] break-words mt-1">
           {translate(currentRole.subtitleKey, currentRole.defaultSubtitle)}
         </p>
       </div>
