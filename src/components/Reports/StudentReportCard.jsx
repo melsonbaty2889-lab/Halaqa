@@ -284,12 +284,18 @@ export default function StudentReportCard({
             {isSent && (
               <button
                 type="button"
+                disabled={savingPhone}
                 onClick={() => onResetSent?.(student.id)}
-                aria-label={t('reports.card.reset_sent_for', 'إعادة تعيين حالة {{name}}', {
-                  name: studentName,
-                })}
-                title={t('reports.card.reset_sent', 'إعادة تعيين الحالة')}
-                className="bg-semantic-surfaceSecondary hover:bg-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput rounded-lg p-1.5 cursor-pointer transition-all"
+                aria-label={t(
+                  'reports.card.reset_sent_local_for',
+                  'إعادة تعيين حالة {{name}} محلياً (لا يحذف السجل)',
+                  { name: studentName }
+                )}
+                title={t(
+                  'reports.card.reset_sent_local',
+                  'إعادة تعيين محلياً (لا يحذف السجل)'
+                )}
+                className="bg-semantic-surfaceSecondary hover:bg-semantic-borderInput text-semantic-textSecondary hover:text-semantic-textPrimary border border-semantic-borderInput rounded-lg p-1.5 cursor-pointer transition-all disabled:opacity-50"
               >
                 <RotateCcw size={13} />
               </button>
