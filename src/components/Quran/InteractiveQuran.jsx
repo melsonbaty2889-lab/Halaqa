@@ -361,10 +361,7 @@ export default function InteractiveQuran({
   ];
 
   return (
-    <div
-      ref={topContainerRef}
-      className="flex flex-col h-full bg-semantic-surfaceCard backdrop-blur-md text-semantic-textPrimary p-3 md:p-6 rounded-3xl border border-semantic-borderCard shadow-main gap-5 font-cairo max-w-5xl mx-auto"
-    >
+    <div ref={topContainerRef} className="w-full min-w-0 text-semantic-textPrimary font-cairo">
       <PageLayout
         title={t('quran.title', 'المصحف والتسميع التفاعلي')}
         subtitle={t('quran.subtitle', 'تلاوات معتمدة بروايات مختلفة، وتفسير وترجمة وتسميع ذكي')}
@@ -379,9 +376,9 @@ export default function InteractiveQuran({
         isRtl={isRtl}
         t={t}
       >
-        <div className="flex flex-col gap-5">
-          <Card className="bg-semantic-surfaceSecondary backdrop-blur-md p-4 md:p-5 rounded-2xl border border-semantic-borderCard shadow-main flex flex-col gap-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div className="flex flex-col gap-4 sm:gap-5 min-w-0">
+          <Card className="bg-semantic-surfaceSecondary backdrop-blur-md p-4 sm:p-5 rounded-2xl border border-semantic-borderCard shadow-main flex flex-col gap-3 min-w-0">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setShowSurahModal(true)}
@@ -448,8 +445,8 @@ export default function InteractiveQuran({
             )}
           </Card>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-semantic-surfaceSecondary backdrop-blur-md p-1.5 rounded-2xl border border-semantic-borderCard w-full">
-            <div className="flex items-center gap-1.5 w-full overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-semantic-surfaceSecondary backdrop-blur-md p-1.5 rounded-2xl border border-semantic-borderCard w-full min-w-0">
+            <div className="flex items-center gap-1.5 w-full overflow-x-auto pb-1 sm:pb-0 min-w-0">
               {viewTabs.map((tab) => {
                 const IconComponent = tab.icon;
                 const active = viewMode === tab.id;
@@ -492,7 +489,7 @@ export default function InteractiveQuran({
           </div>
 
           {viewMode === 'ai_recitation' ? (
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto min-w-0">
               <AiRecitation
                 academyId={academyId}
                 students={students}
@@ -506,7 +503,7 @@ export default function InteractiveQuran({
           ) : (
             <div
               ref={quranReaderRef}
-              className="flex-1 bg-semantic-surfaceSecondary/60 backdrop-blur-md rounded-3xl border border-semantic-borderCard p-4 md:p-6 overflow-y-auto max-h-[580px] flex flex-col items-center"
+              className="flex-1 bg-semantic-surfaceSecondary/60 backdrop-blur-md rounded-3xl border border-semantic-borderCard p-4 sm:p-6 overflow-y-auto max-h-[580px] flex flex-col items-center min-w-0"
             >
               {recitationMode && viewMode === 'quran' && !loading && (
                 <div className="w-full max-w-3xl mb-4 px-3.5 py-2.5 rounded-xl bg-semantic-surfaceInput border border-semantic-actionPrimary/40 text-xs text-semantic-actionPrimary font-semibold flex items-center gap-2">
@@ -527,7 +524,7 @@ export default function InteractiveQuran({
                   </span>
                 </div>
               ) : (
-                <div className="max-w-3xl w-full">
+                <div className="max-w-3xl w-full min-w-0">
                   <div className="text-center pb-5 mb-5 border-b border-semantic-borderCard">
                     <h2 className="text-2xl md:text-3xl font-bold text-semantic-actionPrimary mb-2">
                       {formatSurahName(
@@ -536,7 +533,7 @@ export default function InteractiveQuran({
                         surahDetail?.englishName
                       )}
                     </h2>
-                    <div className="flex items-center justify-center gap-3 text-xs text-semantic-textSecondary font-medium">
+                    <div className="flex items-center justify-center gap-3 text-xs text-semantic-textSecondary font-medium flex-wrap">
                       <span>
                         {t('quran.revelationType', 'النوع:')}{' '}
                         <strong className="text-semantic-success">
