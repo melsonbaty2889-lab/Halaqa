@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileBarChart, ExternalLink, Copy, X } from 'lucide-react';
+import { FileBarChart, ExternalLink, Copy, Check, X } from 'lucide-react';
 
 import { supabase } from '@/lib/supabase';
 import { PageLayout, CardSkeleton, EmptyState } from '@/components/UI';
@@ -83,7 +83,7 @@ export default function Reports({
   const [sentLogs, setSentLogs] = useState({});
   const [toastMessage, setToastMessage] = useState('');
   const [toastType, setToastType] = useState('info');
-  const [blockedWhatsAppFallback, setBlockedWhatsAppFallback] = useState(null);
+  const [whatsappPrompt, setWhatsappPrompt] = useState(null);
 
   const [editingPhoneStudentId, setEditingPhoneStudentId] = useState(null);
   const [tempPhoneValue, setTempPhoneValue] = useState('');
@@ -415,44 +415,53 @@ export default function Reports({
       const link = generateWhatsAppLink(recipient, text);
       if (link === '#') return false;
 
-      const opened = window.open(link, '_blank', 'noopener,noreferrer');
-      if (!opened) {
-        const studentName =
-          safeString(student?.name || student?.student_name) ||
-          t('reports.placeholders.student_name', 'الطالب');
+      const studentName =
+        safeString(student?.name || student?.student_name) ||
+        t('reports.placeholders.student_name', 'الطالب');
 
-        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-        setToastMessage('');
-        setBlockedWhatsAppFallback({
-          studentId: student.id,
-          studentName,
-          link,
-          text,
-          recipientType: recipient.recipientType,
-        });
-        return false;
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      setToastMessage('');
+
+      const opened = window.open(link, '_blank', 'noopener,noreferrer');
+      if (opened) {
+        opened.opener = null;
       }
 
-      opened.opener = null;
-      setBlockedWhatsAppFallback((prev) =>
-        prev?.studentId === student.id ? null : prev
-      );
-      markAsSentInDB(student.id, text, recipient.recipientType);
+      // على الموبايل قد يعيد window.open قيمة null رغم فتح واتساب فعلياً،
+      // لذلك نعرض شريط تأكيد/بديل هادئ بدل رسالة حجب متناقضة، ولا نسجل "مرسل" إلا بالتأكيد.
+      setWhatsappPrompt({
+        studentId: student.id,
+        studentName,
+        link,
+        text,
+        recipientType: recipient.recipientType,
+      });
+
       return true;
     },
-    [getRecipient, buildReportText, markAsSentInDB, safeString, t]
+    [getRecipient, buildReportText, safeString, t]
   );
 
-  const handleCopyFallbackText = useCallback(async () => {
-    if (!blockedWhatsAppFallback?.text || !navigator.clipboard?.writeText) return;
+  const handleConfirmSentFromPrompt = useCallback(() => {
+    if (!whatsappPrompt) return;
+    markAsSentInDB(
+      whatsappPrompt.studentId,
+      whatsappPrompt.text,
+      whatsappPrompt.recipientType
+    );
+    setWhatsappPrompt(null);
+  }, [whatsappPrompt, markAsSentInDB]);
+
+  const handleCopyPromptText = useCallback(async () => {
+    if (!whatsappPrompt?.text || !navigator.clipboard?.writeText) return;
     try {
-      await navigator.clipboard.writeText(blockedWhatsAppFallback.text);
-      setCopiedIds((prev) => new Set(prev).add(blockedWhatsAppFallback.studentId));
+      await navigator.clipboard.writeText(whatsappPrompt.text);
+      setCopiedIds((prev) => new Set(prev).add(whatsappPrompt.studentId));
       showToast(t('reports.copied_success', 'تم نسخ التقرير بنجاح'), 'success');
     } catch {
       showToast(t('reports.copy_failed', 'تعذر نسخ التقرير'), 'error');
     }
-  }, [blockedWhatsAppFallback, showToast, t]);
+  }, [whatsappPrompt, showToast, t]);
 
   const handleCopyToClipboard = useCallback(
     async (student, record) => {
@@ -585,7 +594,7 @@ export default function Reports({
         t('reports.placeholders.student_name', 'الطالب');
 
       showToast(
-        t('reports.bulk_next_toast', 'تم فتح واتساب لـ {{current}} — التالي: {{next}}', {
+        t('reports.bulk_next_toast', 'تم تجهيز واتساب لـ {{current}} — التالي: {{next}}', {
           current: currentName,
           next: followingName,
         }),
@@ -600,7 +609,7 @@ export default function Reports({
       }, 400);
     } else {
       showToast(
-        t('reports.bulk_last_toast', 'تم فتح واتساب لـ {{current}} — انتهت القائمة المتبقية', {
+        t('reports.bulk_last_toast', 'تم تجهيز واتساب لـ {{current}} — انتهت القائمة المتبقية', {
           current: currentName,
         }),
         'success'
@@ -636,31 +645,32 @@ export default function Reports({
       dir={resolvedDirection}
     >
       <Toast
-        isOpen={Boolean(toastMessage) && !blockedWhatsAppFallback}
+        isOpen={Boolean(toastMessage) && !whatsappPrompt}
         message={toastMessage}
         type={toastType}
         onClose={() => setToastMessage('')}
       />
 
-      {blockedWhatsAppFallback && (
+      {whatsappPrompt && (
         <div
-          role="alert"
-          className="fixed bottom-20 sm:bottom-6 inset-x-3 sm:inset-x-auto sm:end-4 sm:max-w-md z-[90] rounded-xl border border-semantic-warning/40 bg-semantic-surfaceCard shadow-2xl p-3 flex flex-col gap-2.5 overflow-visible"
+          role="region"
+          aria-label={t('reports.whatsapp_confirm_title', 'تأكيد إرسال واتساب')}
+          className="fixed bottom-20 sm:bottom-6 inset-x-3 sm:inset-x-auto sm:end-4 sm:max-w-md z-[90] rounded-xl border border-semantic-borderCard bg-semantic-surfaceCard shadow-2xl p-3 flex flex-col gap-2.5 overflow-visible"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="text-xs text-semantic-textPrimary leading-relaxed min-w-0">
-              <span className="font-bold text-semantic-warning block">
-                {t('reports.popup_blocked_title', 'تم حجب نافذة واتساب تلقائياً')}
+              <span className="font-bold text-semantic-textPrimary block">
+                {t('reports.whatsapp_confirm_title', 'إذا لم يفتح واتساب تلقائياً')}
               </span>
               <span className="text-semantic-textSecondary">
-                {t('reports.popup_blocked_desc', 'اضغط لفتح واتساب مباشرة لـ {{name}}', {
-                  name: blockedWhatsAppFallback.studentName,
+                {t('reports.whatsapp_confirm_desc', 'تقرير {{name}} — افتحه مباشرة أو أكّد الإرسال بعد الإرسال', {
+                  name: whatsappPrompt.studentName,
                 })}
               </span>
             </div>
             <button
               type="button"
-              onClick={() => setBlockedWhatsAppFallback(null)}
+              onClick={() => setWhatsappPrompt(null)}
               aria-label={t('common.close', 'إغلاق')}
               className="p-1 rounded-lg border border-semantic-borderCard text-semantic-textSecondary hover:text-semantic-textPrimary shrink-0"
             >
@@ -668,26 +678,26 @@ export default function Reports({
             </button>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={handleConfirmSentFromPrompt}
+              className="flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-semantic-success text-semantic-textPrimary text-xs font-bold hover:opacity-90 transition-opacity"
+            >
+              <Check size={13} />
+              <span>{t('reports.confirm_sent', 'تأكيد الإرسال')}</span>
+            </button>
             <a
-              href={blockedWhatsAppFallback.link}
+              href={whatsappPrompt.link}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => {
-                markAsSentInDB(
-                  blockedWhatsAppFallback.studentId,
-                  blockedWhatsAppFallback.text,
-                  blockedWhatsAppFallback.recipientType
-                );
-                setBlockedWhatsAppFallback(null);
-              }}
-              className="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-semantic-success text-semantic-textPrimary text-xs font-bold hover:opacity-90 transition-opacity"
+              className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg border border-semantic-borderCard bg-semantic-surfaceSecondary text-semantic-textPrimary text-xs font-semibold hover:bg-semantic-borderInput transition-colors shrink-0"
             >
               <ExternalLink size={13} />
-              <span>{t('reports.open_whatsapp_direct', 'فتح واتساب مباشرة')}</span>
+              <span>{t('reports.open_whatsapp_direct', 'فتح واتساب')}</span>
             </a>
             <button
               type="button"
-              onClick={handleCopyFallbackText}
+              onClick={handleCopyPromptText}
               className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg border border-semantic-borderCard bg-semantic-surfaceSecondary text-semantic-textPrimary text-xs font-semibold hover:bg-semantic-borderInput transition-colors shrink-0"
             >
               <Copy size={13} />
