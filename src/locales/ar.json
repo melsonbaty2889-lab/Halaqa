@@ -1388,6 +1388,7 @@
       "send_whatsapp": "إرسال عبر الواتساب",
       "sent": "مرسل"
     },
+    "confirm_sent": "تأكيد الإرسال",
     "copied_short": "تم النسخ",
     "copied_success": "تم نسخ التقرير بنجاح",
     "copy_failed": "تعذر نسخ التقرير",
@@ -1483,7 +1484,9 @@
     "template_preview": "قالب التقرير اليومي",
     "title": "التقارير والتحليلات",
     "toggle_template": "عرض أو إخفاء القالب",
-    "unit": "طالب"
+    "unit": "طالب",
+    "whatsapp_confirm_desc": "تقرير {{name}} — افتحه مباشرة أو أكّد الإرسال بعد الإرسال",
+    "whatsapp_confirm_title": "إذا لم يفتح واتساب تلقائياً"
   },
   "resetFilters": "إعادة ضبط الفلاتر",
   "roles": {

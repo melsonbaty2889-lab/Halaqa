@@ -1493,6 +1493,7 @@
       "send_whatsapp": "",
       "sent": ""
     },
+    "confirm_sent": "تأكيد الإرسال",
     "copied_short": "تم النسخ",
     "copied_success": "",
     "copy_failed": "تعذر نسخ التقرير",
@@ -1575,7 +1576,9 @@
     "template_preview": "",
     "title": "",
     "toggle_template": "عرض أو إخفاء القالب",
-    "unit": ""
+    "unit": "",
+    "whatsapp_confirm_desc": "تقرير {{name}} — افتحه مباشرة أو أكّد الإرسال بعد الإرسال",
+    "whatsapp_confirm_title": "إذا لم يفتح واتساب تلقائياً"
   },
   "resetFilters": "إعادة ضبط الفلاتر",
   "roles": {
