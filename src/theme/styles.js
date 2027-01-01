@@ -22,6 +22,12 @@ export const UI = {
   input:
     'app-input focus:outline-none transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed text-start',
 
+  // التبويبات المقسمة المتجاوبة (تمنع القص على الموبايل وتتوحد عبر الصفحات)
+  segmentedTabs:
+    'grid grid-cols-2 sm:flex items-center gap-1.5 w-full min-w-0',
+  segmentedTab:
+    'flex items-center justify-center gap-1.5 py-2 px-2.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-semibold transition cursor-pointer min-w-0',
+
   // غلاف الشعار والتأثيرات
   logoWrapper:
     'relative flex items-center justify-center p-3 rounded-2xl bg-semantic-successBg/30 border border-semantic-successBorder/50 backdrop-blur-md shadow-[0_0_20px_var(--emerald-logo-glow)]',
