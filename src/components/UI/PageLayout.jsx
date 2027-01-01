@@ -33,20 +33,24 @@ export default function PageLayout({
   isLoading = false,
   hideToolbar = false,
   isRtl = true,
+  containerClassName = '',
   t = (s) => s,
 }) {
   return (
-    <div className="space-y-4 text-semantic-textPrimary" dir={isRtl ? 'rtl' : 'ltr'}>
+    <div
+      className={`w-full max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 py-3 sm:py-4 space-y-4 sm:space-y-5 overflow-x-hidden text-semantic-textPrimary ${containerClassName}`}
+      dir={isRtl ? 'rtl' : 'ltr'}
+    >
       {/* 1. رأس الصفحة القياسي */}
-      <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-main">
+      <div className="bg-semantic-surfaceCard border border-semantic-borderCard rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 shadow-main min-w-0">
         <div className="flex items-center gap-3 text-start w-full sm:w-auto min-w-0">
           {Icon && (
             <div className="flex shrink-0 items-center justify-center w-11 h-11 rounded-xl bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/20">
               <Icon className="w-5 h-5" />
             </div>
           )}
-          <div className="min-w-0">
-            <h1 className="text-lg font-bold text-semantic-textPrimary leading-snug truncate">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-base sm:text-lg font-bold text-semantic-textPrimary leading-snug truncate">
               {title}
             </h1>
             {subtitle && (
@@ -61,7 +65,7 @@ export default function PageLayout({
           <button
             type="button"
             onClick={onActionButtonClick}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover text-semantic-textPrimary font-semibold rounded-xl text-xs sm:text-sm transition-all shadow-md active:scale-95 shrink-0 cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-semantic-actionPrimary hover:bg-semantic-actionPrimaryHover text-semantic-textPrimary font-semibold rounded-xl text-xs sm:text-sm transition-all shadow-md active:scale-95 shrink-0 cursor-pointer whitespace-nowrap"
           >
             <span>{actionButtonText}</span>
           </button>
@@ -69,14 +73,14 @@ export default function PageLayout({
       </div>
 
       {/* 2. شبكة كروت الإحصائيات */}
-      {statsGrid}
+      {statsGrid && <div className="min-w-0">{statsGrid}</div>}
 
       {/* 3. شريط البحث والفلترة الموحد */}
       {!hideToolbar && (
-        <div className="bg-semantic-surfaceCard/60 p-3 sm:p-4 rounded-2xl border border-semantic-borderCard space-y-3 shadow-md relative z-20">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
+        <div className="bg-semantic-surfaceCard/60 p-3 sm:p-4 rounded-2xl border border-semantic-borderCard space-y-3 shadow-md relative z-20 min-w-0">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5 min-w-0">
             {onSearchChange && (
-              <div className="relative w-full md:col-span-2 z-10">
+              <div className="relative w-full md:col-span-2 z-10 min-w-0">
                 <input
                   type="text"
                   value={searchQuery}
@@ -88,22 +92,22 @@ export default function PageLayout({
             )}
 
             {filtersChildren && (
-              <div className="w-full md:col-span-2">
+              <div className="w-full md:col-span-2 min-w-0">
                 {filtersChildren}
               </div>
             )}
           </div>
 
           {/* سطر التذييل الموحد القياسي بنسبة 100% لجميع الشاشات */}
-          <div className="flex items-center justify-between text-xs text-semantic-textSecondary pt-2 px-1 border-t border-semantic-borderCard/40 relative z-0">
-            <span className="flex items-center gap-1.5 font-medium">
-              <ListFilter className="w-3.5 h-3.5 text-semantic-actionPrimary" />
-              <span>
+          <div className="flex items-center justify-between gap-2 text-xs text-semantic-textSecondary pt-2 px-1 border-t border-semantic-borderCard/40 relative z-0 min-w-0">
+            <span className="flex items-center gap-1.5 font-medium truncate">
+              <ListFilter className="w-3.5 h-3.5 text-semantic-actionPrimary shrink-0" />
+              <span className="truncate">
                 {countLabel || `عرض ${filteredCount} من إجمالي ${totalCount} ${countUnitText}`}
               </span>
             </span>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 shrink-0">
               {hasActiveFilters && onResetFilters && (
                 <button
                   type="button"
@@ -112,7 +116,7 @@ export default function PageLayout({
                     e.stopPropagation();
                     onResetFilters();
                   }}
-                  className="flex items-center gap-1 text-semantic-actionPrimary hover:underline font-medium transition-colors cursor-pointer"
+                  className="flex items-center gap-1 text-semantic-actionPrimary hover:underline font-medium transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <FilterX className="w-3.5 h-3.5" />
                   <span>{t('common.reset_filters', 'إلغاء الفلاتر')}</span>
@@ -144,7 +148,7 @@ export default function PageLayout({
           {t('loading', 'جاري تحميل البيانات...')}
         </div>
       ) : (
-        children
+        <div className="min-w-0">{children}</div>
       )}
     </div>
   );
