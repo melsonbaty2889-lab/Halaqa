@@ -42,6 +42,68 @@ const formatLocalizedText = (val, lang = 'ar') => {
   return String(val);
 };
 
+const RoleWelcomeBanner = ({ role, onContinue, isRtl }) => {
+  const { t } = useTranslation();
+  const cleanRole = sanitizeRole(role) || ROLES.STUDENT;
+
+  const config = {
+    [ROLES.TEACHER]: {
+      title: t('welcome.teacherTitle', 'أهلاً بك أيها المعلم'),
+      subtitle: t('welcome.teacherDesc', 'جاهز لبدء حلقات اليوم ورصد الحضور والتسميع؟'),
+      cta: t('welcome.teacherCta', 'الدخول إلى الحلقات'),
+      targetTab: 'halaqas'
+    },
+    [ROLES.STUDENT]: {
+      title: t('welcome.studentTitle', 'أهلاً بك أيها الطالب'),
+      subtitle: t('welcome.studentDesc', 'تابع وردك اليومي، المصحف التفاعلي، واستمرارك في الحفظ.'),
+      cta: t('welcome.studentCta', 'فتح المصحف والتسميع'),
+      targetTab: 'interactive_quran'
+    },
+    [ROLES.PARENT]: {
+      title: t('welcome.parentTitle', 'أهلاً بك ولي الأمر'),
+      subtitle: t('welcome.parentDesc', 'تابع حضور الأبناء، التسميع، والتقارير أولاً بأول.'),
+      cta: t('welcome.parentCta', 'متابعة الأبناء'),
+      targetTab: 'parents'
+    },
+    [ROLES.MANAGER]: {
+      title: t('welcome.managerTitle', 'أهلاً بك مدير الفرع'),
+      subtitle: t('welcome.managerDesc', 'متابعة الحلقات والطلاب والتشغيل اليومي للفرع.'),
+      cta: t('welcome.managerCta', 'فتح لوحة التحكم'),
+      targetTab: 'dashboard'
+    },
+    [ROLES.ADMIN]: {
+      title: t('welcome.adminTitle', 'أهلاً بك مدير الأكاديمية'),
+      subtitle: t('welcome.adminDesc', 'إدارة الأكاديمية، الفرق، الاشتراكات، ومؤشرات الأداء.'),
+      cta: t('welcome.adminCta', 'فتح لوحة التحكم'),
+      targetTab: 'dashboard'
+    },
+    [ROLES.SUPER_ADMIN]: {
+      title: t('welcome.superAdminTitle', 'أهلاً بك المشرف العام'),
+      subtitle: t('welcome.superAdminDesc', 'إشراف شامل على المنظومة والأكاديميات.'),
+      cta: t('welcome.superAdminCta', 'فتح لوحة التحكم'),
+      targetTab: 'dashboard'
+    }
+  };
+
+  const current = config[cleanRole] || config[ROLES.STUDENT];
+
+  return (
+    <div className={`${UI.card} p-5 sm:p-6 space-y-4 text-start`} dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className="space-y-1">
+        <h2 className={UI.title}>{current.title}</h2>
+        <p className={UI.subtitle}>{current.subtitle}</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => onContinue(current.targetTab)}
+        className={`${UI.btnPrimary} w-full sm:w-auto px-5 py-2.5 text-xs sm:text-sm font-bold`}
+      >
+        {current.cta}
+      </button>
+    </div>
+  );
+};
+
 const BlockedView = ({ academy, onLogout, isRtl = true }) => {
   const { t, i18n } = useTranslation();
   const currentLang = i18n?.language || 'ar';
@@ -141,11 +203,11 @@ const LogsAndAuditHub = ({ session, userRole, isRtl, initialSubTab = 'audit' }) 
 
   return (
     <div className="space-y-4 font-cairo" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className="flex flex-wrap gap-2 p-1 rounded-xl border border-semantic-borderCard w-fit backdrop-blur-md bg-semantic-surfaceCard/60">
+      <div className={`${UI.segmentedTabs} w-fit p-1 rounded-xl border border-semantic-borderCard backdrop-blur-md bg-semantic-surfaceCard/60`}>
         <button
           type="button"
           onClick={() => setActiveSubTab('audit')}
-          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+          className={`${UI.segmentedTab} ${
             activeSubTab === 'audit'
               ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
               : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
@@ -156,7 +218,7 @@ const LogsAndAuditHub = ({ session, userRole, isRtl, initialSubTab = 'audit' }) 
         <button
           type="button"
           onClick={() => setActiveSubTab('activity')}
-          className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+          className={`${UI.segmentedTab} ${
             activeSubTab === 'activity'
               ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
               : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
@@ -766,15 +828,21 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
         return renderGamificationSection('badges');
       case 'dashboard':
         return isStaffOrAdmin
-          ? <Dashboard session={session} userRole={normalizedRole} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
-          : (
-            <InteractiveQuran
-              academyId={academyId}
-              students={students}
+          ? (
+            <Dashboard
               session={session}
               userRole={normalizedRole}
+              setActiveTab={handleTabChange}
+              preloadedDashboardData={preloadedDashboardData}
+              currency={currency}
+              isActivated={isAcademyActive}
+            />
+          )
+          : (
+            <RoleWelcomeBanner
+              role={normalizedRole}
+              onContinue={handleTabChange}
               isRtl={isRtl}
-              countryCode={countryCode}
             />
           );
       case 'subscriptions':
@@ -1168,15 +1236,21 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
         );
       default:
         return isStaffOrAdmin
-          ? <Dashboard session={session} userRole={normalizedRole} setActiveTab={handleTabChange} preloadedDashboardData={preloadedDashboardData} currency={currency} isActivated={isAcademyActive} />
-          : (
-            <InteractiveQuran
-              academyId={academyId}
-              students={students}
+          ? (
+            <Dashboard
               session={session}
               userRole={normalizedRole}
+              setActiveTab={handleTabChange}
+              preloadedDashboardData={preloadedDashboardData}
+              currency={currency}
+              isActivated={isAcademyActive}
+            />
+          )
+          : (
+            <RoleWelcomeBanner
+              role={normalizedRole}
+              onContinue={handleTabChange}
               isRtl={isRtl}
-              countryCode={countryCode}
             />
           );
     }
