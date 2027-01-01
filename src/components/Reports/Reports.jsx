@@ -655,17 +655,19 @@ export default function Reports({
         <div
           role="region"
           aria-label={t('reports.whatsapp_confirm_title', 'تأكيد إرسال واتساب')}
-          className="fixed bottom-20 sm:bottom-6 inset-x-3 sm:inset-x-auto sm:end-4 sm:max-w-md z-[90] rounded-xl border border-semantic-borderCard bg-semantic-surfaceCard shadow-2xl p-3 flex flex-col gap-2.5 overflow-visible"
+          className="fixed bottom-20 sm:bottom-6 inset-x-3 sm:inset-x-auto sm:end-4 sm:max-w-md z-[90] rounded-xl border border-semantic-borderCard bg-semantic-surfaceCard shadow-2xl p-2.5 flex flex-col gap-2 overflow-visible"
         >
           <div className="flex items-start justify-between gap-2">
-            <div className="text-xs text-semantic-textPrimary leading-relaxed min-w-0">
+            <div className="text-xs text-semantic-textPrimary leading-snug min-w-0">
               <span className="font-bold text-semantic-textPrimary block">
                 {t('reports.whatsapp_confirm_title', 'إذا لم يفتح واتساب تلقائياً')}
               </span>
-              <span className="text-semantic-textSecondary">
-                {t('reports.whatsapp_confirm_desc', 'تقرير {{name}} — افتحه مباشرة أو أكّد الإرسال بعد الإرسال', {
-                  name: whatsappPrompt.studentName,
-                })}
+              <span className="text-semantic-textSecondary line-clamp-1">
+                {t(
+                  'reports.whatsapp_confirm_desc',
+                  'تقرير {{name}} — افتحه أو أكّد الإرسال',
+                  { name: whatsappPrompt.studentName }
+                )}
               </span>
             </div>
             <button
@@ -677,30 +679,30 @@ export default function Reports({
               <X size={13} />
             </button>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="grid grid-cols-3 gap-1.5">
             <button
               type="button"
               onClick={handleConfirmSentFromPrompt}
-              className="flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-semantic-success text-semantic-textPrimary text-xs font-bold hover:opacity-90 transition-opacity"
+              className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-semantic-success text-semantic-textPrimary text-[11px] font-bold hover:opacity-90 transition-opacity whitespace-nowrap"
             >
-              <Check size={13} />
-              <span>{t('reports.confirm_sent', 'تأكيد الإرسال')}</span>
+              <Check size={12} className="shrink-0" />
+              <span>{t('reports.confirm_sent_short', 'تأكيد')}</span>
             </button>
             <a
               href={whatsappPrompt.link}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg border border-semantic-borderCard bg-semantic-surfaceSecondary text-semantic-textPrimary text-xs font-semibold hover:bg-semantic-borderInput transition-colors shrink-0"
+              className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-semantic-borderCard bg-semantic-surfaceSecondary text-semantic-textPrimary text-[11px] font-semibold hover:bg-semantic-borderInput transition-colors whitespace-nowrap"
             >
-              <ExternalLink size={13} />
-              <span>{t('reports.open_whatsapp_direct', 'فتح واتساب')}</span>
+              <ExternalLink size={12} className="shrink-0" />
+              <span>{t('reports.open_whatsapp_short', 'واتساب')}</span>
             </a>
             <button
               type="button"
               onClick={handleCopyPromptText}
-              className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg border border-semantic-borderCard bg-semantic-surfaceSecondary text-semantic-textPrimary text-xs font-semibold hover:bg-semantic-borderInput transition-colors shrink-0"
+              className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg border border-semantic-borderCard bg-semantic-surfaceSecondary text-semantic-textPrimary text-[11px] font-semibold hover:bg-semantic-borderInput transition-colors whitespace-nowrap"
             >
-              <Copy size={13} />
+              <Copy size={12} className="shrink-0" />
               <span>{t('reports.card.copy', 'نسخ')}</span>
             </button>
           </div>
