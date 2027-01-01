@@ -50,6 +50,12 @@ export const getMenuSections = (t, userRole = ROLES.ADMIN) => {
           roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER]
         },
         {
+          id: 'reports',
+          label: tr(t, 'menu.items.reports', 'التقارير والتحليلات'),
+          icon: FileBarChart,
+          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN, ROLES.TEACHER]
+        },
+        {
           id: 'interactive_quran',
           label: tr(t, 'menu.items.interactive_quran', 'المصحف'),
           icon: BookMarked,
@@ -121,12 +127,6 @@ export const getMenuSections = (t, userRole = ROLES.ADMIN) => {
       id: 'management-finance',
       title: tr(t, 'menu.sections.governance_finance', 'الحوكمة والمالية'),
       items: [
-        {
-          id: 'reports',
-          label: tr(t, 'menu.items.reports', 'التقارير والتحليلات'),
-          icon: FileBarChart,
-          roles: [ROLES.ADMIN, ROLES.MANAGER, ROLES.SUPER_ADMIN]
-        },
         {
           id: 'finance',
           label: tr(t, 'menu.items.finance', 'المالية والاشتراكات'),
