@@ -7,7 +7,7 @@ import {
   BookOpen,
   Users
 } from 'lucide-react';
-import { UI } from '@/theme/styles';
+import { Card, Badge } from '@/components/UI';
 import { ROLES, sanitizeRole } from '@/constants/roles';
 
 export const WelcomeHeader = ({ displayName, userRole, t }) => {
@@ -65,7 +65,7 @@ export const WelcomeHeader = ({ displayName, userRole, t }) => {
   const titleText = displayName ? `${welcomePrefix} ${displayName}` : welcomePrefix;
 
   return (
-    <div className={`${UI.card} p-4 sm:p-5 flex items-start sm:items-center gap-3 min-w-0`}>
+    <Card className="p-4 sm:p-5 flex items-start sm:items-center gap-3 min-w-0">
       <div className="flex shrink-0 items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-semantic-actionPrimary/10 text-semantic-actionPrimary border border-semantic-actionPrimary/20 mt-0.5 sm:mt-0">
         <RoleIcon className="w-5 h-5" />
       </div>
@@ -74,14 +74,14 @@ export const WelcomeHeader = ({ displayName, userRole, t }) => {
           <h1 className="text-[15px] sm:text-lg font-bold text-semantic-textPrimary leading-[1.45] break-words">
             {titleText}
           </h1>
-          <span className="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold bg-semantic-actionPrimary/15 text-semantic-actionPrimary border border-semantic-actionPrimary/30">
+          <Badge variant="primary">
             {translate(currentRole.badgeKey, currentRole.defaultBadge)}
-          </span>
+          </Badge>
         </div>
         <p className="text-xs text-semantic-textSecondary leading-[1.6] break-words mt-1">
           {translate(currentRole.subtitleKey, currentRole.defaultSubtitle)}
         </p>
       </div>
-    </div>
+    </Card>
   );
 };
