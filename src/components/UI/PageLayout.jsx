@@ -36,9 +36,11 @@ export default function PageLayout({
   containerClassName = '',
   t = (s) => s,
 }) {
+  const hasSearch = typeof onSearchChange === 'function';
+
   return (
     <div
-      className={`w-full max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 py-3 sm:py-4 space-y-4 sm:space-y-5 overflow-x-hidden text-semantic-textPrimary ${containerClassName}`}
+      className={`w-full max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 py-3 sm:py-4 space-y-4 sm:space-y-5 overflow-x-clip text-semantic-textPrimary ${containerClassName}`}
       dir={isRtl ? 'rtl' : 'ltr'}
     >
       {/* 1. رأس الصفحة القياسي */}
@@ -77,13 +79,17 @@ export default function PageLayout({
 
       {/* 3. شريط البحث والفلترة الموحد */}
       {!hideToolbar && (
-        <div className="bg-semantic-surfaceCard/60 p-3 sm:p-4 rounded-2xl border border-semantic-borderCard space-y-3 shadow-md relative z-20 min-w-0">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5 min-w-0">
-            {onSearchChange && (
-              <div className="relative w-full md:col-span-2 z-10 min-w-0">
+        <div className="bg-semantic-surfaceCard/60 p-3 sm:p-4 rounded-2xl border border-semantic-borderCard space-y-3 shadow-md relative z-20 overflow-visible min-w-0">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-2.5 items-center overflow-visible min-w-0">
+            {hasSearch && (
+              <div
+                className={`relative w-full z-10 min-w-0 ${
+                  filtersChildren ? 'xl:col-span-5' : 'xl:col-span-12'
+                }`}
+              >
                 <input
                   type="text"
-                  value={searchQuery}
+                  value={searchQuery ?? ''}
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder={searchPlaceholder || t('common.search', 'البحث...')}
                   className="w-full bg-semantic-surfaceInput border border-semantic-borderInput rounded-xl px-3 py-2 text-xs sm:text-sm text-semantic-textPrimary placeholder-semantic-textSecondary focus:outline-none focus:border-semantic-actionPrimary transition-colors"
@@ -92,15 +98,19 @@ export default function PageLayout({
             )}
 
             {filtersChildren && (
-              <div className="w-full md:col-span-2 min-w-0">
+              <div
+                className={`w-full overflow-visible min-w-0 ${
+                  hasSearch ? 'xl:col-span-7' : 'xl:col-span-12'
+                }`}
+              >
                 {filtersChildren}
               </div>
             )}
           </div>
 
-          {/* سطر التذييل الموحد القياسي بنسبة 100% لجميع الشاشات */}
-          <div className="flex items-center justify-between gap-2 text-xs text-semantic-textSecondary pt-2 px-1 border-t border-semantic-borderCard/40 relative z-0 min-w-0">
-            <span className="flex items-center gap-1.5 font-medium truncate">
+          {/* سطر التذييل الموحد القياسي لجميع الشاشات */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-semantic-textSecondary pt-2.5 px-1 border-t border-semantic-borderCard/40 relative z-0 min-w-0">
+            <span className="flex items-center gap-1.5 font-medium min-w-0">
               <ListFilter className="w-3.5 h-3.5 text-semantic-actionPrimary shrink-0" />
               <span className="truncate">
                 {countLabel || `عرض ${filteredCount} من إجمالي ${totalCount} ${countUnitText}`}
