@@ -1389,6 +1389,7 @@
       "sent": "مرسل"
     },
     "confirm_sent": "تأكيد الإرسال",
+    "confirm_sent_short": "تأكيد",
     "copied_short": "تم النسخ",
     "copied_success": "تم نسخ التقرير بنجاح",
     "copy_failed": "تعذر نسخ التقرير",
@@ -1438,6 +1439,7 @@
     "no_template": "لم يتم تحديد قالب بعد.",
     "not_specified": "غير محدد",
     "open_whatsapp_direct": "فتح واتساب مباشرة",
+    "open_whatsapp_short": "واتساب",
     "parent_link_failed": "تم إنشاء سجل ولي الأمر لكن تعذر ربطه بالطالب",
     "phone_invalid_length": "الرقم لازم يكون بين 8 و15 رقم",
     "phone_required": "من فضلك أدخل رقم الهاتف أولاً",
