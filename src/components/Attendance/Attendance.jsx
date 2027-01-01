@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 
 import { useAttendance } from '@/hooks/useAttendance';
+import { UI } from '@/theme/styles';
 import PageLayout from '@/components/UI/PageLayout';
 import Select from '@/components/UI/Select';
 import CustomDatePicker from '@/components/UI/CustomDatePicker';
@@ -222,9 +223,8 @@ export default function Attendance({
       t={t}
     >
       <div className="text-semantic-textPrimary pb-20 relative select-none" dir={isRtl ? 'rtl' : 'ltr'}>
-        {/* شريط تنبيه الحلقة المؤرشفة */}
         {isArchived && (
-          <div className="p-3.5 rounded-xl mb-4 bg-semantic-surfaceInput border border-semantic-borderCard text-semantic-textSecondary text-xs font-bold flex items-center gap-2.5 shadow-sm">
+          <div className={`${UI.card} p-3.5 mb-4 text-semantic-textSecondary text-xs font-bold flex items-center gap-2.5`}>
             <Archive className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
             <span>
               {t(
@@ -235,9 +235,8 @@ export default function Attendance({
           </div>
         )}
 
-        {/* شريط توضيح المسار والمادة المرتبطة بالحلقة المحددة */}
         {selectedHalaqaId && !isArchived && (
-          <div className="p-3 rounded-xl mb-4 bg-semantic-surfaceCard border border-semantic-borderCard text-semantic-textSecondary text-xs font-semibold flex flex-wrap items-center justify-between gap-2 shadow-sm">
+          <div className={`${UI.card} p-3 mb-4 text-semantic-textSecondary text-xs font-semibold flex flex-wrap items-center justify-between gap-2`}>
             <div className="flex items-center gap-2">
               <Compass className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
               <span>
@@ -256,20 +255,18 @@ export default function Attendance({
           </div>
         )}
 
-        {/* رسائل التنبيه والنتائج */}
         {message.text && (
           <div
-            className={`p-3.5 rounded-xl mb-4 text-xs font-bold border backdrop-blur-md ${
+            className={`p-3.5 rounded-xl mb-4 text-xs font-bold border backdrop-blur-md text-start ${
               message.type === 'success'
                 ? 'bg-semantic-successBg text-semantic-success border-semantic-successBorder'
                 : 'bg-semantic-dangerBg text-semantic-danger border-semantic-danger/30'
-            } ${isRtl ? 'text-right' : 'text-left'}`}
+            }`}
           >
             {message.text}
           </div>
         )}
 
-        {/* قائمة بطاقات الطلاب */}
         {loadingFetch ? (
           <div className="flex flex-col items-center justify-center gap-3 py-16">
             <Loader2 className="w-8 h-8 animate-spin text-semantic-actionPrimary" />
@@ -278,7 +275,7 @@ export default function Attendance({
             </span>
           </div>
         ) : filteredStudents.length === 0 ? (
-          <div className="text-center py-12 bg-semantic-surfaceCard rounded-2xl border border-semantic-borderCard space-y-3">
+          <div className={`${UI.card} text-center py-12 space-y-3`}>
             <Users className="w-12 h-12 text-semantic-textSecondary opacity-60 mx-auto" />
             <p className="text-semantic-textSecondary font-medium text-sm">
               {getEmptyStateMessage()}
@@ -313,9 +310,8 @@ export default function Attendance({
           </div>
         )}
 
-        {/* الشريط الثابت للحفظ والاعتماد */}
         {!loadingFetch && filteredStudents.length > 0 && (
-          <div className="sticky bottom-4 z-20 mt-6 backdrop-blur-lg bg-semantic-bgPage/85 p-2 rounded-2xl border border-semantic-borderCard shadow-xl">
+          <div className={`${UI.card} sticky bottom-4 z-20 mt-6 backdrop-blur-lg bg-semantic-bgPage/85 p-2 shadow-xl`}>
             {isArchived ? (
               <div className="p-3.5 rounded-xl bg-semantic-surfaceInput border border-semantic-borderCard text-center text-xs text-semantic-textMuted font-extrabold flex items-center justify-center gap-2">
                 <Lock className="w-4 h-4 text-semantic-actionPrimary shrink-0" />
@@ -326,7 +322,7 @@ export default function Attendance({
                 type="button"
                 onClick={handleSaveAttendance}
                 disabled={isSaving}
-                className="w-full py-3 bg-semantic-actionPrimary hover:opacity-90 text-white font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-98 cursor-pointer"
+                className={`${UI.btnPrimary} w-full py-3 text-xs sm:text-sm flex items-center justify-center gap-2 active:scale-98`}
               >
                 {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
                 <span>
