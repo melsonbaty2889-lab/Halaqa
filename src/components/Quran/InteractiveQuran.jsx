@@ -15,6 +15,7 @@ import {
   Mic
 } from 'lucide-react';
 import { Card, Btn, PageLayout } from '@/components/UI';
+import { UI } from '@/theme/styles';
 import { RECITERS, TRANSLATION_LANGS } from '@/constants/quranReciters';
 import { toArabicIndic, cleanAyahText } from '@/utils/quranUtils';
 import QuranSelectionModals from '@/components/Quran/QuranSelectionModals';
@@ -446,7 +447,7 @@ export default function InteractiveQuran({
           </Card>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-semantic-surfaceSecondary backdrop-blur-md p-1.5 rounded-2xl border border-semantic-borderCard w-full min-w-0">
-            <div className="flex items-center gap-1.5 w-full overflow-x-auto pb-1 sm:pb-0 min-w-0">
+            <div className={UI.segmentedTabs}>
               {viewTabs.map((tab) => {
                 const IconComponent = tab.icon;
                 const active = viewMode === tab.id;
@@ -455,14 +456,14 @@ export default function InteractiveQuran({
                     key={tab.id}
                     type="button"
                     onClick={() => setViewMode(tab.id)}
-                    className={`shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+                    className={`${UI.segmentedTab} sm:flex-1 ${
                       active
                         ? 'bg-semantic-actionPrimary text-semantic-textPrimary border border-semantic-actionPrimary'
                         : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
                     }`}
                   >
                     <IconComponent className="w-3.5 h-3.5 shrink-0" />
-                    <span>{tab.label}</span>
+                    <span className="truncate">{tab.label}</span>
                   </button>
                 );
               })}
