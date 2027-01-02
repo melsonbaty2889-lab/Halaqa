@@ -265,34 +265,85 @@ export default function CommunicationHub({ academyId, academyName }) {
       let whatsappOpened = false;
 
       if (selectedChannels.includes(NOTIFICATION_CHANNELS.WHATSAPP)) {
-        const { data: studentsData, error: studentsError } = await supabase
+        let studentQuery = supabase
           .from('students')
           .select('id, name, parent_id, is_archived')
           .eq('academy_id', academyId)
           .eq('is_archived', false);
 
+        if (targetAudience === 'present_today' || targetAudience === 'absent_today') {
+          const todayIso = new Date().toISOString().slice(0, 10);
+          const statusFilter = targetAudience === 'present_today' ? 'present' : 'absent';
+
+          const { data: attendanceRows, error: attError } = await supabase
+            .from('attendance')
+            .select('student_id')
+            .eq('academy_id', academyId)
+            .eq('date', todayIso)
+            .eq('status', statusFilter);
+
+          if (attError) throw attError;
+
+          const ids = [...new Set((attendanceRows || []).map((r) => r.student_id).filter(Boolean))];
+          if (ids.length === 0) {
+            setBroadcastStatus({
+              type: 'info',
+              text: t('comm.no_recipients_audience', 'لا يوجد مستفيدون مطابقون للفئة المحددة اليوم.'),
+            });
+            return;
+          }
+          studentQuery = studentQuery.in('id', ids);
+        }
+
+        const { data: studentsData, error: studentsError } = await studentQuery;
         if (studentsError) throw studentsError;
 
-        const parentIds = [
-          ...new Set((studentsData || []).map((s) => s.parent_id).filter(Boolean)),
-        ];
+        const studentIds = (studentsData || []).map((s) => s.id).filter(Boolean);
+        let guardiansByStudent = new Map();
+        if (studentIds.length > 0) {
+          const { data: guardiansData } = await supabase
+            .from('student_guardians')
+            .select('student_id, parent_id, can_receive_notifications, is_primary')
+            .in('student_id', studentIds);
+
+          if (Array.isArray(guardiansData)) {
+            guardiansByStudent = guardiansData.reduce((acc, g) => {
+              if (g.can_receive_notifications === false) return acc;
+              const list = acc.get(g.student_id) || [];
+              list.push(g);
+              acc.set(g.student_id, list);
+              return acc;
+            }, new Map());
+          }
+        }
+
+        const candidateParentIds = new Set(
+          (studentsData || []).map((s) => s.parent_id).filter(Boolean)
+        );
+        guardiansByStudent.forEach((list) => {
+          list.forEach((g) => {
+            if (g.parent_id) candidateParentIds.add(g.parent_id);
+          });
+        });
 
         let parentsMap = new Map();
-        if (parentIds.length > 0) {
+        if (candidateParentIds.size > 0) {
           const { data: parentsData, error: parentsError } = await supabase
             .from('parents')
-            .select('id, phone, whatsapp, full_name')
-            .in('id', parentIds);
+            .select('id, phone, name, metadata')
+            .in('id', [...candidateParentIds]);
 
-          if (!parentsError && Array.isArray(parentsData)) {
-            parentsMap = new Map(parentsData.map((p) => [p.id, p]));
-          }
+          if (parentsError) throw parentsError;
+          parentsMap = new Map((parentsData || []).map((p) => [p.id, p]));
         }
 
         recipients = (studentsData || [])
           .map((s) => {
-            const parent = s.parent_id ? parentsMap.get(s.parent_id) : null;
-            const phone = parent?.whatsapp || parent?.phone || '';
+            const guardianList = guardiansByStudent.get(s.id) || [];
+            const primaryGuardian = guardianList.find((g) => g.is_primary) || guardianList[0];
+            const resolvedParentId = primaryGuardian?.parent_id || s.parent_id;
+            const parent = resolvedParentId ? parentsMap.get(resolvedParentId) : null;
+            const phone = parent?.phone || parent?.metadata?.whatsapp || '';
             return {
               id: s.id,
               name: resolveLocalizedText(s.name, currentLang, ''),
