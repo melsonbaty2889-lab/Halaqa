@@ -118,6 +118,25 @@ export default function CommunicationHub({ academyId, academyName }) {
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [logsError, setLogsError] = useState('');
 
+  useEffect(() => {
+    if (!broadcastStatus) return;
+    const timer = setTimeout(() => setBroadcastStatus(null), 5000);
+    return () => clearTimeout(timer);
+  }, [broadcastStatus]);
+
+  useEffect(() => {
+    setBroadcastStatus(null);
+  }, [
+    activeTab,
+    broadcastTitle,
+    broadcastBody,
+    targetAudience,
+    teacherScope,
+    selectedHalaqaId,
+    selectedTeacherId,
+    selectedChannels,
+  ]);
+
   const targetAudienceOptions = useMemo(
     () => [
       { value: 'all', label: t('comm.aud_all', 'جميع المستفيدين (أولياء الأمور)') },
