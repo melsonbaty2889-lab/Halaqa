@@ -1,15 +1,17 @@
 /* src/components/Main/MainApp.jsx */
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from "react";
 import { useTranslation } from 'react-i18next';
-import { AlertOctagon, MessageCircle, LogOut, ArrowRight, ArrowLeft, ShieldCheck } from 'lucide-react';
+import { ArrowRight, ArrowLeft, ShieldCheck } from 'lucide-react';
 import useIsMobile from '@/hooks/useIsMobile';
 import useBadgesAndStreaks, { getLocalizedName } from '@/hooks/useBadgesAndStreaks';
 import { supabase } from '@/lib/supabase';
 import { useAcademy } from '@/context/AcademyContext';
 import { useHalaqas } from '@/hooks/useHalaqas';
 import { ROLES, sanitizeRole, isSuperAdmin, isAdmin as checkIsAdmin } from '@/constants/roles';
-import { UI } from '@/theme/styles.js';
 import { PageSkeleton } from '@/components/UI/Skeleton';
+import RoleWelcomeBanner from '@/components/Main/RoleWelcomeBanner';
+import BlockedView from '@/components/Main/BlockedView';
+import LogsAndAuditHub from '@/components/Logs/LogsAndAuditHub';
 import Sidebar from '@/components/Sidebar/Sidebar';
 import BottomNav from '@/components/Sidebar/BottomNav';
 import Header from '@/components/Header/Header';
@@ -42,124 +44,6 @@ const formatLocalizedText = (val, lang = 'ar') => {
   return String(val);
 };
 
-const RoleWelcomeBanner = ({ role, onContinue, isRtl }) => {
-  const { t } = useTranslation();
-  const cleanRole = sanitizeRole(role) || ROLES.STUDENT;
-
-  const config = {
-    [ROLES.TEACHER]: {
-      title: t('welcome.teacherTitle', 'أهلاً بك أيها المعلم'),
-      subtitle: t('welcome.teacherDesc', 'جاهز لبدء حلقات اليوم ورصد الحضور والتسميع؟'),
-      cta: t('welcome.teacherCta', 'الدخول إلى الحلقات'),
-      targetTab: 'halaqas'
-    },
-    [ROLES.STUDENT]: {
-      title: t('welcome.studentTitle', 'أهلاً بك أيها الطالب'),
-      subtitle: t('welcome.studentDesc', 'تابع وردك اليومي، المصحف التفاعلي، واستمرارك في الحفظ.'),
-      cta: t('welcome.studentCta', 'فتح المصحف والتسميع'),
-      targetTab: 'interactive_quran'
-    },
-    [ROLES.PARENT]: {
-      title: t('welcome.parentTitle', 'أهلاً بك ولي الأمر'),
-      subtitle: t('welcome.parentDesc', 'تابع حضور الأبناء، التسميع، والتقارير أولاً بأول.'),
-      cta: t('welcome.parentCta', 'متابعة الأبناء'),
-      targetTab: 'parents'
-    },
-    [ROLES.MANAGER]: {
-      title: t('welcome.managerTitle', 'أهلاً بك مدير الفرع'),
-      subtitle: t('welcome.managerDesc', 'متابعة الحلقات والطلاب والتشغيل اليومي للفرع.'),
-      cta: t('welcome.managerCta', 'فتح لوحة التحكم'),
-      targetTab: 'dashboard'
-    },
-    [ROLES.ADMIN]: {
-      title: t('welcome.adminTitle', 'أهلاً بك مدير الأكاديمية'),
-      subtitle: t('welcome.adminDesc', 'إدارة الأكاديمية، الفرق، الاشتراكات، ومؤشرات الأداء.'),
-      cta: t('welcome.adminCta', 'فتح لوحة التحكم'),
-      targetTab: 'dashboard'
-    },
-    [ROLES.SUPER_ADMIN]: {
-      title: t('welcome.superAdminTitle', 'أهلاً بك المشرف العام'),
-      subtitle: t('welcome.superAdminDesc', 'إشراف شامل على المنظومة والأكاديميات.'),
-      cta: t('welcome.superAdminCta', 'فتح لوحة التحكم'),
-      targetTab: 'dashboard'
-    }
-  };
-
-  const current = config[cleanRole] || config[ROLES.STUDENT];
-
-  return (
-    <div className={`${UI.card} p-5 sm:p-6 space-y-4 text-start`} dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className="space-y-1">
-        <h2 className={UI.title}>{current.title}</h2>
-        <p className={UI.subtitle}>{current.subtitle}</p>
-      </div>
-      <button
-        type="button"
-        onClick={() => onContinue(current.targetTab)}
-        className={`${UI.btnPrimary} w-full sm:w-auto px-5 py-2.5 text-xs sm:text-sm font-bold`}
-      >
-        {current.cta}
-      </button>
-    </div>
-  );
-};
-
-const BlockedView = ({ academy, onLogout, isRtl = true }) => {
-  const { t, i18n } = useTranslation();
-  const currentLang = i18n?.language || 'ar';
-  const academyName = formatLocalizedText(academy?.name, currentLang) || t('common.academy', 'الأكاديمية');
-  const blockReason = formatLocalizedText(
-    academy?.blocked_reason,
-    currentLang
-  ) || t('blocked_view.default_reason', 'تم تعليق حساب الأكاديمية مؤقتاً من قبل إدارة المنصة بسبب مراجعة الاشتراك أو الحساب.');
-
-  const handleSupportContact = () => {
-    const supportPhone = import.meta.env.VITE_SUPPORT_WHATSAPP || "201000000000";
-    const msgTemplate = t('blocked_view.whatsapp_msg', 'السلام عليكم، أنا مالك أكاديمية ({{name}})، تم تعليق الحساب وأود الاستفسار والتفعيل.');
-    const msg = encodeURIComponent(msgTemplate.replace('{{name}}', academyName));
-    window.open(`https://wa.me/${supportPhone}?text=${msg}`, '_blank');
-  };
-
-  return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative z-10 bg-dark-bg font-cairo" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className="max-w-md w-full card-surface border border-semantic-danger/30 rounded-2xl p-6 text-center shadow-main space-y-5">
-        <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto bg-semantic-dangerBg text-semantic-danger">
-          <AlertOctagon size={36} />
-        </div>
-        <div>
-          <h2 className={UI.title}>
-            {t('blocked_view.title', 'تم تعليق حساب الأكاديمية')}
-          </h2>
-          <p className="text-sm font-semibold text-semantic-danger mt-1">{academyName}</p>
-        </div>
-        <div className="bg-semantic-surfaceInput border border-semantic-borderCard p-4 rounded-xl text-xs leading-relaxed text-start text-semantic-textSecondary">
-          {blockReason}
-        </div>
-        <div className="space-y-2 pt-2">
-          <button
-            type="button"
-            onClick={handleSupportContact}
-            className="w-full border-0 py-3 rounded-xl font-bold text-xs cursor-pointer flex items-center justify-center gap-2 transition-colors bg-semantic-success hover:bg-brandEmerald-dark text-semantic-textPrimary"
-          >
-            <MessageCircle size={18} />
-            {t('blocked_view.whatsapp_button', 'التواصل مع الإدارة عبر الواتساب')}
-          </button>
-          {onLogout && (
-            <button
-              type="button"
-              onClick={onLogout}
-              className={UI.btnSecondary}
-            >
-              <LogOut size={16} />
-              {t('common.logout', 'تسجيل الخروج')}
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
-
 const safeLazy = (importFn) => {
   return lazy(() =>
     importFn().catch((error) => {
@@ -184,58 +68,12 @@ const Settings = safeLazy(() => import('@/components/Settings/Settings.jsx'));
 const CommunicationHub = safeLazy(() => import('@/components/Notifications/CommunicationHub.jsx'));
 const Reports = safeLazy(() => import('@/components/Reports/Reports.jsx'));
 const HalaqasManager = safeLazy(() => import('@/components/Halaqat/HalaqasManager.jsx'));
-const RealtimeAudit = safeLazy(() => import('@/components/Logs/RealtimeAudit.jsx'));
-const ActivityAuditLogs = safeLazy(() => import('@/components/Logs/ActivityAuditLogs.jsx'));
 const Parents = safeLazy(() => import('@/components/Parents/ParentsManagement.jsx'));
 const GamificationStreaks = safeLazy(() => import('@/components/Gamification/GamificationStreaks.jsx'));
 const InteractiveQuran = safeLazy(() => import('@/components/Quran/InteractiveQuran.jsx'));
 const Curriculum = safeLazy(() => import('@/components/Curriculum/CurriculumManagement.jsx'));
 const CertificatesPage = safeLazy(() => import('@/components/Certificates/CertificatesPage.jsx'));
 const StudentDocuments = safeLazy(() => import('@/components/Student/StudentDocuments.jsx'));
-
-const LogsAndAuditHub = ({ session, userRole, isRtl, initialSubTab = 'audit' }) => {
-  const { t } = useTranslation();
-  const [activeSubTab, setActiveSubTab] = useState(initialSubTab);
-
-  useEffect(() => {
-    setActiveSubTab(initialSubTab);
-  }, [initialSubTab]);
-
-  return (
-    <div className="space-y-4 font-cairo" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div className={`${UI.segmentedTabs} w-fit p-1 rounded-xl border border-semantic-borderCard backdrop-blur-md bg-semantic-surfaceCard/60`}>
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('audit')}
-          className={`${UI.segmentedTab} ${
-            activeSubTab === 'audit'
-              ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
-              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-          }`}
-        >
-          {t('logs.auditTabTitle', 'سجل العمليات والتعديلات')}
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSubTab('activity')}
-          className={`${UI.segmentedTab} ${
-            activeSubTab === 'activity'
-              ? 'bg-semantic-actionPrimary text-semantic-textPrimary shadow-main'
-              : 'text-semantic-textSecondary hover:text-semantic-textPrimary'
-          }`}
-        >
-          {t('logs.activityTabTitle', 'سجل الأنشطة العامة')}
-        </button>
-      </div>
-
-      {activeSubTab === 'audit' ? (
-        <RealtimeAudit session={session} userRole={userRole} />
-      ) : (
-        <ActivityAuditLogs session={session} userRole={userRole} isRtl={isRtl} />
-      )}
-    </div>
-  );
-};
 
 export default function MainApp({ session, userRole, routeTab = null, trialDaysLeft, isTrial: isTrialProp, isActivated, onLogout }) {
   const { t, i18n } = useTranslation();
