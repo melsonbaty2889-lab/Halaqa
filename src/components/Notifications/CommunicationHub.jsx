@@ -91,6 +91,11 @@ export default function CommunicationHub({ academyId, academyName }) {
 
   const [selectedChannels, setSelectedChannels] = useState([NOTIFICATION_CHANNELS.WHATSAPP]);
   const [targetAudience, setTargetAudience] = useState('all');
+  const [teacherScope, setTeacherScope] = useState('all');
+  const [selectedHalaqaId, setSelectedHalaqaId] = useState('');
+  const [selectedTeacherId, setSelectedTeacherId] = useState('');
+  const [halaqas, setHalaqas] = useState([]);
+  const [teachersList, setTeachersList] = useState([]);
   const [broadcastTitle, setBroadcastTitle] = useState('');
   const [broadcastBody, setBroadcastBody] = useState('');
   const [isDispatching, setIsDispatching] = useState(false);
@@ -207,10 +212,57 @@ export default function CommunicationHub({ academyId, academyName }) {
     }
   }, [academyId, currentLang]);
 
+  const fetchTeachersAndHalaqas = useCallback(async () => {
+    if (!academyId) return;
+    try {
+      const [relsRes, halaqasRes] = await Promise.all([
+        supabase.from('academy_teachers').select('teacher_id').eq('academy_id', academyId),
+        supabase.from('halaqas').select('id, name').eq('academy_id', academyId),
+      ]);
+
+      if (!halaqasRes.error) {
+        setHalaqas(
+          (halaqasRes.data || []).map((h) => ({
+            id: h.id,
+            name: resolveLocalizedText(h.name, currentLang, h.id),
+          }))
+        );
+      }
+
+      const teacherIds = [...new Set((relsRes.data || []).map((r) => r.teacher_id).filter(Boolean))];
+      if (teacherIds.length === 0) {
+        setTeachersList([]);
+        return;
+      }
+
+      const { data: teachersData, error: teachersError } = await supabase
+        .from('teachers')
+        .select('id, name, phone, email, user_id')
+        .in('id', teacherIds);
+
+      if (teachersError) throw teachersError;
+
+      setTeachersList(
+        (teachersData || []).map((tr) => ({
+          id: tr.id,
+          user_id: tr.user_id || null,
+          name: resolveLocalizedText(tr.name, currentLang, tr.id),
+          phone: normalizePhone(tr.phone),
+          email: tr.email || '',
+        }))
+      );
+    } catch (err) {
+      console.error('Error fetching teachers/halaqas:', err);
+    }
+  }, [academyId, currentLang]);
+
   useEffect(() => {
     if (activeTab === 'templates') fetchTemplates();
     if (activeTab === 'logs') fetchLogs();
-  }, [activeTab, fetchTemplates, fetchLogs]);
+    if (activeTab === 'broadcast' && targetAudience === 'teachers') {
+      fetchTeachersAndHalaqas();
+    }
+  }, [activeTab, targetAudience, fetchTemplates, fetchLogs, fetchTeachersAndHalaqas]);
 
   useEffect(() => {
     if (!selectedTemplate && isCreatingNew) {
@@ -288,12 +340,27 @@ export default function CommunicationHub({ academyId, academyName }) {
 
       if (relsError) throw relsError;
 
-      const teacherIds = [...new Set((rels || []).map((r) => r.teacher_id).filter(Boolean))];
+      let teacherIds = [...new Set((rels || []).map((r) => r.teacher_id).filter(Boolean))];
+      if (teacherIds.length === 0) return [];
+
+      if (teacherScope === 'single' && selectedTeacherId) {
+        teacherIds = teacherIds.filter((id) => id === selectedTeacherId);
+      } else if (teacherScope === 'halaqa' && selectedHalaqaId) {
+        const { data: studentsInHalaqa } = await supabase
+          .from('students')
+          .select('halaqa_id')
+          .eq('academy_id', academyId)
+          .eq('halaqa_id', selectedHalaqaId)
+          .eq('is_archived', false);
+
+        if (!studentsInHalaqa || studentsInHalaqa.length === 0) return [];
+      }
+
       if (teacherIds.length === 0) return [];
 
       const { data: teachersData, error: teachersError } = await supabase
         .from('teachers')
-        .select('id, name, phone, email')
+        .select('id, name, phone, email, user_id')
         .in('id', teacherIds);
 
       if (teachersError) throw teachersError;
@@ -302,6 +369,7 @@ export default function CommunicationHub({ academyId, academyName }) {
       return (teachersData || [])
         .map((tr) => ({
           id: tr.id,
+          user_id: tr.user_id || null,
           name: resolveLocalizedText(tr.name, currentLang, ''),
           phone: normalizePhone(tr.phone),
           email: tr.email || '',
@@ -403,7 +471,7 @@ export default function CommunicationHub({ academyId, academyName }) {
         seenPhones.add(r.phone);
         return true;
       });
-  }, [academyId, targetAudience, currentLang]);
+  }, [academyId, targetAudience, teacherScope, selectedTeacherId, selectedHalaqaId, currentLang]);
 
   const handleSendBroadcast = async () => {
     if (!academyId || !broadcastTitle.trim() || !broadcastBody.trim()) return;
@@ -491,6 +559,10 @@ export default function CommunicationHub({ academyId, academyName }) {
 
         return {
           academy_id: academyId,
+          recipient_user_id:
+            audienceGroup === 'teachers' && teacherScope === 'single'
+              ? recipients[0]?.user_id || null
+              : null,
           template_id: activeTemplateId,
           channel_used: channel,
           locale_code: normalizeNotificationLocale(currentLang, 'ar'),
@@ -500,6 +572,11 @@ export default function CommunicationHub({ academyId, academyName }) {
             trigger_event: NOTIFICATION_TYPES.ANNOUNCEMENT,
             audience_group: audienceGroup,
             target_audience: targetAudience,
+            teacher_scope: audienceGroup === 'teachers' ? teacherScope : undefined,
+            halaqa_id:
+              audienceGroup === 'teachers' && teacherScope === 'halaqa'
+                ? selectedHalaqaId || null
+                : undefined,
             recipients_count: isWhatsappChannel ? recipients.length : undefined,
             opened_first_only: isWhatsappChannel && recipients.length > 1,
             delivery_mode: isWhatsappChannel
@@ -640,6 +717,14 @@ export default function CommunicationHub({ academyId, academyName }) {
                 targetAudience={targetAudience}
                 onTargetAudienceChange={setTargetAudience}
                 targetAudienceOptions={targetAudienceOptions}
+                teacherScope={teacherScope}
+                onTeacherScopeChange={setTeacherScope}
+                selectedHalaqaId={selectedHalaqaId}
+                onSelectedHalaqaIdChange={setSelectedHalaqaId}
+                selectedTeacherId={selectedTeacherId}
+                onSelectedTeacherIdChange={setSelectedTeacherId}
+                halaqas={halaqas}
+                teachersList={teachersList}
                 broadcastTitle={broadcastTitle}
                 onBroadcastTitleChange={setBroadcastTitle}
                 broadcastBody={broadcastBody}
