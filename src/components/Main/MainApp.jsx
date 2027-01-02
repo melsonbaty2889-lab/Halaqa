@@ -636,6 +636,17 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
     />
   );
 
+  const renderQuranFallback = () => (
+    <InteractiveQuran
+      academyId={academyId}
+      students={students}
+      session={session}
+      userRole={normalizedRole}
+      isRtl={isRtl}
+      countryCode={countryCode}
+    />
+  );
+
   const renderActiveTabContent = () => {
     const isAdmin = checkIsAdmin(normalizedRole) || isSuperAdmin(normalizedRole);
     const isManagerRole = normalizedRole === ROLES.MANAGER;
@@ -645,16 +656,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
 
     switch (activeTab) {
       case 'interactive_quran':
-        return (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        return renderQuranFallback();
       case 'gamification':
       case 'gamification-streaks':
       case 'achievements':
@@ -687,16 +689,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
       case 'upgrade':
         return isAdmin
           ? <SubscriptionPage session={session} academyId={academyId} onBack={() => handleTabChange('dashboard')} />
-          : (
-            <InteractiveQuran
-              academyId={academyId}
-              students={students}
-              session={session}
-              userRole={normalizedRole}
-              isRtl={isRtl}
-              countryCode={countryCode}
-            />
-          );
+          : renderQuranFallback();
       case 'payments':
       case 'finance':
         return isStaffOrAdmin
@@ -710,16 +703,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
               academyName={preloadedDashboardData.academyName}
             />
           )
-          : (
-            <InteractiveQuran
-              academyId={academyId}
-              students={students}
-              session={session}
-              userRole={normalizedRole}
-              isRtl={isRtl}
-              countryCode={countryCode}
-            />
-          );
+          : renderQuranFallback();
       case 'settings':
         return isAdmin ? (
           <Settings
@@ -731,16 +715,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             onCurrencyChange={(c) => setCurrency(c)}
             onTimezoneChange={handleTimezoneUpdate}
           />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
       case 'realtime-audit':
       case 'audit_logs':
         return isStaffOrAdmin ? (
@@ -750,16 +725,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             isRtl={isRtl}
             initialSubTab="audit"
           />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
       case 'activity-logs':
       case 'activity_logs':
         return isStaffOrAdmin ? (
@@ -769,16 +735,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             isRtl={isRtl}
             initialSubTab="activity"
           />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
       case 'teachers':
         return isStaffOrAdmin ? (
           <Teachers
@@ -790,16 +747,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             t={t}
             isRtl={isRtl}
           />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
 
       case 'halaqas':
       case 'active-halaqas':
@@ -860,16 +808,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
               handleTabChange('attendance');
             }}
           />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
 
       case 'attendance':
         return isTeacher ? (
@@ -882,29 +821,11 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             session={session}
             userRole={normalizedRole}
           />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
       case 'exams':
         return isTeacher ? (
           <Exams students={students} academyId={academyId} />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
       case 'curriculum':
       case 'curricula':
       case 'curricula-islamic-studies':
@@ -929,30 +850,12 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             halaqas={halaqas}
             isRtl={isRtl}
           />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
       }
       case 'certificates':
         return isTeacher || isStudentRole ? (
           <CertificatesPage />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
 
       case 'students':
       case 'student-profile':
@@ -967,16 +870,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             onDeleteStudent={handleDeleteStudent}
             onRefresh={() => fetchSubResources(academyId, true)}
           />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
 
       case 'parents':
       case 'parents-guardians':
@@ -989,16 +883,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             userRole={normalizedRole}
             session={session}
           />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
       case 'documents':
       case 'student-documents':
       case 'documents-files':
@@ -1009,31 +894,13 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             teachers={teachers}
             isRtl={isRtl}
           />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
       case 'communication':
       case 'communications-reports':
       case 'notifications_reports':
         return isStaffOrAdmin ? (
           <CommunicationHub academyId={academyId} isRtl={isRtl} />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
       case 'reports':
         return isStaffOrAdmin ? (
           <Reports
@@ -1043,16 +910,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             countryCode={countryCode}
             calendarType={academy?.calendar_type || 'gregorian'}
           />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
       case 'referrals':
       case 'affiliate-rewards':
         return isStaffOrAdmin ? (
@@ -1062,16 +920,7 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
             isRtl={isRtl}
             currentLang={currentLang}
           />
-        ) : (
-          <InteractiveQuran
-            academyId={academyId}
-            students={students}
-            session={session}
-            userRole={normalizedRole}
-            isRtl={isRtl}
-            countryCode={countryCode}
-          />
-        );
+        ) : renderQuranFallback();
       default:
         return isStaffOrAdmin
           ? (
