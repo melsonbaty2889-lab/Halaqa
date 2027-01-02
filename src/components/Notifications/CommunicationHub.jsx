@@ -45,6 +45,39 @@ const formatLogDateTime = (value, lang) => {
   }).format(date);
 };
 
+const renderBroadcastTemplate = (text, vars = {}) => {
+  if (!text) return '';
+
+  const replacements = {
+    student_name: vars.studentName || '',
+    date: vars.date || '',
+    status: vars.status || '',
+    attendance_status: vars.status || '',
+    memorization: vars.memorization || '',
+    new_memorization: vars.memorization || '',
+    review: vars.review || '',
+    rating: vars.rating || '',
+    session_grade: vars.rating || '',
+    test_name: vars.testName || '',
+    score: vars.score || '',
+    notes: vars.notes || '',
+    academy_name: vars.academyName || '',
+  };
+
+  return String(text).replace(
+    /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}|\{\s*([a-zA-Z0-9_]+)\s*\}/g,
+    (match, doubleKey, singleKey) => {
+      const key = (doubleKey || singleKey || '').trim();
+      if (Object.prototype.hasOwnProperty.call(replacements, key) && replacements[key] !== '') {
+        return replacements[key];
+      }
+      return '';
+    }
+  );
+};
+
+const normalizePhone = (value) => String(value || '').replace(/[^\d+]/g, '').trim();
+
 export default function CommunicationHub({ academyId, academyName }) {
   const { t, i18n } = useTranslation();
   const currentLang = i18n.language || 'ar';
@@ -82,10 +115,12 @@ export default function CommunicationHub({ academyId, academyName }) {
 
   const targetAudienceOptions = useMemo(
     () => [
-      { value: 'all', label: t('comm.aud_all', 'جميع المستفيدين') },
+      { value: 'all', label: t('comm.aud_all', 'جميع المستفيدين (أولياء الأمور)') },
       { value: 'present_today', label: t('comm.aud_present', 'الحاضرون اليوم') },
       { value: 'absent_today', label: t('comm.aud_absent', 'الغائبون اليوم') },
       { value: 'huffaz', label: t('comm.aud_huffaz', 'المتمون للمقرر') },
+      { value: 'teachers', label: t('comm.aud_teachers', 'المعلمون') },
+      { value: 'students', label: t('comm.aud_students', 'الطلاب (عبر ولي الأمر)') },
     ],
     [t]
   );
@@ -244,6 +279,132 @@ export default function CommunicationHub({ academyId, academyName }) {
     );
   };
 
+  const resolveRecipientsForAudience = useCallback(async () => {
+    if (targetAudience === 'teachers') {
+      const { data: rels, error: relsError } = await supabase
+        .from('academy_teachers')
+        .select('teacher_id')
+        .eq('academy_id', academyId);
+
+      if (relsError) throw relsError;
+
+      const teacherIds = [...new Set((rels || []).map((r) => r.teacher_id).filter(Boolean))];
+      if (teacherIds.length === 0) return [];
+
+      const { data: teachersData, error: teachersError } = await supabase
+        .from('teachers')
+        .select('id, name, phone, email')
+        .in('id', teacherIds);
+
+      if (teachersError) throw teachersError;
+
+      const seenPhones = new Set();
+      return (teachersData || [])
+        .map((tr) => ({
+          id: tr.id,
+          name: resolveLocalizedText(tr.name, currentLang, ''),
+          phone: normalizePhone(tr.phone),
+          email: tr.email || '',
+        }))
+        .filter((tr) => {
+          if (!tr.phone || seenPhones.has(tr.phone)) return false;
+          seenPhones.add(tr.phone);
+          return true;
+        });
+    }
+
+    let studentQuery = supabase
+      .from('students')
+      .select('id, name, parent_id, is_archived')
+      .eq('academy_id', academyId)
+      .eq('is_archived', false);
+
+    if (targetAudience === 'present_today' || targetAudience === 'absent_today') {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const statusFilter = targetAudience === 'present_today' ? 'present' : 'absent';
+
+      const { data: attendanceRows, error: attError } = await supabase
+        .from('attendance')
+        .select('student_id')
+        .eq('academy_id', academyId)
+        .eq('date', todayIso)
+        .eq('status', statusFilter);
+
+      if (attError) throw attError;
+
+      const ids = [...new Set((attendanceRows || []).map((r) => r.student_id).filter(Boolean))];
+      if (ids.length === 0) return [];
+      studentQuery = studentQuery.in('id', ids);
+    }
+
+    const { data: studentsData, error: studentsError } = await studentQuery;
+    if (studentsError) throw studentsError;
+
+    const studentIds = (studentsData || []).map((s) => s.id).filter(Boolean);
+    let guardiansByStudent = new Map();
+
+    if (studentIds.length > 0) {
+      const { data: guardiansData } = await supabase
+        .from('student_guardians')
+        .select('student_id, parent_id, can_receive_notifications, is_primary')
+        .in('student_id', studentIds);
+
+      if (Array.isArray(guardiansData)) {
+        guardiansByStudent = guardiansData.reduce((acc, g) => {
+          if (g.can_receive_notifications === false) return acc;
+          const list = acc.get(g.student_id) || [];
+          list.push(g);
+          acc.set(g.student_id, list);
+          return acc;
+        }, new Map());
+      }
+    }
+
+    const candidateParentIds = new Set(
+      (studentsData || []).map((s) => s.parent_id).filter(Boolean)
+    );
+    guardiansByStudent.forEach((list) => {
+      list.forEach((g) => {
+        if (g.parent_id) candidateParentIds.add(g.parent_id);
+      });
+    });
+
+    let parentsMap = new Map();
+    if (candidateParentIds.size > 0) {
+      const { data: parentsData, error: parentsError } = await supabase
+        .from('parents')
+        .select('id, phone, name, email, metadata')
+        .in('id', [...candidateParentIds]);
+
+      if (parentsError) throw parentsError;
+      parentsMap = new Map((parentsData || []).map((p) => [p.id, p]));
+    }
+
+    const seenPhones = new Set();
+    return (studentsData || [])
+      .map((s) => {
+        const guardianList = guardiansByStudent.get(s.id) || [];
+        const primaryGuardian = guardianList.find((g) => g.is_primary) || guardianList[0];
+        const resolvedParentId = primaryGuardian?.parent_id || s.parent_id;
+        const parent = resolvedParentId ? parentsMap.get(resolvedParentId) : null;
+        const phone = normalizePhone(parent?.phone || parent?.metadata?.whatsapp || '');
+        const studentName = resolveLocalizedText(s.name, currentLang, '');
+        const parentName = resolveLocalizedText(parent?.name, currentLang, '');
+
+        return {
+          id: s.id,
+          name: targetAudience === 'students' ? studentName : parentName || studentName,
+          phone,
+          email: parent?.email || '',
+        };
+      })
+      .filter((r) => {
+        if (!r.phone || seenPhones.has(r.phone)) return false;
+        seenPhones.add(r.phone);
+        return true;
+      });
+  }, [academyId, targetAudience, currentLang]);
+
   const handleSendBroadcast = async () => {
     if (!academyId || !broadcastTitle.trim() || !broadcastBody.trim()) return;
 
@@ -259,118 +420,70 @@ export default function CommunicationHub({ academyId, academyName }) {
     setBroadcastStatus(null);
 
     try {
-      const formattedMessage = `*${broadcastTitle.trim()}* — ${currentAcademyDisplayName}\n\n${broadcastBody.trim()}`;
+      const formattedDate = formatPreviewDate(currentLang);
+      const isWhatsappSelected = selectedChannels.includes(NOTIFICATION_CHANNELS.WHATSAPP);
+
+      const audienceGroup =
+        targetAudience === 'teachers'
+          ? 'teachers'
+          : targetAudience === 'students'
+            ? 'students'
+            : 'parents';
+
+      const defaultGroupLabel =
+        audienceGroup === 'teachers'
+          ? t('comm.var_teachers_group', 'المعلمون الكرام')
+          : audienceGroup === 'students'
+            ? t('comm.var_students_group', 'أبناؤنا الطلاب')
+            : t('comm.var_parents_group', 'أولياء الأمور الكرام');
 
       let recipients = [];
       let whatsappOpened = false;
 
-      if (selectedChannels.includes(NOTIFICATION_CHANNELS.WHATSAPP)) {
-        let studentQuery = supabase
-          .from('students')
-          .select('id, name, parent_id, is_archived')
-          .eq('academy_id', academyId)
-          .eq('is_archived', false);
-
-        if (targetAudience === 'present_today' || targetAudience === 'absent_today') {
-          const todayIso = new Date().toISOString().slice(0, 10);
-          const statusFilter = targetAudience === 'present_today' ? 'present' : 'absent';
-
-          const { data: attendanceRows, error: attError } = await supabase
-            .from('attendance')
-            .select('student_id')
-            .eq('academy_id', academyId)
-            .eq('date', todayIso)
-            .eq('status', statusFilter);
-
-          if (attError) throw attError;
-
-          const ids = [...new Set((attendanceRows || []).map((r) => r.student_id).filter(Boolean))];
-          if (ids.length === 0) {
-            setBroadcastStatus({
-              type: 'info',
-              text: t('comm.no_recipients_audience', 'لا يوجد مستفيدون مطابقون للفئة المحددة اليوم.'),
-            });
-            return;
-          }
-          studentQuery = studentQuery.in('id', ids);
-        }
-
-        const { data: studentsData, error: studentsError } = await studentQuery;
-        if (studentsError) throw studentsError;
-
-        const studentIds = (studentsData || []).map((s) => s.id).filter(Boolean);
-        let guardiansByStudent = new Map();
-        if (studentIds.length > 0) {
-          const { data: guardiansData } = await supabase
-            .from('student_guardians')
-            .select('student_id, parent_id, can_receive_notifications, is_primary')
-            .in('student_id', studentIds);
-
-          if (Array.isArray(guardiansData)) {
-            guardiansByStudent = guardiansData.reduce((acc, g) => {
-              if (g.can_receive_notifications === false) return acc;
-              const list = acc.get(g.student_id) || [];
-              list.push(g);
-              acc.set(g.student_id, list);
-              return acc;
-            }, new Map());
-          }
-        }
-
-        const candidateParentIds = new Set(
-          (studentsData || []).map((s) => s.parent_id).filter(Boolean)
-        );
-        guardiansByStudent.forEach((list) => {
-          list.forEach((g) => {
-            if (g.parent_id) candidateParentIds.add(g.parent_id);
-          });
-        });
-
-        let parentsMap = new Map();
-        if (candidateParentIds.size > 0) {
-          const { data: parentsData, error: parentsError } = await supabase
-            .from('parents')
-            .select('id, phone, name, metadata')
-            .in('id', [...candidateParentIds]);
-
-          if (parentsError) throw parentsError;
-          parentsMap = new Map((parentsData || []).map((p) => [p.id, p]));
-        }
-
-        recipients = (studentsData || [])
-          .map((s) => {
-            const guardianList = guardiansByStudent.get(s.id) || [];
-            const primaryGuardian = guardianList.find((g) => g.is_primary) || guardianList[0];
-            const resolvedParentId = primaryGuardian?.parent_id || s.parent_id;
-            const parent = resolvedParentId ? parentsMap.get(resolvedParentId) : null;
-            const phone = parent?.phone || parent?.metadata?.whatsapp || '';
-            return {
-              id: s.id,
-              name: resolveLocalizedText(s.name, currentLang, ''),
-              phone,
-            };
-          })
-          .filter((s) => Boolean(s.phone));
+      if (isWhatsappSelected) {
+        recipients = await resolveRecipientsForAudience();
 
         if (recipients.length === 0) {
           setBroadcastStatus({
             type: 'error',
             text: t(
               'comm.no_whatsapp_phones',
-              'لا توجد أرقام واتساب مسجلة لأولياء الأمور في الفئة المختارة.'
+              'لا توجد أرقام واتساب مسجلة للفئة المختارة.'
             ),
           });
           return;
         }
+      }
 
+      const recipientLabel =
+        recipients.length === 1 && recipients[0]?.name
+          ? recipients[0].name
+          : defaultGroupLabel;
+
+      const resolvedTitle = renderBroadcastTemplate(broadcastTitle.trim(), {
+        studentName: recipientLabel,
+        date: formattedDate,
+        academyName: currentAcademyDisplayName,
+      });
+
+      const resolvedBody = renderBroadcastTemplate(broadcastBody.trim(), {
+        studentName: recipientLabel,
+        date: formattedDate,
+        academyName: currentAcademyDisplayName,
+        notes: t('comm.var_notes_empty', 'لا توجد ملاحظات إضافية'),
+      });
+
+      const formattedMessage = `*${resolvedTitle || broadcastTitle.trim()}* — ${currentAcademyDisplayName}\n\n${
+        resolvedBody || broadcastBody.trim()
+      }`;
+
+      if (isWhatsappSelected) {
         sendCustomMessage(recipients[0].phone, formattedMessage);
         whatsappOpened = true;
       }
 
       const activeTemplateId =
         activeTab === 'templates' && !isCreatingNew ? selectedTemplate?.id || null : null;
-
-      const isWhatsappSelected = selectedChannels.includes(NOTIFICATION_CHANNELS.WHATSAPP);
 
       const logRows = selectedChannels.map((channel) => {
         const isWhatsappChannel = channel === NOTIFICATION_CHANNELS.WHATSAPP;
@@ -385,6 +498,7 @@ export default function CommunicationHub({ academyId, academyName }) {
           sent_text: formattedMessage,
           metadata: {
             trigger_event: NOTIFICATION_TYPES.ANNOUNCEMENT,
+            audience_group: audienceGroup,
             target_audience: targetAudience,
             recipients_count: isWhatsappChannel ? recipients.length : undefined,
             opened_first_only: isWhatsappChannel && recipients.length > 1,
@@ -442,26 +556,19 @@ export default function CommunicationHub({ academyId, academyName }) {
   const previewText = useMemo(() => {
     const body = activeTab === 'broadcast' ? broadcastBody : templateBody;
     if (!body) return t('comm.preview_empty', 'معاينة نص الرسالة ستظهر هنا...');
-    return body
-      .replace(/\{student_name\}|\{\{student_name\}\}/g, t('comm.var_student', '[اسم الطالب]'))
-      .replace(/\{date\}|\{\{date\}\}/g, formatPreviewDate(currentLang))
-      .replace(
-        /\{status\}|\{attendance_status\}|\{\{status\}\}|\{\{attendance_status\}\}/g,
-        t('comm.var_attendance', '[حضور / غياب]')
-      )
-      .replace(
-        /\{memorization\}|\{new_memorization\}|\{\{memorization\}\}|\{\{new_memorization\}\}/g,
-        t('comm.var_new', '[الحفظ الجديد]')
-      )
-      .replace(/\{review\}|\{\{review\}\}/g, t('comm.var_review', '[المراجعة]'))
-      .replace(
-        /\{rating\}|\{session_grade\}|\{\{rating\}\}|\{\{session_grade\}\}/g,
-        t('comm.var_grade', '[التقييم]')
-      )
-      .replace(/\{\{test_name\}\}/g, t('comm.var_test', '[اسم الاختبار]'))
-      .replace(/\{\{score\}\}/g, t('comm.var_score', '[الدرجة]'))
-      .replace(/\{\{notes\}\}/g, t('comm.var_notes', '[ملاحظات]'));
-  }, [broadcastBody, templateBody, activeTab, currentLang, t]);
+    return renderBroadcastTemplate(body, {
+      studentName: t('comm.var_student', '[اسم المستفيد]'),
+      date: formatPreviewDate(currentLang),
+      status: t('comm.var_attendance', '[حضور / غياب]'),
+      memorization: t('comm.var_new', '[الحفظ الجديد]'),
+      review: t('comm.var_review', '[المراجعة]'),
+      rating: t('comm.var_grade', '[التقييم]'),
+      testName: t('comm.var_test', '[اسم الاختبار]'),
+      score: t('comm.var_score', '[الدرجة]'),
+      notes: t('comm.var_notes', '[ملاحظات]'),
+      academyName: currentAcademyDisplayName,
+    });
+  }, [broadcastBody, templateBody, activeTab, currentLang, currentAcademyDisplayName, t]);
 
   const hubTabs = [
     { id: 'broadcast', label: t('comm.tab_broadcast', 'تعميم جماعي'), Icon: Send },
