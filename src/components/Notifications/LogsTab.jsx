@@ -14,6 +14,31 @@ const getStatusBadgeClass = (status) => {
   return 'bg-semantic-danger/10 text-semantic-danger border-semantic-danger/30';
 };
 
+const getStatusLabel = (status, t) => {
+  if (status === 'delivered') return t('comm.status_delivered', 'تم التسليم');
+  if (status === 'read') return t('comm.status_read', 'تمت القراءة');
+  if (status === 'sent') return t('comm.status_sent', 'تم الإرسال');
+  if (status === 'queued') return t('comm.status_queued', 'في الانتظار');
+  if (status === 'pending') return t('comm.status_pending', 'قيد التنفيذ');
+  return status || t('comm.status_unknown', 'غير معروف');
+};
+
+const resolveLogType = (log) => {
+  if (!log || typeof log !== 'object') return '';
+  const metadataType =
+    log.metadata && typeof log.metadata === 'object'
+      ? log.metadata.trigger_event || log.metadata.notification_type || log.metadata.type
+      : '';
+  return (
+    metadataType ||
+    log.trigger_event ||
+    log.notification_type ||
+    log.event_type ||
+    log.type ||
+    ''
+  );
+};
+
 export default function LogsTab({
   t,
   logs = [],
@@ -89,17 +114,17 @@ export default function LogsTab({
             </thead>
             <tbody>
               {logs.map((log) => {
-                const logType = log.trigger_event || log.notification_type;
+                const logType = resolveLogType(log);
                 return (
                   <tr
                     key={log.id}
                     className="border-b border-semantic-borderCard last:border-0 hover:bg-semantic-surfaceInput/50 transition-colors"
                   >
                     <td className="p-2.5 font-mono text-[10px] uppercase text-semantic-success">
-                      {log.channel_used}
+                      {log.channel_used || '—'}
                     </td>
                     <td className="p-2.5 whitespace-nowrap text-semantic-textPrimary">
-                      {logType ? getNotificationTypeLabel(logType, t) : '—'}
+                      {logType ? getNotificationTypeLabel(logType, t) : t('comm.type_general', 'تقرير / إشعار')}
                     </td>
                     <td className="p-2.5">
                       <span
@@ -107,14 +132,14 @@ export default function LogsTab({
                           log.status
                         )}`}
                       >
-                        {log.status}
+                        {getStatusLabel(log.status, t)}
                       </span>
                     </td>
                     <td className="p-2.5 max-w-xs truncate text-semantic-textSecondary">
-                      {log.sent_text}
+                      {log.sent_text || '—'}
                     </td>
                     <td className="p-2.5 text-[10px] text-semantic-textSecondary whitespace-nowrap">
-                      {formatLogDateTime(log.created_at, currentLang)}
+                      {formatLogDateTime ? formatLogDateTime(log.created_at, currentLang) : log.created_at}
                     </td>
                   </tr>
                 );
