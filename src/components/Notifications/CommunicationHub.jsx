@@ -336,151 +336,197 @@ export default function CommunicationHub({ academyId, academyName }) {
     );
   };
 
-  const resolveRecipientsForAudience = useCallback(async () => {
-    if (targetAudience === 'teachers') {
-      const { data: rels, error: relsError } = await supabase
-        .from('academy_teachers')
-        .select('teacher_id')
-        .eq('academy_id', academyId);
-
-      if (relsError) throw relsError;
-
-      let teacherIds = [...new Set((rels || []).map((r) => r.teacher_id).filter(Boolean))];
-      if (teacherIds.length === 0) return [];
-
-      if (teacherScope === 'single' && selectedTeacherId) {
-        teacherIds = teacherIds.filter((id) => id === selectedTeacherId);
-      } else if (teacherScope === 'halaqa' && selectedHalaqaId) {
-        const { data: halaqaRow, error: halaqaError } = await supabase
-          .from('halaqas')
+  const resolveRecipientsForAudience = useCallback(
+    async ({ requirePhone = true } = {}) => {
+      if (targetAudience === 'teachers') {
+        const { data: rels, error: relsError } = await supabase
+          .from('academy_teachers')
           .select('teacher_id')
-          .eq('academy_id', academyId)
-          .eq('id', selectedHalaqaId)
-          .maybeSingle();
+          .eq('academy_id', academyId);
 
-        if (halaqaError) throw halaqaError;
+        if (relsError) throw relsError;
 
-        const halaqaTeacherId = halaqaRow?.teacher_id;
-        if (!halaqaTeacherId) return [];
-        teacherIds = teacherIds.filter((id) => id === halaqaTeacherId);
+        let teacherIds = [...new Set((rels || []).map((r) => r.teacher_id).filter(Boolean))];
+        if (teacherIds.length === 0) return [];
+
+        if (teacherScope === 'single' && selectedTeacherId) {
+          teacherIds = teacherIds.filter((id) => id === selectedTeacherId);
+        } else if (teacherScope === 'halaqa' && selectedHalaqaId) {
+          const { data: halaqaRow, error: halaqaError } = await supabase
+            .from('halaqas')
+            .select('teacher_id')
+            .eq('academy_id', academyId)
+            .eq('id', selectedHalaqaId)
+            .maybeSingle();
+
+          if (halaqaError) throw halaqaError;
+
+          const halaqaTeacherId = halaqaRow?.teacher_id;
+          if (!halaqaTeacherId) return [];
+          teacherIds = teacherIds.filter((id) => id === halaqaTeacherId);
+        }
+
+        if (teacherIds.length === 0) return [];
+
+        const { data: teachersData, error: teachersError } = await supabase
+          .from('teachers')
+          .select('id, name, phone, email, user_id')
+          .in('id', teacherIds);
+
+        if (teachersError) throw teachersError;
+
+        const seenKeys = new Set();
+        return (teachersData || [])
+          .map((tr) => ({
+            id: tr.id,
+            user_id: tr.user_id || null,
+            name: resolveLocalizedText(tr.name, currentLang, ''),
+            phone: normalizePhone(tr.phone),
+            email: tr.email || '',
+          }))
+          .filter((tr) => {
+            const key = requirePhone ? tr.phone : tr.phone || tr.user_id || tr.id;
+            if (!key || seenKeys.has(key)) return false;
+            if (requirePhone && !tr.phone) return false;
+            seenKeys.add(key);
+            return true;
+          });
       }
 
-      if (teacherIds.length === 0) return [];
+      let studentQuery = supabase
+        .from('students')
+        .select('id, name, parent_id, is_archived')
+        .eq('academy_id', academyId)
+        .eq('is_archived', false);
 
-      const { data: teachersData, error: teachersError } = await supabase
-        .from('teachers')
-        .select('id, name, phone, email, user_id')
-        .in('id', teacherIds);
+      if (targetAudience === 'present_today' || targetAudience === 'absent_today') {
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const statusFilter = targetAudience === 'present_today' ? 'present' : 'absent';
 
-      if (teachersError) throw teachersError;
+        const { data: attendanceRows, error: attError } = await supabase
+          .from('attendance')
+          .select('student_id')
+          .eq('academy_id', academyId)
+          .eq('date', todayIso)
+          .eq('status', statusFilter);
+
+        if (attError) throw attError;
+
+        const ids = [...new Set((attendanceRows || []).map((r) => r.student_id).filter(Boolean))];
+        if (ids.length === 0) return [];
+        studentQuery = studentQuery.in('id', ids);
+      }
+
+      const { data: studentsData, error: studentsError } = await studentQuery;
+      if (studentsError) throw studentsError;
+
+      const studentIds = (studentsData || []).map((s) => s.id).filter(Boolean);
+      let guardiansByStudent = new Map();
+
+      if (studentIds.length > 0) {
+        const { data: guardiansData } = await supabase
+          .from('student_guardians')
+          .select('student_id, parent_id, can_receive_notifications, is_primary')
+          .in('student_id', studentIds);
+
+        if (Array.isArray(guardiansData)) {
+          guardiansByStudent = guardiansData.reduce((acc, g) => {
+            if (g.can_receive_notifications === false) return acc;
+            const list = acc.get(g.student_id) || [];
+            list.push(g);
+            acc.set(g.student_id, list);
+            return acc;
+          }, new Map());
+        }
+      }
+
+      const candidateParentIds = new Set(
+        (studentsData || []).map((s) => s.parent_id).filter(Boolean)
+      );
+      guardiansByStudent.forEach((list) => {
+        list.forEach((g) => {
+          if (g.parent_id) candidateParentIds.add(g.parent_id);
+        });
+      });
+
+      let parentsMap = new Map();
+      if (candidateParentIds.size > 0) {
+        const { data: parentsData, error: parentsError } = await supabase
+          .from('parents')
+          .select('id, phone, name, email, metadata, profile_id')
+          .in('id', [...candidateParentIds]);
+
+        if (parentsError) throw parentsError;
+        parentsMap = new Map((parentsData || []).map((p) => [p.id, p]));
+      }
 
       const seenPhones = new Set();
-      return (teachersData || [])
-        .map((tr) => ({
-          id: tr.id,
-          user_id: tr.user_id || null,
-          name: resolveLocalizedText(tr.name, currentLang, ''),
-          phone: normalizePhone(tr.phone),
-          email: tr.email || '',
-        }))
-        .filter((tr) => {
-          if (!tr.phone || seenPhones.has(tr.phone)) return false;
-          seenPhones.add(tr.phone);
+      return (studentsData || [])
+        .map((s) => {
+          const guardianList = guardiansByStudent.get(s.id) || [];
+          const primaryGuardian = guardianList.find((g) => g.is_primary) || guardianList[0];
+          const resolvedParentId = primaryGuardian?.parent_id || s.parent_id;
+          const parent = resolvedParentId ? parentsMap.get(resolvedParentId) : null;
+          const phone = normalizePhone(parent?.phone || parent?.metadata?.whatsapp || '');
+          const studentName = resolveLocalizedText(s.name, currentLang, '');
+          const parentName = resolveLocalizedText(parent?.name, currentLang, '');
+
+          return {
+            id: s.id,
+            user_id: parent?.profile_id || null,
+            name: targetAudience === 'students' ? studentName : parentName || studentName,
+            phone,
+            email: parent?.email || '',
+          };
+        })
+        .filter((r) => {
+          if (requirePhone && (!r.phone || seenPhones.has(r.phone))) return false;
+          if (r.phone) seenPhones.add(r.phone);
           return true;
         });
-    }
+    },
+    [academyId, targetAudience, teacherScope, selectedTeacherId, selectedHalaqaId, currentLang]
+  );
 
-    let studentQuery = supabase
-      .from('students')
-      .select('id, name, parent_id, is_archived')
-      .eq('academy_id', academyId)
-      .eq('is_archived', false);
+  const dispatchInAppNotifications = useCallback(
+    async ({ recipients, titleText, bodyText, audienceGroup }) => {
+      const locale = normalizeNotificationLocale(currentLang, 'ar');
+      const uniqueUserIds = [
+        ...new Set((recipients || []).map((r) => r.user_id).filter(Boolean)),
+      ];
 
-    if (targetAudience === 'present_today' || targetAudience === 'absent_today') {
-      const todayIso = new Date().toISOString().slice(0, 10);
-      const statusFilter = targetAudience === 'present_today' ? 'present' : 'absent';
-
-      const { data: attendanceRows, error: attError } = await supabase
-        .from('attendance')
-        .select('student_id')
-        .eq('academy_id', academyId)
-        .eq('date', todayIso)
-        .eq('status', statusFilter);
-
-      if (attError) throw attError;
-
-      const ids = [...new Set((attendanceRows || []).map((r) => r.student_id).filter(Boolean))];
-      if (ids.length === 0) return [];
-      studentQuery = studentQuery.in('id', ids);
-    }
-
-    const { data: studentsData, error: studentsError } = await studentQuery;
-    if (studentsError) throw studentsError;
-
-    const studentIds = (studentsData || []).map((s) => s.id).filter(Boolean);
-    let guardiansByStudent = new Map();
-
-    if (studentIds.length > 0) {
-      const { data: guardiansData } = await supabase
-        .from('student_guardians')
-        .select('student_id, parent_id, can_receive_notifications, is_primary')
-        .in('student_id', studentIds);
-
-      if (Array.isArray(guardiansData)) {
-        guardiansByStudent = guardiansData.reduce((acc, g) => {
-          if (g.can_receive_notifications === false) return acc;
-          const list = acc.get(g.student_id) || [];
-          list.push(g);
-          acc.set(g.student_id, list);
-          return acc;
-        }, new Map());
+      if (uniqueUserIds.length === 0) {
+        return { insertedCount: 0, skippedNoUser: true };
       }
-    }
 
-    const candidateParentIds = new Set(
-      (studentsData || []).map((s) => s.parent_id).filter(Boolean)
-    );
-    guardiansByStudent.forEach((list) => {
-      list.forEach((g) => {
-        if (g.parent_id) candidateParentIds.add(g.parent_id);
-      });
-    });
+      const rows = uniqueUserIds.map((userId) => ({
+        academy_id: academyId,
+        user_id: userId,
+        title: { [locale]: titleText, ar: titleText },
+        message: { [locale]: bodyText, ar: bodyText },
+        notification_type: NOTIFICATION_TYPES.ANNOUNCEMENT,
+        is_read: false,
+        is_archived: false,
+        priority: 'normal',
+        metadata: {
+          audience_group: audienceGroup,
+          target_audience: targetAudience,
+          teacher_scope: audienceGroup === 'teachers' ? teacherScope : undefined,
+          halaqa_id:
+            audienceGroup === 'teachers' && teacherScope === 'halaqa'
+              ? selectedHalaqaId || null
+              : undefined,
+        },
+        created_at: new Date().toISOString(),
+      }));
 
-    let parentsMap = new Map();
-    if (candidateParentIds.size > 0) {
-      const { data: parentsData, error: parentsError } = await supabase
-        .from('parents')
-        .select('id, phone, name, email, metadata')
-        .in('id', [...candidateParentIds]);
+      const { error } = await supabase.from('notifications').insert(rows);
+      if (error) throw error;
 
-      if (parentsError) throw parentsError;
-      parentsMap = new Map((parentsData || []).map((p) => [p.id, p]));
-    }
-
-    const seenPhones = new Set();
-    return (studentsData || [])
-      .map((s) => {
-        const guardianList = guardiansByStudent.get(s.id) || [];
-        const primaryGuardian = guardianList.find((g) => g.is_primary) || guardianList[0];
-        const resolvedParentId = primaryGuardian?.parent_id || s.parent_id;
-        const parent = resolvedParentId ? parentsMap.get(resolvedParentId) : null;
-        const phone = normalizePhone(parent?.phone || parent?.metadata?.whatsapp || '');
-        const studentName = resolveLocalizedText(s.name, currentLang, '');
-        const parentName = resolveLocalizedText(parent?.name, currentLang, '');
-
-        return {
-          id: s.id,
-          name: targetAudience === 'students' ? studentName : parentName || studentName,
-          phone,
-          email: parent?.email || '',
-        };
-      })
-      .filter((r) => {
-        if (!r.phone || seenPhones.has(r.phone)) return false;
-        seenPhones.add(r.phone);
-        return true;
-      });
-  }, [academyId, targetAudience, teacherScope, selectedTeacherId, selectedHalaqaId, currentLang]);
+      return { insertedCount: rows.length, skippedNoUser: false };
+    },
+    [academyId, currentLang, targetAudience, teacherScope, selectedHalaqaId]
+  );
 
   const handleSendBroadcast = async () => {
     if (!academyId || !broadcastTitle.trim() || !broadcastBody.trim()) return;
@@ -499,6 +545,7 @@ export default function CommunicationHub({ academyId, academyName }) {
     try {
       const formattedDate = formatPreviewDate(currentLang);
       const isWhatsappSelected = selectedChannels.includes(NOTIFICATION_CHANNELS.WHATSAPP);
+      const isInAppSelected = selectedChannels.includes(NOTIFICATION_CHANNELS.IN_APP);
 
       const audienceGroup =
         targetAudience === 'teachers'
@@ -516,9 +563,10 @@ export default function CommunicationHub({ academyId, academyName }) {
 
       let recipients = [];
       let whatsappOpened = false;
+      let inAppResult = { insertedCount: 0, skippedNoUser: false };
 
       if (isWhatsappSelected) {
-        recipients = await resolveRecipientsForAudience();
+        recipients = await resolveRecipientsForAudience({ requirePhone: true });
 
         if (recipients.length === 0) {
           setBroadcastStatus({
@@ -530,6 +578,8 @@ export default function CommunicationHub({ academyId, academyName }) {
           });
           return;
         }
+      } else if (isInAppSelected) {
+        recipients = await resolveRecipientsForAudience({ requirePhone: false });
       }
 
       const recipientLabel =
@@ -559,6 +609,15 @@ export default function CommunicationHub({ academyId, academyName }) {
         whatsappOpened = true;
       }
 
+      if (isInAppSelected) {
+        inAppResult = await dispatchInAppNotifications({
+          recipients,
+          titleText: resolvedTitle || broadcastTitle.trim(),
+          bodyText: resolvedBody || broadcastBody.trim(),
+          audienceGroup,
+        });
+      }
+
       const activeTemplateId =
         activeTab === 'templates' && !isCreatingNew ? selectedTemplate?.id || null : null;
 
@@ -575,7 +634,11 @@ export default function CommunicationHub({ academyId, academyName }) {
           template_id: activeTemplateId,
           channel_used: channel,
           locale_code: normalizeNotificationLocale(currentLang, 'ar'),
-          status: isWhatsappChannel && whatsappOpened ? 'sent' : 'queued',
+          status:
+            (isWhatsappChannel && whatsappOpened) ||
+            (isInAppChannel && inAppResult.insertedCount > 0)
+              ? 'sent'
+              : 'queued',
           sent_text: formattedMessage,
           metadata: {
             trigger_event: NOTIFICATION_TYPES.ANNOUNCEMENT,
@@ -587,6 +650,7 @@ export default function CommunicationHub({ academyId, academyName }) {
                 ? selectedHalaqaId || null
                 : undefined,
             recipients_count: isWhatsappChannel ? recipients.length : undefined,
+            in_app_inserted_count: isInAppChannel ? inAppResult.insertedCount : undefined,
             opened_first_only: isWhatsappChannel && recipients.length > 1,
             delivery_mode: isWhatsappChannel
               ? 'whatsapp_manual'
@@ -615,13 +679,20 @@ export default function CommunicationHub({ academyId, academyName }) {
                 )
               : t('comm.broadcast_sent', 'تم تجهيز التعميم وتسجيله في سجل الإرسال.'),
         });
-      } else {
+      } else if (isInAppSelected) {
         setBroadcastStatus({
-          type: 'info',
-          text: t(
-            'comm.in_app_logged_only',
-            'تم تسجيل التعميم في السجل كإشعار داخلي (في الانتظار) دون إرسال خارجي عبر واتساب.'
-          ),
+          type: inAppResult.insertedCount > 0 ? 'success' : 'info',
+          text:
+            inAppResult.insertedCount > 0
+              ? t(
+                  'comm.in_app_sent_count',
+                  'تم إرسال الإشعار الداخلي إلى {{count}} مستخدم وتسجيله في السجل.',
+                  { count: inAppResult.insertedCount }
+                )
+              : t(
+                  'comm.in_app_logged_only',
+                  'تم تسجيل التعميم في السجل (لا يوجد حساب مستخدم مرتبط لإشعار داخلي).'
+                ),
         });
       }
 
