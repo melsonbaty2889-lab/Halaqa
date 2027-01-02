@@ -774,7 +774,11 @@ export default function MainApp({ session, userRole, routeTab = null, trialDaysL
       case 'communications-reports':
       case 'notifications_reports':
         return isStaffOrAdmin ? (
-          <CommunicationHub academyId={academyId} isRtl={isRtl} />
+          <CommunicationHub
+            academyId={academyId}
+            academyName={preloadedDashboardData.academyName}
+            isRtl={isRtl}
+          />
         ) : renderQuranFallback();
       case 'reports':
         return isStaffOrAdmin ? (
