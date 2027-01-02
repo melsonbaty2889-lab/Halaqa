@@ -216,7 +216,8 @@ export default function CommunicationHub({ academyId, academyName }) {
         const { error } = await supabase
           .from('notification_templates')
           .update(payload)
-          .eq('id', selectedTemplate.id);
+          .eq('id', selectedTemplate.id)
+          .eq('academy_id', academyId);
         if (error) throw error;
       } else {
         const { error } = await supabase.from('notification_templates').insert([payload]);
@@ -261,54 +262,58 @@ export default function CommunicationHub({ academyId, academyName }) {
       const formattedMessage = `*${broadcastTitle.trim()}* — ${currentAcademyDisplayName}\n\n${broadcastBody.trim()}`;
 
       let recipients = [];
+      let whatsappOpened = false;
+
       if (selectedChannels.includes(NOTIFICATION_CHANNELS.WHATSAPP)) {
-        let query = supabase
+        const { data: studentsData, error: studentsError } = await supabase
           .from('students')
-          .select('id, name, parent_whatsapp, parent_phone')
-          .eq('academy_id', academyId);
+          .select('id, name, parent_id, is_archived')
+          .eq('academy_id', academyId)
+          .eq('is_archived', false);
 
-        if (targetAudience === 'present_today' || targetAudience === 'absent_today') {
-          const todayIso = new Date().toISOString().slice(0, 10);
-          const statusFilter = targetAudience === 'present_today' ? 'present' : 'absent';
-          const { data: attendanceRows, error: attError } = await supabase
-            .from('attendance_records')
-            .select('student_id')
-            .eq('academy_id', academyId)
-            .eq('record_date', todayIso)
-            .eq('status', statusFilter);
-
-          if (attError) throw attError;
-          const ids = [...new Set((attendanceRows || []).map((r) => r.student_id).filter(Boolean))];
-          if (ids.length === 0) {
-            setBroadcastStatus({
-              type: 'info',
-              text: t('comm.no_recipients_audience', 'لا يوجد مستفيدون مطابقون للفئة المحددة اليوم.'),
-            });
-            return;
-          }
-          query = query.in('id', ids);
-        }
-
-        const { data: studentsData, error: studentsError } = await query;
         if (studentsError) throw studentsError;
 
+        const parentIds = [
+          ...new Set((studentsData || []).map((s) => s.parent_id).filter(Boolean)),
+        ];
+
+        let parentsMap = new Map();
+        if (parentIds.length > 0) {
+          const { data: parentsData, error: parentsError } = await supabase
+            .from('parents')
+            .select('id, phone, whatsapp, full_name')
+            .in('id', parentIds);
+
+          if (!parentsError && Array.isArray(parentsData)) {
+            parentsMap = new Map(parentsData.map((p) => [p.id, p]));
+          }
+        }
+
         recipients = (studentsData || [])
-          .map((s) => ({
-            id: s.id,
-            name: resolveLocalizedText(s.name, currentLang, ''),
-            phone: s.parent_whatsapp || s.parent_phone || '',
-          }))
+          .map((s) => {
+            const parent = s.parent_id ? parentsMap.get(s.parent_id) : null;
+            const phone = parent?.whatsapp || parent?.phone || '';
+            return {
+              id: s.id,
+              name: resolveLocalizedText(s.name, currentLang, ''),
+              phone,
+            };
+          })
           .filter((s) => Boolean(s.phone));
 
         if (recipients.length === 0) {
           setBroadcastStatus({
             type: 'error',
-            text: t('comm.no_whatsapp_phones', 'لا توجد أرقام واتساب مسجلة للفئة المختارة.'),
+            text: t(
+              'comm.no_whatsapp_phones',
+              'لا توجد أرقام واتساب مسجلة لأولياء الأمور في الفئة المختارة.'
+            ),
           });
           return;
         }
 
         sendCustomMessage(recipients[0].phone, formattedMessage);
+        whatsappOpened = true;
       }
 
       const activeTemplateId =
@@ -318,9 +323,16 @@ export default function CommunicationHub({ academyId, academyName }) {
         academy_id: academyId,
         template_id: activeTemplateId,
         channel_used: channel,
-        trigger_event: NOTIFICATION_TYPES.ANNOUNCEMENT,
-        status: channel === NOTIFICATION_CHANNELS.WHATSAPP ? 'sent' : 'queued',
+        locale_code: normalizeNotificationLocale(currentLang, 'ar'),
+        status:
+          channel === NOTIFICATION_CHANNELS.WHATSAPP && whatsappOpened ? 'sent' : 'queued',
         sent_text: formattedMessage,
+        metadata: {
+          trigger_event: NOTIFICATION_TYPES.ANNOUNCEMENT,
+          target_audience: targetAudience,
+          recipients_count: recipients.length,
+          opened_first_only: channel === NOTIFICATION_CHANNELS.WHATSAPP && recipients.length > 1,
+        },
         created_at: new Date().toISOString(),
       }));
 
@@ -335,7 +347,7 @@ export default function CommunicationHub({ academyId, academyName }) {
           recipients.length > 1
             ? t(
                 'comm.broadcast_opened_first',
-                'تم فتح واتساب لأول مستفيد ({{count}} أرقام مطابقة للفئة).',
+                'تم فتح واتساب لأول مستفيد ({{count}} أرقام مطابقة)، وتم تسجيل التعميم في السجل.',
                 { count: recipients.length }
               )
             : t('comm.broadcast_sent', 'تم تجهيز التعميم وتسجيله في سجل الإرسال.'),
@@ -399,7 +411,6 @@ export default function CommunicationHub({ academyId, academyName }) {
       isRtl={isRtl}
       t={t}
     >
-      {/* شريط التبويب وزر المعاينة في صفين متزنين على الموبايل وصف واحد على الديسكتوب */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 min-w-0">
         <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-semantic-borderCard bg-semantic-surfaceCard/80 w-full lg:w-auto min-w-0">
           {hubTabs.map(({ id, label, Icon }) => {
