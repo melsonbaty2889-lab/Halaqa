@@ -564,7 +564,7 @@ export default function CommunicationHub({ academyId, academyName }) {
     try {
       const formattedDate = formatPreviewDate(currentLang);
       const isWhatsappSelected = selectedChannels.includes(NOTIFICATION_CHANNELS.WHATSAPP);
-      const isInAppSelected = selectedChannels.includes(NOTIFICATION_CHANNELS.IN_APP);
+      const isInAppSelected = selectedChannels.includes(NOTIFICATION_CHANNELS.APP);
 
       const audienceGroup =
         targetAudience === 'teachers'
@@ -642,7 +642,7 @@ export default function CommunicationHub({ academyId, academyName }) {
 
       const logRows = selectedChannels.map((channel) => {
         const isWhatsappChannel = channel === NOTIFICATION_CHANNELS.WHATSAPP;
-        const isInAppChannel = channel === NOTIFICATION_CHANNELS.IN_APP;
+        const isInAppChannel = channel === NOTIFICATION_CHANNELS.APP;
 
         return {
           academy_id: academyId,
@@ -719,7 +719,7 @@ export default function CommunicationHub({ academyId, academyName }) {
         await fetchLogs();
       }
     } catch (err) {
-      console.error('Broadcast dispatch error:', err);
+      console.error('Broadcast dispatch error:', err?.code, err?.message, err);
       setBroadcastStatus({
         type: 'error',
         text: handleDatabaseError(err, 'insert', currentLang),
