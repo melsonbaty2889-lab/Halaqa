@@ -217,13 +217,18 @@ export default function CommunicationHub({ academyId, academyName }) {
     try {
       const [relsRes, halaqasRes] = await Promise.all([
         supabase.from('academy_teachers').select('teacher_id').eq('academy_id', academyId),
-        supabase.from('halaqas').select('id, name').eq('academy_id', academyId),
+        supabase
+          .from('halaqas')
+          .select('id, name, teacher_id')
+          .eq('academy_id', academyId)
+          .eq('is_archived', false),
       ]);
 
       if (!halaqasRes.error) {
         setHalaqas(
           (halaqasRes.data || []).map((h) => ({
             id: h.id,
+            teacher_id: h.teacher_id || null,
             name: resolveLocalizedText(h.name, currentLang, h.id),
           }))
         );
@@ -346,14 +351,18 @@ export default function CommunicationHub({ academyId, academyName }) {
       if (teacherScope === 'single' && selectedTeacherId) {
         teacherIds = teacherIds.filter((id) => id === selectedTeacherId);
       } else if (teacherScope === 'halaqa' && selectedHalaqaId) {
-        const { data: studentsInHalaqa } = await supabase
-          .from('students')
-          .select('halaqa_id')
+        const { data: halaqaRow, error: halaqaError } = await supabase
+          .from('halaqas')
+          .select('teacher_id')
           .eq('academy_id', academyId)
-          .eq('halaqa_id', selectedHalaqaId)
-          .eq('is_archived', false);
+          .eq('id', selectedHalaqaId)
+          .maybeSingle();
 
-        if (!studentsInHalaqa || studentsInHalaqa.length === 0) return [];
+        if (halaqaError) throw halaqaError;
+
+        const halaqaTeacherId = halaqaRow?.teacher_id;
+        if (!halaqaTeacherId) return [];
+        teacherIds = teacherIds.filter((id) => id === halaqaTeacherId);
       }
 
       if (teacherIds.length === 0) return [];
