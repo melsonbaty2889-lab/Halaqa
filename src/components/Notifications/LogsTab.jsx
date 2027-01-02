@@ -39,6 +39,27 @@ const resolveLogType = (log) => {
   );
 };
 
+const resolveAudienceLabel = (log, t) => {
+  const group =
+    log?.metadata && typeof log.metadata === 'object'
+      ? log.metadata.audience_group || log.metadata.target_audience
+      : '';
+  if (group === 'teachers') return t('comm.aud_teachers', 'المعلمون');
+  if (group === 'students') return t('comm.aud_students', 'الطلاب');
+  if (group === 'parents' || group === 'all') return t('comm.aud_parents', 'أولياء الأمور');
+  if (group === 'present_today') return t('comm.aud_present', 'الحاضرون اليوم');
+  if (group === 'absent_today') return t('comm.aud_absent', 'الغائبون اليوم');
+  if (group === 'huffaz') return t('comm.aud_huffaz', 'المتمون للمقرر');
+  return '—';
+};
+
+const resolveDeliveryModeHint = (log, t) => {
+  const mode = log?.metadata && typeof log.metadata === 'object' ? log.metadata.delivery_mode : '';
+  if (mode === 'in_app_only') return t('comm.mode_in_app_only', 'داخلي فقط');
+  if (mode === 'whatsapp_manual') return t('comm.mode_whatsapp_manual', 'فتح يدوي');
+  return '';
+};
+
 export default function LogsTab({
   t,
   logs = [],
@@ -99,6 +120,9 @@ export default function LogsTab({
                   {t('comm.col_channel', 'القناة')}
                 </th>
                 <th className="p-2.5 text-start font-bold whitespace-nowrap">
+                  {t('comm.col_audience', 'الفئة')}
+                </th>
+                <th className="p-2.5 text-start font-bold whitespace-nowrap">
                   {t('comm.col_type', 'النوع')}
                 </th>
                 <th className="p-2.5 text-start font-bold whitespace-nowrap">
@@ -115,25 +139,37 @@ export default function LogsTab({
             <tbody>
               {logs.map((log) => {
                 const logType = resolveLogType(log);
+                const audienceLabel = resolveAudienceLabel(log, t);
+                const deliveryHint = resolveDeliveryModeHint(log, t);
                 return (
                   <tr
                     key={log.id}
                     className="border-b border-semantic-borderCard last:border-0 hover:bg-semantic-surfaceInput/50 transition-colors"
                   >
-                    <td className="p-2.5 font-mono text-[10px] uppercase text-semantic-success">
+                    <td className="p-2.5 font-mono text-[10px] uppercase text-semantic-success whitespace-nowrap">
                       {log.channel_used || '—'}
+                    </td>
+                    <td className="p-2.5 whitespace-nowrap text-[11px] text-semantic-textSecondary">
+                      {audienceLabel}
                     </td>
                     <td className="p-2.5 whitespace-nowrap text-semantic-textPrimary">
                       {logType ? getNotificationTypeLabel(logType, t) : t('comm.type_general', 'تقرير / إشعار')}
                     </td>
-                    <td className="p-2.5">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${getStatusBadgeClass(
-                          log.status
-                        )}`}
-                      >
-                        {getStatusLabel(log.status, t)}
-                      </span>
+                    <td className="p-2.5 whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${getStatusBadgeClass(
+                            log.status
+                          )}`}
+                        >
+                          {getStatusLabel(log.status, t)}
+                        </span>
+                        {deliveryHint && (
+                          <span className="text-[10px] text-semantic-textSecondary">
+                            ({deliveryHint})
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="p-2.5 max-w-xs truncate text-semantic-textSecondary">
                       {log.sent_text || '—'}
