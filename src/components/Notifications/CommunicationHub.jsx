@@ -370,39 +370,60 @@ export default function CommunicationHub({ academyId, academyName }) {
       const activeTemplateId =
         activeTab === 'templates' && !isCreatingNew ? selectedTemplate?.id || null : null;
 
-      const logRows = selectedChannels.map((channel) => ({
-        academy_id: academyId,
-        template_id: activeTemplateId,
-        channel_used: channel,
-        locale_code: normalizeNotificationLocale(currentLang, 'ar'),
-        status:
-          channel === NOTIFICATION_CHANNELS.WHATSAPP && whatsappOpened ? 'sent' : 'queued',
-        sent_text: formattedMessage,
-        metadata: {
-          trigger_event: NOTIFICATION_TYPES.ANNOUNCEMENT,
-          target_audience: targetAudience,
-          recipients_count: recipients.length,
-          opened_first_only: channel === NOTIFICATION_CHANNELS.WHATSAPP && recipients.length > 1,
-        },
-        created_at: new Date().toISOString(),
-      }));
+      const isWhatsappSelected = selectedChannels.includes(NOTIFICATION_CHANNELS.WHATSAPP);
+
+      const logRows = selectedChannels.map((channel) => {
+        const isWhatsappChannel = channel === NOTIFICATION_CHANNELS.WHATSAPP;
+        const isInAppChannel = channel === NOTIFICATION_CHANNELS.IN_APP;
+
+        return {
+          academy_id: academyId,
+          template_id: activeTemplateId,
+          channel_used: channel,
+          locale_code: normalizeNotificationLocale(currentLang, 'ar'),
+          status: isWhatsappChannel && whatsappOpened ? 'sent' : 'queued',
+          sent_text: formattedMessage,
+          metadata: {
+            trigger_event: NOTIFICATION_TYPES.ANNOUNCEMENT,
+            target_audience: targetAudience,
+            recipients_count: isWhatsappChannel ? recipients.length : undefined,
+            opened_first_only: isWhatsappChannel && recipients.length > 1,
+            delivery_mode: isWhatsappChannel
+              ? 'whatsapp_manual'
+              : isInAppChannel
+                ? 'in_app_only'
+                : 'channel_queue',
+          },
+          created_at: new Date().toISOString(),
+        };
+      });
 
       const { error: logError } = await supabase.from('notification_logs').insert(logRows);
       if (logError) {
         console.error('Error recording broadcast logs:', logError);
       }
 
-      setBroadcastStatus({
-        type: 'success',
-        text:
-          recipients.length > 1
-            ? t(
-                'comm.broadcast_opened_first',
-                'تم فتح واتساب لأول مستفيد ({{count}} أرقام مطابقة)، وتم تسجيل التعميم في السجل.',
-                { count: recipients.length }
-              )
-            : t('comm.broadcast_sent', 'تم تجهيز التعميم وتسجيله في سجل الإرسال.'),
-      });
+      if (isWhatsappSelected) {
+        setBroadcastStatus({
+          type: 'success',
+          text:
+            recipients.length > 1
+              ? t(
+                  'comm.broadcast_opened_first',
+                  'تم فتح واتساب لأول مستفيد ({{count}} أرقام مطابقة)، وتم تسجيل التعميم في السجل.',
+                  { count: recipients.length }
+                )
+              : t('comm.broadcast_sent', 'تم تجهيز التعميم وتسجيله في سجل الإرسال.'),
+        });
+      } else {
+        setBroadcastStatus({
+          type: 'info',
+          text: t(
+            'comm.in_app_logged_only',
+            'تم تسجيل التعميم في السجل كإشعار داخلي (في الانتظار) دون إرسال خارجي عبر واتساب.'
+          ),
+        });
+      }
 
       if (activeTab === 'logs') {
         await fetchLogs();
